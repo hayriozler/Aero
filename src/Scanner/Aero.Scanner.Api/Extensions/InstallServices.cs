@@ -86,7 +86,7 @@ public static class InstallServices
         services.AddScoped<ICommandHandler<UpdateRoleCommand, RoleResponse?>, UpdateRoleCommandHandler>();
         services.AddScoped<ICommandHandler<DeleteRoleCommand, DeleteRoleResult>, DeleteRoleCommandHandler>();
         services.AddScoped<IQueryHandler<GetRolePermissionsQuery, IReadOnlyList<string>>, GetRolePermissionsQueryHandler>();
-        services.AddScoped<ICommandHandler<SetRolePermissionsCommand>, SetRolePermissionsCommandHandler>();
+        services.AddScoped<ICommandHandler<SetRolePermissionsCommand, SetRolePermissionsResult>, SetRolePermissionsCommandHandler>();
         services.AddScoped<ILoginClaimsProvider, ScannerLoginClaimsProvider>();
         return services;
     }

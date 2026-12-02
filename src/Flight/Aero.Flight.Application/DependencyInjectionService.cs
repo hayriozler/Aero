@@ -96,7 +96,7 @@ public static class DependencyInjectionService
         services.AddScoped<ICommandHandler<UpdateRoleCommand, RoleResponse?>, UpdateRoleCommandHandler>();
         services.AddScoped<ICommandHandler<DeleteRoleCommand, DeleteRoleResult>, DeleteRoleCommandHandler>();
         services.AddScoped<IQueryHandler<GetRolePermissionsQuery, IReadOnlyList<string>>, GetRolePermissionsQueryHandler>();
-        services.AddScoped<ICommandHandler<SetRolePermissionsCommand>, SetRolePermissionsCommandHandler>();
+        services.AddScoped<ICommandHandler<SetRolePermissionsCommand, SetRolePermissionsResult>, SetRolePermissionsCommandHandler>();
 
         services.AddScoped<IQueryHandler<AuditQuery<User>, IReadOnlyList<AuditEntryResponse>>, AuditQueryHandler<User, UserAudit>>();
         services.AddScoped<IQueryHandler<AuditQuery<Role>, IReadOnlyList<AuditEntryResponse>>, AuditQueryHandler<Role, RoleAudit>>();

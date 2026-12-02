@@ -93,12 +93,12 @@ public static class RoleEndpoints
         group.MapPut("/{roleName}/permissions", async (
             string roleName,
             SetPermissionsRequest request,
-            ICommandHandler<SetRolePermissionsCommand> handler,
+            ICommandHandler<SetRolePermissionsCommand, SetRolePermissionsResult> handler,
             HttpContext ctx,
             CancellationToken ct) =>
         {
-            await handler.HandleAsync(new SetRolePermissionsCommand(roleName, request.PermissionCodes), ct);
-            return ApiResult.NoContent(ctx);
+            var result = await handler.HandleAsync(new SetRolePermissionsCommand(roleName, request.PermissionCodes), ct);
+            return result.ToApiResult(ctx, roleName);
         }).RequireAuthorization(ScannerPolicies.AirportOperator);
 
         group.MapDelete("/{name}", async (

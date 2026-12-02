@@ -1,28 +1,54 @@
-﻿using Aero.Shared.Application.Commands.RolePermissions;
-using Aero.Shared.Domain.Identity;
+using Aero.Shared.Application.Commands.RolePermissions;
 using Aero.Shared.Application.Persistence;
+using Aero.Shared.Domain.Consts;
+using Aero.Shared.Domain.Enums;
+using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Application.Handlers.RolePermissions;
 
+/// <summary>
+/// Replaces the permissions of a role with the requested set. Nothing is changed unless every requested code
+/// exists in the Permission table, so a typo cannot leave a role with a partial set. The table, not a fixed
+/// list, decides what is valid because each host seeds its own permissions (for example flight.view).
+/// </summary>
 public sealed class SetRolePermissionsCommandHandler(IDataStoreContext db)
-    : ICommandHandler<SetRolePermissionsCommand>
+    : ICommandHandler<SetRolePermissionsCommand, SetRolePermissionsResult>
 {
-    public async Task HandleAsync(SetRolePermissionsCommand command, CancellationToken ct)
+    public async Task<SetRolePermissionsResult> HandleAsync(SetRolePermissionsCommand command, CancellationToken ct)
     {
         var role = await db.Query<Role>().FirstOrDefaultAsync(r => r.Id == command.RoleName, ct);
-        if (role is not null && string.Equals(role.Id, "Admin", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The Admin role is protected and its permissions cannot be changed.");
+        if (role is null)
+            return new SetRolePermissionsResult(SetRolePermissionsStatus.RoleNotFound);
 
-        var existing = await db.Query<RolePermission>().Where(rp => rp.RoleName == command.RoleName).ToListAsync(ct);
-        foreach (var rp in existing)
+        if (string.Equals(role.Id, FixedRole.Admin, StringComparison.OrdinalIgnoreCase))
+            return new SetRolePermissionsResult(SetRolePermissionsStatus.Protected);
+
+        var known = await db.Query<Permission>().Select(p => p.Code).ToListAsync(ct);
+        var canonical = known.ToDictionary(code => code, StringComparer.OrdinalIgnoreCase);
+
+        var requested = command.PermissionCodes
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Select(code => code.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var unknown = requested.Where(code => !canonical.ContainsKey(code)).ToList();
+        if (unknown.Count > 0)
+            return new SetRolePermissionsResult(SetRolePermissionsStatus.UnknownPermissions, unknown);
+
+        // Change only the difference: removing and re-adding a row with the same key in one save makes EF throw.
+        var wanted = requested.Select(code => canonical[code]).ToHashSet(StringComparer.Ordinal);
+        var existing = await db.Query<RolePermission>().Where(rp => rp.RoleName == role.Id).ToListAsync(ct);
+
+        foreach (var rp in existing.Where(rp => !wanted.Contains(rp.PermissionCode)))
             db.RemoveEntity(rp);
 
-        //var valid = Permissions.All.Select(p => p.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        //foreach (var code in command.PermissionCodes.Distinct().Where(valid.Contains))
-        //    db.AddEntity(RolePermission.Create(command.RoleName, code));
+        var present = existing.Select(rp => rp.PermissionCode).ToHashSet(StringComparer.Ordinal);
+        foreach (var code in wanted.Where(code => !present.Contains(code)))
+            db.AddEntity(RolePermission.Create(role.Id, code));
 
         await db.SaveChangesAsync(ct);
+        return new SetRolePermissionsResult(SetRolePermissionsStatus.Updated);
     }
 }
-
