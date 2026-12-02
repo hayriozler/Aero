@@ -24,7 +24,7 @@ Counts overlap: several problems were found by more than one agent (for example 
 
 ## Updates after this report was first written (2026-12-02)
 
-- **#4 `node_modules`:** untracked and ignored (see the table in section 3).
+- **#4 `node_modules`:** untracked and ignored (see the table in section 3). `scheduled_tasks.lock` and `Program.cs.bak` were also deleted, and `*.bak` files are ignored.
 - **#6 FIDS board load:** fixed (see the table in section 3). This also closes the `client-token` part of H3 in the Shared and security report, and H4/H5 (service name, reference, endpoint) in the FIDS report.
 - **Key rotation (decision 4):** you said it is not important, so it is left as is. The old key stays in git history.
 - The per-area status reports below were written before these changes; each now has a short update note at the top.
@@ -117,7 +117,7 @@ Full detail, with file and line for each, is in the status reports.
 - The WebApp does not refresh tokens, and the bag client calls routes that do not exist and swallows errors.
 
 **Structure and hygiene** ([structure-status.md](structure-status.md))
-- Tracked files that should not be: `src/Flight/.claude/scheduled_tasks.lock` and `src/Flight/Aero.Flight.Web/Program.cs.bak` ✔ (`node_modules` is now untracked).
+- Tracked files that should not be: none left. `node_modules`, `scheduled_tasks.lock` and `Program.cs.bak` are removed and `.gitignore` covers `node_modules/`, `*.bak` and `scheduled_tasks.lock`.
 - Dead `FrameworkMetadata` and `ProjectMetadata` items and a wrong `InternalsVisibleTo` remain in the Flight csproj files.
 - `Directory.Build.props` settings are still repeated per project; style analysis is not enforced.
 - Application still uses EF Core directly (`using Microsoft.EntityFrameworkCore` in many files, and `Shared.Application` references Npgsql); the architecture rule only forbids project references.
@@ -129,7 +129,7 @@ Full detail, with file and line for each, is in the status reports.
 
 ## 6. Suggested order
 
-1. **Quick, mechanical:** (`node_modules` is done); remove `scheduled_tasks.lock` and `Program.cs.bak`; fix the swapped `Company.Create` arguments (#3).
+1. **Quick, mechanical:** (`node_modules`, `scheduled_tasks.lock` and `Program.cs.bak` are done); fix the swapped `Company.Create` arguments (#3).
 2. **Restore the commented-out insert loop** in `SetRolePermissionsCommandHandler` (#1), with a test, before anyone relies on role editing.
 3. **Make Scanner runnable:** add a Scanner migrations project (#2), then give the AppHost the Scanner services, the Gateway and the missing `Jwt__Key` (#7).
 4. **FIDS end to end:** the board load is fixed (#6); still open are `<persist-component-state />` in `_Host.cshtml`, the mapper and board data bugs, and a run against RabbitMQ and PostgreSQL to confirm it.

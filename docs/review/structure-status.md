@@ -1,6 +1,6 @@
 # Aero: structure review, status re-check (2026-12-02)
 
-> Update, later on 2026-12-02: **H1 is now FIXED.** The 1,372 `node_modules` files are untracked (`git rm -r --cached`) and `node_modules/` is in `.gitignore`. The change is not committed yet.
+> Update, later on 2026-12-02: **H1 is now FIXED.** The 1,372 `node_modules` files are untracked (`git rm -r --cached`) and `node_modules/` is in `.gitignore`. **M12 is also FIXED:** `scheduled_tasks.lock` and `Program.cs.bak` are deleted and `*.bak` plus `scheduled_tasks.lock` are in `.gitignore`.
 
 Re-check of `docs/review/structure.md` (2026-11-30) against the working tree. Read-only; nothing was built or run, so build and runtime statements are marked [unconfirmed].
 
