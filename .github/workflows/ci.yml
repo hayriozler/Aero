@@ -31,6 +31,7 @@ jobs:
         run: |
           dotnet build src/Flight/Aero.Flight.Migrations/Aero.Flight.Migrations.csproj -c Release
           dotnet build src/Fids/Aero.Fids.Migrations/Aero.Fids.Migrations.csproj -c Release
+          dotnet build src/Scanner/Aero.Scanner.Migrations/Aero.Scanner.Migrations.csproj -c Release
           dotnet build src/Tenancy/Aero.Tenant.Migrations/Aero.Tenant.Migrations.csproj -c Release
           dotnet build src/TextMessageParser/Aero.TextMessageParser.Migrations/Aero.TextMessageParser.Migrations.csproj -c Release
 

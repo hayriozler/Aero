@@ -16,7 +16,7 @@ src/
   Shared/        Aero.Shared.{Domain,Contracts,Application,Infrastructure,WebUtilities}
   Flight/        Aero.Flight.{Domain,Contracts,Application,Infrastructure,Api,Web,Migrations}
   Fids/          Aero.Fids.{Domain,Contracts,Application,Infrastructure,Web,Migrations}
-  Scanner/       Aero.Scanner.{Domain,Contracts,Api,WebApp,Mobile}
+  Scanner/       Aero.Scanner.{Domain,Contracts,Api,WebApp,Mobile,Migrations}
   TextMessageParser/  Aero.TextMessageParser.{Api,Migrations}
   Tenancy/       Aero.Tenant.Migrations
 tests/
@@ -68,7 +68,7 @@ dotnet test tests/Aero.TextMessageParser.Api.Tests
 ## Known issues
 
 - Scanner now uses the Shared identity model (users, roles, permissions, tokens) plus a Scanner-owned
-  `ScannerUserProfile` for the company link. There is no Scanner migrations project yet, so a fresh
-  database has no Scanner tables and Scanner.Api cannot start against it.
+  `ScannerUserProfile` for the company link. Its schema is created by `Aero.Scanner.Migrations`, which must run
+  before `Scanner.Api`; the AppHost does this.
 - `Aero.Scanner.Mobile` (MAUI) is not built by CI.
 - Open review findings are listed in `docs/review/REVIEW-REPORT.md`.

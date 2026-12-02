@@ -44,6 +44,7 @@
     <Project Path="src/Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Contracts/Aero.Scanner.Contracts.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Domain/Aero.Scanner.Domain.csproj" />
+    <Project Path="src/Scanner/Aero.Scanner.Migrations/Aero.Scanner.Migrations.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Mobile/Aero.Scanner.Mobile.csproj">
       <Deploy Solution="Debug|*" />
     </Project>

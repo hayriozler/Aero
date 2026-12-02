@@ -20,8 +20,7 @@ public class DataSeedService(
 {
     public async Task SeedAsync()
     {
-        await dataContext.Database.MigrateAsync();
-
+        // The schema is created by Aero.Scanner.Migrations, which must run first.
         // Roles (Shared identity model)
         var allRoles = new[]
         {

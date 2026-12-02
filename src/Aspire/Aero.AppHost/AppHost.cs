@@ -97,4 +97,19 @@ builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web
     .WaitFor(flightApi)
     .WaitForCompletion(fidsMigrations);
 
+// Scanner is single tenant and has its own database. The migrations project creates the schema, then the API seeds it.
+var scannerDb = postgres.AddDatabase("aeroscan");
+
+var scannerMigrations = builder.AddDotnetProject(
+        "scanner-migrations",
+        "../../Scanner/Aero.Scanner.Migrations/Aero.Scanner.Migrations.csproj")
+    .WithReference(scannerDb)
+    .WaitFor(scannerDb);
+
+builder.AddDotnetProject(
+        "scanner-api",
+        "../../Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj")
+    .WithReference(scannerDb)
+    .WaitForCompletion(scannerMigrations);
+
 builder.Build().Run();
