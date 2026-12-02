@@ -1,0 +1,19 @@
+# Normalise line endings for text files; git decides what is text.
+* text=auto
+
+# Always binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.pdf binary
+
+# Windows scripts need CRLF, shell scripts need LF
+*.ps1 text eol=crlf
+*.sh text eol=lf

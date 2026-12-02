@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" />
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
+    <ProjectReference Include="..\Aero.Flight.Contracts\Aero.Flight.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

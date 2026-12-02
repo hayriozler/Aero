@@ -1,8 +1,0 @@
-{
-  "appHost": {
-    "path": "Aero.Host.csproj"
-  },
-  "sdk": {
-    "version": "17.0.0"
-  }
-}
