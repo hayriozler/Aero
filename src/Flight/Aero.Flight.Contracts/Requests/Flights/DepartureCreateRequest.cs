@@ -5,7 +5,7 @@ public sealed record DepartureCreateRequest(
     string FlightNumber,
     DateTimeOffset Std,
     string DestinationAirportCode,
-    string FlightTypeCode,
+    string? FlightTypeCode = null,
     string? CallSign = null,
     string? OperatingAirlineCode = null,
     string? AircraftCode = null,

@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Flight\Aero.Flight.Application\Aero.Flight.Application.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Domain\Aero.Flight.Domain.csproj" />
   </ItemGroup>
 

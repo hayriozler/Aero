@@ -10,7 +10,8 @@ public abstract class OpsFlight : AuditBase<long>
     public DateOnly FlightDate { get; private set; }
     public string? CallSign { get; private set; }
     public int? CodeshareNumber { get; private set; }
-    public string FlightTypeCode { get; private set; } = string.Empty;
+    // Never empty: the column is a foreign key to FlightType.
+    public string FlightTypeCode { get; private set; } = FlightTypeCodes.ScheduledPassenger;
     public string Status { get; private set; } = FlightStatusCodes.Scheduled;
     public string? CountryType { get; private set; }
     public string? AircraftCode { get; private set; }
@@ -118,8 +119,11 @@ public abstract class OpsFlight : AuditBase<long>
         Comment = comment;
     }
 
-    public void UpdateFlightTypeCode(string flightTypeCode)
+    // A blank code keeps the current type.
+    public void UpdateFlightTypeCode(string? flightTypeCode)
     {
+        if (string.IsNullOrWhiteSpace(flightTypeCode)) return;
+        flightTypeCode = flightTypeCode.Trim();
         if (FlightTypeCode == flightTypeCode) return;
         FlightTypeCode = flightTypeCode;
     }

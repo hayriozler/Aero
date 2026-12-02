@@ -5,7 +5,7 @@ public sealed record ArrivalCreateRequest(
     string FlightNumber,
     DateTimeOffset Sta,
     string OriginAirportCode,
-    string FlightTypeCode,
+    string? FlightTypeCode = null,
     string? CallSign = null,
     string? OperatingAirlineCode = null,
     string? AircraftCode = null,
