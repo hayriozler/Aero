@@ -17,8 +17,9 @@ var seedReadOnlyPassword = builder.AddParameter("seed-readonly-password", secret
 // Encrypts the tenant connection strings, so everything that reads or writes them needs the same key.
 var tenancyEncryptionKey = builder.AddParameter("tenancy-encryption-key", secret: true);
 
-// Signs the tokens FIDS issues from its auth endpoints.
+// Sign the tokens FIDS and the Flight API issue. Each is at least 32 bytes.
 var fidsJwtKey = builder.AddParameter("fids-jwt-key", secret: true);
+var flightJwtKey = builder.AddParameter("flight-jwt-key", secret: true);
 
 var rabbitmq = builder.AddRabbitMQ("rabbitmq", password: rabbitmqPassword)
     .WithDataVolume("aeroflight-rabbitmq-data")
@@ -72,6 +73,7 @@ var flightApi = builder.AddDotnetProject("flight-api",
     .WithReference(flightDb)
     .WithReference(rabbitmq)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Jwt__Key", flightJwtKey)
     .WaitForCompletion(tenantMigrations)
     .WaitForCompletion(flightMigrations);
 

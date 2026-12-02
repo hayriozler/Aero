@@ -1,5 +1,7 @@
 # Flight module re-check (status of docs/review/flight.md)
 
+> Update, 2026-12-02 (evening): **C4 is FIXED.** A new flight defaults to type `J` (scheduled passenger), a blank type keeps the current one, and the create requests no longer require it, so the seasonal job, creator job, inbound creates and the API all produce a valid foreign key. Tests in `tests/Aero.Flight.Tests`. Still open from C4: the seasonal job ends its run at the first failing candidate, and an unknown type code gives a 500. **C2 (role-permission save) is FIXED** in Shared. The AppHost now passes `Jwt__Key` to `flight-api` through a `flight-jwt-key` parameter.
+
 Re-checked 2026-12-02 against the current tree (HEAD 5022c1f plus uncommitted Shared edits). Static read only; nothing built or run. Paths are in the new layout (`src/Flight/...`, `src/Shared/...`). Abbreviations: `Api` = `src/Flight/Aero.Flight.Api`, `App` = `src/Flight/Aero.Flight.Application`, `Infra` = `src/Flight/Aero.Flight.Infrastructure`, `Web` = `src/Flight/Aero.Flight.Web`.
 
 ## Summary

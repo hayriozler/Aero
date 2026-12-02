@@ -48,7 +48,7 @@ The gateway only routes and rate limits; each service validates its own tokens. 
 
 The AppHost reads these parameters from its user secrets: `postgres-password`, `rabbitmq-password`,
 `seed-admin-password`, `seed-normal-password`, `seed-readonly-password`, `tenancy-encryption-key`
-(base64, 32 bytes) and `fids-jwt-key`.
+(base64, 32 bytes), `fids-jwt-key` and `flight-jwt-key`. The two JWT keys must be at least 32 bytes long.
 
 ## Database migrations
 
