@@ -1,12 +1,11 @@
-using Aero.TextMessageParser.Api.Services;
-using System.Net;
-using System.Net.Http.Json;
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Extensions;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bsms;
-using Aero.TextMessageParser.Api.Persistence;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Extensions;
+using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
 
@@ -148,20 +147,17 @@ public class EnvelopeTests
         var raw = SampleMessages.Build("BSM", null, newLine, SampleMessages.V, SampleMessages.F, SampleMessages.N1, SampleMessages.P);
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        Dtos.DepartureBagDto? dto = null;
+        Aero.TextMessageParser.Application.Dtos.DepartureBagDto? dto = null;
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(raw), db));
         Check.True(ex is null, $"Threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is not null, "Result was null. " + Why);
-        Check.SequenceEqual(new[] { "0220123456" }, dto!.BagTags, Why);
+        Check.SequenceEqual(["0220123456"], dto!.BagTags, Why);
         Check.Equal("JOHN DOE", dto.PassengerName, Why);
     }
 
     [Fact(DisplayName = "Bug 13 (low priority): Consts.LineSeparators must not allocate a new array on every access")]
     [Trait("Bug", "13")]
     [Trait("Priority", "Low")]
-    public void NewLineSeparator_is_cached()
-    {
-        Check.True(ReferenceEquals(Consts.LineSeparators, Consts.LineSeparators),
+    public void NewLineSeparator_is_cached() => Check.True(ReferenceEquals(Consts.LineSeparators, Consts.LineSeparators),
             "The property is an expression-bodied getter that builds a new char[] on every call, which the parser does per message and per line.");
-    }
 }

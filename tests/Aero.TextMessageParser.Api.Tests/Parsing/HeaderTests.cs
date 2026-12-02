@@ -1,8 +1,8 @@
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Entities;
-using Aero.TextMessageParser.Api.Extensions;
+using Aero.TextMessageParser.Application;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
-using Aero.TextMessageParser.Api.ValueObjects;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Extensions;
+using Aero.TextMessageParser.Domain.ValueObjects;
 using Microsoft.Extensions.DependencyInjection;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
@@ -13,7 +13,7 @@ public class HeaderTests
     private static IReadOnlyDictionary<string, IMessageHandler> Handlers()
     {
         var services = new ServiceCollection();
-        services.InstallElements().InstallMessages();
+        services.AddTextMessageParserApplication();
         return services.BuildServiceProvider().GetRequiredService<IReadOnlyDictionary<string, IMessageHandler>>();
     }
 
@@ -64,7 +64,7 @@ public class HeaderTests
         var oldStyle = TextMessage.Create(raw, new MessageHeader("BSM", "CHG", null), footer);
         oldStyle.Id = 1;
         Check.Equal(parsed.RoutingKey, oldStyle.Header.RoutingKey, "Old and new storage must give the same routing key.");
-        var handler = new Aero.TextMessageParser.Api.Parsers.Messages.Bsms.BsmChgParser(ElementMapFactory.Create());
+        var handler = new Aero.TextMessageParser.Application.Parsers.Messages.Bsms.BsmChgParser(ElementMapFactory.Create());
         var result = handler.Parse(oldStyle);
         Check.True(result.IsSuccess, "A CHG row that was stored with CHG in the secondary identifier column must still parse.");
     }

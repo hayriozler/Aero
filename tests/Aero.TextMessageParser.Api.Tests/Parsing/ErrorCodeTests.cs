@@ -1,9 +1,8 @@
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Parsers.Elements;
-using Aero.TextMessageParser.Api.Parsers.Elements.Validators;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bsms;
-using Aero.TextMessageParser.Api.Services;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Elements.Validators;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;

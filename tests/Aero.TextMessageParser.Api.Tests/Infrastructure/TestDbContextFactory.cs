@@ -1,4 +1,4 @@
-using Aero.TextMessageParser.Api.Persistence;
+using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.TextMessageParser.Api.Tests.Infrastructure;
@@ -14,5 +14,5 @@ internal static class TestDbContextFactory
         => new TestParserDbContext(Options(databaseName));
 
     public static TextMessageParserDbContext CreateProductionContext()
-        => new TextMessageParserDbContext(Options(null));
+        => new(Options(null));
 }

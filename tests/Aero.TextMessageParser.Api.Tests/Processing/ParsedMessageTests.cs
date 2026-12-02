@@ -1,5 +1,5 @@
-using Aero.TextMessageParser.Api.Parsers.Messages.Bsms;
-using Aero.TextMessageParser.Api.Services;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 

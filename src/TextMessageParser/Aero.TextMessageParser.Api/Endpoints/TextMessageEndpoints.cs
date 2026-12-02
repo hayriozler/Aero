@@ -1,12 +1,8 @@
-using Microsoft.Extensions.Logging;
-using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Entities;
-using Aero.TextMessageParser.Api.Extensions;
-using Aero.TextMessageParser.Api.Persistence;
-using Aero.TextMessageParser.Api.Requests;
-using Aero.TextMessageParser.Api.Responses;
+using Aero.TextMessageParser.Contracts.Requests;
+using Aero.TextMessageParser.Contracts.Responses;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Extensions;
+using Aero.TextMessageParser.Application.Persistence;
 
 namespace Aero.TextMessageParser.Api.Endpoints;
 
@@ -19,7 +15,7 @@ public static class TextMessageEndpoints
         group.MapPost("/", async (
             MessageRequest request,
             ILogger<TextMessage> logger,
-            TextMessageParserDbContext db,
+            ITextMessageParserDbContext db,
             CancellationToken cancellationToken) =>
         {
             if (request.Message is { Length: > Consts.MaxMessageLength })

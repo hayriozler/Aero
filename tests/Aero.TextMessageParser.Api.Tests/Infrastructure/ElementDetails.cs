@@ -1,6 +1,5 @@
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Extensions;
-using Aero.TextMessageParser.Api.Parsers.Elements;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Extensions;
 
 namespace Aero.TextMessageParser.Api.Tests.Infrastructure;
 

@@ -1,8 +1,7 @@
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Extensions;
-using Aero.TextMessageParser.Api.Parsers.Elements;
-using Aero.TextMessageParser.Api.Parsers.Elements.Validators;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Elements.Validators;
+using Aero.TextMessageParser.Domain.Extensions;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
 
@@ -112,10 +111,7 @@ public class ValidatorTests
     [InlineData(".P/DOE//JOHN", 4)]
     [InlineData(".F/", 2)]
     [InlineData("ABC", 1)]
-    public void SplitOnSlash_counts(string line, int expected)
-    {
-        Check.Equal(expected, ParserExtensions.SplitOnSlash(line.AsMemory()).Length, $"Field count for '{line}'.");
-    }
+    public void SplitOnSlash_counts(string line, int expected) => Check.Equal(expected, ParserExtensions.SplitOnSlash(line.AsMemory()).Length, $"Field count for '{line}'.");
 
     [Theory(DisplayName = "Baseline: ValidationHelper flight number, IATA date and airport code rules")]
     [Trait("Kind", "Baseline")]
@@ -124,10 +120,7 @@ public class ValidatorTests
     [InlineData("LH", false)]
     [InlineData("LH12345", false)]
     [InlineData("LHABCD", false)]
-    public void ValidateAirlineFlightNumber(string value, bool expected)
-    {
-        Check.Equal(expected, ValidationHelper.ValidateAirlineFlightNumber(value.AsMemory(), out _), $"Flight '{value}'.");
-    }
+    public void ValidateAirlineFlightNumber(string value, bool expected) => Check.Equal(expected, ValidationHelper.ValidateAirlineFlightNumber(value.AsMemory(), out _), $"Flight '{value}'.");
 
     [Theory(DisplayName = "Baseline: ValidationHelper IATA date")]
     [Trait("Kind", "Baseline")]
@@ -136,10 +129,7 @@ public class ValidatorTests
     [InlineData("1NOV", false)]
     [InlineData("12XXX", false)]
     [InlineData("AANOV", false)]
-    public void ValidateIataDate(string value, bool expected)
-    {
-        Check.Equal(expected, ValidationHelper.ValidateIataDate(value.AsMemory()), $"Date '{value}'.");
-    }
+    public void ValidateIataDate(string value, bool expected) => Check.Equal(expected, ValidationHelper.ValidateIataDate(value.AsMemory()), $"Date '{value}'.");
 
     [Theory(DisplayName = "Baseline: ValidationHelper airport code")]
     [Trait("Kind", "Baseline")]
@@ -147,8 +137,5 @@ public class ValidatorTests
     [InlineData("JF", false)]
     [InlineData("J1K", false)]
     [InlineData("JFKX", false)]
-    public void ValidateAirportCode(string value, bool expected)
-    {
-        Check.Equal(expected, ValidationHelper.ValidateAirportCode(value.AsMemory()), $"Airport '{value}'.");
-    }
+    public void ValidateAirportCode(string value, bool expected) => Check.Equal(expected, ValidationHelper.ValidateAirportCode(value.AsMemory()), $"Airport '{value}'.");
 }

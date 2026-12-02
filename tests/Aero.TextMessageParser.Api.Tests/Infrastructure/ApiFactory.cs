@@ -1,5 +1,5 @@
-using Aero.TextMessageParser.Api.Persistence;
-using Aero.TextMessageParser.Api.Services;
+using Aero.TextMessageParser.Infrastructure.Persistence;
+using Aero.TextMessageParser.Application.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;

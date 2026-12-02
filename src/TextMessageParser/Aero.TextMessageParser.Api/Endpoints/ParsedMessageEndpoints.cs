@@ -1,6 +1,6 @@
-using Aero.TextMessageParser.Api.Entities;
-using Aero.TextMessageParser.Api.Persistence;
-using Aero.TextMessageParser.Api.Responses;
+using Aero.TextMessageParser.Contracts.Responses;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.TextMessageParser.Api.Endpoints;
@@ -15,7 +15,7 @@ public static class ParsedMessageEndpoints
         var group = app.MapGroup("/api/parsedmessages").WithTags("ParsedMessages");
 
         group.MapGet("/", async (
-            TextMessageParserDbContext db,
+            ITextMessageParserDbContext db,
             CancellationToken cancellationToken,
             int? limit,
             long? afterId) =>
@@ -40,7 +40,7 @@ public static class ParsedMessageEndpoints
 
         group.MapPost("/consumed", async (
             ConsumedRequest request,
-            TextMessageParserDbContext db,
+            ITextMessageParserDbContext db,
             CancellationToken cancellationToken) =>
         {
             if (request.Ids is not { Count: > 0 } || request.Ids.Count > _maxLimit)
@@ -73,8 +73,8 @@ public static class ParsedMessageEndpoints
         m.Id, m.TextMessageId, m.MessageType, m.AckRequest, m.SourceIndicator, m.SourceAirport,
         m.AirlineCode, m.FlightNumber, m.FlightDate, m.Destination,
         m.AuthorityToLoad, m.AuthorityToTransport, m.BagTagStatus,
-        m.BagTags.Select(t => t.BagTag).ToList(),
-        m.Onwards.Select(o => new ParsedOnwardFlightResponse(o.AirlineCode, o.FlightNumber, o.FlightDate, o.Destination, o.Class)).ToList(),
+        [.. m.BagTags.Select(t => t.BagTag)],
+        [.. m.Onwards.Select(o => new ParsedOnwardFlightResponse(o.AirlineCode, o.FlightNumber, o.FlightDate, o.Destination, o.Class))],
         m.PassengerName is null && m.PassengerStatus is null
             ? null
             : new ParsedPassengerResponse(m.PassengerStatus, m.PassengerName, m.PassengerSequenceNumber,

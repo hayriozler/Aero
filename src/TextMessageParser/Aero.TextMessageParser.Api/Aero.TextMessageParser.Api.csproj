@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.WebUtilities\Aero.Shared.WebUtilities.csproj" />
+    <ProjectReference Include="..\Aero.TextMessageParser.Contracts\Aero.TextMessageParser.Contracts.csproj" />
+    <ProjectReference Include="..\Aero.TextMessageParser.Infrastructure\Aero.TextMessageParser.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

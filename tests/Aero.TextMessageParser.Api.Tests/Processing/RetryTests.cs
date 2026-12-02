@@ -1,8 +1,7 @@
-using System.Data.Common;
-using Aero.TextMessageParser.Api.Entities;
-using Aero.TextMessageParser.Api.Services;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
-using Aero.TextMessageParser.Api.ValueObjects;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.TextMessageParser.Api.Tests.Processing;

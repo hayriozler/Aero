@@ -1,7 +1,7 @@
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Parsers.Elements;
-using Aero.TextMessageParser.Api.Parsers.Elements.Validators;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Elements;
+using Aero.TextMessageParser.Domain.Elements.Validators;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
 
@@ -15,20 +15,14 @@ public class AirlineCodeTests
     [InlineData("3K567")]
     [InlineData("A1234")]
     [InlineData("BAW123")]
-    public void Valid_flight_identifiers(string value)
-    {
-        Check.True(ValidationHelper.ValidateAirlineFlightNumber(value.AsMemory(), out _),
+    public void Valid_flight_identifiers(string value) => Check.True(ValidationHelper.ValidateAirlineFlightNumber(value.AsMemory(), out _),
             $"'{value}' is a valid airline designator plus flight number. Digit and letter designators such as 4U, 9W and 3K exist.");
-    }
 
     [Theory(DisplayName = "Airline code: a designator without a letter, with other characters, is rejected")]
     [InlineData("12345")]
     [InlineData("L-400")]
     [InlineData("LH")]
-    public void Invalid_flight_identifiers(string value)
-    {
-        Check.True(!ValidationHelper.ValidateAirlineFlightNumber(value.AsMemory(), out _), $"'{value}' must be rejected.");
-    }
+    public void Invalid_flight_identifiers(string value) => Check.True(!ValidationHelper.ValidateAirlineFlightNumber(value.AsMemory(), out _), $"'{value}' must be rejected.");
 
     [Fact(DisplayName = "Airline code: OutboundFlightElement parses 9W123 into airline 9W and flight number 123")]
     public void Element_f_splits_a_digit_airline()

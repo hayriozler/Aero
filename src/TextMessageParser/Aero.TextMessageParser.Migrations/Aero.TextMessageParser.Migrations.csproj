@@ -15,7 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Aero.TextMessageParser.Api\Aero.TextMessageParser.Api.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.WebUtilities\Aero.Shared.WebUtilities.csproj" />
+    <ProjectReference Include="..\Aero.TextMessageParser.Infrastructure\Aero.TextMessageParser.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

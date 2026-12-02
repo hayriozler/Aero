@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bcms;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
@@ -69,7 +69,7 @@ public class ParseResultTests
     public void Bcm_variants_share_the_handler(string identifier, string expectedSubType)
     {
         var map = ElementMapFactory.Create();
-        Aero.TextMessageParser.Api.Parsers.Messages.MessageParser<Aero.TextMessageParser.Api.Dtos.BcmDto> handler = identifier switch
+        Aero.TextMessageParser.Application.Parsers.Messages.MessageParser<Aero.TextMessageParser.Application.Dtos.BcmDto> handler = identifier switch
         {
             "FOM" => new BcmFomParser(map),
             "FCM" => new BcmFcmParser(map),

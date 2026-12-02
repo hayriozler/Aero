@@ -1,6 +1,6 @@
-using Aero.TextMessageParser.Api.Entities;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
-using Aero.TextMessageParser.Api.ValueObjects;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.ValueObjects;
 
 namespace Aero.TextMessageParser.Api.Tests.Processing;
 
@@ -9,10 +9,7 @@ public class TextMessageEntityTests
     private static TextMessage NewMessage() =>
         TextMessage.Create("BSM\n.V/7LFRA\nENDBSM", new MessageHeader("BSM", null, null), new MessageFooter("ENDBSM"));
 
-    private static void Claim(TextMessage message)
-    {
-        typeof(TextMessage).GetProperty(nameof(TextMessage.Status))!.SetValue(message, TextMessageStatus.Processing);
-    }
+    private static void Claim(TextMessage message) => typeof(TextMessage).GetProperty(nameof(TextMessage.Status))!.SetValue(message, TextMessageStatus.Processing);
 
     [Fact(DisplayName = "Entity: a new TextMessage starts as NOT_PROCESSED, not completed, with a received timestamp")]
     [Trait("Kind", "Baseline")]

@@ -17,7 +17,7 @@ src/
   Flight/        Aero.Flight.{Domain,Contracts,Application,Infrastructure,Api,Web,Migrations}
   Fids/          Aero.Fids.{Domain,Contracts,Application,Infrastructure,Web,Migrations}
   Scanner/       Aero.Scanner.{Domain,Contracts,Api,WebApp,Mobile,Migrations}
-  TextMessageParser/  Aero.TextMessageParser.{Api,Migrations}
+  TextMessageParser/  Aero.TextMessageParser.{Api,Application,Contracts,Domain,Infrastructure,Migrations}
   Tenancy/       Aero.Tenant.Migrations
 tests/
   Aero.Architecture.Tests   layering rules, read from the .csproj reference graph

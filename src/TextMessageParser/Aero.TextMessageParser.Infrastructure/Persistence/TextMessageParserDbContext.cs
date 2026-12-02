@@ -1,0 +1,46 @@
+﻿using Aero.Shared.Application.Persistence;
+using Aero.Shared.Domain;
+using Aero.Shared.Domain.Identity;
+using Aero.Shared.Infrastructure.Persistence;
+using Aero.TextMessageParser.Application.Persistence;
+using Aero.TextMessageParser.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aero.TextMessageParser.Infrastructure.Persistence;
+
+public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbContext> options)
+    : DataStoreContext(options), IDataStoreContext, ITextMessageParserDbContext
+{
+    public DbSet<TextMessage> TextMessages => Set<TextMessage>();
+    public DbSet<TextMessageError> MessageErrors => Set<TextMessageError>();
+    public DbSet<ElementError> ElementErrors => Set<ElementError>();
+    public DbSet<ParsedMessage> ParsedMessages => Set<ParsedMessage>();
+
+    private const string ClaimSql = @"
+        UPDATE ""messages"".""TextMessages""
+        SET ""Status"" = '" + TextMessageStatusStore.Processing + @"', ""ProcessingStartedAt"" = {0}, ""AttemptCount"" = ""AttemptCount"" + 1
+        WHERE ""Id"" IN (
+            SELECT ""Id"" FROM ""messages"".""TextMessages""
+            WHERE ""Status"" = '" + TextMessageStatusStore.NotProcessed + @"'
+            ORDER BY ""ReceivedAtUtc""
+            LIMIT {1}
+            FOR UPDATE SKIP LOCKED
+        )
+        RETURNING ""Id"" AS ""Value""";
+
+    public Task<List<long>> ClaimPendingAsync(DateTime startedAtUtc, int batchSize, CancellationToken cancellationToken) =>
+        Database.SqlQueryRaw<long>(ClaimSql, startedAtUtc, batchSize).ToListAsync(cancellationToken);
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Ignore<User>();
+        modelBuilder.Ignore<Role>();
+        modelBuilder.Ignore<UserRole>();
+        modelBuilder.Ignore<Permission>();
+        modelBuilder.Ignore<RolePermission>();
+        modelBuilder.Ignore<RefreshToken>();
+        modelBuilder.Ignore<AeroConfiguration>();
+    }
+}

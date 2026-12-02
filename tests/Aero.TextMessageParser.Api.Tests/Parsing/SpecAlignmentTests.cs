@@ -1,11 +1,10 @@
-using Aero.TextMessageParser.Api.Contracts;
-using Aero.TextMessageParser.Api.Parsers.Elements;
-using Aero.TextMessageParser.Api.Parsers.Elements.Validators;
-using Aero.TextMessageParser.Api.Parsers.Messages;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bcms;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bsms;
-using Aero.TextMessageParser.Api.Services;
+using Aero.TextMessageParser.Application.Parsers.Messages;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Domain.Elements.Validators;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
@@ -97,7 +96,7 @@ public class SpecAlignmentTests
             ".U/AKV9876US//T/Y/FRA", ".N/0125886172001", ".Q/012", ".P/BROWN/LEE");
         var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(text), db);
         Check.True(dto is not null, "The message follows the standard and must parse. " + string.Join("; ", db.MessageErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription).Concat(db.ElementErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription))));
-        Check.SequenceEqual(new[] { "0037336127", "0125886172" }, dto!.BagTags, "Both bag tags.");
+        Check.SequenceEqual(["0037336127", "0125886172"], dto!.BagTags, "Both bag tags.");
     }
 
     [Fact(DisplayName = "Spec 6.5: a BUM without .F is rejected because .F is mandatory")]
@@ -108,7 +107,7 @@ public class SpecAlignmentTests
         var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(
             TextMessages.From(Build("BUM", null, NativeNewLine, V, N1)), db);
         Check.True(dto is null, "A BUM without .F must not parse.");
-        Check.True(db.MessageErrors.Local.Any(), "An error row is recorded.");
+        Check.True(db.MessageErrors.Local.Count!=0, "An error row is recorded.");
     }
 
     [Fact(DisplayName = "Spec 8.7.2: a BCM flight line without a destination is accepted (the destination is optional)")]
@@ -148,7 +147,7 @@ public class SpecAlignmentTests
     public void Bcm_is_stored_in_parsed_messages(string subType, string expectedType)
     {
         var map = ElementMapFactory.Create();
-        MessageParser<Dtos.BcmDto> parser = subType switch
+        MessageParser<Aero.TextMessageParser.Application.Dtos.BcmDto> parser = subType switch
         {
             "FOM" => new BcmFomParser(map),
             "FCM" => new BcmFcmParser(map),

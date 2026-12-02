@@ -9,6 +9,7 @@
     <File Path="global.json" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/src/" />
   <Folder Name="/src/Aspire/">
     <Project Path="src/Aspire/Aero.AppHost/Aero.AppHost.csproj" />
     <Project Path="src/Aspire/Aero.ServiceDefaults/Aero.ServiceDefaults.csproj" />
@@ -51,7 +52,11 @@
     <Project Path="src/Scanner/Aero.Scanner.WebApp/Aero.Scanner.WebApp.csproj" />
   </Folder>
   <Folder Name="/src/TextMessageParser/">
+    <Project Path="src/TextMessageParser/Aero.TextMessageParser.Domain/Aero.TextMessageParser.Domain.csproj" Id="fc69f6ec-4305-48c5-bf3f-749f92fab620" />
     <Project Path="src/TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj" />
+    <Project Path="src/TextMessageParser/Aero.TextMessageParser.Application/Aero.TextMessageParser.Application.csproj" />
+    <Project Path="src/TextMessageParser/Aero.TextMessageParser.Contracts/Aero.TextMessageParser.Contracts.csproj" Id="da71241b-438a-4ddd-a9ee-3b0e5181fd96" />
+    <Project Path="src/TextMessageParser/Aero.TextMessageParser.Infrastructure/Aero.TextMessageParser.Infrastructure.csproj" Id="7310caa9-9916-43a5-96ea-3a7ad5823a66" />
     <Project Path="src/TextMessageParser/Aero.TextMessageParser.Migrations/Aero.TextMessageParser.Migrations.csproj" />
   </Folder>
   <Folder Name="/src/Tenancy/">

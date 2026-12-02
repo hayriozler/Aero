@@ -1,12 +1,10 @@
-using Aero.TextMessageParser.Api.Services;
-using Aero.TextMessageParser.Api.Dtos;
-using Aero.TextMessageParser.Api.Extensions;
-using Aero.TextMessageParser.Api.Parsers.Elements;
-using Aero.TextMessageParser.Api.Parsers.Messages;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bcms;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bsms;
-using Aero.TextMessageParser.Api.Requests;
+using Aero.TextMessageParser.Application.Dtos;
+using Aero.TextMessageParser.Application.Parsers.Messages;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Domain.Elements;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
@@ -21,7 +19,7 @@ public class MessageTests
         using var db = TestDbContextFactory.Create();
         var dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, ".N/0220999998004", P)), db);
         Check.True(dto is not null, "Message must parse.");
-        Check.SequenceEqual(new[] { "0220999998", "0220999999", "0220000000", "0220000001" }, dto!.BagTags, "999999 is followed by 000000.");
+        Check.SequenceEqual(["0220999998", "0220999999", "0220000000", "0220000001"], dto!.BagTags, "999999 is followed by 000000.");
     }
 
     [Fact(DisplayName = "Baseline: single-tag BSM is parsed into the expected request DTO")]
@@ -39,8 +37,8 @@ public class MessageTests
         Check.Equal("400", dto.FlightNumber, "Flight number from .F/LH400.");
         Check.Equal("12NOV", dto.FlightIataDate, "Date from .F.");
         Check.Equal("JFK", dto.Destination, "Destination from .F.");
-        Check.Equal((char?)'Y', dto.PassengerClass, "Class from .F.");
-        Check.SequenceEqual(new[] { "0220123456" }, dto.BagTags, "One bag tag from .N/0220123456001.");
+        Check.Equal('Y', dto.PassengerClass, "Class from .F.");
+        Check.SequenceEqual(["0220123456"], dto.BagTags, "One bag tag from .N/0220123456001.");
         Check.Equal("JOHN DOE", dto.PassengerName, "Name from .P/DOE/JOHN.");
         Check.Equal(0, db.MessageErrors.Local.Count + db.ElementErrors.Local.Count, "No error rows for a valid message.");
     }
@@ -53,8 +51,8 @@ public class MessageTests
         using var db = TestDbContextFactory.Create();
         var chg = new BsmChgParser(map).ProcessMessage(TextMessages.From(ChgText(V, F, N1, P)), db);
         var del = new BsmDelParser(map).ProcessMessage(TextMessages.From(DelText(V, F, N1)), db);
-        Check.True(chg is not null && chg.BagTags.SequenceEqual(new[] { "0220123456" }), "CHG parse.");
-        Check.True(del is not null && del.BagTags.SequenceEqual(new[] { "0220123456" }), "DEL parse.");
+        Check.True(chg is not null && chg.BagTags.SequenceEqual(["0220123456"]), "CHG parse.");
+        Check.True(del is not null && del.BagTags.SequenceEqual(["0220123456"]), "DEL parse.");
     }
 
     [Fact(DisplayName = "Bug 3: BSM with three .N lines (serials 123456, 123457, 123458) must yield three distinct bag tags")]
@@ -66,7 +64,7 @@ public class MessageTests
         using var db = TestDbContextFactory.Create();
         var dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, N1, N2, N3, P)), db);
         Check.True(dto is not null, "Message must parse. " + Why);
-        Check.SequenceEqual(new[] { "0220123456", "0220123457", "0220123458" }, dto!.BagTags, Why);
+        Check.SequenceEqual(["0220123456", "0220123457", "0220123458"], dto!.BagTags, Why);
     }
 
     [Fact(DisplayName = "Bug 3: BSM with two .O onward lines must keep both onward flights")]
@@ -78,7 +76,7 @@ public class MessageTests
         using var db = TestDbContextFactory.Create();
         var dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, ".O/LH401/13NOV/MUC/Y", ".O/LH402/14NOV/BER/Y", N1, P)), db);
         Check.True(dto is not null, "Message must parse. " + Why);
-        Check.SequenceEqual(new[] { "MUC", "BER" }, dto!.Onwards.Select(o => o.Destination), Why);
+        Check.SequenceEqual(["MUC", "BER"], dto!.Onwards.Select(o => o.Destination), Why);
     }
 
     [Fact(DisplayName = "Bug 3: PassengerNameElement.AdditionalGivenNames, passenger count and given name must not leak from message A into message B")]
@@ -159,7 +157,7 @@ public class MessageTests
                 barrier.SignalAndWait();
                 var dto = bsm.ProcessMessage(message, db);
                 var expectedTag = $"0220{i + 100:D6}";
-                if (dto is null || !dto.BagTags.SequenceEqual(new[] { expectedTag }) || dto.PassengerName != $"NAME{suffix} DOE{suffix}")
+                if (dto is null || !dto.BagTags.SequenceEqual([expectedTag]) || dto.PassengerName != $"NAME{suffix} DOE{suffix}")
                     mismatches.Add($"msg {i}: tags=[{string.Join(",", dto?.BagTags ?? [])}] name={dto?.PassengerName}");
             }, TaskCreationOptions.LongRunning)).ToArray();
             await Task.WhenAll(tasks);
@@ -178,14 +176,14 @@ public class MessageTests
         const string Why = "In a BSM, F is Conditional so OutboundFlightElementValidator skips all checks, then OutboundFlightElement.Parse indexes ParsedText[1].Span[2] / ParsedText[2] / [3] and throws. Expected: ProcessMessage returns null and an error row is recorded.";
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        Dtos.DepartureBagDto? dto = null;
+        Aero.TextMessageParser.Application.Dtos.DepartureBagDto? dto = null;
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, fLine, N1, P)), db));
         Check.True(ex is null, $"'{fLine}' threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is null, $"'{fLine}' produced a DTO. {Why}");
         Check.True(db.ElementErrors.Local.Count + db.MessageErrors.Local.Count > 0, $"No error recorded for '{fLine}'. {Why}");
     }
 
-    private const string StatusProfileS = ".S/Y/12A/B/001/123/Y/N/A";
+    private const string _statusProfileS = ".S/Y/12A/B/001/123/Y/N/A";
 
     [Fact(DisplayName = "Bug 6: BsmParser DTO PassengerStatus must be the S passenger status (B), not the profile status (Y)")]
     [Trait("Bug", "6")]
@@ -194,7 +192,7 @@ public class MessageTests
         const string Why = "In .S/Y/12A/B/001/123/Y/N/A field 3 is passenger status 'B' and field 6 is profile status 'Y'. BsmParser assigns elementS.PassengerProfileStatus to the DTO's PassengerStatus argument and never uses passengerStatus.";
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        var dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, N1, StatusProfileS, P)), db);
+        var dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, N1, _statusProfileS, P)), db);
         Check.True(dto is not null, "Message must parse.");
         Check.Equal('B', dto!.PassengerStatus, Why);
     }
@@ -206,7 +204,7 @@ public class MessageTests
         const string Why = "Same mapping error in BsmChgParser.";
         var bsm = new BsmChgParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        var dto = bsm.ProcessMessage(TextMessages.From(ChgText(V, F, N1, StatusProfileS, P)), db);
+        var dto = bsm.ProcessMessage(TextMessages.From(ChgText(V, F, N1, _statusProfileS, P)), db);
         Check.True(dto is not null, "Message must parse.");
         Check.Equal('B', dto!.PassengerStatus, Why);
     }
@@ -214,11 +212,8 @@ public class MessageTests
     [Theory(DisplayName = "Bug 6: BSM DTOs must expose the W (weight) data that the message carries")]
     [Trait("Bug", "6")]
     [InlineData(typeof(DepartureBagDto))]
-    public void Dto_exposes_weight(Type dtoType)
-    {
-        Check.True(dtoType.GetProperties().Any(p => p.Name.Contains("Weight", StringComparison.OrdinalIgnoreCase)),
+    public void Dto_exposes_weight(Type dtoType) => Check.True(dtoType.GetProperties().Any(p => p.Name.Contains("Weight", StringComparison.OrdinalIgnoreCase)),
             $"{dtoType.Name} has no weight property. BsmParser/BsmChgParser read PiecesWeightIndicator and CheckedWeight from BaggageWeightElement into locals that are never used, so .W/K/001/20 data is lost.");
-    }
 
     [Fact(DisplayName = "Bug 6: the W element values of a BSM and a BSM CHG reach the DTO (.W/K/001/20 gives indicator K, 001 bags, 20 kg)")]
     [Trait("Bug", "6")]
@@ -242,7 +237,7 @@ public class MessageTests
     public void Absent_weight_is_null_and_profile_status_is_kept()
     {
         using var db = TestDbContextFactory.Create();
-        var dto = new BsmParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(BsmText(V, F, N1, StatusProfileS, P)), db);
+        var dto = new BsmParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(BsmText(V, F, N1, _statusProfileS, P)), db);
         Check.True(dto is not null, "Message must parse.");
         Check.True(dto!.BaggageWeight is null, "No .W/ element was sent.");
         Check.Equal('B', dto.PassengerStatus, "Passenger status is field 3.");
@@ -272,7 +267,7 @@ public class MessageTests
         const string Why = "SplitSpanMessage resolves each line with elementSequences.First(...) which throws InvalidOperationException for an identifier that is not in the message's sequence list, so the UNKNOWN_ELEMENT_FOUND branch in ValidateMessage is unreachable.";
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        Dtos.DepartureBagDto? dto = null;
+        Aero.TextMessageParser.Application.Dtos.DepartureBagDto? dto = null;
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, unknownLine, N1, P)), db));
         Check.True(ex is null, $"'{unknownLine}' threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is null, "A message with an unknown element must not produce a DTO.");

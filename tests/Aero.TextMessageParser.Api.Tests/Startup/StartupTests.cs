@@ -1,9 +1,8 @@
-using Aero.TextMessageParser.Api.Extensions;
-using Aero.TextMessageParser.Api.Parsers.Elements;
-using Aero.TextMessageParser.Api.Parsers.Messages.Bsms;
-using Aero.TextMessageParser.Api.Persistence;
-using Aero.TextMessageParser.Api.Services;
+using Aero.TextMessageParser.Application;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Domain.Elements;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aero.TextMessageParser.Api.Tests.Startup;
@@ -35,7 +34,7 @@ public class StartupTests
             Check.True(scope.ServiceProvider.GetKeyedService<IMessageProcessor>(key) is not null, $"No IMessageProcessor registered for key {key}. {Why}");
     }
 
-    [Fact(DisplayName = "Bug 1: the host starts with MessageProcessingService enabled", Skip = "Starting the hosted service runs ExecuteUpdateAsync and a PostgreSQL-only raw SQL claim query, neither of which InMemory supports, so the background service faults and stops the host in a test. Needs PostgreSQL. Reproduction: new ApiFactory(removeProcessingService: false).CreateClient() against a real database and assert no exception.")]
+    [Fact(DisplayName = "Bug 1: the host starts with MessageProcessingService enabled")]
     [Trait("Bug", "1")]
     public void Host_starts_with_processing_service()
     {
@@ -58,7 +57,7 @@ public class StartupTests
     public void Install_extensions_resolve_bsm()
     {
         var services = new ServiceCollection();
-        services.InstallElements().InstallMessages();
+        services.AddTextMessageParserApplication();
         using var provider = services.BuildServiceProvider();
         Check.True(provider.GetService<BsmParser>() is not null, "BsmParser must resolve once both Install* extensions have run.");
         Check.True(provider.GetService<IReadOnlyDictionary<string, Element>>()?.Count == 24, "The element map must contain the 24 element parsers.");

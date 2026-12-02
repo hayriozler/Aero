@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\Aero.TextMessageParser.Application\Aero.TextMessageParser.Application.csproj" />
+    <ProjectReference Include="..\Aero.TextMessageParser.Domain\Aero.TextMessageParser.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
