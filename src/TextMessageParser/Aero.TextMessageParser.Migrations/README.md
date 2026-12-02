@@ -1,6 +1,6 @@
 # Aero.TextMessageParser.Migrations
 
-EF Core migrations for `TextMessageParserDbContext` (schema `messages`: `TextMessages`, `MessageErrors`, `ElementErrors`). The history table is `messages.__EFMigrationsHistory`.
+EF Core migrations for `TextMessageParserDbContext` (schema `messages`: `TextMessages`, `MessageErrors`, `ElementErrors`). The history table is `messages.__MigrationsHistory`.
 
 The project is a console application so that it can both generate migrations (`dotnet ef`) and apply them.
 
@@ -9,8 +9,8 @@ The project is a console application so that it can both generate migrations (`d
 Run from the solution root. Build first, `--no-build` uses the last build output.
 
 ```
-dotnet build Migrations/Aero.TextMessageParser.Migrations
-dotnet ef migrations add <Name> --project Migrations/Aero.TextMessageParser.Migrations --output-dir Migrations --no-build
+dotnet build src/TextMessageParser/Aero.TextMessageParser.Migrations
+dotnet ef migrations add <Name> --project src/TextMessageParser/Aero.TextMessageParser.Migrations --output-dir Migrations --no-build
 ```
 
 The design time factory uses a dummy connection string, no database is needed to add a migration. Rebuild before running the application, otherwise the new migration is not found.
@@ -20,7 +20,7 @@ The design time factory uses a dummy connection string, no database is needed to
 The connection string is read from, in order of precedence, the command line, the user secrets and the environment variables.
 
 ```
-dotnet run --project Migrations/Aero.TextMessageParser.Migrations -- "--ConnectionStrings:textmessageparser=Host=localhost;Database=textmessageparser;Username=postgres;Password=<password>"
+dotnet run --project src/TextMessageParser/Aero.TextMessageParser.Migrations -- "--ConnectionStrings:textmessageparser=Host=localhost;Database=textmessageparser;Username=postgres;Password=<password>"
 ```
 
 The same value can be set as `ConnectionStrings__textmessageparser` or with `dotnet user-secrets set ConnectionStrings:textmessageparser "<value>"` in the project folder.
@@ -30,7 +30,7 @@ The same value can be set as `ConnectionStrings__textmessageparser` or with `dot
 `InitialCreate` creates all three tables. If they were created by hand, either apply the migration to an empty database, or mark it as applied without running it:
 
 ```
-INSERT INTO messages."__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES ('20261108154257_InitialCreate', '10.0.14');
+INSERT INTO messages."__MigrationsHistory" ("MigrationId", "ProductVersion") VALUES ('20261127113015_InitialCreate', '11.0.0');
 ```
 
 The history table must exist first (it is created when the tool connects to the database), and the existing columns must match the model: the owned header and footer are the columns `Header_Identifier`, `Header_SecondaryIdentifier`, `Header_ChangeOfStatus` and `Footer_EndIdentifier`.
