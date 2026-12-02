@@ -1,5 +1,7 @@
 # Status re-check: Shared, Aspire and security (old report: shared-security.md, 2026-11-30)
 
+> Update, 2026-12-02 (evening): **H7 (role-permission save) is FIXED**: `SetRolePermissionsCommandHandler` validates the codes against the Permission table, applies the difference and returns a `SetRolePermissionsResult`; all three endpoints map it. Seven tests in `Aero.Fids.Tests`. Still open from this report: the audit endpoint that Scanner maps (N1), login rate limiting and session revocation (H5, H6), `Jwt__Key` for `flight-api` in the AppHost (C2), the deny-list for extra claims (N2).
+
 > Update, later on 2026-12-02: **H3 (client-token) is now FIXED** and the Fids half of **H4** (service name and `flightApi` reference) is fixed. `ClientTokenCommandHandler` was rewritten (it used empty `JwtOptions` and could never issue a token), `ClientAppRoles` maps `Aero.Fids` to the seeded `FidsService` role, and `MapClientTokenEndpoint()` is mapped in `Flight.Api`. Unknown clients get a token with no roles. The AppHost still passes no `Jwt__Key` to `flight-api` (C2), and H7 (`SetRolePermissionsCommandHandler`) is unchanged.
 
 Re-check on 2026-12-02 of the working tree (including uncommitted edits). Read-only: nothing was built or run, so runtime effects are [unconfirmed]. Paths are the new `src/...` paths.

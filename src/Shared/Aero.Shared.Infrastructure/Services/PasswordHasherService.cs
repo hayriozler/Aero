@@ -1,5 +1,5 @@
-using Aero.Shared.Application.Services;
-﻿using System.Security.Cryptography;
+﻿using Aero.Shared.Application.Services;
+using System.Security.Cryptography;
 
 namespace Aero.Shared.Infrastructure.Services;
 

@@ -1,5 +1,7 @@
 # Aero: structure review, status re-check (2026-12-02)
 
+> Update, 2026-12-02 (evening): the AppHost now starts Scanner (database, migrations, API), the gateway and the Scanner WebApp (H7), and `ci.yml` builds them (NEW-1, NEW-3 partly). `README.md` was re-saved as UTF-8 (NEW-2). `Aero.Scanner.Migrations` and `Aero.Gateway.Tests` are in the solution and CI.
+
 > Update, later on 2026-12-02: **H1 is now FIXED.** The 1,372 `node_modules` files are untracked (`git rm -r --cached`) and `node_modules/` is in `.gitignore`. **M12 is also FIXED:** `scheduled_tasks.lock` and `Program.cs.bak` are deleted and `*.bak` plus `scheduled_tasks.lock` are in `.gitignore`.
 
 Re-check of `docs/review/structure.md` (2026-11-30) against the working tree. Read-only; nothing was built or run, so build and runtime statements are marked [unconfirmed].

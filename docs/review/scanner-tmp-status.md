@@ -1,5 +1,7 @@
 # Status re-check: Scanner and TextMessageParser (old report: scanner-tmp.md, 2026-11-30)
 
+> Update, 2026-12-02 (evening): **Finding 2 (no migrations) is FIXED** by `Aero.Scanner.Migrations` (46 tables; applied and idempotent on a real PostgreSQL 17; the API seeds and starts; login returns company claims). **N1 (company name and code swapped) is FIXED**, with the duplicate-check, bad-type and code-change problems on the same endpoints. **N2 (role-permission save) is FIXED** in Shared. The Scanner database, migrations and API, the gateway and the WebApp are now in the AppHost. Still open: TextMessageParser findings 4, 5, 7, 14; message handlers; cross-company access; company deactivate; user create atomicity.
+
 Re-checked 2026-12-02 against the working tree (some Scanner/Shared edits are uncommitted). Static reading only; nothing was built or run. Runtime claims are marked **[unconfirmed]**.
 Path shorthands: `SAPI/` = src/Scanner/Aero.Scanner.Api, `WEB/` = src/Scanner/Aero.Scanner.WebApp, `MOB/` = src/Scanner/Aero.Scanner.Mobile, `TMP/` = src/TextMessageParser/Aero.TextMessageParser.Api, `TMPT/` = tests/Aero.TextMessageParser.Api.Tests.
 
