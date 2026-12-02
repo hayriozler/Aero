@@ -1,28 +1,31 @@
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
 
-namespace Aero.Flights.Application.Scheduling;
+namespace Aero.Flight.Application.Scheduling;
+
 
 [DisallowConcurrentExecution]
 internal sealed class FlightCreatorJob(
     IServiceScopeFactory scopeFactory, ITenantStore tenantStore, TimeProvider clock, ILogger<FlightCreatorJob> logger)
     : IJob
 {
-    public Task Execute(IJobExecutionContext context)
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         var tenantId = context.MergedJobDataMap.GetString("tenantId")!;
         return TenantQuartzRunner.RunForTenantAsync(
-            scopeFactory, tenantStore, logger, "Flight creator", tenantId, CreateForTenantAsync, context.CancellationToken);
+            scopeFactory, tenantStore, logger, "Flight creator", tenantId, CreateForTenantAsync, cancellationToken);
     }
+
 
     private async Task CreateForTenantAsync(IServiceProvider sp, TenantInfo tenant, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<AeroFlightDbContext>();
+        var db = sp.GetRequiredService<IFlightDbContext>();
 
         var airlines = await db.AirlineSet.ToListAsync(ct);
         var airports = await db.AirportSet.ToListAsync(ct);
@@ -38,7 +41,7 @@ internal sealed class FlightCreatorJob(
         var flightNumber = $"{airline.IataCode}{random.Next(100, 9999)}";
         var scheduled = clock.GetUtcNow().AddHours(random.Next(6, 18));
 
-        Flight flight = random.Next(2) == 0
+        OpsFlight flight = random.Next(2) == 0
             ? ArrivalFlight.Create(airline.Id, flightNumber, scheduled, airport.Id)
             : DepartureFlight.Create(airline.Id, flightNumber, scheduled, airport.Id);
 
@@ -48,4 +51,5 @@ internal sealed class FlightCreatorJob(
         logger.LogInformation("Flight creator created {FlightNumber} ({Direction}) for tenant {TenantId}.",
             flightNumber, flight is ArrivalFlight ? "Arrival" : "Departure", tenant.Id);
     }
+
 }

@@ -1,10 +1,12 @@
-﻿using Aero.Scanner.Domain.Interfaces;
+﻿using Microsoft.Extensions.Logging;
+using Aero.Scanner.Domain.Interfaces;
 using Aero.Scanner.Shared.Requests.TextMessages;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 
 namespace Aero.Scanner.Api.Services.BaggageMessagesHandlers;
 
-public sealed class BaggageBsmMessageServiceHandler(LoggerService<BaggageBsmMessageServiceHandler> logger)
+public sealed class BaggageBsmMessageServiceHandler(ILogger<BaggageBsmMessageServiceHandler> logger)
     : IBaggageMessageHandler<TextMessageDepartureBagRequest>
 {
     //  private readonly DepartureFlightStatus[] _validStatuses =

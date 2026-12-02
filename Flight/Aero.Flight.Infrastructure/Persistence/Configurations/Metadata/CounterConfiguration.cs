@@ -1,11 +1,13 @@
-using Aero.Flights.Domain.Audit.MetaData;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Infrastructure;
-using Aero.Flights.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Extensions;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Flight.Domain.Audit.MetaData;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Infrastructure;
+using Aero.Flight.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Metadata;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Metadata;
 
 internal sealed class CounterConfiguration : IEntityTypeConfiguration<Counter>
 {

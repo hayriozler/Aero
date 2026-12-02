@@ -1,12 +1,12 @@
-﻿using Aero.Flights.Application.SeasonalFlightSchedules.Commands;
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
-using Aero.Flights.Domain.SeasonalFlightSchedules;
-using Aero.Flights.Infrastructure.Persistence;
+﻿using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.SeasonalFlightSchedules.Handlers;
+namespace Aero.Flight.Application.SeasonalFlightSchedules.Handlers;
 
-public sealed class UpdateScheduleSeasonCommandHandler(AeroFlightDbContext db)
+public sealed class UpdateScheduleSeasonCommandHandler(IFlightDbContext db)
     : ICommandHandler<UpdateScheduleSeasonCommand, ScheduleSeasonResponse?>
 {
     public async Task<ScheduleSeasonResponse?> HandleAsync(UpdateScheduleSeasonCommand command, CancellationToken ct)
@@ -20,6 +20,6 @@ public sealed class UpdateScheduleSeasonCommandHandler(AeroFlightDbContext db)
         if (r.Description is not null)
             season.UpdateDescription(r.Description);
         await db.SaveChangesAsync(ct);
-        return ScheduleSeasonQueryHandlers.ToResponse(season);
+        return new ScheduleSeasonResponse(season.Id, season.Description, season.BeginDate, season.EndDate);
     }
 }

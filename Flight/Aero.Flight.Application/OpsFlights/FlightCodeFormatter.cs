@@ -1,4 +1,4 @@
-namespace Aero.Flights.Application.OpsFlights;
+namespace Aero.Flight.Application.OpsFlights;
 
 // The Flight Number is entered/received already carrying its own carrier prefix (e.g. "TK 2411") —
 // the internal AirlineCode field is a different code (e.g. "THY") and must never be concatenated

@@ -1,5 +1,5 @@
-using Aero.Flights.Domain.Common;
-namespace Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Domain.Common;
+namespace Aero.Flight.Domain.Metadatas;
 
 public abstract class Delay : FlightResourceBase
 {

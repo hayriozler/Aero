@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Metadatas;
+namespace Aero.Flight.Domain.Metadatas;
 
 // Well-known FlightStatus codes referenced directly in code (cancellation, the default/seed
 // status, and the "has this flight already left the gate" check) — everything else about a

@@ -1,7 +1,9 @@
 using Aero.Fids.Application.FieldMappings;
+using Aero.Fids.Application.Flights;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Web.Boards;
+using Aero.Shared.Domain;
 
 namespace Aero.Fids.Web.Endpoints.Boards;
 
@@ -38,7 +40,7 @@ public static class BoardEndpoints
                     await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Arrival, ct);
                     await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Departure, ct);
                     var mapper = await fieldMappings.GetMapperAsync(tenant, ct);
-                    Func<string?, bool> isShown = s => mapper.IsResourceShown(ResourceKinds.Gate, s);
+                    bool isShown(string? s) => mapper.IsResourceShown(ResourceKinds.Gate, s);
                     return resourceCode is null
                         ? ResourceDatasetProjector.ProjectOverview(ResourceKinds.Gate, store.GetAll(tenant), isShown)
                         : ResourceDatasetProjector.ProjectForCode(ResourceKinds.Gate, resourceCode, store.GetAll(tenant), isShown);
@@ -49,7 +51,7 @@ public static class BoardEndpoints
                     await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Arrival, ct);
                     await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Departure, ct);
                     var mapper = await fieldMappings.GetMapperAsync(tenant, ct);
-                    Func<string?, bool> isShown = s => mapper.IsResourceShown(ResourceKinds.Spot, s);
+                    bool isShown(string? s) => mapper.IsResourceShown(ResourceKinds.Spot, s);
                     return resourceCode is null
                         ? ResourceDatasetProjector.ProjectOverview(ResourceKinds.Spot, store.GetAll(tenant), isShown)
                         : ResourceDatasetProjector.ProjectForCode(ResourceKinds.Spot, resourceCode, store.GetAll(tenant), isShown);
@@ -60,7 +62,7 @@ public static class BoardEndpoints
                 {
                     await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Departure, ct);
                     var mapper = await fieldMappings.GetMapperAsync(tenant, ct);
-                    Func<string?, bool> isShown = s => mapper.IsResourceShown(ResourceKinds.Counter, s);
+                    bool isShown(string? s) => mapper.IsResourceShown(ResourceKinds.Counter, s);
                     var flights = store.GetBoard(tenant, FlightTypes.Departure);
                     return resourceCode is null
                         ? ResourceDatasetProjector.ProjectOverview(ResourceKinds.Counter, flights, isShown)
@@ -71,7 +73,7 @@ public static class BoardEndpoints
                 {
                     await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Arrival, ct);
                     var mapper = await fieldMappings.GetMapperAsync(tenant, ct);
-                    Func<string?, bool> isShown = s => mapper.IsResourceShown(ResourceKinds.Belt, s);
+                    bool isShown(string? s) => mapper.IsResourceShown(ResourceKinds.Belt, s);
                     var flights = store.GetBoard(tenant, FlightTypes.Arrival);
                     return resourceCode is null
                         ? ResourceDatasetProjector.ProjectOverview(ResourceKinds.Belt, flights, isShown)
@@ -82,7 +84,7 @@ public static class BoardEndpoints
                 {
                     await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Departure, ct);
                     var mapper = await fieldMappings.GetMapperAsync(tenant, ct);
-                    Func<string?, bool> isShown = s => mapper.IsResourceShown(ResourceKinds.Belt, s);
+                    bool isShown(string? s) => mapper.IsResourceShown(ResourceKinds.Belt, s);
                     var flights = store.GetBoard(tenant, FlightTypes.Departure);
                     return resourceCode is null
                         ? ResourceDatasetProjector.ProjectOverview(ResourceKinds.Belt, flights, isShown)

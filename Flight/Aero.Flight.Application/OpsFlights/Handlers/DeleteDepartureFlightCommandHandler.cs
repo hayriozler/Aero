@@ -1,15 +1,15 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.Commands;
-using Aero.Flights.Application.Rules;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Application.Rules;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Handlers;
+namespace Aero.Flight.Application.OpsFlights.Handlers;
 
-public sealed class DeleteDepartureFlightCommandHandler(IAeroFlightDbContext db, IRuleEngine ruleEngine) : ICommandHandler<DeleteDepartureFlightCommand, bool>
+public sealed class DeleteDepartureFlightCommandHandler(IFlightDbContext db, IRuleEngine ruleEngine) : ICommandHandler<DeleteDepartureFlightCommand, bool>
 {
     public async Task<bool> HandleAsync(DeleteDepartureFlightCommand command, CancellationToken ct)
     {

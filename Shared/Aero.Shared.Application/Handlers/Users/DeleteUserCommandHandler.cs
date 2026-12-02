@@ -1,6 +1,6 @@
 ﻿using Aero.Shared.Application.Commands.Users;
 using Aero.Shared.Domain.Enums;
-using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Application.Handlers.Users;

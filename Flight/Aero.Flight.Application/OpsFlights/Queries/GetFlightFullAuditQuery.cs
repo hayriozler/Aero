@@ -1,13 +1,14 @@
 using System.Text.Json;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Audit.Ops;
-using Aero.Flights.Domain.Audit.Ops.Resources;
-using Aero.Flights.Domain.Common;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Audit.Ops;
+using Aero.Flight.Domain.Audit.Ops.Resources;
+using Aero.Flight.Domain.Common;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
+using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Application.OpsFlights.Queries;
+namespace Aero.Flight.Application.OpsFlights.Queries;
 
 public sealed record GetFlightFullAuditQuery(long FlightId, bool IsArrival);
 
@@ -17,7 +18,7 @@ public sealed record GetFlightFullAuditQuery(long FlightId, bool IsArrival);
 // the source is clear), sorted together. Resource audit rows carry their own FlightId (set by
 // AuditInterceptor), so this works even for a resource that has since been deleted — no dependency
 // on the resource still existing in its live table.
-public sealed class GetFlightFullAuditQueryHandler(IAeroFlightDbContext db) : IQueryHandler<GetFlightFullAuditQuery, IReadOnlyList<AuditEntryResponse>>
+public sealed class GetFlightFullAuditQueryHandler(IFlightDbContext db) : IQueryHandler<GetFlightFullAuditQuery, IReadOnlyList<AuditEntryResponse>>
 {
     public async Task<IReadOnlyList<AuditEntryResponse>> HandleAsync(GetFlightFullAuditQuery query, CancellationToken ct)
     {
@@ -47,13 +48,13 @@ public sealed class GetFlightFullAuditQueryHandler(IAeroFlightDbContext db) : IQ
         where TLog : AuditLogBase
     {
         var logs = await db.Query<TLog>().Where(l => l.PrimaryKey == flightPrimaryKeyJson).ToListAsync(ct);
-        return [.. logs.Select(l => new AuditEntryResponse(l.Id, l.Action, l.ChangedBy, l.Timestamp, l.Snapshot))];
+        return [.. logs.Select(l => new AuditEntryResponse(l.Id, l.Action, l.CreatedBy, l.Timestamp, l.Snapshot))];
     }
 
     private async Task<List<AuditEntryResponse>> LoadResourceAsync<TLog>(string label, long flightId, CancellationToken ct)
-        where TLog : AuditLogBase
+        where TLog : AuditLogBase, IFlightResourceAudit
     {
         var logs = await db.Query<TLog>().Where(l => l.FlightId == flightId).ToListAsync(ct);
-        return [.. logs.Select(l => new AuditEntryResponse(l.Id, $"{label}: {l.Action}", l.ChangedBy, l.Timestamp, l.Snapshot))];
+        return [.. logs.Select(l => new AuditEntryResponse(l.Id, $"{label}: {l.Action}", l.CreatedBy, l.Timestamp, l.Snapshot))];
     }
 }

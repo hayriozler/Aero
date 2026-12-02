@@ -1,14 +1,14 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.Resources;
+namespace Aero.Flight.Application.Resources;
 
 // Same split-then-concat-in-memory approach as GetGanttItemsQueryHandler — EF Core cannot
 // translate a Concat/Union across the two independent flight queries.
-public sealed class GetUnassignedFlightsQueryHandler(IAeroFlightDbContext db)
+public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetUnassignedFlightsQuery, IReadOnlyList<UnassignedFlightItem>>
 {
     // "Unassigned" must match GetGanttItemsQueryHandler's definition of an actual assignment (a row

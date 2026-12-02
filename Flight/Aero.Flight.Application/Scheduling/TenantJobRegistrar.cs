@@ -1,4 +1,4 @@
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Quartz;
 
-namespace Aero.Flights.Application.Scheduling;
+namespace Aero.Flight.Application.Scheduling;
 
 internal sealed class TenantJobRegistrar(
     ISchedulerFactory schedulerFactory, IServiceScopeFactory scopeFactory, ITenantStore tenantStore,
@@ -49,7 +49,7 @@ internal sealed class TenantJobRegistrar(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
-        var db = scope.ServiceProvider.GetRequiredService<AeroFlightDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<IFlightDbContext>();
 
         var schedules = await db.JobScheduleSet.Where(s => s.IsEnabled).ToListAsync(ct);
 
@@ -79,14 +79,14 @@ internal sealed class TenantJobRegistrar(
         IScheduler scheduler, TenantInfo tenant, Domain.Scheduling.JobSchedule schedule, Type jobType, CancellationToken ct)
     {
         var jobKey = new JobKey(schedule.JobName, tenant.Id);
-        if (!await scheduler.CheckExists(jobKey, ct))
+        if (!await scheduler.Exists(jobKey, ct))
         {
-            var jobDetail = JobBuilder.Create(jobType).WithIdentity(jobKey).StoreDurably().Build();
-            await scheduler.AddJob(jobDetail, replace: false, ct);
+            var jobDetail = JobBuilder.Create().OfType(jobType).WithIdentity(jobKey).StoreDurably().Build();
+            await scheduler.AddJob(jobDetail, cancellationToken: ct);
         }
 
         var triggerKey = new TriggerKey($"{schedule.JobName}-Trigger", tenant.Id);
-        if (await scheduler.CheckExists(triggerKey, ct))
+        if (await scheduler.Exists(triggerKey, ct))
             return;
 
         var triggerBuilder = TriggerBuilder.Create()
@@ -96,8 +96,8 @@ internal sealed class TenantJobRegistrar(
 
         triggerBuilder = schedule.CronExpression is { } cron
             ? triggerBuilder.WithCronSchedule(cron)
-            : triggerBuilder.WithSimpleSchedule(x => x.WithIntervalInSeconds(schedule.IntervalSeconds ?? 60).RepeatForever());
+            : triggerBuilder.WithSimpleSchedule(x => x.WithInterval(TimeSpan.FromSeconds(schedule.IntervalSeconds ?? 60)).RepeatForever());
 
-        await scheduler.ScheduleJob(triggerBuilder.Build(), ct);
+        await scheduler.ScheduleJob(triggerBuilder.Build(), cancellationToken: ct);
     }
 }

@@ -1,6 +1,6 @@
-﻿using Aero.Flights.Contracts.Identity;
+﻿using Aero.Flight.Contracts.Identity;
 
-namespace Aero.Flights.Api.Infrastructure;
+namespace Aero.Flight.Api.Infrastructure;
 
 public static class TenantAuthorizationExtensions
 {

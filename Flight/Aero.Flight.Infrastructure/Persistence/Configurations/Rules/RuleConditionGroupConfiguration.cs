@@ -1,8 +1,8 @@
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Rules;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Rules;
 
 internal sealed class RuleConditionGroupConfiguration : IEntityTypeConfiguration<RuleConditionGroup>
 {

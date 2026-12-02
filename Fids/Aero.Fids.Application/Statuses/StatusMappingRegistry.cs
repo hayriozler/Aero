@@ -1,4 +1,4 @@
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +6,7 @@ using System.Collections.Concurrent;
 
 namespace Aero.Fids.Application.Statuses;
 
-internal sealed class StatusMappingRegistry(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IStatusMappingRegistry
+public sealed class StatusMappingRegistry(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IStatusMappingRegistry
 {
     private readonly ConcurrentDictionary<string, Task<StatusMapper>> _byTenant = new(StringComparer.OrdinalIgnoreCase);
 

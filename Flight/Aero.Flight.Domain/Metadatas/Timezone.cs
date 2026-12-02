@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Metadatas;
+namespace Aero.Flight.Domain.Metadatas;
 
 // Code is the IANA time zone id (e.g. "Europe/Istanbul") — the same identifier format
 // TimeZoneInfo.FindSystemTimeZoneById expects cross-platform on .NET 6+.

@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Metadatas;
+namespace Aero.Flight.Domain.Metadatas;
 
 public sealed class CountryType
 {

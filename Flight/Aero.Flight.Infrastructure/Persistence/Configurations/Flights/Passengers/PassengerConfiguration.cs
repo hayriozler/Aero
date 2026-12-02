@@ -1,8 +1,8 @@
-using Aero.Flights.Domain.Ops.Passengers;
+using Aero.Flight.Domain.Ops.Passengers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights.Passengers;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights.Passengers;
 
 internal sealed class PassengerConfiguration : IEntityTypeConfiguration<OpsPassenger>
 {

@@ -1,14 +1,15 @@
+using Aero.Flight.Application.Interfaces;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Aero.Flights.Application.Scheduling;
+namespace Aero.Flight.Application.Scheduling;
 
 internal static class TenantQuartzRunner
 {
-    public static async Task RunForTenantAsync(
+    public static async ValueTask RunForTenantAsync(
         IServiceScopeFactory scopeFactory, ITenantStore tenantStore, ILogger logger, string operation,
         string tenantId, Func<IServiceProvider, TenantInfo, CancellationToken, Task> action, CancellationToken ct)
     {
@@ -33,7 +34,7 @@ internal static class TenantQuartzRunner
     }
 
     public static Task<List<long>> ClaimPendingIdsAsync(
-        DbContext db, PendingClaimTarget target, int batchSize, CancellationToken ct)
+        IFlightDbContext db, PendingClaimTarget target, int batchSize, CancellationToken ct)
     {
         var (table, pendingColumn) = target switch
         {

@@ -1,5 +1,5 @@
-using Aero.Flights.Domain.Common;
-namespace Aero.Flights.Domain.Metadatas;
+using Aero.Shared.Domain;
+namespace Aero.Flight.Domain.Metadatas;
 
 public class AircraftSizeCategory : AuditBase<string>
 {

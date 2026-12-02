@@ -1,13 +1,13 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Contracts.Topology;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Contracts.Topology;
+using Aero.Flight.Domain.Ops.Resources;
 
-namespace Aero.Flights.Application.OpsFlights.InboundProcessors;
+namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 
 public sealed class ArrivalResourceProcessor(
-    IAeroFlightDbContext db, IFlightResourceService<OpsArrivalGate> gateService, IFlightResourceService<OpsArrivalBelt> beltService)
+    IFlightDbContext db, IFlightResourceService<OpsArrivalGate> gateService, IFlightResourceService<OpsArrivalBelt> beltService)
     : FlightInboundProcessor<FlightResourceMessage>(db)
 {
     public override string MessageType => RoutingKeys.Inbound.ArrivalResourceChanged;

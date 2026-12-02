@@ -1,10 +1,12 @@
+using Aero.Shared.Infrastructure.Extensions;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Aero.Flights.Infrastructure.Persistence.Configurations;
-using Aero.Flights.Domain.Audit.MetaData;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Infrastructure.Persistence.Configurations;
+using Aero.Flight.Domain.Audit.MetaData;
+using Aero.Flight.Domain.Metadatas;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Metadata;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Metadata;
 
 internal sealed class TerminalConfiguration : IEntityTypeConfiguration<Terminal>
 {

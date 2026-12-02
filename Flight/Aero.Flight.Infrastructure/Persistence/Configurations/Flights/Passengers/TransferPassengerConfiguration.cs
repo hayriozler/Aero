@@ -1,10 +1,11 @@
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops.Passengers;
-using Aero.Flights.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops.Passengers;
+using Aero.Flight.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights.Passengers;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights.Passengers;
 
 internal sealed class TransferPassengerConfiguration : IEntityTypeConfiguration<OpsTransferPassenger>
 {

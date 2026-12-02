@@ -1,16 +1,16 @@
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops.Services;
+using Aero.Flight.Domain.Ops.Services;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Services;
+namespace Aero.Flight.Application.OpsFlights.Services;
 
 public interface IServiceFactory<TService> where TService : OpsService
 {
-    TService Create(long flightId, ServiceRequest request);
+    TService Create(long flightId, FlightServiceRequest request);
 }
 
 public sealed class ArrivalServiceFactory : IServiceFactory<OpsArrivalService>
 {
-    public OpsArrivalService Create(long flightId, ServiceRequest request)
+    public OpsArrivalService Create(long flightId, FlightServiceRequest request)
     {
         var service = OpsArrivalService.Create(flightId, request.ServiceCode);
         ServiceMapping.Apply(service, request);
@@ -20,7 +20,7 @@ public sealed class ArrivalServiceFactory : IServiceFactory<OpsArrivalService>
 
 public sealed class DepartureServiceFactory : IServiceFactory<OpsDepartureService>
 {
-    public OpsDepartureService Create(long flightId, ServiceRequest request)
+    public OpsDepartureService Create(long flightId, FlightServiceRequest request)
     {
         var service = OpsDepartureService.Create(flightId, request.ServiceCode);
         ServiceMapping.Apply(service, request);
@@ -30,7 +30,7 @@ public sealed class DepartureServiceFactory : IServiceFactory<OpsDepartureServic
 
 internal static class ServiceMapping
 {
-    public static void Apply(OpsService service, ServiceRequest r)
+    public static void Apply(OpsService service, FlightServiceRequest r)
     {
         service.SetPlan(r.BeginPlan, r.EndPlan, r.AmountPlan);
         service.RecordActual(r.BeginActual, r.EndActual, r.AmountActual);

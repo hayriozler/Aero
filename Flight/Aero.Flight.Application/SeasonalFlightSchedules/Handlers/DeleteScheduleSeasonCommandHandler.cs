@@ -1,11 +1,12 @@
-﻿using Aero.Flights.Application.SeasonalFlightSchedules.Commands;
-using Aero.Flights.Domain.SeasonalFlightSchedules;
-using Aero.Flights.Infrastructure.Persistence;
+﻿using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
+using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.SeasonalFlightSchedules.Handlers;
+namespace Aero.Flight.Application.SeasonalFlightSchedules.Handlers;
 
-public sealed class DeleteScheduleSeasonCommandHandler(AeroFlightDbContext db)
+public sealed class DeleteScheduleSeasonCommandHandler(IFlightDbContext db)
     : ICommandHandler<DeleteScheduleSeasonCommand, bool>
 {
     public async Task<bool> HandleAsync(DeleteScheduleSeasonCommand command, CancellationToken ct)

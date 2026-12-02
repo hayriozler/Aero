@@ -1,17 +1,18 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Metadatas;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Delays;
+namespace Aero.Flight.Application.OpsFlights.Delays;
 
 public sealed record ListDelaysQuery<TDelay>(long FlightId) where TDelay : Delay;
 public sealed record AddDelayCommand<TDelay>(long FlightId, DelayRequest Request) where TDelay : Delay;
 public sealed record UpdateDelayCommand<TDelay>(long FlightId, long DelayId, DelayRequest Request) where TDelay : Delay;
 public sealed record DeleteDelayCommand<TDelay>(long FlightId, long DelayId) where TDelay : Delay;
 
-public sealed class ListDelaysQueryHandler<TDelay>(IAeroFlightDbContext db)
+public sealed class ListDelaysQueryHandler<TDelay>(IFlightDbContext db)
     : IQueryHandler<ListDelaysQuery<TDelay>, IReadOnlyList<DelayResponse>>
     where TDelay : Delay
 {
@@ -27,7 +28,7 @@ public sealed class ListDelaysQueryHandler<TDelay>(IAeroFlightDbContext db)
     internal static DelayResponse ToResponse(TDelay d) => new(d.Id, d.FlightId, d.DelayCode, d.DelayMinutes, d.Comment);
 }
 
-public sealed class AddDelayCommandHandler<TDelay>(IAeroFlightDbContext db, IDelayFactory<TDelay> factory)
+public sealed class AddDelayCommandHandler<TDelay>(IFlightDbContext db, IDelayFactory<TDelay> factory)
     : ICommandHandler<AddDelayCommand<TDelay>, DelayResponse>
     where TDelay : Delay
 {
@@ -41,7 +42,7 @@ public sealed class AddDelayCommandHandler<TDelay>(IAeroFlightDbContext db, IDel
     }
 }
 
-public sealed class UpdateDelayCommandHandler<TDelay>(IAeroFlightDbContext db)
+public sealed class UpdateDelayCommandHandler<TDelay>(IFlightDbContext db)
     : ICommandHandler<UpdateDelayCommand<TDelay>, DelayResponse?>
     where TDelay : Delay
 {
@@ -58,7 +59,7 @@ public sealed class UpdateDelayCommandHandler<TDelay>(IAeroFlightDbContext db)
     }
 }
 
-public sealed class DeleteDelayCommandHandler<TDelay>(IAeroFlightDbContext db)
+public sealed class DeleteDelayCommandHandler<TDelay>(IFlightDbContext db)
     : ICommandHandler<DeleteDelayCommand<TDelay>, bool>
     where TDelay : Delay
 {

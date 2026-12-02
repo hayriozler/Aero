@@ -1,12 +1,12 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Queries;
+namespace Aero.Flight.Application.OpsFlights.Queries;
 
-public sealed class GetDepartureFlightDetailQueryHandler(IAeroFlightDbContext db)
+public sealed class GetDepartureFlightDetailQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetDepartureFlightDetailQuery, DepartureFlightDetail?>
 {
     public async Task<DepartureFlightDetail?> HandleAsync(GetDepartureFlightDetailQuery query, CancellationToken ct)

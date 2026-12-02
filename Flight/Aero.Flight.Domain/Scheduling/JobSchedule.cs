@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Scheduling;
+namespace Aero.Flight.Domain.Scheduling;
 
 public sealed class JobSchedule : AuditBase<string>
 {

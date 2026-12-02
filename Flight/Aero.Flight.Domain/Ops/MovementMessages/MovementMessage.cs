@@ -1,7 +1,7 @@
-using Aero.Flights.Domain.Common;
+using Aero.Flight.Domain.Common;
 using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Ops.MovementMessages;
+namespace Aero.Flight.Domain.Ops.MovementMessages;
 
 public abstract class MovementMessage : FlightResourceBase
 {

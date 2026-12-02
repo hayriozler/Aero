@@ -1,12 +1,12 @@
-using Aero.Flights.Infrastructure.Persistence;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
+using Aero.Flight.Application.Interfaces;
 
-namespace Aero.Flights.Application.Scheduling;
+namespace Aero.Flight.Application.Scheduling;
 
 [DisallowConcurrentExecution]
 internal sealed class InboxProcessorJob(
@@ -16,16 +16,16 @@ internal sealed class InboxProcessorJob(
 {
     private const int _batchSize = 20;
 
-    public Task Execute(IJobExecutionContext context)
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         var tenantId = context.MergedJobDataMap.GetString("tenantId")!;
         return TenantQuartzRunner.RunForTenantAsync(
-            scopeFactory, tenantStore, logger, "Inbox processing (Quartz)", tenantId, ProcessTenantBatchAsync, context.CancellationToken);
+            scopeFactory, tenantStore, logger, "Inbox processing (Quartz)", tenantId, ProcessTenantBatchAsync, cancellationToken);
     }
 
     private async Task ProcessTenantBatchAsync(IServiceProvider sp, TenantInfo tenant, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<AeroFlightDbContext>();
+        var db = sp.GetRequiredService<IFlightDbContext>();
         var processors = sp.GetServices<IInboundMessageProcessor>().ToDictionary(p => p.MessageType);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);

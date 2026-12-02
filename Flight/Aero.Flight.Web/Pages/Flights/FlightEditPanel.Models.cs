@@ -1,4 +1,4 @@
-namespace Aero.Flights.Web.Pages.Flights;
+namespace Aero.Flight.Web.Pages.Flights;
 
 public partial class FlightEditPanel
 {

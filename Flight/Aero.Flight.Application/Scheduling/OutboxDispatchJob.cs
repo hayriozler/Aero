@@ -1,14 +1,15 @@
-using Aero.Flights.Contracts.Topology;
-using Aero.Flights.Infrastructure.Messaging;
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Topology;
+using Aero.Flight.Application.Messaging;
 using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
 using System.Text;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Application.Scheduling;
+namespace Aero.Flight.Application.Scheduling;
 
 [DisallowConcurrentExecution]
 internal sealed class OutboxDispatchJob(
@@ -18,9 +19,9 @@ internal sealed class OutboxDispatchJob(
 {
     private const int _batchSize = 20;
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        var ct = context.CancellationToken;
+        var ct = cancellationToken;
         var tenantId = context.MergedJobDataMap.GetString("tenantId")!;
 
         await using var publisher = await messageBus.CreatePublisherAsync(ct);
@@ -34,7 +35,7 @@ internal sealed class OutboxDispatchJob(
 
     private async Task DispatchTenantBatchAsync(IServiceProvider sp, IMessagePublisher publisher, TenantInfo tenant, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<AeroFlightDbContext>();
+        var db = sp.GetRequiredService<IFlightDbContext>();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 

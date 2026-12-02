@@ -1,7 +1,8 @@
-﻿using Aero.Shared.Application.Commands.Logins;
+﻿using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Application.Commands.Logins;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Contracts.Responses;
-using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 
 namespace Aero.Shared.Application.Handlers.Logins;
 

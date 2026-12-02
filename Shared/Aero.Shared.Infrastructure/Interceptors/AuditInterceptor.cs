@@ -1,5 +1,4 @@
-﻿using Aero.Flights.Domain.Common;
-using Aero.Shared.Domain;
+﻿using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -98,6 +97,13 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 
+    private static long? ResolveFlightId(object entity)
+    {
+        var type = entity.GetType();
+        return (long?)(type.GetProperty("FlightId") ?? type.GetProperty("ArrivalFlightId"))?.GetValue(entity)
+            ?? (long?)type.GetProperty("DepartureFlightId")?.GetValue(entity);
+    }
+
     private static List<AuditLogBase> BuildAuditLogs(
         List<PendingAudit> pending, string createdBy, DbContext context, DateTime now)
     {
@@ -118,13 +124,8 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
 
                 log.PrimaryKey = JsonSerializer.Serialize(keyValues);
                 log.Snapshot = BuildSnapshot(p, context);
-                //var flightIdProperty = p.EntityRef.GetType().GetProperty("FlightId")
-                //if (flightIdProperty != null && flightIdProperty.GetValue(p.EntityRef) is not null)
-                //{
-                //    log.FlightId = flightIdProperty.GetValue(p.EntityRef).ToString();
-                //}
-                //else if (p.EntityRef is OpsFlightParkPosition parkPosition)
-                //    log.FlightId = parkPosition.ArrivalFlightId ?? parkPosition.DepartureFlightId;
+                if (log is IFlightResourceAudit resourceAudit)
+                    resourceAudit.FlightId = ResolveFlightId(p.EntityRef);
 
                 logs.Add(log);
             }

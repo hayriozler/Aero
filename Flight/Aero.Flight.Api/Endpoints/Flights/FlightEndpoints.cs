@@ -1,13 +1,15 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.OpsFlights.Commands;
-using Aero.Flights.Application.OpsFlights.Queries;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Identity;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Application.OpsFlights.Queries;
+using Aero.Flight.Domain.Identity;
 using FluentValidation;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
+using Aero.Shared.Contracts.Responses;
 
-namespace Aero.Flights.Api.Endpoints.Flights;
+namespace Aero.Flight.Api.Endpoints.Flights;
 
 public static class FlightEndpoints
 {

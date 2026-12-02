@@ -1,6 +1,7 @@
-@using Aero.Flights.Contracts.Flights
-@using Aero.Flights.Web.Services
-@using Aero.Flights.Web.Services.Metadatas
+@using Aero.Flight.Contracts.Requests.Flights
+@using Aero.Flight.Contracts.Responses.Flights
+@using Aero.Flight.Web.Services.Metadatas
+@using Aero.Shared.Application.Managers
 @inject IMetadataClient Metadata
 
 <MudDialog>
@@ -51,7 +52,7 @@
     private Task<AuthenticationState>? AuthState { get; set; }
 
     [Parameter]
-    public ServiceResponse? Existing { get; set; }
+    public FlightServiceResponse? Existing { get; set; }
 
     private MudForm _form = null!;
     private readonly EditModel _model = new();
@@ -112,7 +113,7 @@
         if (!_form.IsValid)
             return;
 
-        var request = new ServiceRequest(
+        var request = new FlightServiceRequest(
             _model.ServiceCode,
             _beginPlan,
             _endPlan,
@@ -141,9 +142,6 @@
         _endActualDate ??= _beginActualDate ?? DateTime.Today;
     }
 
-    // Double-click on the Actual Begin/End Time field is a shortcut for "this just happened, right
-    // now" — stamps today's date/time instead of the operator typing both fields. Services have no
-    // status field, so there's nothing to nudge beyond the timestamp itself.
     private void StampActualBeginNow()
     {
         var nowLocal = TimeZoneManager.ToLocal(DateTimeOffset.UtcNow, _timeZoneManager);

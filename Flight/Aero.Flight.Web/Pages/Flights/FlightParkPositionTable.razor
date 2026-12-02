@@ -1,7 +1,11 @@
 @using System.Text.Json
-@using Aero.Flights.Contracts.Flights
-@using Aero.Flights.Web.Services.Flights
-@using Aero.Flights.Web.Services.Metadatas
+@using Aero.Flight.Contracts
+@using Aero.Flight.Contracts.Requests.Flights
+@using Aero.Flight.Contracts.Responses.Flights
+@using Aero.Flight.Web.Services.Flights
+@using Aero.Flight.Web.Services.Metadatas
+@using Aero.Shared.Application.Managers
+@using Aero.Shared.Contracts.Responses
 @inject IFlightsClient Flights
 @inject IMetadataClient MetadataData
 @inject ISnackbar Snackbar
@@ -96,7 +100,7 @@
 
     private List<OpsParkPositionResponse> _items = [];
     private List<FlightResourceCodeOption> _codeOptions = [];
-    private int _defaultDurationMinutes = Aero.Flights.Contracts.Flights.ResourceDefaultsConstants.FallbackDurationMinutes;
+    private int _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
     private bool _loading;
     private string? _loadedRoute;
     private TimeZoneInfo _TimeZoneManager = TimeZoneInfo.Utc;
@@ -180,7 +184,7 @@
         }
         catch (Exception)
         {
-            _defaultDurationMinutes = Aero.Flights.Contracts.Flights.ResourceDefaultsConstants.FallbackDurationMinutes;
+            _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
         }
     }
 

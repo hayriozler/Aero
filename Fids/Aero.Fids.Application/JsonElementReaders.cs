@@ -2,7 +2,6 @@
 
 namespace Aero.Fids.Application;
 
-
 internal static class JsonElementReaders
 {
     public static string? GetString(JsonElement element) =>

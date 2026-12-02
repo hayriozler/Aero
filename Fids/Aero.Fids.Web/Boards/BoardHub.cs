@@ -1,6 +1,8 @@
 using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
+using Aero.Fids.Application.Flights;
+using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Web.Endpoints.Boards;
 using Microsoft.AspNetCore.SignalR;

@@ -1,12 +1,12 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.Tenancy;
-using Aero.Flights.Contracts.Rules;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Rules;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Aero.Shared.Application;
+using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
 
 public sealed record CreateRuleCommand(RuleRequest Request);
 
@@ -16,7 +16,7 @@ public sealed record DeleteRuleCommand(int Id);
 
 public sealed record SetRuleEnabledCommand(int Id, bool IsEnabled);
 
-public sealed class CreateRuleCommandHandler(IAeroFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
+public sealed class CreateRuleCommandHandler(IFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
     : ICommandHandler<CreateRuleCommand, RuleResponse>
 {
     public async Task<RuleResponse> HandleAsync(CreateRuleCommand command, CancellationToken ct)
@@ -29,7 +29,7 @@ public sealed class CreateRuleCommandHandler(IAeroFlightDbContext db, IMemoryCac
     }
 }
 
-public sealed class UpdateRuleCommandHandler(IAeroFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
+public sealed class UpdateRuleCommandHandler(IFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
     : ICommandHandler<UpdateRuleCommand, RuleResponse?>
 {
     public async Task<RuleResponse?> HandleAsync(UpdateRuleCommand command, CancellationToken ct)
@@ -48,7 +48,7 @@ public sealed class UpdateRuleCommandHandler(IAeroFlightDbContext db, IMemoryCac
     }
 }
 
-public sealed class DeleteRuleCommandHandler(IAeroFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
+public sealed class DeleteRuleCommandHandler(IFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
     : ICommandHandler<DeleteRuleCommand, bool>
 {
     public async Task<bool> HandleAsync(DeleteRuleCommand command, CancellationToken ct)
@@ -63,7 +63,7 @@ public sealed class DeleteRuleCommandHandler(IAeroFlightDbContext db, IMemoryCac
     }
 }
 
-public sealed class SetRuleEnabledCommandHandler(IAeroFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
+public sealed class SetRuleEnabledCommandHandler(IFlightDbContext db, IMemoryCache cache, ITenantContext tenant)
     : ICommandHandler<SetRuleEnabledCommand, bool>
 {
     public async Task<bool> HandleAsync(SetRuleEnabledCommand command, CancellationToken ct)

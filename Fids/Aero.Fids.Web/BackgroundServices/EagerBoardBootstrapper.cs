@@ -1,5 +1,7 @@
-using Aero.Fids.Web.Boards;
+using Aero.Shared.Domain;
+using Aero.Fids.Application.Flights;
 using Aero.Shared.Application.Tenancy;
+
 
 namespace Aero.Fids.Web.BackgroundServices;
 

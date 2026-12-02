@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Rules;
+namespace Aero.Flight.Domain.Rules;
 
 // Groups let a rule express "(A OR B) AND C": each group's conditions are joined by its own
 // single Operator (all AND, or all OR), and groups themselves are always ANDed together at the

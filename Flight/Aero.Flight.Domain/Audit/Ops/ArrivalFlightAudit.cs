@@ -1,5 +1,5 @@
 using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Audit.Ops;
+namespace Aero.Flight.Domain.Audit.Ops;
 
 public sealed record ArrivalFlightAudit : AuditLogBase { }

@@ -1,4 +1,4 @@
-namespace Aero.Flights.Contracts.Rules;
+namespace Aero.Flight.Contracts.Rules;
 
 public sealed record RuleConditionRequest(string Field, string Operator, string? Value);
 

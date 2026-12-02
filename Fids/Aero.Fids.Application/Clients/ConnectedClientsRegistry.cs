@@ -1,8 +1,9 @@
-﻿using System.Collections.Concurrent;
+﻿using Aero.Fids.Domain;
+using System.Collections.Concurrent;
 
 namespace Aero.Fids.Application.Clients;
 
-internal sealed class ConnectedClientsRegistry : IConnectedClientsRegistry
+public sealed class ConnectedClientsRegistry : IConnectedClientsRegistry
 {
     private readonly ConcurrentDictionary<string, ConnectedClientInfo> _byConnectionId = new();
 

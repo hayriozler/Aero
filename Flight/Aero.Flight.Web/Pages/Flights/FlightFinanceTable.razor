@@ -1,7 +1,8 @@
 @using System.Text.Json
-@using Aero.Flights.Contracts.Flights
-@using Aero.Flights.Web.Services.Flights
-@using Aero.Flights.Web.Services.Metadatas
+@using Aero.Flight.Contracts.Requests.Flights
+@using Aero.Flight.Web.Services.Flights
+@using Aero.Flight.Web.Services.Metadatas
+@using Aero.Shared.Contracts.Responses
 @inject IFlightsClient Flights
 @inject IMetadataClient Metadata
 @inject ISnackbar Snackbar
@@ -77,19 +78,19 @@
             var gates = await Flights.GetFlightResourcesAsync(GateResourceRoute);
             rows.AddRange(gates.Select(r => new FinanceRow("Gate", r.Code, r.PayerCompanyCode,
                 payer => Flights.UpdateFlightResourceAsync($"{GateResourceRoute}/{r.Id}",
-                    new Aero.Flights.Web.Services.Flights.FlightResourceRequest(r.Code, r.BeginPlan, r.EndPlan, r.StatusCode, r.BeginActual, r.EndActual, payer, r.IsComplimentary)))));
+                    new FlightResourceRequest(r.Code, r.BeginPlan, r.EndPlan, r.StatusCode, r.BeginActual, r.EndActual, payer, r.IsComplimentary)))));
 
             var belts = await Flights.GetFlightResourcesAsync(BeltResourceRoute);
             rows.AddRange(belts.Select(r => new FinanceRow("Belt", r.Code, r.PayerCompanyCode,
                 payer => Flights.UpdateFlightResourceAsync($"{BeltResourceRoute}/{r.Id}",
-                    new Aero.Flights.Web.Services.Flights.FlightResourceRequest(r.Code, r.BeginPlan, r.EndPlan, r.StatusCode, r.BeginActual, r.EndActual, payer, r.IsComplimentary)))));
+                    new FlightResourceRequest(r.Code, r.BeginPlan, r.EndPlan, r.StatusCode, r.BeginActual, r.EndActual, payer, r.IsComplimentary)))));
 
             if (!string.IsNullOrWhiteSpace(CounterResourceRoute))
             {
                 var counters = await Flights.GetCounterResourcesAsync(CounterResourceRoute);
                 rows.AddRange(counters.Select(r => new FinanceRow("Counter", r.Code, r.PayerCompanyCode,
                     payer => Flights.UpdateCounterResourceAsync($"{CounterResourceRoute}/{r.Id}",
-                        new Aero.Flights.Web.Services.Flights.FlightResourceRequest(r.Code, r.BeginPlan, r.EndPlan, r.StatusCode, r.BeginActual, r.EndActual, payer, r.IsComplimentary, r.CheckinClassCode)))));
+                        new FlightResourceRequest(r.Code, r.BeginPlan, r.EndPlan, r.StatusCode, r.BeginActual, r.EndActual, payer, r.IsComplimentary, r.CheckinClassCode)))));
             }
 
             var parkPositions = await Flights.GetParkPositionsAsync(ParkPositionResourceRoute);
@@ -100,7 +101,7 @@
             var services = await Flights.GetServicesAsync(ServiceResourceRoute);
             rows.AddRange(services.Select(r => new FinanceRow("Handling Service", r.ServiceCode, r.PayerCompanyCode,
                 payer => Flights.UpdateServiceAsync($"{ServiceResourceRoute}/{r.Id}",
-                    new ServiceRequest(r.ServiceCode, r.BeginPlan, r.EndPlan, r.AmountPlan, r.BeginActual, r.EndActual, r.AmountActual, r.HandlingAgentCode, r.Comment, payer)))));
+                    new FlightServiceRequest(r.ServiceCode, r.BeginPlan, r.EndPlan, r.AmountPlan, r.BeginActual, r.EndActual, r.AmountActual, r.HandlingAgentCode, r.Comment, payer)))));
 
             _rows = rows;
         }

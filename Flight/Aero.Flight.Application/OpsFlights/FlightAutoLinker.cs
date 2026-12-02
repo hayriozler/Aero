@@ -1,8 +1,8 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Domain.Ops;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Application.OpsFlights;
+namespace Aero.Flight.Application.OpsFlights;
 
 public interface IFlightAutoLinker
 {
@@ -12,7 +12,7 @@ public interface IFlightAutoLinker
 
 // Same tail number, real turnaround only — a departure that already left before this arrival
 // landed is not a match. When several candidates qualify, the closest turnaround wins.
-public sealed class FlightAutoLinker(IAeroFlightDbContext db) : IFlightAutoLinker
+public sealed class FlightAutoLinker(IFlightDbContext db) : IFlightAutoLinker
 {
     public async Task TryLinkArrivalAsync(ArrivalFlight flight, CancellationToken ct)
     {

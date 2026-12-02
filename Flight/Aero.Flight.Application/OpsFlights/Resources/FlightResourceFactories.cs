@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Resources;
 
-namespace Aero.Flights.Application.OpsFlights.Resources;
+namespace Aero.Flight.Application.OpsFlights.Resources;
 
 public interface IFlightResourceFactory<TResource> where TResource : ResourceBase
 {

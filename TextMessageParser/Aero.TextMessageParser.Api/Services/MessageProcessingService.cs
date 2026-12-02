@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Aero.TextMessageParser.Api.Contracts;
 using Aero.TextMessageParser.Api.Entities;
 using Aero.TextMessageParser.Api.Persistence;
@@ -8,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Aero.TextMessageParser.Api.Services;
 
 public class MessageProcessingService(
-    LoggerService<MessageProcessingService> logger,
+    ILogger<MessageProcessingService> logger,
     IServiceScopeFactory serviceFactory,
     IOptions<MessageProcessingOptions> optionsAccessor) : BackgroundService
 {
@@ -73,7 +75,7 @@ public class MessageProcessingService(
             return 0;
         }
 
-        logger.LogInfo("Processing batch of {Count} messages", claimedIds.Count);
+        logger.LogInformation("Processing batch of {Count} messages", claimedIds.Count);
 
         await Parallel.ForEachAsync(
             claimedIds,
@@ -95,12 +97,12 @@ public class MessageProcessingService(
             if (isSuccess)
             {
                 message.MarkProcessed(DateTime.UtcNow);
-                logger.LogInfo("Message {Id} processed successfully", message.Id);
+                logger.LogInformation("Message {Id} processed successfully", message.Id);
             }
             else
             {
                 message.MarkFailed(DateTime.UtcNow);
-                logger.LogInfo("Message {Id} processed with errors", message.Id);
+                logger.LogInformation("Message {Id} processed with errors", message.Id);
             }
             await dbContext.SaveChangesAsync(cancellationToken);
         }
@@ -161,7 +163,7 @@ public class MessageProcessingService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogInfo("MessageProcessingService started");
+        logger.LogInformation("MessageProcessingService started");
 
         var nextRecoveryAt = DateTime.UtcNow;
 
@@ -186,6 +188,6 @@ public class MessageProcessingService(
             await Task.Delay(_options.PollInterval, stoppingToken);
         }
 
-        logger.LogInfo("MessageProcessingService stopped");
+        logger.LogInformation("MessageProcessingService stopped");
     }
 }

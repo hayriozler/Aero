@@ -1,9 +1,9 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Domain.Ops;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
 public enum LinkFlightsResult { Success, ArrivalNotFound, DepartureNotFound, ArrivalAlreadyLinked, DepartureAlreadyLinked }
 
@@ -13,7 +13,7 @@ public sealed record LinkFlightsCommand(long ArrivalId, long DepartureId);
 // operator pair two specific flights directly when the heuristic doesn't apply (no registration
 // set yet, an unusual rotation, etc.). Both sides must currently be unlinked; relinking an
 // already-linked flight requires an explicit Unlink first, same as the automatic linker's own rule.
-public sealed class LinkFlightsCommandHandler(IAeroFlightDbContext db) : ICommandHandler<LinkFlightsCommand, LinkFlightsResult>
+public sealed class LinkFlightsCommandHandler(IFlightDbContext db) : ICommandHandler<LinkFlightsCommand, LinkFlightsResult>
 {
     public async Task<LinkFlightsResult> HandleAsync(LinkFlightsCommand command, CancellationToken ct)
     {

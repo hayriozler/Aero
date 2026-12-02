@@ -1,15 +1,18 @@
-using Aero.Fids.Infrastructure.Persistence;
-using Aero.Shared.Domain.Consts;
+using Aero.Fids.Contracts.Requests;
+using Aero.Fids.Contracts.Responses;
+using Aero.Fids.Domain;
+using Aero.Fids.Domain.Identities;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Domain.Identity;
-using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Users;
 
-internal sealed class FidsUserService(FidsDbContext db, IPasswordHasherService passwordHasher) : IFidsUserService
+public sealed class FidsUserService(IFidsDbContext db, IPasswordHasherService passwordHasher) : IFidsUserService
 {
     public async Task<IReadOnlyList<FidsUserResponse>> ListAsync(CancellationToken ct) =>
-        (await db.UserSet.AsNoTracking().OrderBy(u => u.Username).ToListAsync(ct)).Select(ToResponse).ToList();
+        [.. (await db.UserSet.AsNoTracking().Include(u => u.Roles).OrderBy(u => u.Username).ToListAsync(ct)).Select(ToResponse)];
 
     public async Task<FidsUserResponse> CreateAsync(CreateFidsUserRequest request, CancellationToken ct)
     {
@@ -22,8 +25,12 @@ internal sealed class FidsUserService(FidsDbContext db, IPasswordHasherService p
         if (await db.UserSet.AnyAsync(u => u.Username == request.Username, ct))
             throw new FidsValidationException($"Username '{request.Username}' is already taken.");
 
-        var role = string.IsNullOrWhiteSpace(request.Role) ? FixedRole.Admin : request.Role;
-        var created = User.Create(request.Username, passwordHasher.Hash(request.Password), role, DateTimeOffset.UtcNow);
+        var roles = ValidateRoles(request.Roles);
+        await EnsureRolesExistAsync(roles, ct);
+
+        var created = User.Create(request.Username, passwordHasher.Hash(request.Password));
+        foreach (var role in roles)
+            created.AssignRole(role);
         db.UserSet.Add(created);
         await db.SaveChangesAsync(ct);
 
@@ -32,9 +39,11 @@ internal sealed class FidsUserService(FidsDbContext db, IPasswordHasherService p
 
     public async Task<FidsUserResponse?> UpdateAsync(int id, UpdateFidsUserRequest request, CancellationToken ct)
     {
-        var existing = await db.UserSet.FirstOrDefaultAsync(u => u.Id == id, ct);
+        var existing = await db.UserSet.Include(u => u.Roles).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (existing is null)
             return null;
+
+        var roles = ValidateRoles(request.Roles);
 
         if (!string.IsNullOrWhiteSpace(request.NewPassword))
         {
@@ -44,7 +53,17 @@ internal sealed class FidsUserService(FidsDbContext db, IPasswordHasherService p
             existing.UpdatePassword(passwordHasher.Hash(request.NewPassword));
         }
 
-        existing.AssignRole(request.Role);
+        await EnsureRolesExistAsync(roles, ct);
+        foreach (var removed in existing.Roles.Select(r => r.RoleName).Except(roles).ToList())
+            existing.RemoveRole(removed);
+        foreach (var role in roles)
+            existing.AssignRole(role);
+
+        if (request.IsActive)
+            existing.Activate();
+        else
+            existing.Deactivate();
+
         await db.SaveChangesAsync(ct);
 
         return ToResponse(existing);
@@ -60,6 +79,27 @@ internal sealed class FidsUserService(FidsDbContext db, IPasswordHasherService p
         await db.SaveChangesAsync(ct);
 
         return true;
+    }
+
+    private static List<string> ValidateRoles(IReadOnlyList<string>? requested)
+    {
+        var roles = requested?.Distinct().ToList() ?? [];
+        if (roles.Count == 0)
+            throw new FidsValidationException("Select at least one role.");
+
+        var unknown = roles.Except(FidsRoles.All).ToList();
+        if (unknown.Count > 0)
+            throw new FidsValidationException($"Unknown role(s): {string.Join(", ", unknown)}.");
+
+        return roles;
+    }
+
+    // UserRoles has a foreign key to Roles, so a role needs its row before it can be assigned.
+    private async Task EnsureRolesExistAsync(List<string> roles, CancellationToken ct)
+    {
+        var existing = await db.RoleSet.Where(r => roles.Contains(r.Id)).Select(r => r.Id).ToListAsync(ct);
+        foreach (var missing in roles.Except(existing))
+            db.RoleSet.Add(Role.Create(missing));
     }
 
     private static FidsUserResponse ToResponse(User u) => new(u.Id, u.Username, u.Roles.Select(s => s.RoleName).ToList().AsReadOnly(), u.IsActive);

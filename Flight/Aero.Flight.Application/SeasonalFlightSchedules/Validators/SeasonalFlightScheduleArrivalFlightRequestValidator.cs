@@ -1,7 +1,7 @@
-﻿using Aero.Flights.Contracts.SeasonalFlightSchedules;
+﻿using Aero.Flight.Contracts.SeasonalFlightSchedules;
 using FluentValidation;
 
-namespace Aero.Flights.Application.SeasonalFlightSchedules.Validators;
+namespace Aero.Flight.Application.SeasonalFlightSchedules.Validators;
 
 public sealed class SeasonalFlightScheduleArrivalFlightRequestValidator : AbstractValidator<SeasonalFlightScheduleArrivalFlightRequest>
 {

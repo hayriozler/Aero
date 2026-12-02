@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.SeasonalFlightSchedules;
+namespace Aero.Flight.Domain.SeasonalFlightSchedules;
 
 public sealed class ScheduleSeason : AuditBase<string>
 {

@@ -1,9 +1,9 @@
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights.Resources;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights.Resources;
 
 internal sealed class CodeShareConfiguration : IEntityTypeConfiguration<OpsCodeShare>
 {

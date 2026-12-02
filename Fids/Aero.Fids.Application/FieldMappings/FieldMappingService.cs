@@ -1,20 +1,21 @@
+using Aero.Fids.Domain;
 using Aero.Fids.Domain.Flights;
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application;
+using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.FieldMappings;
 
-internal sealed class FieldMappingService(FidsDbContext db, IFieldMappingRegistry registry, ITenantContext tenant) : IFieldMappingService
+public sealed class FieldMappingService(IFidsDbContext db, IFieldMappingRegistry registry, ITenantContext tenant) : IFieldMappingService
 {
     private static readonly IReadOnlyList<string> _ruleableTargets =
     [
         FidsFlightFields.GateStatuses, FidsFlightFields.BeltStatuses, FidsFlightFields.CounterStatuses, FidsFlightFields.SpotStatuses,
-    ];
+        ];
 
     public async Task<IReadOnlyList<FieldMappingResponse>> ListAsync(CancellationToken ct) =>
-        (await db.FieldMappingSet.AsNoTracking().OrderBy(m => m.TargetField).ThenBy(m => m.FlightType).ToListAsync(ct))
-            .Select(ToResponse).ToList();
+        [.. (await db.FieldMappingSet.AsNoTracking().OrderBy(m => m.TargetField).ThenBy(m => m.FlightType).ToListAsync(ct)).Select(ToResponse)];
 
     public async Task<FieldMappingResponse> SetAsync(string targetField, string? flightType, string sourcePath, CancellationToken ct)
     {

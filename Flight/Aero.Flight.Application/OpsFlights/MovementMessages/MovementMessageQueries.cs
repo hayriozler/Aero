@@ -1,14 +1,14 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops.MovementMessages;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops.MovementMessages;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.MovementMessages;
+namespace Aero.Flight.Application.OpsFlights.MovementMessages;
 
 public sealed record ListMovementMessagesQuery<TMessage>(long FlightId) where TMessage : MovementMessage;
 
-public sealed class ListMovementMessagesQueryHandler<TMessage>(IAeroFlightDbContext db)
+public sealed class ListMovementMessagesQueryHandler<TMessage>(IFlightDbContext db)
     : IQueryHandler<ListMovementMessagesQuery<TMessage>, IReadOnlyList<MovementMessageResponse>>
     where TMessage : MovementMessage
 {

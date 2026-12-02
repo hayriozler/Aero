@@ -1,9 +1,12 @@
+using Microsoft.Extensions.Logging;
 
 using Aero.ServiceDefaults;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Aero.Shared.WebUtilities.Middlewares;
 using Aero.TextMessageParser.Api.Endpoints;
 using Aero.TextMessageParser.Api.Extensions;
@@ -15,7 +18,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.Services.AddSingleton(typeof(LoggerService<>));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<QueryCollector>();
 builder.Services.AddScoped<QueryCollectorInterceptor>();

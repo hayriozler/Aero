@@ -1,10 +1,9 @@
 @page "/admin/users"
-@attribute [Authorize]
-@using Aero.Fids.Web.Services
+@using Aero.Fids.Application.Users
+@attribute [Authorize(Roles = "Admin")]
 @inject IFidsUserService UserService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 
 <PageTitle>Users — Aero.Fids</PageTitle>
 
@@ -27,7 +26,14 @@
              Dense="true" Hover="true" Striped="true" Bordered="false" Elevation="1">
     <Columns>
         <PropertyColumn Property="x => x.Username" Title="Username" />
-        <PropertyColumn Property="x => x.Role" Title="Role" />
+        <TemplateColumn Title="Roles" Sortable="false">
+            <CellTemplate>
+                @foreach (var role in context.Item.Roles)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@role</MudChip>
+                }
+            </CellTemplate>
+        </TemplateColumn>
         <TemplateColumn Title="Status" Sortable="false">
             <CellTemplate>
                 <MudChip T="string" Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Default)">
@@ -66,11 +72,16 @@
     private bool _loading;
     private string? _currentUsername;
 
-    protected override async Task OnInitializedAsync()
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    // Runs again whenever the cascaded authentication state changes.
+    protected override async Task OnParametersSetAsync()
     {
-        var state = await AuthState.GetAuthenticationStateAsync();
-        _currentUsername = state.User.Identity?.Name;
-        await LoadAsync();
+        if (AuthState is not null)
+            _currentUsername = (await AuthState).User.Identity?.Name;
     }
 
     private async Task LoadAsync()
@@ -99,7 +110,7 @@
             await LoadAsync();
     }
 
-    private async Task OpenEditAsync(UserResponse existing)
+    private async Task OpenEditAsync(FidsUserResponse existing)
     {
         var parameters = new DialogParameters<EditFidsUserDialog> { { x => x.Existing, existing } };
         var dialog = await DialogService.ShowAsync<EditFidsUserDialog>($"Edit {existing.Username}", parameters, _dialogOptions);

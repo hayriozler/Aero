@@ -1,23 +1,27 @@
-using Aero.Flights.Domain.Audit.MetaData;
-using Aero.Flights.Domain.Configuration;
-using Aero.Flights.Domain.Messaging;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Delays;
-using Aero.Flights.Domain.Ops.MovementMessages;
-using Aero.Flights.Domain.Ops.Passengers;
-using Aero.Flights.Domain.Ops.Resources;
-using Aero.Flights.Domain.Ops.Routing;
-using Aero.Flights.Domain.Ops.Services;
-using Aero.Flights.Domain.Rules;
-using Aero.Flights.Domain.Scheduling;
-using Aero.Flights.Domain.SeasonalFlightSchedules;
+using Aero.Shared.Domain;
+using Aero.Flight.Domain.Audit.MetaData;
+using Aero.Flight.Domain.Configuration;
+using Aero.Flight.Domain.Messaging;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Delays;
+using Aero.Flight.Domain.Ops.MovementMessages;
+using Aero.Flight.Domain.Ops.Passengers;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Routing;
+using Aero.Flight.Domain.Ops.Services;
+using Aero.Flight.Domain.Rules;
+using Aero.Flight.Domain.Scheduling;
+using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
+using Aero.Flight.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Infrastructure.Persistence;
+namespace Aero.Flight.Infrastructure.Persistence;
 
-public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> options) : DataStoreContext(options), IDataStoreContext
+
+public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> options) : DataStoreContext(options), IFlightDbContext
 {
     public DbSet<ArrivalFlight> ArrivalFlightSet => Set<ArrivalFlight>();
     public DbSet<DepartureFlight> DepartureFlightSet => Set<DepartureFlight>();
@@ -112,7 +116,6 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
     public DbSet<CompanyTypeAudit> CompanyTypeAuditSet => Set<CompanyTypeAudit>();
     public DbSet<CheckinClassAudit> CheckinClassAuditSet => Set<CheckinClassAudit>();
 
-    public DbSet<AeroConfiguration> AeroConfigurationSet => Set<AeroConfiguration>();
     public DbSet<SystemProperty> SystemPropertySet => Set<SystemProperty>();
 
     public DbSet<OutboxMessage> OutboxMessageSet => Set<OutboxMessage>();
@@ -138,7 +141,7 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
         modelBuilder.HasPostgresExtension("citext");
 
         // TPC for all abstract hierarchies — must be set before ApplyConfigurationsFromAssembly
-        modelBuilder.Entity<Flight>().UseTpcMappingStrategy();
+        modelBuilder.Entity<OpsFlight>().UseTpcMappingStrategy();
         modelBuilder.Entity<ResourceBase>().UseTpcMappingStrategy();
         modelBuilder.Entity<Delay>().UseTpcMappingStrategy();
         modelBuilder.Entity<MovementMessage>().UseTpcMappingStrategy();
@@ -150,6 +153,8 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
         modelBuilder.Entity<SeasonalFlightScheduleRouting>().UseTpcMappingStrategy();
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AeroFlightDbContext).Assembly);
+        // The user, role and permission audit tables are mapped in the shared project.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Aero.Shared.Infrastructure.Persistence.Configuration.BaseAuditConfiguration<>).Assembly);
         base.OnModelCreating(modelBuilder);
     }
 }

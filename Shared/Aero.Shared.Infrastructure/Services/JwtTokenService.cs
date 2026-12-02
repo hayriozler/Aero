@@ -1,3 +1,4 @@
+using Aero.Shared.Application.Services;
 ﻿using Aero.Shared.Domain;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -9,12 +10,11 @@ namespace Aero.Shared.Infrastructure.Services;
 
 public sealed class JwtTokenService : IJwtTokenService
 {
-    private const int _expiryMinutes = 15;
     public (string Token, DateTime ExpiresAt) GenerateToken(JwtOptions jwtOptions)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-        var expiresAt = DateTime.UtcNow.AddMinutes(_expiryMinutes);
+        var expiresAt = DateTime.UtcNow.AddMinutes(jwtOptions.ExpiryMinutes);
 
         var claims = new List<Claim>
         {
@@ -22,6 +22,9 @@ public sealed class JwtTokenService : IJwtTokenService
             new(JwtRegisteredClaimNames.UniqueName, jwtOptions.User.Username),
             new(JwtRegisteredClaimNames.Jti,        Guid.NewGuid().ToString())
         };
+
+        if (jwtOptions.TenantId.Length > 0)
+            claims.Add(new Claim("tenant", jwtOptions.TenantId));
 
         foreach (var role in jwtOptions.User.Roles)
         {

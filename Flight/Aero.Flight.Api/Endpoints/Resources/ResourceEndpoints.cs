@@ -1,9 +1,10 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Resources;
-using Aero.Flights.Domain.Identity;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.Resources;
+using Aero.Flight.Domain.Identity;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.Resources;
+namespace Aero.Flight.Api.Endpoints.Resources;
 
 public static class ResourceEndpoints
 {

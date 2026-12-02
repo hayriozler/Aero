@@ -1,4 +1,4 @@
-namespace Aero.Fids.Application;
+namespace Aero.Fids.Domain;
 
 public sealed record ConnectedClientInfo(
     string TenantId, string Name, string Type,

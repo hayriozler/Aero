@@ -1,8 +1,9 @@
+using Aero.Flight.Application.Messaging;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
-namespace Aero.Flights.Infrastructure.Messaging;
+namespace Aero.Flight.Infrastructure.Messaging;
 
 internal sealed class RabbitMqMessageBus(IConnection connection, ILogger<RabbitMqMessageBus> logger) : IMessageBus
 {

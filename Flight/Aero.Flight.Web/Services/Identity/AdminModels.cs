@@ -1,4 +1,4 @@
-namespace Aero.Flights.Web.Services.Identity;
+namespace Aero.Flight.Web.Services.Identity;
 
 public sealed record RoleDto(int Id, string Name, string? Description);
 

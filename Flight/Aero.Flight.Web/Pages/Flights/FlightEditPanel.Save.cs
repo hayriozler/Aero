@@ -1,8 +1,11 @@
-using Aero.Flights.Web.Services;
-using Aero.Flights.Web.Services.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Application.Managers;
+using Aero.Flight.Web.Services;
+using Aero.Flight.Web.Services.Flights;
 using MudBlazor;
 
-namespace Aero.Flights.Web.Pages.Flights;
+namespace Aero.Flight.Web.Pages.Flights;
 
 public partial class FlightEditPanel
 {

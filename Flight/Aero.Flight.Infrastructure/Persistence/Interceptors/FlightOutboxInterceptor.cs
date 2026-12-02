@@ -1,7 +1,12 @@
-using Aero.Flights.Contracts.Outbound;
-using Aero.Flights.Domain.Common;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Shared.Domain;
+using Aero.Flight.Contracts.Outbound;
+using Aero.Flight.Contracts.Topology;
+using Aero.Flight.Domain.Common;
+using Aero.Flight.Domain.Messaging;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Passengers;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Routing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -10,7 +15,8 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-namespace Aero.Flights.Infrastructure.Persistence.Interceptors;
+namespace Aero.Flight.Infrastructure.Persistence.Interceptors;
+
 
 public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAccessor, TimeProvider clock)
     : SaveChangesInterceptor
@@ -59,7 +65,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         {
             if (entry.Entity is ArrivalFlight or DepartureFlight && entry.State is EntityState.Added or EntityState.Modified)
             {
-                var flight = (Flight)entry.Entity;
+                var flight = (OpsFlight)entry.Entity;
                 var group = GroupFor(flight.GetType(), flight.Id);
                 group.IsNew = entry.State == EntityState.Added;
                 group.Changes = entry.State == EntityState.Modified ? BuildChanges(entry) : [];
@@ -96,7 +102,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             return;
 
         var changedBy = ResolveUser();
-        var timeZoneManager = await ResolveTimeZoneManagerAsync(context, ct);
+        var tenantTimeZone = await ResolveTenantTimeZoneAsync(context, ct);
 
         foreach (var ((flightType, flightId), group) in groups)
         {
@@ -121,9 +127,9 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             var changes = group.Changes ?? [];
 
             FlightChanged payload = isArrival
-                ? new ArrivalFlightChanged(Guid.NewGuid(), routingKey, now, changedBy, timeZoneManager, flightJson, changes,
+                ? new ArrivalFlightChanged(Guid.NewGuid(), routingKey, now, changedBy, tenantTimeZone, flightJson, changes,
                     group.GatesResources, group.BeltsResources, group.ParkPositionsResources, group.RoutingsResources, group.PassengersResources)
-                : new DepartureFlightChanged(Guid.NewGuid(), routingKey, now, changedBy, timeZoneManager, flightJson, changes,
+                : new DepartureFlightChanged(Guid.NewGuid(), routingKey, now, changedBy, tenantTimeZone, flightJson, changes,
                     group.GatesResources, group.BeltsResources, group.ParkPositionsResources, group.RoutingsResources, group.CountersResources, group.PassengersResources);
 
             context.Add(OutboxMessage.Create(ExchangeNames.Flights, routingKey, payload.GetType().Name,
@@ -282,7 +288,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         return changes;
     }
 
-    private static Dictionary<string, object?> BuildSnapshot(EntityEntry entry, Flight flight)
+    private static Dictionary<string, object?> BuildSnapshot(EntityEntry entry, OpsFlight flight)
     {
         var snapshot = SnapshotOf(entry);
 
@@ -347,7 +353,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         ?? httpContextAccessor.HttpContext?.User.FindFirstValue("unique_name")
         ?? "system";
 
-    private static async Task<string> ResolveTimeZoneManagerAsync(DbContext context, CancellationToken ct) =>
+    private static async Task<string> ResolveTenantTimeZoneAsync(DbContext context, CancellationToken ct) =>
         await context.Set<AeroConfiguration>()
             .Where(c => c.ConfigurationName == "Display.TimeZone")
             .Select(c => c.Value)

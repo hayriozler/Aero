@@ -1,6 +1,6 @@
-@using Aero.Flights.Web.Services
-@using Aero.Flights.Web.Services.Flights
-@using Aero.Flights.Web.Services.Metadatas
+@using Aero.Flight.Web.Services
+@using Aero.Flight.Web.Services.Flights
+@using Aero.Flight.Web.Services.Metadatas
 @inject IMetadataClient Metadata
 
 <MudDialog>
@@ -98,7 +98,7 @@
     public IReadOnlyList<FlightResourceCodeOption> CheckinClassOptions { get; set; } = [];
 
     [Parameter]
-    public int DefaultDurationMinutes { get; set; } = Aero.Flights.Contracts.Flights.ResourceDefaultsConstants.FallbackDurationMinutes;
+    public int DefaultDurationMinutes { get; set; } = ResourceDefaultsConstants.FallbackDurationMinutes;
 
     private MudForm _form = null!;
     private readonly EditModel _model = new();

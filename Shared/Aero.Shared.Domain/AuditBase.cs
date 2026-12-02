@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Common;
+namespace Aero.Shared.Domain;
 
 public abstract class AuditBase<TKey>
 {

@@ -1,10 +1,10 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Resources;
+namespace Aero.Flight.Application.OpsFlights.Resources;
 
 // Single place every flight-resource source funnels through; Replace (full) and Patch (sparse) differ only in how they apply fields.
 public interface IFlightResourceService<TResource> where TResource : ResourceBase
@@ -16,7 +16,7 @@ public interface IFlightResourceService<TResource> where TResource : ResourceBas
 }
 
 public sealed class FlightResourceService<TResource>(
-    IAeroFlightDbContext db, IFlightResourceFactory<TResource> factory, IResourceDefaultStatusResolver statusResolver)
+    IFlightDbContext db, IFlightResourceFactory<TResource> factory, IResourceDefaultStatusResolver statusResolver)
     : IFlightResourceService<TResource>
     where TResource : ResourceBase
 {

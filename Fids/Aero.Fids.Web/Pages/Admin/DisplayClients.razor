@@ -1,6 +1,6 @@
 @page "/admin/display-clients"
-@attribute [Authorize]
-@using Aero.Fids.Web.Services
+@using Aero.Fids.Application.DisplayClients
+@attribute [Authorize(Roles = "Admin")]
 @inject IDisplayClientService DisplayClientService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar

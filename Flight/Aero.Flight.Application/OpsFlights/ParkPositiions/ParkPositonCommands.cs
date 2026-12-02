@@ -1,17 +1,18 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.ParkPositiions;
+namespace Aero.Flight.Application.OpsFlights.ParkPositiions;
 
 public sealed record ListParkPositionsQuery(long FlightId, bool IsArrival);
 public sealed record AddParkPositionCommand(long FlightId, bool IsArrival, OpsParkPositionRequest Request);
 public sealed record UpdateParkPositionCommand(long FlightId, bool IsArrival, long ParkPositionId, OpsParkPositionRequest Request);
 public sealed record DeleteParkPositionCommand(long FlightId, bool IsArrival, long ParkPositionId);
 
-public sealed class ListParkPositionsQueryHandler(IAeroFlightDbContext db) : IQueryHandler<ListParkPositionsQuery, IReadOnlyList<OpsParkPositionResponse>>
+public sealed class ListParkPositionsQueryHandler(IFlightDbContext db) : IQueryHandler<ListParkPositionsQuery, IReadOnlyList<OpsParkPositionResponse>>
 {
     public async Task<IReadOnlyList<OpsParkPositionResponse>> HandleAsync(ListParkPositionsQuery query, CancellationToken ct)
     {
@@ -27,7 +28,7 @@ public sealed class ListParkPositionsQueryHandler(IAeroFlightDbContext db) : IQu
         s.BeginPlan, s.EndPlan, s.BeginActual, s.EndActual, s.PayerCompanyCode);
 }
 
-public sealed class AddParkPositionCommandHandler(IAeroFlightDbContext db) : ICommandHandler<AddParkPositionCommand, OpsParkPositionResponse>
+public sealed class AddParkPositionCommandHandler(IFlightDbContext db) : ICommandHandler<AddParkPositionCommand, OpsParkPositionResponse>
 {
     public async Task<OpsParkPositionResponse> HandleAsync(AddParkPositionCommand command, CancellationToken ct)
     {
@@ -45,7 +46,7 @@ public sealed class AddParkPositionCommandHandler(IAeroFlightDbContext db) : ICo
     }
 }
 
-public sealed class UpdateParkPositionCommandHandler(IAeroFlightDbContext db) : ICommandHandler<UpdateParkPositionCommand, OpsParkPositionResponse?>
+public sealed class UpdateParkPositionCommandHandler(IFlightDbContext db) : ICommandHandler<UpdateParkPositionCommand, OpsParkPositionResponse?>
 {
     public async Task<OpsParkPositionResponse?> HandleAsync(UpdateParkPositionCommand command, CancellationToken ct)
     {
@@ -67,7 +68,7 @@ public sealed class UpdateParkPositionCommandHandler(IAeroFlightDbContext db) : 
     }
 }
 
-public sealed class DeleteParkPositionCommandHandler(IAeroFlightDbContext db) : ICommandHandler<DeleteParkPositionCommand, bool>
+public sealed class DeleteParkPositionCommandHandler(IFlightDbContext db) : ICommandHandler<DeleteParkPositionCommand, bool>
 {
     public async Task<bool> HandleAsync(DeleteParkPositionCommand command, CancellationToken ct)
     {

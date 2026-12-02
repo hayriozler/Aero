@@ -1,6 +1,6 @@
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
 
-namespace Aero.Flights.Web.Pages.SeasonalFlightSchedules;
+namespace Aero.Flight.Web.Pages.SeasonalFlightSchedules;
 
 public sealed record SeasonalFlightScheduleFlightEditResult(
     string Direction,

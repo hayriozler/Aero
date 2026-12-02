@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Ops.Resources;
+namespace Aero.Flight.Domain.Ops.Resources;
 
 public sealed class OpsDepartureBelt : ResourceBase
 {

@@ -1,10 +1,13 @@
-using Aero.Flights.Domain.Audit.Configuration;
-using Aero.Flights.Domain.Configuration;
-using Aero.Flights.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Extensions;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Shared.Domain.Identity.Audits;
+using Aero.Shared.Domain;
+using Aero.Flight.Domain.Configuration;
+using Aero.Flight.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.AeroConfigurations;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.AeroConfigurations;
 
 internal sealed class AeroConfigurationConfiguration : IEntityTypeConfiguration<AeroConfiguration>
 {

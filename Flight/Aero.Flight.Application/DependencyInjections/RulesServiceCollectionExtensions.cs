@@ -1,9 +1,9 @@
-﻿using Aero.Flights.Application.Rules;
-using Aero.Flights.Contracts.Rules;
+﻿using Aero.Flight.Application.Rules;
+using Aero.Flight.Contracts.Rules;
 using Aero.Shared.Application;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Aero.Flights.Application.DependencyInjections;
+namespace Aero.Flight.Application.DependencyInjections;
 
 public static class RulesServiceCollectionExtensions
 {

@@ -2,17 +2,18 @@
 
 internal static class TenantLocalTime
 {
-    public static string Format(DateTimeOffset utc, string TimeZoneManagerId) =>
-        TimeZoneInfo.ConvertTime(utc, Resolve(TimeZoneManagerId)).ToString("HH:mm");
 
-    public static string? FormatOrNull(DateTimeOffset? utc, string TimeZoneManagerId) =>
-        utc is { } value ? Format(value, TimeZoneManagerId) : null;
+    public static string Format(DateTimeOffset utc, string tenantTimeZoneId) =>
+            TimeZoneInfo.ConvertTime(utc, Resolve(tenantTimeZoneId)).ToString("HH:mm");
 
-    private static TimeZoneInfo Resolve(string TimeZoneManagerId)
+    public static string? FormatOrNull(DateTimeOffset? utc, string tenantTimeZoneId) =>
+        utc is { } value ? Format(value, tenantTimeZoneId) : null;
+
+    private static TimeZoneInfo Resolve(string tenantTimeZoneId)
     {
         try
         {
-            return TimeZoneInfo.FindSystemTimeZoneById(TimeZoneManagerId);
+            return TimeZoneInfo.FindSystemTimeZoneById(tenantTimeZoneId);
         }
         catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
         {

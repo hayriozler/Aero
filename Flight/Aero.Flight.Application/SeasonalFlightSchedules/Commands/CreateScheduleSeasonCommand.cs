@@ -1,5 +1,5 @@
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
 
-namespace Aero.Flights.Application.SeasonalFlightSchedules.Commands;
+namespace Aero.Flight.Application.SeasonalFlightSchedules.Commands;
 
 public sealed record CreateScheduleSeasonCommand(ScheduleSeasonRequest Request);

@@ -1,9 +1,9 @@
 using System.Text.Json;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Outbound;
-using Aero.Flights.Contracts.Topology;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Outbound;
+using Aero.Flight.Contracts.Topology;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public sealed class MetadataDataInboundProcessor(IEnumerable<IMetadataInboundApplier> appliers)
     : IInboundMessageProcessor

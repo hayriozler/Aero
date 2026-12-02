@@ -1,13 +1,13 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.MovementMessages;
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Contracts.Topology;
-using Aero.Flights.Domain.Ops.MovementMessages;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.MovementMessages;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Contracts.Topology;
+using Aero.Flight.Domain.Ops.MovementMessages;
 
-namespace Aero.Flights.Application.OpsFlights.InboundProcessors;
+namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 
 public sealed class MovementMessageReceivedProcessor(
-    IAeroFlightDbContext db,
+    IFlightDbContext db,
     IMovementMessageFactory<OpsArrivalMovementMessage> arrivalFactory,
     IMovementMessageFactory<OpsDepartureMovementMessage> departureFactory)
     : FlightInboundProcessor<MovementMessageReceived>(db)

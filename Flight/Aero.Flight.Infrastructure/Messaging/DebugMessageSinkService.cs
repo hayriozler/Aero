@@ -1,8 +1,9 @@
-using Aero.Flights.Contracts.Topology;
+using Aero.Flight.Application.Messaging;
+using Aero.Flight.Contracts.Topology;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Aero.Flights.Infrastructure.Messaging;
+namespace Aero.Flight.Infrastructure.Messaging;
 
 internal sealed class DebugMessageSinkService(IMessageBus messageBus, ILogger<DebugMessageSinkService> logger)
     : BackgroundService

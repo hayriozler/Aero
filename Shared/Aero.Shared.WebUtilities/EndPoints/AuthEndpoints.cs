@@ -1,9 +1,12 @@
-﻿using Aero.Shared.Contracts.Dtos;
+﻿using Aero.Shared.Application;
+using Aero.Shared.Application.Commands.Logins;
 using Aero.Shared.Contracts.Requests;
-using Aero.Shared.Domain;
+using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain.Identity;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Aero.Shared.WebUtilities.Validations;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
@@ -13,28 +16,27 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+
 namespace Aero.Shared.WebUtilities.EndPoints;
 
 public static class AuthEndpoints
 {
-    private const int _refreshTokenDays = 7;
-
-    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app, string prefix = "/api/auth")
     {
-        var auth = app.MapGroup("/api/auth");
+        var auth = app.MapGroup(prefix);
 
         auth.MapPost("/login", Login)
             .WithName("Login")
             .AllowAnonymous()
             .AddEndpointFilter<EndPointValidationFilter<LoginRequest>>()
-            .Produces<LoginResponseDto>()
+            .Produces<ApiResponse<LoginResponse>>()
             .ProducesProblem(401);
 
         auth.MapPost("/refresh", Refresh)
             .WithName("RefreshToken")
             .AllowAnonymous()
             .AddEndpointFilter<EndPointValidationFilter<RefreshRequest>>()
-            .Produces<LoginResponseDto>()
+            .Produces<ApiResponse<LoginResponse>>()
             .ProducesProblem(401);
 
         auth.MapPost("/change-password", ChangePassword)
@@ -53,78 +55,24 @@ public static class AuthEndpoints
         return app;
     }
 
-    private static async Task<Results<Ok<LoginResponseDto>, UnauthorizedHttpResult>> Login(
+    private static async Task<IResult> Login(
         LoginRequest request,
-        IDataStoreContext db,
-        IJwtTokenService tokenService,
-        IPasswordHasherService passwordHasherService,
+        ICommandHandler<LoginCommand, LoginResponse?> handler,
+        HttpContext ctx,
         CancellationToken ct)
     {
-        var user = await db.UserSet
-            .Include(u => u.Roles)
-            .ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Username == request.Username.ToLowerInvariant().Trim(), ct);
-
-        if (user is null || !passwordHasherService.Verify(request.Password, user.PasswordHash))
-            return TypedResults.Unauthorized();
-
-        user.RecordLogin();
-
-        // Revoke all existing active refresh tokens for this user
-        await db.RefreshTokenSet
-            .Where(t => t.UserId == user.Id && t.RevokedAt == null)
-            .ExecuteUpdateAsync(t => t.SetProperty(x => x.RevokedAt, DateTime.UtcNow), ct);
-
-        var (token, expiresAt) = tokenService.GenerateToken(new JwtOptions
-        {
-            User = user
-        });
-
-        var rawRefreshToken = tokenService.GenerateRefreshToken();
-        db.RefreshTokenSet.Add(RefreshToken.Create(
-            user.Id,
-            tokenService.HashRefreshToken(rawRefreshToken),
-            DateTime.UtcNow.AddDays(_refreshTokenDays)));
-
-        await db.SaveChangesAsync(ct);
-
-        return TypedResults.Ok(BuildResponse(token, rawRefreshToken, expiresAt, user));
+        var result = await handler.HandleAsync(new LoginCommand(request.Username, request.Password), ct);
+        return result is null ? ApiResult.Unauthorized(ctx) : ApiResult.Ok(ctx, result);
     }
 
-    private static async Task<Results<Ok<LoginResponseDto>, UnauthorizedHttpResult>> Refresh(
+    private static async Task<IResult> Refresh(
         RefreshRequest request,
-        IDataStoreContext db,
-        IJwtTokenService tokenService,
+        ICommandHandler<RefreshTokenCommand, LoginResponse?> handler,
+        HttpContext ctx,
         CancellationToken ct)
     {
-        var tokenHash = tokenService.HashRefreshToken(request.RefreshToken);
-
-        var existing = await db.RefreshTokenSet
-            .Include(t => t.User)
-            .ThenInclude(u => u.Roles)
-            .ThenInclude(ur => ur.Role)
-            .Include(t => t.User)
-            .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, ct);
-
-        if (existing is null || !existing.IsActive)
-            return TypedResults.Unauthorized();
-
-        existing.Revoke();
-
-        var (newToken, expiresAt) = tokenService.GenerateToken(new JwtOptions
-        {
-            User = existing.User
-        });
-
-        var rawRefreshToken = tokenService.GenerateRefreshToken();
-        db.RefreshTokenSet.Add(RefreshToken.Create(
-            existing.UserId,
-            tokenService.HashRefreshToken(rawRefreshToken),
-            DateTime.UtcNow.AddDays(_refreshTokenDays)));
-
-        await db.SaveChangesAsync(ct);
-
-        return TypedResults.Ok(BuildResponse(newToken, rawRefreshToken, expiresAt, existing.User));
+        var result = await handler.HandleAsync(new RefreshTokenCommand(request.RefreshToken), ct);
+        return result is null ? ApiResult.Unauthorized(ctx) : ApiResult.Ok(ctx, result);
     }
 
     private static async Task<Results<NoContent, BadRequest<string>, UnauthorizedHttpResult>> ChangePassword(
@@ -168,20 +116,4 @@ public static class AuthEndpoints
         }
         return TypedResults.NoContent();
     }
-
-    private static LoginResponseDto BuildResponse(
-        string token, string refreshToken, DateTime expiresAt, User user) =>
-        new(
-            Token: token,
-            RefreshToken: refreshToken,
-            Username: user.Username,
-            RealName: user.RealName,
-            Roles: [.. user.Roles.Select(r => r.RoleName)],
-            ExpiresAt: expiresAt);
 }
-
-
-
-
-
-

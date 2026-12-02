@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Metadatas;
+namespace Aero.Flight.Domain.Metadatas;
 
 public sealed class Terminal : AuditBase<string>
 {

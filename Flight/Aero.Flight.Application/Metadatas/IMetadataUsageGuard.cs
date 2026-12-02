@@ -1,4 +1,4 @@
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public interface IMetadataUsageGuard<TEntity> where TEntity : class
 {

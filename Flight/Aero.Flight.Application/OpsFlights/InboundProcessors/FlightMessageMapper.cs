@@ -1,7 +1,7 @@
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Domain.Ops;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Domain.Ops;
 
-namespace Aero.Flights.Application.OpsFlights.InboundProcessors;
+namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 
 internal static class FlightMessageMapper
 {

@@ -1,5 +1,5 @@
 ﻿using Aero.Shared.Application.Commands.UserRoles;
-using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Application.Handlers.UserRoles;

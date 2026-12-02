@@ -1,4 +1,4 @@
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
 
-namespace Aero.Flights.Application.Scheduling;
+namespace Aero.Flight.Application.Scheduling;
 
 [DisallowConcurrentExecution]
 internal sealed class MessaggeCleanupJob(
@@ -16,16 +16,16 @@ internal sealed class MessaggeCleanupJob(
 {
     private static readonly TimeSpan _retention = TimeSpan.FromDays(7);
 
-    public Task Execute(IJobExecutionContext context)
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         var tenantId = context.MergedJobDataMap.GetString("tenantId")!;
         return TenantQuartzRunner.RunForTenantAsync(
-            scopeFactory, tenantStore, logger, "Messaging cleanup (Quartz)", tenantId, CleanupTenantAsync, context.CancellationToken);
+            scopeFactory, tenantStore, logger, "Messaging cleanup (Quartz)", tenantId, CleanupTenantAsync, cancellationToken);
     }
 
     private async Task CleanupTenantAsync(IServiceProvider sp, TenantInfo tenant, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<AeroFlightDbContext>();
+        var db = sp.GetRequiredService<IFlightDbContext>();
         var cutoff = clock.GetUtcNow() - _retention;
 
         var outbox = await db.OutboxMessageSet

@@ -1,8 +1,9 @@
-using Aero.Flights.Contracts.Metadatas;
+using Aero.Flight.Contracts.Requests.Metadatas;
+using Aero.Flight.Contracts.Responses.Metadatas;
 using System.Net;
 using System.Net.Http.Headers;
 
-namespace Aero.Flights.Web.Services.Metadatas;
+namespace Aero.Flight.Web.Services.Metadatas;
 
 public interface IAirlineExtrasClient
 {

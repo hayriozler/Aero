@@ -1,13 +1,15 @@
+using Aero.Fids.Contracts.Responses;
+using Aero.Fids.Domain;
 using Aero.Fids.Domain.Signages;
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Signages;
 
-internal sealed class SignageService(FidsDbContext db) : ISignageService
+public sealed class SignageService(IFidsDbContext db) : ISignageService
 {
     public async Task<IReadOnlyList<SignageImageResponse>> ListAsync(CancellationToken ct) =>
-        (await db.SignageImageSet.AsNoTracking().OrderBy(s => s.DisplayOrder).ToListAsync(ct)).Select(ToResponse).ToList();
+        [.. (await db.SignageImageSet.AsNoTracking().OrderBy(s => s.DisplayOrder).ToListAsync(ct)).Select(ToResponse)];
 
     public async Task<SignageImageResponse> CreateAsync(
         string name, byte[] data, string contentType, DateOnly? startDate, DateOnly? endDate, int displayOrder, CancellationToken ct)

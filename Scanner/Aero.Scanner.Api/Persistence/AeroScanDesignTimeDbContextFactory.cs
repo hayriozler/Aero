@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Microsoft.Extensions.Configuration;
-using System.IO;
 
 namespace Aero.Scanner.Api.Persistence;
 
@@ -36,6 +34,6 @@ public class AeroScanDesignTimeDbContextFactory : IDesignTimeDbContextFactory<Ae
         var optionsBuilder = new DbContextOptionsBuilder<AeroScanDataContext>();
         optionsBuilder.UseNpgsql(conn);
 
-        return new AeroScanDataContext(optionsBuilder.Options);
+        return new(optionsBuilder.Options);
     }
 }

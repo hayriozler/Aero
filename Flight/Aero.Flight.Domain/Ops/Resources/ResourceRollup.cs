@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Ops.Resources;
+namespace Aero.Flight.Domain.Ops.Resources;
 
 // Pure aggregation over a flight's resource rows (Gate/Belt/Counter), used by ArrivalFlight/
 // DepartureFlight's computed Gates/Belts/Counters-style properties: codes joined in plan order,

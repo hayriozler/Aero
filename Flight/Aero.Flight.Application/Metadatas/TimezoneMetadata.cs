@@ -1,8 +1,8 @@
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Domain.Metadatas;
 using System.Linq.Expressions;
+using Aero.Shared.Contracts.Responses;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public sealed class TimezoneReader : IMetadataReader<Timezone, TimezoneResponse>
 {

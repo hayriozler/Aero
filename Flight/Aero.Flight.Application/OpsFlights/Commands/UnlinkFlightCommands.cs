@@ -1,15 +1,15 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Domain.Ops;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
 public sealed record UnlinkArrivalFlightCommand(long Id);
 
 public sealed record UnlinkDepartureFlightCommand(long Id);
 
-public sealed class UnlinkArrivalFlightCommandHandler(IAeroFlightDbContext db) : ICommandHandler<UnlinkArrivalFlightCommand, bool>
+public sealed class UnlinkArrivalFlightCommandHandler(IFlightDbContext db) : ICommandHandler<UnlinkArrivalFlightCommand, bool>
 {
     public async Task<bool> HandleAsync(UnlinkArrivalFlightCommand command, CancellationToken ct)
     {
@@ -26,7 +26,7 @@ public sealed class UnlinkArrivalFlightCommandHandler(IAeroFlightDbContext db) :
     }
 }
 
-public sealed class UnlinkDepartureFlightCommandHandler(IAeroFlightDbContext db) : ICommandHandler<UnlinkDepartureFlightCommand, bool>
+public sealed class UnlinkDepartureFlightCommandHandler(IFlightDbContext db) : ICommandHandler<UnlinkDepartureFlightCommand, bool>
 {
     public async Task<bool> HandleAsync(UnlinkDepartureFlightCommand command, CancellationToken ct)
     {

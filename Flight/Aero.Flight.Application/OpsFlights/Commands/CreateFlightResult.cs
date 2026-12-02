@@ -1,6 +1,6 @@
-using Aero.Flights.Contracts.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
 public enum CreateFlightOutcome { Created, DuplicateFlight }
 

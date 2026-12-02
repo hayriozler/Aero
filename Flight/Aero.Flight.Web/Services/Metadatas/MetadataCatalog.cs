@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Aero.Flights.Web.Services.Metadatas;
+namespace Aero.Flight.Web.Services.Metadatas;
 
 public enum RefFieldType { Text, Number, Decimal, Bool, Select, Autocomplete }
 

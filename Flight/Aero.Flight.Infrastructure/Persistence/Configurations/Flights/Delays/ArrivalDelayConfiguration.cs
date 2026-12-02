@@ -1,8 +1,8 @@
-using Aero.Flights.Domain.Ops.Delays;
+using Aero.Flight.Domain.Ops.Delays;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights.Delays;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights.Delays;
 
 internal sealed class ArrivalDelayConfiguration : IEntityTypeConfiguration<OpsArrivalDelay>
 {

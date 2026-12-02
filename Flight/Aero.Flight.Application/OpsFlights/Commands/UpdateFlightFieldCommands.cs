@@ -1,20 +1,21 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Application.Rules;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Application.Rules;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
-public sealed record UpdateFlightStatusCommand<TFlight>(long Id, string StatusCode) where TFlight : Flight;
-public sealed record UpdateFlightTerminalCommand<TFlight>(long Id, string? TerminalCode) where TFlight : Flight;
-public sealed record UpdateFlightRegistrationCommand<TFlight>(long Id, string? AircraftCode) where TFlight : Flight;
 
-public sealed class UpdateFlightStatusCommandHandler<TFlight>(IAeroFlightDbContext db, IRuleEngine ruleEngine, IResourceAutoCloseService resourceAutoClose)
+public sealed record UpdateFlightStatusCommand<TFlight>(long Id, string StatusCode) where TFlight : OpsFlight;
+public sealed record UpdateFlightTerminalCommand<TFlight>(long Id, string? TerminalCode) where TFlight : OpsFlight;
+public sealed record UpdateFlightRegistrationCommand<TFlight>(long Id, string? AircraftCode) where TFlight : OpsFlight;
+
+public sealed class UpdateFlightStatusCommandHandler<TFlight>(IFlightDbContext db, IRuleEngine ruleEngine, IResourceAutoCloseService resourceAutoClose)
     : ICommandHandler<UpdateFlightStatusCommand<TFlight>, bool>
-    where TFlight : Flight
+    where TFlight : OpsFlight
 {
     public async Task<bool> HandleAsync(UpdateFlightStatusCommand<TFlight> command, CancellationToken ct)
     {
@@ -35,9 +36,9 @@ public sealed class UpdateFlightStatusCommandHandler<TFlight>(IAeroFlightDbConte
     }
 }
 
-public sealed class UpdateFlightTerminalCommandHandler<TFlight>(IAeroFlightDbContext db, IRuleEngine ruleEngine)
+public sealed class UpdateFlightTerminalCommandHandler<TFlight>(IFlightDbContext db, IRuleEngine ruleEngine)
     : ICommandHandler<UpdateFlightTerminalCommand<TFlight>, bool>
-    where TFlight : Flight
+    where TFlight : OpsFlight
 {
     public async Task<bool> HandleAsync(UpdateFlightTerminalCommand<TFlight> command, CancellationToken ct)
     {
@@ -54,9 +55,9 @@ public sealed class UpdateFlightTerminalCommandHandler<TFlight>(IAeroFlightDbCon
     }
 }
 
-public sealed class UpdateFlightRegistrationCommandHandler<TFlight>(IAeroFlightDbContext db, IRuleEngine ruleEngine, IFlightAutoLinker autoLinker)
+public sealed class UpdateFlightRegistrationCommandHandler<TFlight>(IFlightDbContext db, IRuleEngine ruleEngine, IFlightAutoLinker autoLinker)
     : ICommandHandler<UpdateFlightRegistrationCommand<TFlight>, bool>
-    where TFlight : Flight
+    where TFlight : OpsFlight
 {
     public async Task<bool> HandleAsync(UpdateFlightRegistrationCommand<TFlight> command, CancellationToken ct)
     {

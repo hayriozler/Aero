@@ -1,6 +1,6 @@
 
-using Aero.Flights.Domain.Common;
-namespace Aero.Flights.Domain.Ops.Passengers;
+using Aero.Flight.Domain.Common;
+namespace Aero.Flight.Domain.Ops.Passengers;
 
 public abstract class OpsPassenger : FlightResourceBase
 {

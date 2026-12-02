@@ -1,4 +1,4 @@
-namespace Aero.Flights.Contracts.Topology;
+namespace Aero.Flight.Contracts.Topology;
 
 public static class ExchangeNames
 {

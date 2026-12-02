@@ -1,7 +1,7 @@
 @page "/admin/field-mappings"
-@attribute [Authorize]
-@using Aero.Fids.Infrastructure.Flights
-@using Aero.Fids.Web.Services
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.FieldMappings
+@using Aero.Fids.Domain.Flights
 @inject IFieldMappingService FieldMappingService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -70,7 +70,7 @@
         new("Flight", [
             FidsFlightFields.FlightId, FidsFlightFields.FlightType, FidsFlightFields.DesignatorAirlineCodes, FidsFlightFields.DesignatorFlightNumbers,
             FidsFlightFields.FlightDate, FidsFlightFields.Status, FidsFlightFields.ScheduledTime, FidsFlightFields.EstimatedTime,
-            FidsFlightFields.TerminalCode, FidsFlightFields.RouteAirportCode, FidsFlightFields.TimeZoneManager,
+            FidsFlightFields.TerminalCode, FidsFlightFields.RouteAirportCode, FidsFlightFields.TenantTimeZone,
         ]),
         new("Gate dataset", [FidsFlightFields.Gates, FidsFlightFields.GateStatuses]),
         new("Belt dataset", [FidsFlightFields.Belts, FidsFlightFields.BeltStatuses]),

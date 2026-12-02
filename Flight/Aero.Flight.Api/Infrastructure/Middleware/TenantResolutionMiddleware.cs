@@ -1,6 +1,6 @@
-using Aero.Flights.Application.Tenancy;
+using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Flights.Api.Infrastructure.Middleware;
+namespace Aero.Flight.Api.Infrastructure.Middleware;
 
 // Resolves {tenantId} from the route and pins the request's tenant/DB connection; no-op if absent.
 internal sealed class TenantResolutionMiddleware(RequestDelegate next)

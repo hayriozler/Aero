@@ -1,3 +1,4 @@
+using Aero.Fids.Domain;
 using Aero.Fids.Application.Statuses;
 
 namespace Aero.Fids.Web.Endpoints.StatusMappings;
@@ -8,7 +9,7 @@ public static class StatusMappingEndpoints
 {
     public static IEndpointRouteBuilder MapStatusMappingEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/status-mappings").RequireAuthorization();
+        var group = app.MapGroup("/api/status-mappings").RequireAuthorization(policy => policy.RequireRole(Aero.Fids.Domain.Identities.FidsRoles.Admin));
 
         group.MapGet("/", async (IStatusMappingService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(ct)));

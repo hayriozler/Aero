@@ -1,11 +1,12 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Rules;
-using Aero.Flights.Contracts.Rules;
-using Aero.Flights.Domain.Identity;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.Rules;
+using Aero.Flight.Contracts.Rules;
+using Aero.Flight.Domain.Identity;
 using FluentValidation;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.Rules;
+namespace Aero.Flight.Api.Endpoints.Rules;
 
 public static class RuleEndpoints
 {

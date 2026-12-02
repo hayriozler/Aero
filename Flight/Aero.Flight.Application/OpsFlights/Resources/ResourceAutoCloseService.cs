@@ -1,10 +1,10 @@
-using Aero.Flights.Application.Configuration;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Shared.Application.Managers;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Application.OpsFlights.Resources;
+namespace Aero.Flight.Application.OpsFlights.Resources;
 
 public interface IResourceAutoCloseService
 {
@@ -15,7 +15,7 @@ public interface IResourceAutoCloseService
 // Settings-driven, not the Business Rules Engine — Resources.AutoCloseOnCompletion.* in AeroConfig
 // (see AeroConfigSeeder) decides whether this runs at all and which status code counts as
 // "completed". Runs from every flight status write path (FlightUpdateService, UpdateFlightStatusCommandHandler).
-public sealed class ResourceAutoCloseService(IAeroFlightDbContext db, IAeroConfigService aeroConfig, IResourceDefaultStatusResolver statusResolver, TimeProvider clock)
+public sealed class ResourceAutoCloseService(IFlightDbContext db, IAeroConfigManager aeroConfig, IResourceDefaultStatusResolver statusResolver, TimeProvider clock)
     : IResourceAutoCloseService
 {
     public async Task CloseAllIfCompletedAsync(ArrivalFlight flight, CancellationToken ct)

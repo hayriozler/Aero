@@ -1,7 +1,7 @@
-using Aero.Flights.Contracts.Rules;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Contracts.Rules;
+using Aero.Flight.Domain.Rules;
 
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
 
 internal static class RuleMapper
 {

@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Domain.Metadatas;
 
-namespace Aero.Flights.Domain.Ops.Delays;
+namespace Aero.Flight.Domain.Ops.Delays;
 
 public sealed class OpsArrivalDelay : Delay
 {

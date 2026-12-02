@@ -1,4 +1,4 @@
-namespace Aero.Flights.Application.Resources;
+namespace Aero.Flight.Application.Resources;
 
 public sealed record GanttItem(
     long Id,

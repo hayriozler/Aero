@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Ops.Routing;
+namespace Aero.Flight.Domain.Ops.Routing;
 
 public sealed class OpsDepartureRouting : OpsRouting
 {

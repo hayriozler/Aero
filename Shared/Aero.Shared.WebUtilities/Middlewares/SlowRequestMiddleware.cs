@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging;
 ﻿using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
@@ -13,7 +15,7 @@ public sealed class SlowRequestMiddleware(RequestDelegate next, IOptions<SlowReq
     private readonly SlowRequestOptions _options = options.Value;
 
     public async Task InvokeAsync(HttpContext context, QueryCollector queryCollector,
-        LoggerService<SlowRequestMiddleware> logger)
+        ILogger<SlowRequestMiddleware> logger)
     {
         var sw = Stopwatch.StartNew();
 

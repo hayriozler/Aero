@@ -1,7 +1,7 @@
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops.Delays;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops.Delays;
 
-namespace Aero.Flights.Application.OpsFlights.Delays;
+namespace Aero.Flight.Application.OpsFlights.Delays;
 
 public interface IDelayFactory<TDelay> where TDelay : Delay
 {

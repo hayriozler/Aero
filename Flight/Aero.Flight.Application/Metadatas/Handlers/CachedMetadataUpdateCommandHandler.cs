@@ -1,8 +1,9 @@
-using Aero.Flights.Application.Metadatas.Commands;
+using Aero.Flight.Application.Metadatas.Commands;
 using Aero.Shared.Application;
 using Microsoft.Extensions.Caching.Memory;
+using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Flights.Application.Metadatas.Handlers;
+namespace Aero.Flight.Application.Metadatas.Handlers;
 
 internal sealed class CachedMetadataUpdateCommandHandler<TEntity, TRequest, TResponse>(
     MetadataUpdateCommandHandler<TEntity, TRequest, TResponse> inner,

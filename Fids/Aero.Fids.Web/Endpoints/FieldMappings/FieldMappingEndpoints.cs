@@ -1,3 +1,6 @@
+using Aero.Fids.Application.FieldMappings;
+using Aero.Fids.Domain;
+
 namespace Aero.Fids.Web.Endpoints.FieldMappings;
 
 public sealed record FieldMappingRequest(string SourcePath);
@@ -7,7 +10,7 @@ public static class FieldMappingEndpoints
 {
     public static IEndpointRouteBuilder MapFieldMappingEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/field-mappings").RequireAuthorization();
+        var group = app.MapGroup("/api/field-mappings").RequireAuthorization(policy => policy.RequireRole(Aero.Fids.Domain.Identities.FidsRoles.Admin));
 
         group.MapGet("/", async (IFieldMappingService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(ct)));

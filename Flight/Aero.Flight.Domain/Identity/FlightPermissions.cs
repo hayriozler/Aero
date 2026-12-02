@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Identity;
+namespace Aero.Flight.Domain.Identity;
 
 public static class FlightPermissions
 {

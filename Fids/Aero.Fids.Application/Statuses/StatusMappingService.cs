@@ -1,17 +1,19 @@
+using Aero.Fids.Contracts.Responses;
+using Aero.Fids.Domain;
 using Aero.Fids.Domain.Flights;
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Statuses;
 
-public sealed class StatusMappingService(FidsDbContext db, IStatusMappingRegistry registry, ITenantContext tenant) : IStatusMappingService
+public sealed class StatusMappingService(IFidsDbContext db, IStatusMappingRegistry registry, ITenantContext tenant) : IStatusMappingService
 {
     public async Task<IReadOnlyList<StatusMappingResponse>> ListAsync(CancellationToken ct) =>
-        (await db.StatusMappingSet.AsNoTracking()
+        [.. (await db.StatusMappingSet.AsNoTracking()
             .OrderBy(m => m.Dimension).ThenBy(m => m.FlightType).ThenBy(m => m.ExternalValue)
             .ToListAsync(ct))
-            .Select(ToResponse).ToList();
+            .Select(ToResponse)];
 
     public async Task<StatusMappingResponse> SetAsync(string dimension, string? flightType, string externalValue, string internalValue, CancellationToken ct)
     {

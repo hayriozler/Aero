@@ -1,19 +1,22 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.Metadata;
-using Aero.Flights.Application.Metadatas;
-using Aero.Flights.Application.Metadatas.Commands;
-using Aero.Flights.Application.Metadatas.Handlers;
-using Aero.Flights.Application.Tenancy;
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Audit.MetaData;
-using Aero.Flights.Domain.Common;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Infrastructure.Metadata;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.Metadata;
+using Aero.Flight.Application.Metadatas;
+using Aero.Flight.Application.Metadatas.Commands;
+using Aero.Flight.Application.Metadatas.Handlers;
+using Aero.Flight.Contracts.Requests.Metadatas;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Domain.Audit.MetaData;
+using Aero.Flight.Domain.Common;
+using Aero.Flight.Domain.Metadatas;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Aero.Shared.Domain;
+using Aero.Flight.Application.Metadatas.Queries;
+using Aero.Shared.Application;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Responses;
 
-namespace Aero.Flights.Application.Metadata;
+namespace Aero.Flight.Application.Metadata;
 
 public static class MetadataDataServiceCollectionExtensions
 {

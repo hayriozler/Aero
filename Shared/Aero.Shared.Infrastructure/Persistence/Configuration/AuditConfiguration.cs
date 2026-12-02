@@ -1,11 +1,11 @@
-﻿using Aero.Flights.Domain.Common;
+﻿using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aero.Shared.Infrastructure.Persistence.Configuration;
 
 public static class AuditConfiguration
 {
-    internal static void Apply<TEntity, TKey>(EntityTypeBuilder<TEntity> builder)
+    public static void Apply<TEntity, TKey>(EntityTypeBuilder<TEntity> builder)
         where TEntity : AuditBase<TKey>
         where TKey : notnull
     {

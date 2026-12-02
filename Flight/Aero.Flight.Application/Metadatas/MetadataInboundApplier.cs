@@ -1,7 +1,7 @@
 using System.Text.Json;
-using Aero.Flights.Application.Interfaces;
+using Aero.Flight.Application.Interfaces;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public interface IMetadataInboundApplier
 {
@@ -11,7 +11,7 @@ public interface IMetadataInboundApplier
 }
 
 public sealed class MetadataInboundApplier<TEntity, TRequest, TResponse>(
-    IAeroFlightDbContext db, IMetadataMap<TEntity, TRequest, TResponse> map)
+    IFlightDbContext db, IMetadataMap<TEntity, TRequest, TResponse> map)
     : IMetadataInboundApplier
     where TEntity : class
 {

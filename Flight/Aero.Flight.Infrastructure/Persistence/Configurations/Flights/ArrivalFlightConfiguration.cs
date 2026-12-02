@@ -1,10 +1,11 @@
-using Aero.Flights.Domain.Audit.Ops;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops;
+using Aero.Shared.Infrastructure.Extensions;
+using Aero.Flight.Domain.Audit.Ops;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights;
 
 internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<ArrivalFlight>
 {

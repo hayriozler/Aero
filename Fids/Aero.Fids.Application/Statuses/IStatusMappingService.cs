@@ -1,3 +1,5 @@
+using Aero.Fids.Contracts.Responses;
+
 namespace Aero.Fids.Application.Statuses;
 
 public interface IStatusMappingService

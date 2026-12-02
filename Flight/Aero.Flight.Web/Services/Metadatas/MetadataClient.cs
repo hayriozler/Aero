@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Aero.Flights.Web.Services.Metadatas;
+namespace Aero.Flight.Web.Services.Metadatas;
 
 public sealed record MetadataPage(IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Items, int TotalCount);
 

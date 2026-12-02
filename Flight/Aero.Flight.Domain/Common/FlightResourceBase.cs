@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Common;
+namespace Aero.Flight.Domain.Common;
 
 public abstract class FlightResourceBase
 {

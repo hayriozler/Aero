@@ -1,10 +1,10 @@
-using Aero.Flights.Application.Configuration;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Shared.Application.Managers;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Application.OpsFlights.Resources;
+namespace Aero.Flight.Application.OpsFlights.Resources;
 
 public interface IResourceDefaultStatusResolver
 {
@@ -15,7 +15,7 @@ public interface IResourceDefaultStatusResolver
     Task EnsureDefaultStatusAsync<TResource>(TResource resource, CancellationToken ct) where TResource : ResourceBase;
 }
 
-public sealed class ResourceDefaultStatusResolver(IAeroFlightDbContext db, IAeroConfigService aeroConfig) : IResourceDefaultStatusResolver
+public sealed class ResourceDefaultStatusResolver(IFlightDbContext db, IAeroConfigManager aeroConfig) : IResourceDefaultStatusResolver
 {
     public async Task<string?> ResolveDefaultStatusCodeAsync<TResource>(CancellationToken ct) where TResource : ResourceBase
     {

@@ -1,4 +1,5 @@
-using Aero.Fids.Web.Boards;
+using Aero.Fids.Application.Clients;
+using Aero.Shared.Application.Tenancy;
 
 namespace Aero.Fids.Web.Endpoints.ConnectedClients;
 

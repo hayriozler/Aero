@@ -1,5 +1,5 @@
 using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Audit.MetaData;
+namespace Aero.Flight.Domain.Audit.MetaData;
 
 public sealed record CountryAudit : AuditLogBase { }

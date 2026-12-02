@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Metadatas;
+namespace Aero.Flight.Domain.Metadatas;
 
 // Lets resource bulk-status handlers resolve which status code stamps BeginActual/EndActual from
 // data instead of hardcoding per resource kind (Gate/Counter use "O", Belt uses "S", etc.).

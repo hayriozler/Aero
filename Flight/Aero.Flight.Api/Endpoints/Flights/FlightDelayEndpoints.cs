@@ -1,13 +1,14 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.OpsFlights.Delays;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Identity;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops.Delays;
+using Aero.Flight.Application.OpsFlights.Delays;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops.Delays;
+using Aero.Shared.Application;
+using Aero.Shared.WebUtilities;
 using FluentValidation;
 
-namespace Aero.Flights.Api.Endpoints.Flights;
+namespace Aero.Flight.Api.Endpoints.Flights;
 
 public static class FlightDelayEndpoints
 {

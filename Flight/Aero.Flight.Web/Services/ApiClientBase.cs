@@ -1,10 +1,11 @@
-using Aero.Flights.Contracts.Identity;
+using Aero.Shared.Contracts.Responses;
+using Aero.Flight.Contracts.Identity;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-namespace Aero.Flights.Web.Services;
+namespace Aero.Flight.Web.Services;
 
 public abstract class ApiClientBase(HttpClient httpClient, IHttpContextAccessor httpContextAccessor)
 {

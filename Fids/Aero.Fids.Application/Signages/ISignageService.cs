@@ -1,3 +1,5 @@
+using Aero.Fids.Contracts.Responses;
+
 namespace Aero.Fids.Application.Signages;
 
 public interface ISignageService

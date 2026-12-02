@@ -1,16 +1,16 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Rules;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Rules;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
 
 public sealed record GetRulesQuery;
 
 public sealed record GetRuleQuery(int Id);
 
-public sealed class GetRulesQueryHandler(IAeroFlightDbContext db)
+public sealed class GetRulesQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetRulesQuery, IReadOnlyList<RuleResponse>>
 {
     public async Task<IReadOnlyList<RuleResponse>> HandleAsync(GetRulesQuery query, CancellationToken ct)
@@ -26,7 +26,7 @@ public sealed class GetRulesQueryHandler(IAeroFlightDbContext db)
     }
 }
 
-public sealed class GetRuleQueryHandler(IAeroFlightDbContext db)
+public sealed class GetRuleQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetRuleQuery, RuleResponse?>
 {
     public async Task<RuleResponse?> HandleAsync(GetRuleQuery query, CancellationToken ct)

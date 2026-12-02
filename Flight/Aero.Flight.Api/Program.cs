@@ -1,19 +1,21 @@
-using Aero.Flights.Api.Endpoints.Flights;
-using Aero.Flights.Api.Endpoints.Identity;
-using Aero.Flights.Api.Endpoints.Metadatas;
-using Aero.Flights.Api.Endpoints.Resources;
-using Aero.Flights.Api.Endpoints.Rules;
-using Aero.Flights.Api.Endpoints.SeasonalFlightSchedules;
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Api.Infrastructure.Authorization;
-using Aero.Flights.Api.Infrastructure.Middleware;
-using Aero.Flights.Application.Identity.Auth;
-using Aero.Flights.Application.Scheduling;
-using Aero.Flights.Infrastructure;
-using Aero.Flights.Infrastructure.Identity;
-using Aero.Flights.Infrastructure.Tenancy;
+using Aero.Flight.Api.Endpoints.Identities;
+using Aero.Flight.Api.Endpoints.Flights;
+using Aero.Flight.Api.Endpoints.Metadatas;
+using Aero.Flight.Api.Endpoints.Resources;
+using Aero.Flight.Api.Endpoints.Rules;
+using Aero.Flight.Api.Endpoints.SeasonalFlightSchedules;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Api.Infrastructure.Middleware;
+using Aero.Flight.Application;
+using Aero.Flight.Infrastructure;
+using Aero.Flight.Application.Scheduling;
 using Aero.ServiceDefaults;
-using AeroFlight.ServiceDefaults;
+using Aero.Shared.Application.Validators.Logins;
+using Aero.Shared.Domain;
+using Aero.Shared.Infrastructure.Authorization;
+using Aero.Shared.WebUtilities.DependencyInjections;
+using Aero.Shared.WebUtilities.EndPoints;
+using Aero.Shared.WebUtilities.Middlewares;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -25,7 +27,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 // Infrastructure (DB, handlers, etc.) — the AeroFlightDbContext connection is resolved per tenant.
-builder.Services.AddInfrastructure();
+builder.Services.AddFlightInfrastructure();
+builder.Services.AddFlightApplication();
+builder.Services.AddSharedAuth(builder.Configuration);
 
 // Quartz-scheduled jobs (in-memory job store, single shared scheduler; each job loops all tenants)
 builder.Services.AddScheduledJobs();
@@ -64,6 +68,7 @@ builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler
 
 // FluentValidation
 builder.Services.AddValidatorsFromAssemblyContaining<LoginCommandValidator>();
+builder.Services.AddValidatorsFromAssembly(typeof(Aero.Flight.Application.DependencyInjectionService).Assembly, includeInternalTypes: true);
 
 // OpenAPI
 builder.Services.AddOpenApi();

@@ -1,4 +1,4 @@
-namespace Aero.Flights.Contracts.Identity;
+namespace Aero.Flight.Contracts.Identity;
 
 public static class TenantClaimTypes
 {

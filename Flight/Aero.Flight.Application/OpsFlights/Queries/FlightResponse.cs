@@ -1,7 +1,7 @@
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Contracts.Responses.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Queries;
+namespace Aero.Flight.Application.OpsFlights.Queries;
 
 public static class FlightResponseFactory
 {

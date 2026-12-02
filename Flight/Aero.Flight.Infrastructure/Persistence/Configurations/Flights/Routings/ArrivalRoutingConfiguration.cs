@@ -1,8 +1,8 @@
-using Aero.Flights.Domain.Ops.Routing;
+using Aero.Flight.Domain.Ops.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights.Routings;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights.Routings;
 
 internal sealed class ArrivalRoutingConfiguration : IEntityTypeConfiguration<OpsArrivalRouting>
 {

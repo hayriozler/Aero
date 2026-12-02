@@ -1,17 +1,21 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
+	<Features>runtime-async=on</Features>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 	<ItemGroup>
-		<PackageReference Include="Microsoft.AspNetCore.Authorization" />
-		<PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" />
+		<!-- TODO: review later. Pulls the ASP.NET Core shared framework into this class library, for
+		     IHttpContextAccessor (Interceptors/AuditInterceptor.cs) and the types in Authorization/.
+		     Everything that references this project then needs the ASP.NET Core runtime too. -->
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
 		<PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
 		<PackageReference Include="System.IdentityModel.Tokens.Jwt" />
 	</ItemGroup>
 	<ItemGroup>
+	  <ProjectReference Include="..\Aero.Shared.Application\Aero.Shared.Application.csproj" />
 	  <ProjectReference Include="..\Aero.Shared.Domain\Aero.Shared.Domain.csproj" />
 	</ItemGroup>
 </Project>

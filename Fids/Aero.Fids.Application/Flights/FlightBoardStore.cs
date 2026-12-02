@@ -2,7 +2,7 @@ using Aero.Fids.Domain.Flights;
 using Aero.Shared.Domain;
 using System.Collections.Concurrent;
 
-namespace Aero.Fids.Web.Boards;
+namespace Aero.Fids.Application.Flights;
 
 public interface IFlightBoardStore
 {
@@ -55,10 +55,10 @@ public sealed class FlightBoardStore(TimeProvider clock) : IFlightBoardStore
 
         var now = clock.GetUtcNow();
         return [.. board.Values
-            .Where(predicate)
-            .Where(e => !IsSettledPastGraceWindow(e, now))
-            .Select(e => e.Flight)
-            .OrderBy(f => f.ScheduledTime)];
+                .Where(predicate)
+                .Where(e => !IsSettledPastGraceWindow(e, now))
+                .Select(e => e.Flight)
+                .OrderBy(f => f.ScheduledTime)];
     }
 
     private static bool IsSettledPastGraceWindow(BoardEntry entry, DateTimeOffset now)

@@ -1,12 +1,12 @@
 using Aero.Fids.Domain.Signages;
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Fids.Web.Boards;
+namespace Aero.Fids.Application.Signages;
 
-internal sealed class PublicSignageReader(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IPublicSignageReader
+public sealed class PublicSignageReader(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IPublicSignageReader
 {
     public async Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(string tenantId, CancellationToken ct)
     {
@@ -26,10 +26,11 @@ internal sealed class PublicSignageReader(IFidsDbContextFactory dbFactory, IInte
         return image is null ? null : (image.ImageData, image.ContentType);
     }
 
-    private async Task<FidsDbContext> CreateDbAsync(string tenantId, CancellationToken ct)
+    private async Task<IFidsDbContext> CreateDbAsync(string tenantId, CancellationToken ct)
     {
         var connectionString = await interfaceSettings.FindAsync(tenantId, InterfaceSettingKeys.FidsConnectionString, ct)
             ?? throw new InvalidOperationException($"No '{InterfaceSettingKeys.FidsConnectionString}' configured for tenant '{tenantId}'.");
         return dbFactory.Create(connectionString);
     }
 }
+

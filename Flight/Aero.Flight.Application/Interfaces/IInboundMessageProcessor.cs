@@ -1,4 +1,4 @@
-namespace Aero.Flights.Application.Interfaces;
+namespace Aero.Flight.Application.Interfaces;
 
 public interface IInboundMessageProcessor
 {

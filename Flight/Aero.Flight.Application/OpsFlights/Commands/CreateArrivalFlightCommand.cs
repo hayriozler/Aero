@@ -1,5 +1,5 @@
-using Aero.Flights.Contracts.Flights;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
 public sealed record CreateArrivalFlightCommand(ArrivalCreateRequest Request);

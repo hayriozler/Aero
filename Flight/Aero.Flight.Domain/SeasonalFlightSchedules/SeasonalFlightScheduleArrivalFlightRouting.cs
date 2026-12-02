@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.SeasonalFlightSchedules;
+namespace Aero.Flight.Domain.SeasonalFlightSchedules;
 
 public sealed class SeasonalFlightScheduleArrivalFlightRouting : SeasonalFlightScheduleRouting
 {

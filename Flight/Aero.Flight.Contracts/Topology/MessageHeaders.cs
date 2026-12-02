@@ -1,4 +1,4 @@
-namespace Aero.Flights.Contracts.Topology;
+namespace Aero.Flight.Contracts.Topology;
 
 // AMQP message-property header keys — distinct from TenantClaimTypes (HTTP auth claims): these
 // only carry meaning inside a RabbitMQ message's BasicProperties.Headers, not an ASP.NET

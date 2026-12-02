@@ -1,8 +1,8 @@
-using Aero.Flights.Domain.Ops.Services;
+using Aero.Flight.Domain.Ops.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights.Services;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights.Services;
 
 internal sealed class DepartureServiceConfiguration : IEntityTypeConfiguration<OpsDepartureService>
 {

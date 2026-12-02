@@ -1,9 +1,11 @@
+using Aero.Shared.Application.Services;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Infrastructure.Services;
 
-internal sealed class UserPermissionService(IDataStoreContext db) : IUserPermissionService
+public sealed class UserPermissionService(IDataStoreContext db) : IUserPermissionService
 {
     public async Task<IReadOnlySet<string>> GetPermissionsAsync(IReadOnlyCollection<string> roleNames, CancellationToken ct)
     {

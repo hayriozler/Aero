@@ -1,17 +1,17 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.Resources;
+namespace Aero.Flight.Application.Resources;
 
 // Each branch below fetches arrivals/departures as two independent, flat (translatable) queries
 // and concatenates them in memory rather than via IQueryable.Concat — EF Core cannot translate a
 // Concat/Union once either side requires any client evaluation, regardless of how simple the
 // projected columns are (see GetFlightsQueryHandler for the same fix, hit first).
-public sealed class GetGanttItemsQueryHandler(IAeroFlightDbContext db)
+public sealed class GetGanttItemsQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetGanttItemsQuery, IReadOnlyList<GanttItem>>
 {
     public Task<IReadOnlyList<GanttItem>> HandleAsync(GetGanttItemsQuery query, CancellationToken ct)

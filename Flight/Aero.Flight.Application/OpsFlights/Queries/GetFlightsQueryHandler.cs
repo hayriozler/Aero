@@ -1,14 +1,15 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Configuration;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights;
-using Aero.Flights.Domain.Ops;
+using Aero.Shared.Application.Managers;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights;
+using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
+using Aero.Shared.Application;
+using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Flights.Application.OpsFlights.Queries;
+namespace Aero.Flight.Application.OpsFlights.Queries;
 
-public sealed class GetFlightsQueryHandler(IAeroFlightDbContext db, ITenantContext tenantContext, IAeroConfigService aeroConfig)
+public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext tenantContext, IAeroConfigManager aeroConfig)
     : IQueryHandler<GetFlightsQuery, PagedResult<MergedFlightRow>>
 {
     private const string _defaultPageSizeConfigName = "Flights.DefaultPageSize";

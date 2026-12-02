@@ -1,4 +1,4 @@
-namespace Aero.Flights.Application.OpsFlights.Queries;
+namespace Aero.Flight.Application.OpsFlights.Queries;
 
 public sealed record MergedFlightRow(
     long? ArrivalId,

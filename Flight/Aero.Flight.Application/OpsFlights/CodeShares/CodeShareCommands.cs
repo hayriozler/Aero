@@ -1,16 +1,18 @@
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops.Resources;
 using Aero.Shared.Application;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.CodeShares;
+namespace Aero.Flight.Application.OpsFlights.CodeShares;
 
 public sealed record ListCodeSharesQuery<TCodeShare>(long FlightId) where TCodeShare : OpsCodeShare;
 public sealed record AddCodeShareCommand<TCodeShare>(long FlightId, CodeShareRequest Request) where TCodeShare : OpsCodeShare;
 public sealed record UpdateCodeShareCommand<TCodeShare>(long FlightId, long CodeShareId, CodeShareRequest Request) where TCodeShare : OpsCodeShare;
 public sealed record DeleteCodeShareCommand<TCodeShare>(long FlightId, long CodeShareId) where TCodeShare : OpsCodeShare;
 
-public sealed class ListCodeSharesQueryHandler<TCodeShare>(IAeroFlightDbContext db)
+public sealed class ListCodeSharesQueryHandler<TCodeShare>(IFlightDbContext db)
     : IQueryHandler<ListCodeSharesQuery<TCodeShare>, IReadOnlyList<CodeShareResponse>>
     where TCodeShare : OpsCodeShare
 {
@@ -26,7 +28,7 @@ public sealed class ListCodeSharesQueryHandler<TCodeShare>(IAeroFlightDbContext 
     internal static CodeShareResponse ToResponse(TCodeShare c) => new(c.Id, c.FlightId, c.AirlineCode, c.FlightNumber);
 }
 
-public sealed class AddCodeShareCommandHandler<TCodeShare>(IAeroFlightDbContext db, ICodeShareFactory<TCodeShare> factory)
+public sealed class AddCodeShareCommandHandler<TCodeShare>(IFlightDbContext db, ICodeShareFactory<TCodeShare> factory)
     : ICommandHandler<AddCodeShareCommand<TCodeShare>, CodeShareResponse>
     where TCodeShare : OpsCodeShare
 {
@@ -40,7 +42,7 @@ public sealed class AddCodeShareCommandHandler<TCodeShare>(IAeroFlightDbContext 
     }
 }
 
-public sealed class UpdateCodeShareCommandHandler<TCodeShare>(IAeroFlightDbContext db)
+public sealed class UpdateCodeShareCommandHandler<TCodeShare>(IFlightDbContext db)
     : ICommandHandler<UpdateCodeShareCommand<TCodeShare>, CodeShareResponse?>
     where TCodeShare : OpsCodeShare
 {
@@ -58,7 +60,7 @@ public sealed class UpdateCodeShareCommandHandler<TCodeShare>(IAeroFlightDbConte
     }
 }
 
-public sealed class DeleteCodeShareCommandHandler<TCodeShare>(AeroFlightDbContext db)
+public sealed class DeleteCodeShareCommandHandler<TCodeShare>(IFlightDbContext db)
     : ICommandHandler<DeleteCodeShareCommand<TCodeShare>, bool>
     where TCodeShare : OpsCodeShare
 {

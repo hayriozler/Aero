@@ -1,10 +1,12 @@
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
-using Aero.Flights.Domain.Ops.Services;
-using Aero.Flights.Domain.Rules;
+using Aero.Shared.Domain;
+using Aero.Flight.Contracts;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Services;
+using Aero.Flight.Domain.Rules;
 
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
+
 
 // Tenant-configured defaults for auto-created resource placeholders, sourced from AeroConfiguration
 // rows under the "Resources." prefix (see AeroConfigSeeder) — e.g. Resources.Counter.DefaultOffsetMinutes,
@@ -30,10 +32,10 @@ public sealed record FlightRuleField(
     IReadOnlyList<RuleTrigger> Triggers,
     bool UsableInCondition,
     bool UsableInAction,
-    Func<Flight, object?> Getter,
+    Func<OpsFlight, object?> Getter,
     // (flight, value, matchValue, defaults) — matchValue is only ever non-null when
     // SupportsMatchValue is true for this field; every other setter ignores it.
-    Action<Flight, string?, string?, ResourceDefaults>? Setter,
+    Action<OpsFlight, string?, string?, ResourceDefaults>? Setter,
     IReadOnlyList<RuleActionType>? SupportedActionTypes = null,
     bool SupportsMatchValue = false,
     string? MatchValueLabel = null);
@@ -212,31 +214,31 @@ public sealed class FlightRuleFieldCatalog
         Action("ValidationError", "Error Message", _both, f => null, (f, v, _, _) => { }, [RuleActionType.RaiseError]),
     ];
 
-    private static IEnumerable<ResourceBase> GatesOf(Flight f) => f switch
+    private static IEnumerable<ResourceBase> GatesOf(OpsFlight f) => f switch
     {
         ArrivalFlight a => a.OpsGates,
         DepartureFlight d => d.OpsGates,
         _ => []
     };
 
-    private static IEnumerable<ResourceBase> CountersOf(Flight f) =>
+    private static IEnumerable<ResourceBase> CountersOf(OpsFlight f) =>
         f is DepartureFlight d ? d.OpsCounters : [];
 
-    private static IEnumerable<ResourceBase> BeltsOf(Flight f) => f switch
+    private static IEnumerable<ResourceBase> BeltsOf(OpsFlight f) => f switch
     {
         ArrivalFlight a => a.OpsBelts,
         DepartureFlight d => d.OpsBelts,
         _ => []
     };
 
-    private static IEnumerable<OpsService> ServicesOf(Flight f) => f switch
+    private static IEnumerable<OpsService> ServicesOf(OpsFlight f) => f switch
     {
         ArrivalFlight a => a.Services,
         DepartureFlight d => d.Services,
         _ => []
     };
 
-    private static IEnumerable<OpsFlightParkPosition> ParkPositionsOf(Flight f) => f switch
+    private static IEnumerable<OpsFlightParkPosition> ParkPositionsOf(OpsFlight f) => f switch
     {
         ArrivalFlight a => a.ParkPositions,
         DepartureFlight d => d.ParkPositions,
@@ -316,12 +318,12 @@ public sealed class FlightRuleFieldCatalog
     }
 
     private static FlightRuleField Condition(string key, string label, RuleFieldDataType dataType,
-        IReadOnlyList<RuleTrigger> triggers, Func<Flight, object?> getter)
+        IReadOnlyList<RuleTrigger> triggers, Func<OpsFlight, object?> getter)
         => new(key, label, dataType, triggers, true, false, getter, null);
 
     private static readonly RuleActionType[] _setOrAppend = [RuleActionType.SetField, RuleActionType.AppendField];
 
     private static FlightRuleField Action(string key, string label, IReadOnlyList<RuleTrigger> triggers,
-        Func<Flight, object?> getter, Action<Flight, string?, string?, ResourceDefaults> setter, IReadOnlyList<RuleActionType>? supportedActionTypes = null)
+        Func<OpsFlight, object?> getter, Action<OpsFlight, string?, string?, ResourceDefaults> setter, IReadOnlyList<RuleActionType>? supportedActionTypes = null)
         => new(key, label, RuleFieldDataType.String, triggers, false, true, getter, setter, supportedActionTypes ?? _setOrAppend);
 }

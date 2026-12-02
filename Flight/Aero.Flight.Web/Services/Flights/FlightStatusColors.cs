@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Aero.Flights.Web.Services.Flights;
+namespace Aero.Flight.Web.Services.Flights;
 
 // Single place that turns a flight status code into a chip color. The code->color mapping itself
 // lives in AeroConfiguration ("FlightStatus.Color.{code}", falls back to "FlightStatus.Color.Default")

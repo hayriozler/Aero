@@ -1,6 +1,6 @@
 ﻿using Npgsql;
 
-namespace Aero.Flights.Infrastructure.Persistence;
+namespace Aero.Flight.Infrastructure.Persistence;
 
 public static class AeroFlightConnectionStrings
 {

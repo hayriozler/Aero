@@ -3,6 +3,7 @@ using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity.Audits;
 using Aero.Shared.Infrastructure.Extensions;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;

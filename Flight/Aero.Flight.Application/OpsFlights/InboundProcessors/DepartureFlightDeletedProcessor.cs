@@ -1,13 +1,13 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.Commands;
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Contracts.Topology;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Contracts.Topology;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.InboundProcessors;
+namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 
 // See ArrivalFlightDeletedProcessor — same resolve-then-delegate shape, for departures.
-public sealed class DepartureFlightDeletedProcessor(IAeroFlightDbContext db, ICommandHandler<DeleteDepartureFlightCommand, bool> deleteHandler)
+public sealed class DepartureFlightDeletedProcessor(IFlightDbContext db, ICommandHandler<DeleteDepartureFlightCommand, bool> deleteHandler)
     : FlightInboundProcessor<FlightDeleted>(db)
 {
     public override string MessageType => RoutingKeys.Inbound.DepartureFlightDeleted;

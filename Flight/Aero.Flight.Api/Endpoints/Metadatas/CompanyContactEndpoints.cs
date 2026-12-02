@@ -1,11 +1,13 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Metadatas;
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Identity;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.Metadatas;
+using Aero.Flight.Contracts.Requests.Metadatas;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Domain.Identity;
 using FluentValidation;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.Metadatas;
+namespace Aero.Flight.Api.Endpoints.Metadatas;
 
 public static class CompanyContactEndpoints
 {

@@ -1,11 +1,12 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.OpsFlights.MovementMessages;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Identity;
-using Aero.Flights.Domain.Ops.MovementMessages;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.OpsFlights.MovementMessages;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Domain.Ops.MovementMessages;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.Flights;
+namespace Aero.Flight.Api.Endpoints.Flights;
 
 public static class FlightMovementMessageEndpoints
 {

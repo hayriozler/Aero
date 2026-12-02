@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Ops;
+namespace Aero.Flight.Domain.Ops;
 
 public sealed class FlightLoadInfo
 {

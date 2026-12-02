@@ -1,12 +1,13 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.OpsFlights.Commands;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Identity;
-using Aero.Flights.Domain.Ops;
-using AeroFlight.Application.Flights;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.Flights;
+namespace Aero.Flight.Api.Endpoints.Flights;
+
 
 public static class FlightFieldEndpoints
 {
@@ -19,7 +20,7 @@ public static class FlightFieldEndpoints
     }
 
     private static void MapFieldEndpoints<TFlight>(IEndpointRouteBuilder app, string basePath)
-        where TFlight : Flight
+        where TFlight : OpsFlight
     {
         app.MapPut($"{basePath}/status", async (
             long flightId,

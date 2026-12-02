@@ -1,36 +1,98 @@
-var builder = DistributedApplication.CreateBuilder(args);
+﻿var builder = DistributedApplication.CreateBuilder(args);
 
-var postgres = builder.AddPostgres("postgres")
+// Read from Parameters:postgres-password in this project's user secrets.
+var postgresPassword = builder.AddParameter("postgres-password", secret: true);
+
+var postgres = builder.AddPostgres("postgres", password: postgresPassword)
     .WithHostPort(5050)
     .WithDataVolume("aeroflight-postgres-data");
+
+var rabbitmqPassword = builder.AddParameter("rabbitmq-password", secret: true);
+
+// Passwords for the seeded accounts; the migration projects read them as SeedOptions.
+var seedAdminPassword = builder.AddParameter("seed-admin-password", secret: true);
+var seedNormalPassword = builder.AddParameter("seed-normal-password", secret: true);
+var seedReadOnlyPassword = builder.AddParameter("seed-readonly-password", secret: true);
+
+// Encrypts the tenant connection strings, so everything that reads or writes them needs the same key.
+var tenancyEncryptionKey = builder.AddParameter("tenancy-encryption-key", secret: true);
+
+// Signs the tokens FIDS issues from its auth endpoints.
+var fidsJwtKey = builder.AddParameter("fids-jwt-key", secret: true);
+
+var rabbitmq = builder.AddRabbitMQ("rabbitmq", password: rabbitmqPassword)
+    .WithDataVolume("aeroflight-rabbitmq-data")
+    .WithManagementPlugin();
 
 // Only the catalog (tenant registry) DB is provisioned here; tenant DBs (including each tenant's
 // own FIDS database) are created by Migrations.
 var tenantDb = postgres.AddDatabase("tenant");
 
-var rabbitmq = builder.AddRabbitMQ("rabbitmq")
-    .WithDataVolume("aeroflight-rabbitmq-data")
-    .WithManagementPlugin();
+var tenantMigrations = builder.AddDotnetProject(
+        "tenant-migrations",
+        "../Migrations/Aero.Tenant.Migrations/Aero.Tenant.Migrations.csproj")
+    .WithReference(tenantDb)
+    .WaitFor(tenantDb);
 
-//var migrations = builder.AddProject<Projects.AeroFlight_Migrations>("migrations")
-//    .WithReference(tenantDb)
-//    .WaitFor(tenantDb);
+// The resource name is the connection string name: WithReference sets ConnectionStrings__textmessageparser.
+var textMessageParserDb = postgres.AddDatabase("textmessageparser");
 
-//var api = builder.AddProject<Projects.AeroFlight_Api>("api")
-//    .WithReference(tenantDb)
-//    .WithReference(rabbitmq)
-//    .WaitForCompletion(migrations);
+var textMessageParserMigrations = builder.AddDotnetProject(
+        "textmessageparser-migrations",
+        "../Migrations/Aero.TextMessageParser.Migrations/Aero.TextMessageParser.Migrations.csproj")
+    .WithReference(textMessageParserDb)
+    .WaitFor(textMessageParserDb);
 
-//builder.AddProject<Projects.AeroFlight_Web>("web")
-//    .WithReference(rabbitmq)
-//    .WithReference(api)
-//    .WaitForCompletion(migrations);
+builder.AddDotnetProject(
+        "textmessageparser-api",
+        "../TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj")
+    .WithReference(tenantDb)
+    .WithReference(textMessageParserDb)
+    .WaitFor(tenantDb)
+    .WaitForCompletion(textMessageParserMigrations);
 
-//builder.AddProject<Projects.Aero.Fids_Service>("Aero.Fids")
-//    .WithReference(rabbitmq)
-//    .WithReference(api)
-//    .WithReference(tenantDb)
-//    .WaitFor(rabbitmq)
-//    .WaitForCompletion(migrations);
+
+var flightDb = postgres.AddDatabase("flight");
+var flightMigrations = builder.AddDotnetProject(
+        "flight-migrations",
+        "../Migrations/Aero.Flight.Migrations/Aero.Flight.Migrations.csproj")
+    .WithReference(tenantDb)
+    .WithReference(flightDb)
+    .WithEnvironment("Seed__AdminPassword", seedAdminPassword)
+    .WithEnvironment("Seed__NormalPassword", seedNormalPassword)
+    .WithEnvironment("Seed__ReadOnlyPassword", seedReadOnlyPassword)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WaitFor(flightDb)
+    .WaitForCompletion(tenantMigrations);
+
+
+var flightApi = builder.AddDotnetProject("flight-api",
+    "../Flight/Aero.Flight.Api/Aero.Flight.Api.csproj")
+    .WithReference(tenantDb)
+    .WithReference(flightDb)
+    .WithReference(rabbitmq)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WaitForCompletion(tenantMigrations)
+    .WaitForCompletion(flightMigrations);
+
+builder.AddDotnetProject("flight-web", "../Flight/Aero.Flight.Web/Aero.Flight.Web.csproj")
+    .WithReference(flightApi);
+
+// Each tenant gets its own FIDS database. The tenants are created by flight-migrations, so it runs after it.
+var fidsMigrations = builder.AddDotnetProject(
+        "fids-migrations",
+        "../Migrations/Aero.Fids.Migrations/Aero.Fids.Migrations.csproj")
+    .WithReference(tenantDb)
+    .WithEnvironment("Seed__AdminPassword", seedAdminPassword)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WaitForCompletion(tenantMigrations)
+    .WaitForCompletion(flightMigrations);
+builder.AddDotnetProject("fids-service", "../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
+    .WithReference(rabbitmq)
+    .WithReference(tenantDb)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Jwt__Key", fidsJwtKey)
+    .WaitFor(rabbitmq)
+    .WaitForCompletion(fidsMigrations);
 
 builder.Build().Run();

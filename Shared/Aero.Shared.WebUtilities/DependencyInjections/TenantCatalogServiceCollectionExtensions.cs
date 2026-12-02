@@ -1,6 +1,10 @@
 ﻿using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Infrastructure.Tenancy;
+using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;

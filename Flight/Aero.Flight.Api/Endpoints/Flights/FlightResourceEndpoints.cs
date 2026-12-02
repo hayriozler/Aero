@@ -1,13 +1,15 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Configuration;
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Identity;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Contracts;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Shared.Application;
+using Aero.Shared.Application.Managers;
+using Aero.Shared.WebUtilities;
 using FluentValidation;
 
-namespace Aero.Flights.Api.Endpoints.Flights;
+namespace Aero.Flight.Api.Endpoints.Flights;
 
 public static class FlightResourceEndpoints
 {
@@ -35,7 +37,7 @@ public static class FlightResourceEndpoints
 
         app.MapGet("/api/flights/resource-defaults/{kind}", async (
             string kind,
-            IAeroConfigService aeroConfig,
+            IAeroConfigManager aeroConfig,
             HttpContext ctx,
             CancellationToken ct) =>
         {
@@ -47,7 +49,7 @@ public static class FlightResourceEndpoints
         }).RequireAuthorization(FlightPermissions.FlightView);
 
         app.MapGet("/api/flights/status-colors", async (
-            IAeroConfigService aeroConfig,
+            IAeroConfigManager aeroConfig,
             HttpContext ctx,
             CancellationToken ct) =>
         {
@@ -56,7 +58,7 @@ public static class FlightResourceEndpoints
         }).RequireAuthorization(FlightPermissions.FlightView);
 
         app.MapGet("/api/flights/resource-grid-date-format", async (
-            IAeroConfigService aeroConfig,
+            IAeroConfigManager aeroConfig,
             HttpContext ctx,
             CancellationToken ct) =>
         {

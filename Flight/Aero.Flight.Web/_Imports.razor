@@ -1,4 +1,14 @@
 ﻿@using System.Net.Http
+@using Aero.Flight.Contracts.Requests.Metadatas
+@using Aero.Flight.Contracts.Responses.Metadatas
+@using Aero.Flight.Contracts
+@using Aero.Flight.Web
+@using Aero.Flight.Web.Services
+@using Aero.Flight.Web.Shared
+@using Aero.Flight.Contracts.Requests.Flights
+@using Aero.Flight.Contracts.Responses.Flights
+@using Aero.Shared.Application.Managers
+@using Aero.Shared.Contracts.Responses
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
@@ -7,10 +17,3 @@
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
 @using MudBlazor
-@using Aero.Flights.Web
-@using Aero.Flights.Web.Services
-@using Aero.Flights.Web.Shared
-@using Aero.Flights.Contracts.Metadatas
-@using Aero.Shared.Contracts.Dtos
-@using Aero.Shared.Contracts.Requests
-@using Aero.Shared.Contracts.Responses

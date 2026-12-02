@@ -1,3 +1,3 @@
-﻿namespace Aero.Flights.Application.SeasonalFlightSchedules.Queries;
+﻿namespace Aero.Flight.Application.SeasonalFlightSchedules.Queries;
 
 public sealed record ListSeasonalFlightScheduleDepartureFlightsQuery(string? ScheduleSeasonCode);

@@ -1,6 +1,6 @@
 using Aero.Shared.Application.Queries.RolePermissions;
 using Aero.Shared.Contracts.Responses;
-using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Application.Handlers.Roles;

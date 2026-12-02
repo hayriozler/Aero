@@ -1,10 +1,10 @@
-using Aero.Flights.Application.Metadatas.Commands;
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.Metadatas.Commands;
 using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.Metadatas.Handlers;
+namespace Aero.Flight.Application.Metadatas.Handlers;
 
-public sealed class MetadataDeleteCommandHandler<TEntity>(AeroFlightDbContext db, IMetadataUsageGuard<TEntity>? guard = null)
+public sealed class MetadataDeleteCommandHandler<TEntity>(IFlightDbContext db, IMetadataUsageGuard<TEntity>? guard = null)
     : ICommandHandler<MetadataDeleteCommand<TEntity>, MetadataDeleteResult>
     where TEntity : class
 {

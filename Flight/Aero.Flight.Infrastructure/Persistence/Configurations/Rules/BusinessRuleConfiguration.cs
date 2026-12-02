@@ -1,9 +1,10 @@
-using Aero.Flights.Domain.Rules;
-using Aero.Flights.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Flight.Domain.Rules;
+using Aero.Flight.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Rules;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Rules;
 
 internal sealed class BusinessRuleConfiguration : IEntityTypeConfiguration<Rule>
 {

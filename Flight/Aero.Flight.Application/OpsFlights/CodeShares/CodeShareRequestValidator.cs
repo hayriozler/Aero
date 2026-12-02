@@ -1,8 +1,8 @@
-using Aero.Flights.Application.OpsFlights;
-using Aero.Flights.Contracts.Flights;
+using Aero.Flight.Application.OpsFlights;
 using FluentValidation;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.CodeShares;
+namespace Aero.Flight.Application.OpsFlights.CodeShares;
 
 public sealed class CodeShareRequestValidator : AbstractValidator<CodeShareRequest>
 {

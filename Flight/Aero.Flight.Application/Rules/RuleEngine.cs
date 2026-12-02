@@ -1,23 +1,24 @@
-using Aero.Flights.Application.Configuration;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Application.Tenancy;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
-using Aero.Flights.Domain.Rules;
+using Aero.Shared.Application.Managers;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
+
 
 public sealed class RuleEngine(
-    IAeroFlightDbContext db, FlightRuleFieldCatalog catalog, IAeroConfigService aeroConfig,
+    IFlightDbContext db, FlightRuleFieldCatalog catalog, IAeroConfigManager aeroConfig,
     IResourceDefaultStatusResolver statusResolver, IMemoryCache cache, ITenantContext tenant) : IRuleEngine
 {
     private const string _cacheSecondsConfigName = "Rules.CacheSeconds";
     private const int _fallbackCacheSeconds = 30;
 
-    public async Task EvaluateAsync(RuleTrigger trigger, Flight flight, CancellationToken ct)
+    public async Task EvaluateAsync(RuleTrigger trigger, OpsFlight flight, CancellationToken ct)
     {
         var enabledRules = await GetEnabledRulesAsync(ct);
         var rules = enabledRules.Where(r => r.Triggers.Any(t => t.Trigger == trigger)).ToList();
@@ -45,7 +46,7 @@ public sealed class RuleEngine(
     // covering every trigger beats a separate DB round trip (or cache entry) per RuleTrigger. TTL
     // is configurable via "Rules.CacheSeconds" (see AeroConfigSeeder), default 30s; set it to 0 to
     // disable caching and always read fresh. GetIntAsync is itself already cached by
-    // AeroConfigService, so checking it on every call stays cheap.
+    // AeroConfigManager, so checking it on every call stays cheap.
     private async Task<List<Rule>> GetEnabledRulesAsync(CancellationToken ct)
     {
         var cacheSeconds = await aeroConfig.GetIntAsync(_cacheSecondsConfigName, _fallbackCacheSeconds, ct);

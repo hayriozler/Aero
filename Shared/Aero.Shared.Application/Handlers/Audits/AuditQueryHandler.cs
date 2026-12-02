@@ -1,7 +1,7 @@
 ﻿using Aero.Shared.Application.Queries.Audits;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
-using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 

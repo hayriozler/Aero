@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Ops.Passengers;
+namespace Aero.Flight.Domain.Ops.Passengers;
 
 public sealed class OpsArrivalPassenger : OpsPassenger
 {

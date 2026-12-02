@@ -1,16 +1,16 @@
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Delays;
-using Aero.Flights.Domain.Ops.Passengers;
-using Aero.Flights.Domain.Ops.Resources;
-using Aero.Flights.Domain.Ops.Routing;
-using Aero.Flights.Domain.Ops.Services;
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Delays;
+using Aero.Flight.Domain.Ops.Passengers;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Routing;
+using Aero.Flight.Domain.Ops.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
-public sealed class AirlineUsageGuard(AeroFlightDbContext db) : IMetadataUsageGuard<Airline>
+public sealed class AirlineUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Airline>
 {
     public async Task<string?> GetBlockReasonAsync(Airline entity, CancellationToken ct)
     {
@@ -28,7 +28,7 @@ public sealed class AirlineUsageGuard(AeroFlightDbContext db) : IMetadataUsageGu
     }
 }
 
-public sealed class FlightTypeUsageGuard(AeroFlightDbContext db) : IMetadataUsageGuard<FlightType>
+public sealed class FlightTypeUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<FlightType>
 {
     public async Task<string?> GetBlockReasonAsync(FlightType entity, CancellationToken ct)
     {
@@ -42,7 +42,7 @@ public sealed class FlightTypeUsageGuard(AeroFlightDbContext db) : IMetadataUsag
     }
 }
 
-public sealed class AircraftTypeUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<AircraftType>
+public sealed class AircraftTypeUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<AircraftType>
 {
     public async Task<string?> GetBlockReasonAsync(AircraftType entity, CancellationToken ct)
     {
@@ -57,7 +57,7 @@ public sealed class AircraftTypeUsageGuard(IAeroFlightDbContext db) : IMetadataU
     }
 }
 
-public sealed class AirportUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<Airport>
+public sealed class AirportUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Airport>
 {
     public async Task<string?> GetBlockReasonAsync(Airport entity, CancellationToken ct)
     {
@@ -78,7 +78,7 @@ public sealed class AirportUsageGuard(IAeroFlightDbContext db) : IMetadataUsageG
     }
 }
 
-public sealed class AircraftUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<Aircraft>
+public sealed class AircraftUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Aircraft>
 {
     public async Task<string?> GetBlockReasonAsync(Aircraft entity, CancellationToken ct)
     {
@@ -92,7 +92,7 @@ public sealed class AircraftUsageGuard(IAeroFlightDbContext db) : IMetadataUsage
     }
 }
 
-public sealed class AircraftSizeCategoryUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<AircraftSizeCategory>
+public sealed class AircraftSizeCategoryUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<AircraftSizeCategory>
 {
     public async Task<string?> GetBlockReasonAsync(AircraftSizeCategory entity, CancellationToken ct)
     {
@@ -106,7 +106,7 @@ public sealed class AircraftSizeCategoryUsageGuard(IAeroFlightDbContext db) : IM
     }
 }
 
-public sealed class ParkPositionUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<ParkPosition>
+public sealed class ParkPositionUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<ParkPosition>
 {
     public async Task<string?> GetBlockReasonAsync(ParkPosition entity, CancellationToken ct)
     {
@@ -120,7 +120,7 @@ public sealed class ParkPositionUsageGuard(IAeroFlightDbContext db) : IMetadataU
     }
 }
 
-public sealed class TerminalUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<Terminal>
+public sealed class TerminalUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Terminal>
 {
     public async Task<string?> GetBlockReasonAsync(Terminal entity, CancellationToken ct)
     {
@@ -134,7 +134,7 @@ public sealed class TerminalUsageGuard(IAeroFlightDbContext db) : IMetadataUsage
     }
 }
 
-public sealed class CountryUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<Country>
+public sealed class CountryUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Country>
 {
     public async Task<string?> GetBlockReasonAsync(Country entity, CancellationToken ct)
     {
@@ -148,7 +148,7 @@ public sealed class CountryUsageGuard(IAeroFlightDbContext db) : IMetadataUsageG
     }
 }
 
-public sealed class CompanyTypeUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<CompanyType>
+public sealed class CompanyTypeUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<CompanyType>
 {
     public async Task<string?> GetBlockReasonAsync(CompanyType entity, CancellationToken ct)
     {
@@ -165,7 +165,7 @@ public sealed class CompanyTypeUsageGuard(IAeroFlightDbContext db) : IMetadataUs
 // guard, deleting one of these while a flight still Metadatas it by code would silently orphan
 // that flight's resource/service row instead of being blocked. This is a rule check, not a
 // DB backstop, since there's no Restrict FK underneath it.
-public sealed class GateUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<Gate>
+public sealed class GateUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Gate>
 {
     public async Task<string?> GetBlockReasonAsync(Gate entity, CancellationToken ct)
     {
@@ -179,7 +179,7 @@ public sealed class GateUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuar
     }
 }
 
-public sealed class CounterUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<Counter>
+public sealed class CounterUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Counter>
 {
     public async Task<string?> GetBlockReasonAsync(Counter entity, CancellationToken ct)
     {
@@ -191,7 +191,7 @@ public sealed class CounterUsageGuard(IAeroFlightDbContext db) : IMetadataUsageG
     }
 }
 
-public sealed class HandlingServiceUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<HandlingService>
+public sealed class HandlingServiceUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<HandlingService>
 {
     public async Task<string?> GetBlockReasonAsync(HandlingService entity, CancellationToken ct)
     {
@@ -205,7 +205,7 @@ public sealed class HandlingServiceUsageGuard(IAeroFlightDbContext db) : IMetada
     }
 }
 
-public sealed class ArrivalBeltUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<ArrivalBelt>
+public sealed class ArrivalBeltUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<ArrivalBelt>
 {
     public async Task<string?> GetBlockReasonAsync(ArrivalBelt entity, CancellationToken ct)
     {
@@ -217,7 +217,7 @@ public sealed class ArrivalBeltUsageGuard(IAeroFlightDbContext db) : IMetadataUs
     }
 }
 
-public sealed class DepartureBeltUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<DepartureBelt>
+public sealed class DepartureBeltUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<DepartureBelt>
 {
     public async Task<string?> GetBlockReasonAsync(DepartureBelt entity, CancellationToken ct)
     {
@@ -229,7 +229,7 @@ public sealed class DepartureBeltUsageGuard(IAeroFlightDbContext db) : IMetadata
     }
 }
 
-public sealed class CheckinClassUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<CheckinClass>
+public sealed class CheckinClassUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<CheckinClass>
 {
     public async Task<string?> GetBlockReasonAsync(CheckinClass entity, CancellationToken ct)
     {
@@ -241,7 +241,7 @@ public sealed class CheckinClassUsageGuard(IAeroFlightDbContext db) : IMetadataU
     }
 }
 
-public sealed class DelayReasonUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<DelayReason>
+public sealed class DelayReasonUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<DelayReason>
 {
     public async Task<string?> GetBlockReasonAsync(DelayReason entity, CancellationToken ct)
     {
@@ -258,7 +258,7 @@ public sealed class DelayReasonUsageGuard(IAeroFlightDbContext db) : IMetadataUs
 // Company is Metadatad two ways, neither a real FK: as a payer (PayerCompanyCode, on every
 // ResourceBase-derived resource plus Service/ParkPosition) and as a handling agent
 // (HandlingAgentCode, on Flight/Service/ParkPosition). Covers both across every resource kind.
-public sealed class CompanyUsageGuard(IAeroFlightDbContext db) : IMetadataUsageGuard<Company>
+public sealed class CompanyUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<Company>
 {
     public async Task<string?> GetBlockReasonAsync(Company entity, CancellationToken ct)
     {

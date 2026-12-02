@@ -1,19 +1,19 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.InboundProcessors;
+namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 
-public abstract class FlightInboundProcessor<TMessage>(IAeroFlightDbContext db) : IInboundMessageProcessor
+public abstract class FlightInboundProcessor<TMessage>(IFlightDbContext db) : IInboundMessageProcessor
 {
     protected static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    protected IAeroFlightDbContext Db => db;
+    protected IFlightDbContext Db => db;
 
     public abstract string MessageType { get; }
 

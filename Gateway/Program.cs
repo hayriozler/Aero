@@ -1,5 +1,4 @@
 using Aero.ServiceDefaults;
-using Aero.Shared.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -119,7 +118,6 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // ── Gateway services ──────────────────────────────────────────────────────
-builder.Services.AddSingleton<LoggerService<Program>>();
 
 // ── YARP reverse proxy ─────────────────────────────────────────────────────
 builder.Services.AddReverseProxy()
@@ -131,7 +129,7 @@ var app = builder.Build();
 app.MapDefaultEndpoints();
 
 // Log every request that passes through the gateway
-var gatewayLogger = app.Services.GetRequiredService<LoggerService<Program>>();
+var gatewayLogger = app.Services.GetRequiredService<ILogger<Program>>();
 
 app.Use(async (ctx, next) =>
 {
@@ -139,7 +137,7 @@ app.Use(async (ctx, next) =>
     await next(ctx);
     var elapsed = TimeProvider.System.GetElapsedTime(start);
 
-    gatewayLogger.LogInfo(
+    gatewayLogger.LogInformation(
         "[{Method}] {Path}{Query} → {StatusCode} in {ElapsedMs}ms  user={User}",
         ctx.Request.Method,
         ctx.Request.Path.ToString(),

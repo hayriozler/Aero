@@ -1,6 +1,6 @@
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
 
-namespace Aero.Flights.Web.Services.SeasonalFlightSchedules;
+namespace Aero.Flight.Web.Services.SeasonalFlightSchedules;
 
 public interface ISeasonalFlightScheduleClient
 {

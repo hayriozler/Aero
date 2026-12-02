@@ -1,4 +1,4 @@
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +6,7 @@ using System.Collections.Concurrent;
 
 namespace Aero.Fids.Application.FieldMappings;
 
-internal sealed class FieldMappingRegistry(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IFieldMappingRegistry
+public sealed class FieldMappingRegistry(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IFieldMappingRegistry
 {
     private readonly ConcurrentDictionary<string, Task<FlightFieldMapper>> _byTenant = new(StringComparer.OrdinalIgnoreCase);
 

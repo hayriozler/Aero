@@ -1,14 +1,18 @@
+using Aero.Fids.Contracts.Requests;
+using Aero.Fids.Contracts.Responses;
+using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application;
+using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.DisplayClients;
 
-internal sealed class DisplayClientService(FidsDbContext db, IDisplayClientRegistry registry, ITenantContext tenant) : IDisplayClientService
+public sealed class DisplayClientService(IFidsDbContext db, IDisplayClientRegistry registry, ITenantContext tenant) : IDisplayClientService
 {
     public async Task<IReadOnlyList<DisplayClientResponse>> ListAsync(CancellationToken ct) =>
-        (await db.DisplayClientSet.AsNoTracking().OrderBy(d => d.Name).ToListAsync(ct)).Select(ToResponse).ToList();
+        [.. (await db.DisplayClientSet.AsNoTracking().OrderBy(d => d.Name).ToListAsync(ct)).Select(ToResponse)];
 
     public async Task<DisplayClientResponse> CreateAsync(DisplayClientRequest request, CancellationToken ct)
     {

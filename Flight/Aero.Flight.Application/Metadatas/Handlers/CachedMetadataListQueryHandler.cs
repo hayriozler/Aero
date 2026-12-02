@@ -1,12 +1,14 @@
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
 using Aero.Shared.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Aero.Flight.Application.Metadatas.Queries;
+using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Flights.Application.Metadatas.Handlers;
+namespace Aero.Flight.Application.Metadatas.Handlers;
 
 internal sealed class CachedMetadataListQueryHandler<TEntity, TResponse>(
-    AeroFlightDbContext db,
+    IFlightDbContext db,
     IMetadataReader<TEntity, TResponse> reader,
     IMemoryCache cache,
     ITenantContext tenant)

@@ -1,5 +1,7 @@
-@using Aero.Flights.Contracts.Flights
-@using Aero.Flights.Web.Services.Flights
+@using Aero.Flight.Contracts.Requests.Flights
+@using Aero.Flight.Contracts.Responses.Flights
+@using Aero.Flight.Web.Services.Flights
+@using Aero.Shared.Contracts.Responses
 @inject IFlightsClient Flights
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
@@ -50,7 +52,7 @@
     [Parameter]
     public bool ReadOnly { get; set; }
 
-    private List<ServiceResponse> _items = [];
+    private List<FlightServiceResponse> _items = [];
     private bool _loading;
     private string? _loadedRoute;
 
@@ -89,7 +91,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
         var dialog = await DialogService.ShowAsync<FlightServiceEditDialog>("Add Handling Service", options);
         var result = await dialog.Result;
-        if (result is null || result.Canceled || result.Data is not ServiceRequest request)
+        if (result is null || result.Canceled || result.Data is not FlightServiceRequest request)
             return;
 
         try
@@ -104,7 +106,7 @@
         }
     }
 
-    private async Task EditAsync(ServiceResponse existing)
+    private async Task EditAsync(FlightServiceResponse existing)
     {
         var parameters = new DialogParameters<FlightServiceEditDialog>
         {
@@ -113,7 +115,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
         var dialog = await DialogService.ShowAsync<FlightServiceEditDialog>("Edit Handling Service", parameters, options);
         var result = await dialog.Result;
-        if (result is null || result.Canceled || result.Data is not ServiceRequest request)
+        if (result is null || result.Canceled || result.Data is not FlightServiceRequest request)
             return;
 
         try
@@ -128,7 +130,7 @@
         }
     }
 
-    private async Task DeleteAsync(ServiceResponse existing)
+    private async Task DeleteAsync(FlightServiceResponse existing)
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
             "Delete Handling Service", $"Remove service '{existing.ServiceCode}'?", yesText: "Delete", cancelText: "Cancel");

@@ -1,9 +1,7 @@
 ﻿using Aero.Shared.Application.Commands.Logins;
-using Aero.Shared.Application.Managers;
 using Aero.Shared.Contracts.Responses;
-using Aero.Shared.Domain;
-using Aero.Shared.Infrastructure.Persistence;
-using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Persistence;
+using Aero.Shared.Application.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Application.Handlers.Logins;
@@ -11,35 +9,24 @@ namespace Aero.Shared.Application.Handlers.Logins;
 public sealed class LoginCommandHandler(
     IDataStoreContext db,
     IPasswordHasherService passwordHasher,
-    IJwtTokenService jwtTokenService,
-    ITenantContext tenantContext,
-    IAeroConfigManager aeroConfig) : ICommandHandler<LoginCommand, LoginResponse?>
+    LoginSession session) : ICommandHandler<LoginCommand, LoginResponse?>
 {
     public async Task<LoginResponse?> HandleAsync(LoginCommand command, CancellationToken ct)
     {
+        var username = command.Username?.Trim().ToLowerInvariant() ?? string.Empty;
         var user = await db.UserSet
-            .Include(u => u.Roles).ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Username == command.Username && u.IsActive, ct);
+            .Include(u => u.Roles)
+            .FirstOrDefaultAsync(u => u.Username.ToLower() == username && u.IsActive, ct);
 
-        if (user is null || !passwordHasher.Verify(user.PasswordHash, command.Password))
+        if (user is null || !passwordHasher.Verify(command.Password ?? string.Empty, user.PasswordHash))
             return null;
 
-        var roles = user.Roles
-            .Where(ur => ur.Role is not null)
-            .Select(ur => ur.Role!.Id)
-            .ToList();
+        user.RecordLogin();
 
-        var (token, expiresAt) = jwtTokenService.GenerateToken(new JwtOptions
-        {
-            User = user,
-            TenantId = tenantContext.TenantId
-        });
+        await db.RefreshTokenSet
+            .Where(t => t.UserId == user.Id && t.RevokedAt == null)
+            .ExecuteUpdateAsync(t => t.SetProperty(x => x.RevokedAt, DateTime.UtcNow), ct);
 
-        var displaySettings = await aeroConfig.GetByPrefixAsync("Display.", ct);
-        var timeZone = displaySettings.GetValueOrDefault("TimeZone") ?? "UTC";
-        var dateFormat = displaySettings.GetValueOrDefault("DateFormat") ?? "dd/MM/yyyy";
-        var timeFormat = displaySettings.GetValueOrDefault("TimeFormat") ?? "HH:mm";
-
-        return new LoginResponse(token, expiresAt, user.Id, user.Username, roles, timeZone, dateFormat, timeFormat);
+        return await session.IssueAsync(user, ct);
     }
 }

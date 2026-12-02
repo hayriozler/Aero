@@ -1,10 +1,11 @@
-using Aero.Flights.Web.Services;
+using Aero.Flight.Contracts.Identity;
+using Aero.Flight.Web.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
-namespace Aero.Flights.Web.Endpoints.Auth;
+namespace Aero.Flight.Web.Endpoints.Auth;
 
 public static class AuthEndpoints
 {

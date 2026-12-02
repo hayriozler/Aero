@@ -1,12 +1,14 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.SeasonalFlightSchedules;
-using Aero.Flights.Application.SeasonalFlightSchedules.Commands;
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
-using Aero.Flights.Domain.Identity;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.SeasonalFlightSchedules;
+using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Domain.Identity;
 using FluentValidation;
+using Aero.Flight.Application.SeasonalFlightSchedules.Queries;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.SeasonalFlightSchedules;
+namespace Aero.Flight.Api.Endpoints.SeasonalFlightSchedules;
 
 public static class SeasonalFlightScheduleEndpoints
 {

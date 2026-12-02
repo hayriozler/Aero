@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Aero.Flights.Contracts.Outbound;
+namespace Aero.Flight.Contracts.Outbound;
 
 // Data is the full record for created/updated, null for deleted.
 public sealed record MetadataDataChanged(

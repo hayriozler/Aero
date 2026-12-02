@@ -1,4 +1,3 @@
-using Aero.Fids.Application;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Flights;
 using Aero.Shared.Application.Managers;
@@ -7,11 +6,10 @@ using Aero.Shared.Domain;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 
-namespace Aero.Fids.Web.Boards;
+namespace Aero.Fids.Application.Flights;
 
-internal sealed class FlightBoardBootstrapper(
+public sealed class FlightBoardBootstrapper(
     HttpClient http, IFlightBoardStore store, IStatusMappingRegistry statusMappings,
     IClientAppManager clientApps, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
     : IFlightBoardBootstrapper
@@ -136,7 +134,7 @@ internal sealed class FlightBoardBootstrapper(
         }
     }
 
-    private static FidsFlight? ToFidsFlight(MergedFlightRow row, string flightType, string timeZoneManager, StatusMapper statusMapper)
+    private static FidsFlight? ToFidsFlight(MergedFlightRow row, string flightType, string tenantTimeZone, StatusMapper statusMapper)
     {
         var isArrival = flightType == FlightTypes.Arrival;
         var id = isArrival ? row.ArrivalId : row.DepartureId;
@@ -161,16 +159,16 @@ internal sealed class FlightBoardBootstrapper(
             row.FlightDate,
             statusMapper.MapFlightStatus(status, flightType),
             scheduledTime ?? DateTimeOffset.UtcNow,
-            TenantLocalTime.Format(scheduledTime ?? DateTimeOffset.UtcNow, timeZoneManager),
+            TenantLocalTime.Format(scheduledTime ?? DateTimeOffset.UtcNow, tenantTimeZone),
             estimatedTime,
-            TenantLocalTime.FormatOrNull(estimatedTime, timeZoneManager),
+            TenantLocalTime.FormatOrNull(estimatedTime, tenantTimeZone),
             terminalCode,
             routeAirportCode ?? "",
             [
                 .. Split(isArrival ? row.ArrivalGates : row.DepartureGates).Select(code => new FidsResource(ResourceKinds.Gate, code, null, null)),
-                .. Split(isArrival ? row.ArrivalBaggageBelts : null).Select(code => new FidsResource(ResourceKinds.Belt, code, null, null)),
-                .. Split(!isArrival ? row.DepartureCounters : null).Select(code => new FidsResource(ResourceKinds.Counter, code, null, null)),
-                .. Split(isArrival ? row.ArrivalParkPositions : row.DepartureParkPositions).Select(code => new FidsResource(ResourceKinds.Spot, code, null, null)),
+                    .. Split(isArrival ? row.ArrivalBaggageBelts : null).Select(code => new FidsResource(ResourceKinds.Belt, code, null, null)),
+                    .. Split(!isArrival ? row.DepartureCounters : null).Select(code => new FidsResource(ResourceKinds.Counter, code, null, null)),
+                    .. Split(isArrival ? row.ArrivalParkPositions : row.DepartureParkPositions).Select(code => new FidsResource(ResourceKinds.Spot, code, null, null)),
             ]);
     }
 

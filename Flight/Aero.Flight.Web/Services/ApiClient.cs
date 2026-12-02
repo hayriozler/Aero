@@ -1,8 +1,8 @@
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Web.Services.Identity;
-using Aero.Flights.Web.Services.Metadatas;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Web.Services.Identity;
+using Aero.Flight.Web.Services.Metadatas;
 
-namespace Aero.Flights.Web.Services;
+namespace Aero.Flight.Web.Services;
 
 public sealed class ApiClient(HttpClient httpClient, IHttpContextAccessor httpContextAccessor)
     : ApiClientBase(httpClient, httpContextAccessor), IApiClient

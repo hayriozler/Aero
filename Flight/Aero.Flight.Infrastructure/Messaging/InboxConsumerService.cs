@@ -1,13 +1,14 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.Tenancy;
-using Aero.Flights.Contracts.Topology;
-using Aero.Flights.Domain.Messaging;
+using Aero.Flight.Application.Messaging;
+using Aero.Flight.Contracts.Topology;
+using Aero.Flight.Domain.Messaging;
+using Aero.Flight.Infrastructure.Persistence;
+using Aero.Shared.Application.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Text;
 
-namespace Aero.Flights.Infrastructure.Messaging;
+namespace Aero.Flight.Infrastructure.Messaging;
 
 internal sealed class InboxConsumerService(
     IServiceScopeFactory scopeFactory, IMessageBus messageBus, ITenantStore tenantStore,
@@ -36,7 +37,7 @@ internal sealed class InboxConsumerService(
 
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
-        var db = scope.ServiceProvider.GetRequiredService<IAeroFlightDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<AeroFlightDbContext>();
         var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
         var payload = Encoding.UTF8.GetString(delivery.Body.Span);

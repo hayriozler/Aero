@@ -1,7 +1,9 @@
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Web.Services.Metadatas;
+using Aero.Flight.Contracts;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Web.Services.Metadatas;
 
-namespace Aero.Flights.Web.Services.Flights;
+namespace Aero.Flight.Web.Services.Flights;
 
 public interface IFlightsClient
 {
@@ -75,9 +77,9 @@ public interface IFlightsClient
     Task<DelayResponse> UpdateDelayAsync(string route, DelayRequest request, CancellationToken ct = default);
     Task DeleteDelayAsync(string route, CancellationToken ct = default);
 
-    Task<IReadOnlyList<ServiceResponse>> GetServicesAsync(string route, CancellationToken ct = default);
-    Task<ServiceResponse> AddServiceAsync(string route, ServiceRequest request, CancellationToken ct = default);
-    Task<ServiceResponse> UpdateServiceAsync(string route, ServiceRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<FlightServiceResponse>> GetServicesAsync(string route, CancellationToken ct = default);
+    Task<FlightServiceResponse> AddServiceAsync(string route, FlightServiceRequest request, CancellationToken ct = default);
+    Task<FlightServiceResponse> UpdateServiceAsync(string route, FlightServiceRequest request, CancellationToken ct = default);
     Task DeleteServiceAsync(string route, CancellationToken ct = default);
 
     Task<bool> UpdateFlightStatusAsync(string direction, long id, string statusCode, CancellationToken ct = default);
@@ -305,14 +307,14 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
     public Task<IReadOnlyList<MovementMessageResponse>> GetMovementMessagesAsync(string route, CancellationToken ct = default)
         => GetListAsync<MovementMessageResponse>(route, ct);
 
-    public Task<IReadOnlyList<ServiceResponse>> GetServicesAsync(string route, CancellationToken ct = default)
-        => GetListAsync<ServiceResponse>(route, ct);
+    public Task<IReadOnlyList<FlightServiceResponse>> GetServicesAsync(string route, CancellationToken ct = default)
+        => GetListAsync<FlightServiceResponse>(route, ct);
 
-    public Task<ServiceResponse> AddServiceAsync(string route, ServiceRequest request, CancellationToken ct = default)
-        => PostForResultAsync<ServiceResponse>(route, request, ct);
+    public Task<FlightServiceResponse> AddServiceAsync(string route, FlightServiceRequest request, CancellationToken ct = default)
+        => PostForResultAsync<FlightServiceResponse>(route, request, ct);
 
-    public Task<ServiceResponse> UpdateServiceAsync(string route, ServiceRequest request, CancellationToken ct = default)
-        => PutForResultAsync<ServiceResponse>(route, request, ct);
+    public Task<FlightServiceResponse> UpdateServiceAsync(string route, FlightServiceRequest request, CancellationToken ct = default)
+        => PutForResultAsync<FlightServiceResponse>(route, request, ct);
 
     public Task DeleteServiceAsync(string route, CancellationToken ct = default)
         => SendAsync(HttpMethod.Delete, route, null, ct);

@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Ops.MovementMessages;
+namespace Aero.Flight.Domain.Ops.MovementMessages;
 
 public sealed class OpsDepartureMovementMessage : MovementMessage
 {

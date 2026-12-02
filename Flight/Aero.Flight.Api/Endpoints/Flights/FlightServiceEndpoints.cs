@@ -1,12 +1,14 @@
-using Aero.Flights.Api.Infrastructure;
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.OpsFlights.Services;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Identity;
-using Aero.Flights.Domain.Ops.Services;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Api.Infrastructure;
+using Aero.Flight.Application.OpsFlights.Services;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Domain.Ops.Services;
 using FluentValidation;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.Flights;
+namespace Aero.Flight.Api.Endpoints.Flights;
 
 public static class FlightServiceEndpoints
 {
@@ -23,7 +25,7 @@ public static class FlightServiceEndpoints
     {
         app.MapGet(basePath, async (
             long flightId,
-            IQueryHandler<ListServicesQuery<TService>, IReadOnlyList<ServiceResponse>> handler,
+            IQueryHandler<ListServicesQuery<TService>, IReadOnlyList<FlightServiceResponse>> handler,
             HttpContext ctx,
             CancellationToken ct) =>
             ApiResult.Ok(ctx, await handler.HandleAsync(new ListServicesQuery<TService>(flightId), ct)))
@@ -31,9 +33,9 @@ public static class FlightServiceEndpoints
 
         app.MapPost(basePath, async (
             long flightId,
-            ServiceRequest request,
-            ICommandHandler<AddServiceCommand<TService>, ServiceResponse> handler,
-            IValidator<ServiceRequest> validator,
+            FlightServiceRequest request,
+            ICommandHandler<AddServiceCommand<TService>, FlightServiceResponse> handler,
+            IValidator<FlightServiceRequest> validator,
             HttpContext ctx,
             CancellationToken ct) =>
         {
@@ -48,9 +50,9 @@ public static class FlightServiceEndpoints
         app.MapPut($"{basePath}/{{serviceId:long}}", async (
             long flightId,
             long serviceId,
-            ServiceRequest request,
-            ICommandHandler<UpdateServiceCommand<TService>, ServiceResponse?> handler,
-            IValidator<ServiceRequest> validator,
+            FlightServiceRequest request,
+            ICommandHandler<UpdateServiceCommand<TService>, FlightServiceResponse?> handler,
+            IValidator<FlightServiceRequest> validator,
             HttpContext ctx,
             CancellationToken ct) =>
         {

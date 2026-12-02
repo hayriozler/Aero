@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Audit.Ops;
+using Aero.Flight.Domain.Audit.Ops;
 using Aero.Shared.Infrastructure.Persistence.Configuration;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Audits.Flights;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Audits.Flights;
 
 internal sealed class DepartureFlightAuditConfiguration : BaseAuditConfiguration<DepartureFlightAudit> { }

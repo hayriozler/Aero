@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Resources;
 
-namespace Aero.Flights.Application.OpsFlights.CodeShares;
+namespace Aero.Flight.Application.OpsFlights.CodeShares;
 
 public interface ICodeShareFactory<TCodeShare> where TCodeShare : OpsCodeShare
 {

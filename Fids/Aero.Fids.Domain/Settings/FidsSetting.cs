@@ -1,4 +1,4 @@
-namespace Aero.Fids.Domain.Boards;
+namespace Aero.Fids.Domain.Settings;
 
 public sealed class FidsSetting
 {

@@ -1,13 +1,14 @@
 using System.Globalization;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Rules;
 
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
+
 
 // Pure, side-effect-free rule matching/mutation over a flight — no I/O, unit-testable in isolation.
 public static class RuleEvaluator
 {
-    public static void Apply(IEnumerable<Rule> rules, Flight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults)
+    public static void Apply(IEnumerable<Rule> rules, OpsFlight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults)
     {
         foreach (var rule in rules.OrderBy(r => r.Id))
         {
@@ -22,7 +23,7 @@ public static class RuleEvaluator
 
     // Groups are always ANDed together at the rule level; each group's own conditions combine
     // via its own single Operator (all AND, or all OR) — see RuleConditionGroup.
-    private static bool Matches(Rule rule, Flight flight, FlightRuleFieldCatalog catalog)
+    private static bool Matches(Rule rule, OpsFlight flight, FlightRuleFieldCatalog catalog)
     {
         if (rule.ConditionGroups.Count == 0)
             return true;
@@ -30,7 +31,7 @@ public static class RuleEvaluator
         return rule.ConditionGroups.OrderBy(g => g.Order).All(g => MatchesGroup(g, flight, catalog));
     }
 
-    private static bool MatchesGroup(RuleConditionGroup group, Flight flight, FlightRuleFieldCatalog catalog)
+    private static bool MatchesGroup(RuleConditionGroup group, OpsFlight flight, FlightRuleFieldCatalog catalog)
     {
         if (group.Conditions.Count == 0)
             return true;
@@ -40,7 +41,7 @@ public static class RuleEvaluator
             : group.Conditions.All(c => Evaluate(c, flight, catalog));
     }
 
-    private static bool Evaluate(RuleCondition condition, Flight flight, FlightRuleFieldCatalog catalog)
+    private static bool Evaluate(RuleCondition condition, OpsFlight flight, FlightRuleFieldCatalog catalog)
     {
         var field = catalog.Find(condition.Field);
         if (field is null) return false;
@@ -72,7 +73,7 @@ public static class RuleEvaluator
         };
     }
 
-    private static void ApplyAction(RuleAction action, Flight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults)
+    private static void ApplyAction(RuleAction action, OpsFlight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults)
     {
         if (action.ActionType == RuleActionType.RaiseError)
             throw new RuleValidationException(action.Value ?? "A rule blocked this save.");

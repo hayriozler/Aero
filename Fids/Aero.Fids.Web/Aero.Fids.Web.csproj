@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="MudBlazor" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Aspire.RabbitMQ.Client" />
     <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
@@ -15,7 +16,10 @@
     <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\Aero.Fids.Application\Aero.Fids.Application.csproj" />
+    <ProjectReference Include="..\Aero.Fids.Contracts\Aero.Fids.Contracts.csproj" />
     <ProjectReference Include="..\Aero.Fids.Infrastructure\Aero.Fids.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.WebUtilities\Aero.Shared.WebUtilities.csproj" />
+    <ProjectReference Include="..\..\Flight\Aero.Flight.Contracts\Aero.Flight.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

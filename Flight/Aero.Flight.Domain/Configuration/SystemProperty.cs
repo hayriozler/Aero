@@ -1,5 +1,5 @@
-using Aero.Flights.Domain.Common;
-namespace Aero.Flights.Domain.Configuration;
+using Aero.Shared.Domain;
+namespace Aero.Flight.Domain.Configuration;
 
 public sealed class SystemProperty : AuditBase<string>
 {

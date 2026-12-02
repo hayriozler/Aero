@@ -1,12 +1,12 @@
-﻿using Aero.Flights.Application.SeasonalFlightSchedules.Commands;
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
-using Aero.Flights.Domain.SeasonalFlightSchedules;
-using Aero.Flights.Infrastructure.Persistence;
+﻿using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.SeasonalFlightSchedules.Handlers;
+namespace Aero.Flight.Application.SeasonalFlightSchedules.Handlers;
 
-public sealed class CreateSeasonalFlightScheduleArrivalFlightCommandHandler(AeroFlightDbContext db)
+public sealed class CreateSeasonalFlightScheduleArrivalFlightCommandHandler(IFlightDbContext db)
     : ICommandHandler<CreateSeasonalFlightScheduleArrivalFlightCommand, SeasonalFlightScheduleArrivalFlightResponse>
 {
     public async Task<SeasonalFlightScheduleArrivalFlightResponse> HandleAsync(CreateSeasonalFlightScheduleArrivalFlightCommand command, CancellationToken ct)

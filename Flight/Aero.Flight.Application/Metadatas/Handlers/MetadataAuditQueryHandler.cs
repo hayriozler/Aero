@@ -1,12 +1,14 @@
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using Aero.Shared.Application;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
 using System.Text.Json;
+using Aero.Flight.Application.Metadatas.Queries;
 
-namespace Aero.Flights.Application.Metadatas.Handlers;
+namespace Aero.Flight.Application.Metadatas.Handlers;
 
-public sealed class MetadataAuditQueryHandler<TEntity, TLog>(AeroFlightDbContext db)
+public sealed class MetadataAuditQueryHandler<TEntity, TLog>(IFlightDbContext db)
     : IQueryHandler<MetadataAuditQuery<TEntity>, IReadOnlyList<AuditEntryResponse>>
     where TLog : AuditLogBase
 {
@@ -19,6 +21,6 @@ public sealed class MetadataAuditQueryHandler<TEntity, TLog>(AeroFlightDbContext
             .OrderByDescending(l => l.Timestamp)
             .ToListAsync(ct);
 
-        return [.. logs.Select(l => new AuditEntryResponse(l.Id, l.Action, l.ChangedBy, l.Timestamp, l.Snapshot))];
+        return [.. logs.Select(l => new AuditEntryResponse(l.Id, l.Action, l.CreatedBy, l.Timestamp, l.Snapshot))];
     }
 }

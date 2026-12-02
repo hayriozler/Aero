@@ -1,6 +1,7 @@
-﻿using Aero.Flights.Domain.Common;
+﻿using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Aero.TextMessageParser.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 

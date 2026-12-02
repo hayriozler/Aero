@@ -1,5 +1,5 @@
-using Aero.Flights.Domain.Common;
-namespace Aero.Flights.Domain.SeasonalFlightSchedules;
+using Aero.Shared.Domain;
+namespace Aero.Flight.Domain.SeasonalFlightSchedules;
 
 public abstract class SeasonalFlightScheduleRouting : AuditBase<int>
 {

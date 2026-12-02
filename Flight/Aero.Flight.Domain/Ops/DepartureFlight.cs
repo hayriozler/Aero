@@ -1,12 +1,12 @@
-using Aero.Flights.Domain.Ops.Delays;
-using Aero.Flights.Domain.Ops.Passengers;
-using Aero.Flights.Domain.Ops.Resources;
-using Aero.Flights.Domain.Ops.Routing;
-using Aero.Flights.Domain.Ops.Services;
+using Aero.Flight.Domain.Ops.Delays;
+using Aero.Flight.Domain.Ops.Passengers;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Routing;
+using Aero.Flight.Domain.Ops.Services;
 
-namespace Aero.Flights.Domain.Ops;
+namespace Aero.Flight.Domain.Ops;
 
-public sealed class DepartureFlight : Flight
+public sealed class DepartureFlight : OpsFlight
 {
     private readonly List<OpsDeparturePassenger> _passengers = [];
     private readonly List<OpsDepartureBelt> _opsBelts = [];

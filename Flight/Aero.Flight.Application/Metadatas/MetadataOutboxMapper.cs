@@ -1,12 +1,5 @@
-namespace Aero.Flights.Application.Metadatas;
-
-public interface IMetadataOutboxMapper
-{
-    Type EntityType { get; }
-    string EntityName { get; }
-    string GetCode(object entity);
-    object ToResponse(object entity);
-}
+using Aero.Flight.Application.Interfaces;
+namespace Aero.Flight.Application.Metadatas;
 
 public sealed class MetadataOutboxMapper<TEntity, TRequest, TResponse>(
     IMetadataMap<TEntity, TRequest, TResponse> map) : IMetadataOutboxMapper

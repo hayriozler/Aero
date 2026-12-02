@@ -1,7 +1,7 @@
-using Aero.Flights.Contracts.Flights;
 using FluentValidation;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Delays;
+namespace Aero.Flight.Application.OpsFlights.Delays;
 
 public sealed class DelayRequestValidator : AbstractValidator<DelayRequest>
 {

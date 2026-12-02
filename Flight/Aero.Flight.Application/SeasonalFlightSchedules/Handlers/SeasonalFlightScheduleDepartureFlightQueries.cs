@@ -1,10 +1,13 @@
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
-using Aero.Flights.Domain.SeasonalFlightSchedules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Application.SeasonalFlightSchedules.Queries;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.SeasonalFlightSchedules.Handlers;
+namespace Aero.Flight.Application.SeasonalFlightSchedules.Handlers;
 
-public sealed class ListSeasonalFlightScheduleDepartureFlightsQueryHandler(IAeroFlightDbContext db)
+public sealed class ListSeasonalFlightScheduleDepartureFlightsQueryHandler(IFlightDbContext db)
     : IQueryHandler<ListSeasonalFlightScheduleDepartureFlightsQuery, IReadOnlyList<SeasonalFlightScheduleDepartureFlightResponse>>
 {
     public async Task<IReadOnlyList<SeasonalFlightScheduleDepartureFlightResponse>> HandleAsync(ListSeasonalFlightScheduleDepartureFlightsQuery query, CancellationToken ct)
@@ -18,7 +21,7 @@ public sealed class ListSeasonalFlightScheduleDepartureFlightsQueryHandler(IAero
     }
 }
 
-public sealed class GetSeasonalFlightScheduleDepartureFlightQueryHandler(IAeroFlightDbContext db)
+public sealed class GetSeasonalFlightScheduleDepartureFlightQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetSeasonalFlightScheduleDepartureFlightQuery, SeasonalFlightScheduleDepartureFlightResponse?>
 {
     public async Task<SeasonalFlightScheduleDepartureFlightResponse?> HandleAsync(GetSeasonalFlightScheduleDepartureFlightQuery query, CancellationToken ct)

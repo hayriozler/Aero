@@ -1,11 +1,11 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights.Commands;
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Contracts.Topology;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Contracts.Topology;
 
-namespace Aero.Flights.Application.OpsFlights.InboundProcessors;
+namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 
-public sealed class DepartureFlightCreatedProcessor(IAeroFlightDbContext db, IFlightCreationService creationService)
+public sealed class DepartureFlightCreatedProcessor(IFlightDbContext db, IFlightCreationService creationService)
     : FlightInboundProcessor<DepartureFlightCreated>(db)
 {
     public override string MessageType => RoutingKeys.Inbound.DepartureFlightCreated;

@@ -1,3 +1,6 @@
+@using Aero.Fids.Application.Users
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.Identities
 @inject IFidsUserService UserService
 @inject ISnackbar Snackbar
 
@@ -18,8 +21,11 @@
                           Validation="@(new Func<string, string?>(ValidatePassword))"
                           Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
 
-            <MudSelect T="string" @bind-Value="_role" Label="Role" Variant="Variant.Outlined" Margin="Margin.Dense">
-                <MudSelectItem T="string" Value="@FidsRoles.Admin">Admin</MudSelectItem>
+            <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_roles" Label="Roles" Variant="Variant.Outlined" Margin="Margin.Dense">
+                @foreach (var role in FidsRoles.All)
+                {
+                    <MudSelectItem T="string" Value="@role">@role</MudSelectItem>
+                }
             </MudSelect>
         </MudForm>
     </DialogContent>
@@ -42,7 +48,7 @@
     private MudForm _form = null!;
     private string _username = "";
     private string _password = "";
-    private string _role = FidsRoles.Admin;
+    private IReadOnlyCollection<string?> _roles = [FidsRoles.Admin];
     private bool _saving;
     private string? _error;
 
@@ -59,7 +65,7 @@
         _error = null;
         try
         {
-            var user = await UserService.CreateAsync(new CreateFidsUserRequest(_username, _password, _role), CancellationToken.None);
+            var user = await UserService.CreateAsync(new CreateFidsUserRequest(_username, _password, _roles.OfType<string>().ToList()), CancellationToken.None);
             Snackbar.Add($"User '{user.Username}' created.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }

@@ -1,9 +1,10 @@
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Contracts.Requests.Metadatas;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Domain.Metadatas;
 using FluentValidation;
 using System.Linq.Expressions;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public sealed class DelayReasonRequestValidator : AbstractValidator<DelayReasonRequest>
 {

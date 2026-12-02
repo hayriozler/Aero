@@ -1,8 +1,8 @@
-﻿using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Metadatas;
+﻿using Aero.Flight.Contracts.Requests.Metadatas;
+using Aero.Flight.Domain.Metadatas;
 using FluentValidation;
 
-namespace Aero.Flights.Application.Metadatas.Validators;
+namespace Aero.Flight.Application.Metadatas.Validators;
 
 public sealed class AirlineContactRequestValidator : AbstractValidator<AirlineContactRequest>
 {

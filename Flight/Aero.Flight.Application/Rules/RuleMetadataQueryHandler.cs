@@ -1,15 +1,15 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Rules;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Rules;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
 
 public sealed record GetRuleMetadataQuery;
 
-public sealed class RuleMetadataQueryHandler(IAeroFlightDbContext db)
+public sealed class RuleMetadataQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetRuleMetadataQuery, RuleMetadataResponse>
 {
     private static readonly IReadOnlyList<RuleOperatorOptionResponse> _operators =

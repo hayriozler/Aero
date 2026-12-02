@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace AeroFlight.Application.Flights;
+namespace Aero.Flight.Application.OpsFlights;
 
 // A flight can have multiple gates/counters/belts assigned (stored as a delimited raw string,
 // e.g. "101,102,103,104,105"). Consecutive numeric codes sharing the same alpha prefix/suffix

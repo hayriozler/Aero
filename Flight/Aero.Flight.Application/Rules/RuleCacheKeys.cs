@@ -1,4 +1,4 @@
-namespace Aero.Flights.Application.Rules;
+namespace Aero.Flight.Application.Rules;
 
 // Single place the cache key format is built, shared by RuleEngine (reads/caches) and
 // RuleCommandHandlers (evicts on write) — a key typo here would silently break invalidation.

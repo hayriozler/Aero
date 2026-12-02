@@ -1,10 +1,11 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Resources;
+namespace Aero.Flight.Application.OpsFlights.Resources;
 
 public sealed record ListFlightResourcesQuery<TResource>(long FlightId) where TResource : ResourceBase;
 public sealed record AddFlightResourceCommand<TResource>(long FlightId, FlightResourceRequest Request) where TResource : ResourceBase;
@@ -12,7 +13,7 @@ public sealed record UpdateFlightResourceCommand<TResource>(long FlightId, long 
 public sealed record DeleteFlightResourceCommand<TResource>(long FlightId, long ResourceId) where TResource : ResourceBase;
 public sealed record BulkUpdateResourceStatusCommand<TResource>(long FlightId, string StatusCode) where TResource : ResourceBase;
 
-public sealed class ListFlightResourcesQueryHandler<TResource>(IAeroFlightDbContext db)
+public sealed class ListFlightResourcesQueryHandler<TResource>(IFlightDbContext db)
     : IQueryHandler<ListFlightResourcesQuery<TResource>, IReadOnlyList<FlightResourceResponse>>
     where TResource : ResourceBase
 {
@@ -55,7 +56,7 @@ public sealed class UpdateFlightResourceCommandHandler<TResource>(IFlightResourc
     }
 }
 
-public sealed class DeleteFlightResourceCommandHandler<TResource>(IAeroFlightDbContext db, IFlightResourceService<TResource> resourceService)
+public sealed class DeleteFlightResourceCommandHandler<TResource>(IFlightDbContext db, IFlightResourceService<TResource> resourceService)
     : ICommandHandler<DeleteFlightResourceCommand<TResource>, bool>
     where TResource : ResourceBase
 {
@@ -70,7 +71,7 @@ public sealed class DeleteFlightResourceCommandHandler<TResource>(IAeroFlightDbC
     }
 }
 
-public sealed class BulkUpdateResourceStatusCommandHandler<TResource>(IAeroFlightDbContext db, IResourceDefaultStatusResolver statusResolver)
+public sealed class BulkUpdateResourceStatusCommandHandler<TResource>(IFlightDbContext db, IResourceDefaultStatusResolver statusResolver)
     : ICommandHandler<BulkUpdateResourceStatusCommand<TResource>, IReadOnlyList<FlightResourceResponse>>
     where TResource : ResourceBase
 {

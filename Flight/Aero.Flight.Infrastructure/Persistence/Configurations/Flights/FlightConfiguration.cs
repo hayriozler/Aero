@@ -1,16 +1,18 @@
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Flights;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Flights;
 
-internal sealed class FlightConfiguration : IEntityTypeConfiguration<Flight>
+
+internal sealed class FlightConfiguration : IEntityTypeConfiguration<OpsFlight>
 {
-    public void Configure(EntityTypeBuilder<Flight> builder)
+    public void Configure(EntityTypeBuilder<OpsFlight> builder)
     {
         builder.HasKey(f => f.Id);
-        AuditConfiguration.Apply<Flight, long>(builder);
+        AuditConfiguration.Apply<OpsFlight, long>(builder);
 
         builder.Property(f => f.AirlineCode).IsRequired().HasMaxLength(3);
         builder.Property(f => f.FlightNumber).IsRequired().HasMaxLength(10);

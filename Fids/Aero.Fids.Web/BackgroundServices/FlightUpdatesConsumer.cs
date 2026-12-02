@@ -1,14 +1,18 @@
 using Aero.Fids.Application.FieldMappings;
+using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.Statuses;
+using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Web.Boards;
+using Aero.Flight.Contracts.Topology;
+using Aero.Shared.Domain;
 using Microsoft.AspNetCore.SignalR;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using System.Text;
 using System.Text.Json;
 
-namespace Aero.Fids.Web.Messaging;
+namespace Aero.Fids.Web.BackgroundServices;
 
 internal sealed class FlightUpdatesConsumer(
     IConnection connection, IFlightBoardStore store, IFieldMappingRegistry fieldMappings,
@@ -19,8 +23,8 @@ internal sealed class FlightUpdatesConsumer(
     {
         var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
         await channel.ExchangeDeclareAsync(ExchangeNames.Flights, ExchangeType.Topic, durable: true, cancellationToken: stoppingToken);
-        await channel.QueueDeclareAsync(QueueNames.Aero.FidsFlightUpdates, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
-        await channel.QueueBindAsync(QueueNames.Aero.FidsFlightUpdates, ExchangeNames.Flights, routingKey: "#", cancellationToken: stoppingToken);
+        await channel.QueueDeclareAsync(QueueNames.AeroFidsFlightUpdates, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+        await channel.QueueBindAsync(QueueNames.AeroFidsFlightUpdates, ExchangeNames.Flights, routingKey: "#", cancellationToken: stoppingToken);
 
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += async (_, ea) =>
@@ -37,7 +41,7 @@ internal sealed class FlightUpdatesConsumer(
             }
         };
 
-        await channel.BasicConsumeAsync(QueueNames.Aero.FidsFlightUpdates, autoAck: false, consumer, cancellationToken: stoppingToken);
+        await channel.BasicConsumeAsync(QueueNames.AeroFidsFlightUpdates, autoAck: false, consumer, cancellationToken: stoppingToken);
         stoppingToken.Register(channel.Dispose);
     }
 

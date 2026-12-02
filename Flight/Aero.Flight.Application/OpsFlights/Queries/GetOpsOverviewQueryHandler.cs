@@ -1,14 +1,14 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Queries;
+namespace Aero.Flight.Application.OpsFlights.Queries;
 
-public sealed class GetOpsOverviewQueryHandler(IAeroFlightDbContext db) : IQueryHandler<GetOpsOverviewQuery, OpsOverview>
+public sealed class GetOpsOverviewQueryHandler(IFlightDbContext db) : IQueryHandler<GetOpsOverviewQuery, OpsOverview>
 {
     private static readonly string[] _departedStatuses =
         [FlightStatusCodes.OffBlock, FlightStatusCodes.Departed, FlightStatusCodes.Cancelled];

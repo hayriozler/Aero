@@ -1,33 +1,33 @@
-using Aero.Flights.Web.Services;
-using Aero.Flights.Web.Services.Flights;
-using Aero.Flights.Web.Services.Metadatas;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Web.Services.Metadatas;
+using Aero.Shared.Application.Managers;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.JSInterop;
 using MudBlazor;
 using System.Text.Json;
 
-namespace Aero.Flights.Web.Pages.Flights;
+namespace Aero.Flight.Web.Pages.Flights;
 
 public partial class FlightEditPanel : IAsyncDisposable
 {
     [Inject]
     private IJSRuntime JsRuntime { get; set; } = null!;
 
-    private const string ResourcesGridElementId = "flight-resources-grid";
-    private const string ResourcesGridHandleElementId = "flight-resources-grid-handle";
-    private const string ResourcesGridHeightStorageKey = "aeroflight.flight-resources-grid-height";
-    private const int ResourcesGridDefaultHeightPx = 420;
-    private const int ResourcesGridMinHeightPx = 220;
+    private const string _resourcesGridElementId = "flight-resources-grid";
+    private const string _resourcesGridHandleElementId = "flight-resources-grid-handle";
+    private const string _resourcesGridHeightStorageKey = "aeroflight.flight-resources-grid-height";
+    private const int _resourcesGridDefaultHeightPx = 420;
+    private const int _resourcesGridMinHeightPx = 220;
 
     // overflow:hidden (not auto) — the inner MudTable does its own internal scrolling once
     // Height/FixedHeader are set on it, so this box itself must never grow a scrollbar of its own.
-    private string ResourcesGridStyle =>
-        $"height:{ResourcesGridDefaultHeightPx}px; min-height:{ResourcesGridMinHeightPx}px; overflow:hidden; display:flex; flex-direction:column;";
+    private static string _resourcesGridStyle =>
+        $"height:{_resourcesGridDefaultHeightPx}px; min-height:{_resourcesGridMinHeightPx}px; overflow:hidden; display:flex; flex-direction:column;";
 
     // Full-width bar instead of the browser's tiny native resize-corner grip (easy to miss once a
     // real scrollbar occupies that same corner) — same drag-handle pattern as resizableDrawer.js.
-    private const string ResourcesGridHandleStyle =
+    private const string _resourcesGridHandleStyle =
         "height:10px; margin-top:2px; display:flex; align-items:center; justify-content:center; cursor:ns-resize;";
 
     private bool _resourcesGridAttached;
@@ -102,7 +102,7 @@ public partial class FlightEditPanel : IAsyncDisposable
     private string CounterResourceRoute => $"/api/flights/departures/{Id}/counters";
     private string ParkPositionResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/parkpositions";
     private string BeltMetadataRoute => MetadataCatalog.RouteOf(_isArrival ? "arrivalbelts" : "departurebelts");
-    private string GateStatusMetadataRoute => MetadataCatalog.RouteOf("gatestatuses");
+    private static string GateStatusMetadataRoute => MetadataCatalog.RouteOf("gatestatuses");
     private string BeltStatusMetadataRoute => MetadataCatalog.RouteOf(_isArrival ? "arrivalbeltstatuses" : "departurebeltstatuses");
     private string RoutingResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/routings";
     private string CodeShareResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/codeshares";
@@ -161,7 +161,7 @@ public partial class FlightEditPanel : IAsyncDisposable
         try
         {
             _resourcesGridAttached = await JsRuntime.InvokeAsync<bool>(
-                "resizableGrid.init", ResourcesGridElementId, ResourcesGridHandleElementId, ResourcesGridHeightStorageKey, ResourcesGridMinHeightPx);
+                "resizableGrid.init", _resourcesGridElementId, _resourcesGridHandleElementId, _resourcesGridHeightStorageKey, _resourcesGridMinHeightPx);
         }
         catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
         {
@@ -172,7 +172,8 @@ public partial class FlightEditPanel : IAsyncDisposable
     {
         try
         {
-            await JsRuntime.InvokeVoidAsync("resizableGrid.dispose", ResourcesGridElementId);
+            await JsRuntime.InvokeVoidAsync("resizableGrid.dispose", _resourcesGridElementId);
+            GC.SuppressFinalize(this);
         }
         catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
         {
@@ -212,7 +213,7 @@ public partial class FlightEditPanel : IAsyncDisposable
 
     // Origin/Destination and Divert all pick from the same airports list and share the same
     // code -> "Code — Name" label lookup, unlike the plain-code SearchCodesAsync above.
-    private readonly Dictionary<string, string> _airportLabels = new();
+    private readonly Dictionary<string, string> _airportLabels = [];
 
     private Task<IEnumerable<string>> SearchAirportsAsync(string search, CancellationToken ct) =>
         MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("airports"), search, _airportLabels, ct);

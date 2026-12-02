@@ -1,5 +1,5 @@
-﻿using Aero.Flights.Domain.Common;
-using Aero.Shared.Domain;
+using Aero.Shared.Application.Persistence;
+﻿using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;

@@ -1,14 +1,18 @@
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
+using Aero.Fids.Domain.Settings;
 using Aero.Fids.Domain.Signages;
 using Aero.Shared.Domain.Identity;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
+using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Infrastructure.Persistence;
 
-public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : DataStoreContext(options), IDataStoreContext
+public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : DataStoreContext(options), IFidsDbContext
 {
+    public DbSet<User> FidsUserSet => Set<User>();
     public DbSet<DisplayClient> DisplayClientSet => Set<DisplayClient>();
     public DbSet<FidsSetting> FidsSettingSet => Set<FidsSetting>();
     public DbSet<FieldMapping> FieldMappingSet => Set<FieldMapping>();
@@ -24,8 +28,28 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.Property(u => u.Username).IsRequired().HasMaxLength(100);
             entity.HasIndex(u => u.Username).IsUnique();
             entity.Property(u => u.PasswordHash).IsRequired().HasMaxLength(200);
-            entity.Property(u => u.Roles).IsRequired().HasMaxLength(30);
         });
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.ToTable("Roles");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).HasColumnName("Name").HasMaxLength(50);
+        });
+
+        // Many-to-many between users and roles.
+        modelBuilder.Entity<UserRole>(entity =>
+        {
+            entity.ToTable("UserRoles");
+            entity.HasKey(ur => new { ur.UserId, ur.RoleName });
+            entity.Property(ur => ur.RoleName).HasMaxLength(50);
+            entity.HasOne(ur => ur.User).WithMany(u => u.Roles).HasForeignKey(ur => ur.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(ur => ur.Role).WithMany(r => r.UserRoles).HasForeignKey(ur => ur.RoleName).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // DataStoreContext exposes these sets too, so EF needs their keys.
+        modelBuilder.Entity<Permission>().HasKey(p => p.Code);
+        modelBuilder.Entity<RolePermission>().HasKey(rp => new { rp.RoleName, rp.PermissionCode });
 
         modelBuilder.Entity<DisplayClient>(entity =>
         {

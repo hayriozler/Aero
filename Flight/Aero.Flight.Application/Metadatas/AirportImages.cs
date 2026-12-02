@@ -1,10 +1,10 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Domain.Metadatas;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public sealed record ListAirportImagesQuery(string AirportCode);
 public sealed record GetAirportImageQuery(string AirportCode, int Id);
@@ -12,7 +12,7 @@ public sealed record AirportImageData(byte[] Data, string ContentType);
 public sealed record AddAirportImageCommand(string AirportCode, byte[] Data, string ContentType, int? DisplayOrder);
 public sealed record DeleteAirportImageCommand(string AirportCode, int Id);
 
-public sealed class ListAirportImagesQueryHandler(IAeroFlightDbContext db)
+public sealed class ListAirportImagesQueryHandler(IFlightDbContext db)
     : IQueryHandler<ListAirportImagesQuery, IReadOnlyList<AirportImageResponse>>
 {
     public async Task<IReadOnlyList<AirportImageResponse>> HandleAsync(ListAirportImagesQuery query, CancellationToken ct) =>
@@ -23,7 +23,7 @@ public sealed class ListAirportImagesQueryHandler(IAeroFlightDbContext db)
             .ToListAsync(ct);
 }
 
-public sealed class GetAirportImageQueryHandler(IAeroFlightDbContext db)
+public sealed class GetAirportImageQueryHandler(IFlightDbContext db)
     : IQueryHandler<GetAirportImageQuery, AirportImageData?>
 {
     public async Task<AirportImageData?> HandleAsync(GetAirportImageQuery query, CancellationToken ct)
@@ -33,7 +33,7 @@ public sealed class GetAirportImageQueryHandler(IAeroFlightDbContext db)
     }
 }
 
-public sealed class AddAirportImageCommandHandler(IAeroFlightDbContext db)
+public sealed class AddAirportImageCommandHandler(IFlightDbContext db)
     : ICommandHandler<AddAirportImageCommand, AirportImageResponse>
 {
     public async Task<AirportImageResponse> HandleAsync(AddAirportImageCommand command, CancellationToken ct)
@@ -48,7 +48,7 @@ public sealed class AddAirportImageCommandHandler(IAeroFlightDbContext db)
     }
 }
 
-public sealed class DeleteAirportImageCommandHandler(IAeroFlightDbContext db)
+public sealed class DeleteAirportImageCommandHandler(IFlightDbContext db)
     : ICommandHandler<DeleteAirportImageCommand, bool>
 {
     public async Task<bool> HandleAsync(DeleteAirportImageCommand command, CancellationToken ct)

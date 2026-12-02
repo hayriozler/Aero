@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Messaging;
+namespace Aero.Flight.Domain.Messaging;
 
 public sealed class InboxMessage
 {

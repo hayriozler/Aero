@@ -1,11 +1,12 @@
-using Aero.Flights.Contracts.Outbound;
-using Aero.Flights.Contracts.Topology;
-using Aero.Flights.Domain.Messaging;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Outbound;
+using Aero.Flight.Contracts.Topology;
+using Aero.Flight.Domain.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Text.Json;
 
-namespace Aero.Flights.Infrastructure.Persistence.Interceptors;
+namespace Aero.Flight.Infrastructure.Persistence.Interceptors;
 
 public sealed class MetadataOutboxInterceptor(IEnumerable<IMetadataOutboxMapper> mappers, TimeProvider clock)
     : SaveChangesInterceptor

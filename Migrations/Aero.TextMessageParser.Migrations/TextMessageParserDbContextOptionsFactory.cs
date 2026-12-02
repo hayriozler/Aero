@@ -7,10 +7,10 @@ internal static class TextMessageParserDbContextOptionsFactory
 {
     public const string HistorySchema = "messages";
 
-    public static DbContextOptions<TextMessageParserDbContext> Create(string connectionString)
+    public static DbContextOptions<TextMessageParserDbContext> Create(string? connectionString)
         => new DbContextOptionsBuilder<TextMessageParserDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql
                 .MigrationsAssembly(typeof(TextMessageParserDbContextOptionsFactory).Assembly.GetName().Name)
-                .MigrationsHistoryTable("__EFMigrationsHistory", HistorySchema))
+                .MigrationsHistoryTable("__MigrationsHistory", HistorySchema))
             .Options;
 }

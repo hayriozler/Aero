@@ -1,6 +1,7 @@
-using Aero.Flights.Domain.Rules;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Domain.Rules;
 
-namespace Aero.Flights.Api.Infrastructure.Middleware;
+namespace Aero.Flight.Api.Infrastructure.Middleware;
 
 public sealed class RuleValidationExceptionMiddleware(RequestDelegate next)
 {

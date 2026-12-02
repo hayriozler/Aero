@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Metadatas;
+namespace Aero.Flight.Domain.Metadatas;
 
 // Read-only mirror of FlightRuleFieldCatalog/RuleActionType, resynced from code on every seed run
 // (see RuleCatalogSeeder) so it can never drift from what the rule engine actually executes.

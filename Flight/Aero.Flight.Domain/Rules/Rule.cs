@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Rules;
+namespace Aero.Flight.Domain.Rules;
 
 public sealed class Rule : AuditBase<int>
 {

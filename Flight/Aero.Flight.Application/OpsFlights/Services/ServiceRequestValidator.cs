@@ -1,9 +1,9 @@
-using Aero.Flights.Contracts.Flights;
 using FluentValidation;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Services;
+namespace Aero.Flight.Application.OpsFlights.Services;
 
-public sealed class ServiceRequestValidator : AbstractValidator<ServiceRequest>
+public sealed class ServiceRequestValidator : AbstractValidator<FlightServiceRequest>
 {
     public ServiceRequestValidator()
     {

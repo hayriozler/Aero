@@ -1,28 +1,29 @@
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
+using Aero.Flight.Application.OpsFlights.Commands;
 
-namespace Aero.Flights.Application.Scheduling;
+namespace Aero.Flight.Application.Scheduling;
 
 [DisallowConcurrentExecution]
 internal sealed class SeasonalFlightScheduleProcessorJob(
     IServiceScopeFactory scopeFactory, ITenantStore tenantStore, TimeProvider clock, ILogger<SeasonalFlightScheduleProcessorJob> logger)
     : IJob
 {
-    public Task Execute(IJobExecutionContext context)
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         var tenantId = context.MergedJobDataMap.GetString("tenantId")!;
         return TenantQuartzRunner.RunForTenantAsync(
-            scopeFactory, tenantStore, logger, "Seasonal flight schedule processor", tenantId, ProcessForTenantAsync, context.CancellationToken);
+            scopeFactory, tenantStore, logger, "Seasonal flight schedule processor", tenantId, ProcessForTenantAsync, cancellationToken);
     }
 
     private async Task ProcessForTenantAsync(IServiceProvider sp, TenantInfo tenant, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<AeroFlightDbContext>();
+        var db = sp.GetRequiredService<IFlightDbContext>();
         var creationService = sp.GetRequiredService<IFlightCreationService>();
 
         var targetDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.Date.AddDays(1));
@@ -39,7 +40,7 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
     }
 
     private static async Task<int> CreateArrivalsAsync(
-        AeroFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, int targetDayOfWeek,
+        IFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, int targetDayOfWeek,
         DateTimeOffset targetStart, DateTimeOffset targetEnd, CancellationToken ct)
     {
         var candidates = await db.SeasonalFlightScheduleArrivalFlightSet
@@ -71,7 +72,7 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
     }
 
     private static async Task<int> CreateDeparturesAsync(
-        AeroFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, int targetDayOfWeek,
+        IFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, int targetDayOfWeek,
         DateTimeOffset targetStart, DateTimeOffset targetEnd, CancellationToken ct)
     {
         var candidates = await db.SeasonalFlightScheduleDepartureFlightSet

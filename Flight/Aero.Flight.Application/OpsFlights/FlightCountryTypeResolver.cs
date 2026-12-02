@@ -1,14 +1,14 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Metadatas;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Application.OpsFlights;
+namespace Aero.Flight.Application.OpsFlights;
 
 public interface IFlightCountryTypeResolver
 {
     Task<string> ResolveAsync(IEnumerable<string?> airportCodes, CancellationToken ct);
 }
-public sealed class FlightCountryTypeResolver(IAeroFlightDbContext db)
+public sealed class FlightCountryTypeResolver(IFlightDbContext db)
     : IFlightCountryTypeResolver
 {
     public async Task<string> ResolveAsync(IEnumerable<string?> airportCodes, CancellationToken ct)

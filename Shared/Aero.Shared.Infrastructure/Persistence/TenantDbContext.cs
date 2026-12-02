@@ -1,7 +1,7 @@
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Shared.Application.Tenancy;
+namespace Aero.Shared.Infrastructure.Persistence;
 
 public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options) : DbContext(options)
 {

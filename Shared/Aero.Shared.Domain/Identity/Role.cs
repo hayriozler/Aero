@@ -1,6 +1,4 @@
-﻿using Aero.Flights.Domain.Common;
-
-namespace Aero.Shared.Domain.Identity;
+﻿namespace Aero.Shared.Domain.Identity;
 
 public sealed class Role : AuditBase<string>
 {

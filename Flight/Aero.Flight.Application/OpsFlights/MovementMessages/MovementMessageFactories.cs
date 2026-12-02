@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Ops.MovementMessages;
+using Aero.Flight.Domain.Ops.MovementMessages;
 
-namespace Aero.Flights.Application.OpsFlights.MovementMessages;
+namespace Aero.Flight.Application.OpsFlights.MovementMessages;
 
 public interface IMovementMessageFactory<TMessage> where TMessage : MovementMessage
 {

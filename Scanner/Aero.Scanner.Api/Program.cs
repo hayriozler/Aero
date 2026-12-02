@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Aero.Scanner.Api.Endpoints;
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Persistence;
@@ -8,7 +9,9 @@ using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
 using Aero.Shared.Infrastructure.Interceptors;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Application.Persistence;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Aero.Shared.WebUtilities.Middlewares;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +19,6 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.Services.AddSingleton(typeof(LoggerService<>));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditInterceptor>();
 builder.Services.AddScoped<QueryCollector>();
@@ -25,7 +27,7 @@ builder.Services.AddScoped<QueryCollectorInterceptor>();
 builder.Services.Configure<SlowRequestOptions>(
     builder.Configuration.GetSection(SlowRequestOptions.Section));
 
-builder.Services.AddDbContext<IDataContext, AeroScanDataContext>((sp, opt) =>
+builder.Services.AddDbContext<AeroScanDataContext>((sp, opt) =>
 {
     var connectionStr = builder.Configuration.GetConnectionString("aeroscan");
     opt.UseNpgsql(connectionStr, npgsqlOptions =>

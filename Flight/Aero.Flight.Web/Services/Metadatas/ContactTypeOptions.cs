@@ -1,4 +1,4 @@
-namespace Aero.Flights.Web.Services.Metadatas;
+namespace Aero.Flight.Web.Services.Metadatas;
 
 // Shared by AirlineContactsPanel/CompanyContactsPanel — matches the AirlineContactType/
 // CompanyContactType enum members 1:1 (AeroFlight.Domain.Metadatas), but Web doesn't reference

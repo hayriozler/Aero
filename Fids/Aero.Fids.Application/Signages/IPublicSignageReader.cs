@@ -1,8 +1,6 @@
 using Aero.Fids.Domain.Signages;
 
-namespace Aero.Fids.Web.Boards;
-
-
+namespace Aero.Fids.Application.Signages;
 
 public interface IPublicSignageReader
 {

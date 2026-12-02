@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+
+  <ItemGroup>
+	<PackageReference Include="Microsoft.EntityFrameworkCore" />
+	<PackageReference Include="FluentValidation" />
+	<PackageReference Include="Quartz.Extensions.Hosting" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
+    <ProjectReference Include="..\Aero.Flight.Contracts\Aero.Flight.Contracts.csproj" />
+    <ProjectReference Include="..\Aero.Flight.Domain\Aero.Flight.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

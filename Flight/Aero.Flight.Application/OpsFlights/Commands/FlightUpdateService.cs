@@ -1,16 +1,16 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.OpsFlights;
-using Aero.Flights.Application.OpsFlights.InboundProcessors;
-using Aero.Flights.Application.OpsFlights.Queries;
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Application.Rules;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Contracts.Inbound;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights;
+using Aero.Flight.Application.OpsFlights.InboundProcessors;
+using Aero.Flight.Application.OpsFlights.Queries;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Application.Rules;
+using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
 // Single place every flight-update source funnels through — Replace (full) and Patch (sparse) share the same rules/save/auto-link tail.
 public interface IFlightUpdateService
@@ -22,7 +22,7 @@ public interface IFlightUpdateService
 }
 
 public sealed class FlightUpdateService(
-    IAeroFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver, IFlightAutoLinker autoLinker,
+    IFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver, IFlightAutoLinker autoLinker,
     IResourceAutoCloseService resourceAutoClose)
     : IFlightUpdateService
 {

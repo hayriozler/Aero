@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Flight.Domain.Common;
 
-namespace Aero.Flights.Domain.Ops.Resources;
+namespace Aero.Flight.Domain.Ops.Resources;
 
 public abstract class OpsCodeShare : FlightResourceBase
 {

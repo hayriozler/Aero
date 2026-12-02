@@ -1,9 +1,9 @@
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Web.Services;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Web.Services;
 using System.Net;
 using System.Net.Http.Headers;
 
-namespace Aero.Flights.Web.Services.Metadatas;
+namespace Aero.Flight.Web.Services.Metadatas;
 
 public interface IAirportImagesClient
 {

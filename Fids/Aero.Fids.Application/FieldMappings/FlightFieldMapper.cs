@@ -62,7 +62,7 @@ public sealed class FlightFieldMapper
         if (flightId is null || string.IsNullOrEmpty(flightType))
             return null;
 
-        var timeZoneManager = GetString(root, FidsFlightFields.TimeZoneManager, flightType) ?? "UTC";
+        var tenantTimeZone = GetString(root, FidsFlightFields.TenantTimeZone, flightType) ?? "UTC";
         var scheduledTime = GetDateTimeOffset(root, FidsFlightFields.ScheduledTime, flightType) ?? DateTimeOffset.UtcNow;
         var estimatedTime = GetDateTimeOffset(root, FidsFlightFields.EstimatedTime, flightType);
         var status = statusMapper.MapFlightStatus(GetString(root, FidsFlightFields.Status, flightType), flightType);
@@ -74,15 +74,15 @@ public sealed class FlightFieldMapper
             GetDateOnly(root, FidsFlightFields.FlightDate, flightType) ?? DateOnly.FromDateTime(DateTime.UtcNow),
             status,
             scheduledTime,
-            TenantLocalTime.Format(scheduledTime, timeZoneManager),
+            TenantLocalTime.Format(scheduledTime, tenantTimeZone),
             estimatedTime,
-            TenantLocalTime.FormatOrNull(estimatedTime, timeZoneManager),
+            TenantLocalTime.FormatOrNull(estimatedTime, tenantTimeZone),
             GetString(root, FidsFlightFields.TerminalCode, flightType),
             GetString(root, FidsFlightFields.RouteAirportCode, flightType) ?? "",
             BuildResources(root, flightType, statusMapper));
     }
 
-    private IReadOnlyList<FidsFlightDesignator> BuildDesignators(JsonElement root, string? flightType)
+    private List<FidsFlightDesignator> BuildDesignators(JsonElement root, string? flightType)
     {
         var airlineCodes = GetMultiValue(root, FidsFlightFields.DesignatorAirlineCodes, flightType);
         var flightNumbers = GetMultiValue(root, FidsFlightFields.DesignatorFlightNumbers, flightType);
@@ -95,7 +95,7 @@ public sealed class FlightFieldMapper
         return designators;
     }
 
-    private IReadOnlyList<FidsResource> BuildResources(JsonElement root, string? flightType, StatusMapper statusMapper)
+    private List<FidsResource> BuildResources(JsonElement root, string? flightType, StatusMapper statusMapper)
     {
         var resources = new List<FidsResource>();
         AddResources(resources, ResourceKinds.Gate,

@@ -1,10 +1,11 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Ops.Routing;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Ops.Routing;
+using Aero.Shared.Application;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Application.OpsFlights.Routings;
+namespace Aero.Flight.Application.OpsFlights.Routings;
 
 public sealed record ListRoutingsQuery<TRouting>(long FlightId) where TRouting : OpsRouting;
 public sealed record UpdateRoutingCommand<TRouting>(long FlightId, long RoutingId, OpsRoutingRequest Request) where TRouting : OpsRouting;
@@ -16,11 +17,7 @@ public sealed record AddRoutingCommand<TRouting>(long FlightId, OpsRoutingReques
 public enum AddRoutingOutcome { Created }
 public sealed record AddRoutingResult(AddRoutingOutcome Outcome, OpsRoutingResponse? Routing);
 
-// Leg 0 is the flight's own Origin/Destination — it lives here too (so it can share in country-type
-// resolution and routing summaries) and is listed alongside the other legs for a complete itinerary
-// view, but it's edited only via the main flight form, never through this generic leg CRUD, so
-// Add/Update/Delete below still exclude it.
-public sealed class ListRoutingsQueryHandler<TRouting>(IAeroFlightDbContext db)
+public sealed class ListRoutingsQueryHandler<TRouting>(IFlightDbContext db)
     : IQueryHandler<ListRoutingsQuery<TRouting>, IReadOnlyList<OpsRoutingResponse>>
     where TRouting : OpsRouting
 {
@@ -38,7 +35,7 @@ public sealed class ListRoutingsQueryHandler<TRouting>(IAeroFlightDbContext db)
 
 // No hard cap — more than 3 additional legs is unusual so the UI warns, but a genuine multi-sector
 // rotation shouldn't be blocked from being recorded.
-public sealed class AddRoutingCommandHandler<TRouting>(IAeroFlightDbContext db, IRoutingFactory<TRouting> factory, IRoutingCountryTypeUpdater<TRouting> countryTypeUpdater)
+public sealed class AddRoutingCommandHandler<TRouting>(IFlightDbContext db, IRoutingFactory<TRouting> factory, IRoutingCountryTypeUpdater<TRouting> countryTypeUpdater)
     : ICommandHandler<AddRoutingCommand<TRouting>, AddRoutingResult>
     where TRouting : OpsRouting
 {
@@ -58,7 +55,7 @@ public sealed class AddRoutingCommandHandler<TRouting>(IAeroFlightDbContext db, 
     }
 }
 
-public sealed class UpdateRoutingCommandHandler<TRouting>(IAeroFlightDbContext db, IRoutingCountryTypeUpdater<TRouting> countryTypeUpdater)
+public sealed class UpdateRoutingCommandHandler<TRouting>(IFlightDbContext db, IRoutingCountryTypeUpdater<TRouting> countryTypeUpdater)
     : ICommandHandler<UpdateRoutingCommand<TRouting>, OpsRoutingResponse?>
     where TRouting : OpsRouting
 {
@@ -76,10 +73,7 @@ public sealed class UpdateRoutingCommandHandler<TRouting>(IAeroFlightDbContext d
     }
 }
 
-// A flight must always retain at least one additional leg beyond leg 0 (Origin/Destination) once
-// it has one — deleting the last remaining leg>0 is rejected rather than silently leaving the
-// flight with only its Origin/Destination.
-public sealed class DeleteRoutingCommandHandler<TRouting>(IAeroFlightDbContext db, IRoutingCountryTypeUpdater<TRouting> countryTypeUpdater)
+public sealed class DeleteRoutingCommandHandler<TRouting>(IFlightDbContext db, IRoutingCountryTypeUpdater<TRouting> countryTypeUpdater)
     : ICommandHandler<DeleteRoutingCommand<TRouting>, DeleteRoutingOutcome>
     where TRouting : OpsRouting
 {

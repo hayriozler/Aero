@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Ops.Resources;
+namespace Aero.Flight.Domain.Ops.Resources;
 
 public sealed class OpsFlightParkPosition : AuditBase<long>
 {

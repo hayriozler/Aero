@@ -1,7 +1,9 @@
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Contracts.Requests.Metadatas;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Shared.Contracts.Responses;
 
-namespace Aero.Flights.Api.Endpoints.Metadatas;
+namespace Aero.Flight.Api.Endpoints.Metadatas;
 
 public static class MetadataEndpointRegistration
 {

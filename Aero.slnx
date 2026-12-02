@@ -1,23 +1,26 @@
 <Solution>
   <Folder Name="/Fids/">
     <Project Path="Fids/Aero.Fids.Application/Aero.Fids.Application.csproj" />
+    <Project Path="Fids/Aero.Fids.Contracts/Aero.Fids.Contracts.csproj" />
     <Project Path="Fids/Aero.Fids.Domain/Aero.Fids.Domain.csproj" />
     <Project Path="Fids/Aero.Fids.Infrastructure/Aero.Fids.Infrastructure.csproj" />
     <Project Path="Fids/Aero.Fids.Web/Aero.Fids.Web.csproj" />
   </Folder>
-  <Folder Name="/Flight/">
-    <Project Path="Flight/Aero.Flight.Api/Aero.Flights.Api.csproj" />
-    <Project Path="Flight/Aero.Flight.Application/Aero.Flights.Application.csproj" />
-    <Project Path="Flight/Aero.Flight.Contracts/Aero.Flights.Contracts.csproj" />
-    <Project Path="Flight/Aero.Flight.Domain/Aero.Flights.Domain.csproj" />
-    <Project Path="Flight/Aero.Flight.Infrastructure/Aero.Flights.Infrastructure.csproj" />
-    <Project Path="Flight/Aero.Flight.Web/Aero.Flights.Web.csproj" />
+  <Folder Name="/Flights/">
+    <Project Path="Flight/Aero.Flight.Api/Aero.Flight.Api.csproj" />
+    <Project Path="Flight/Aero.Flight.Application/Aero.Flight.Application.csproj" />
+    <Project Path="Flight/Aero.Flight.Contracts/Aero.Flight.Contracts.csproj" />
+    <Project Path="Flight/Aero.Flight.Domain/Aero.Flight.Domain.csproj" />
+    <Project Path="Flight/Aero.Flight.Infrastructure/Aero.Flight.Infrastructure.csproj" />
+    <Project Path="Flight/Aero.Flight.Web/Aero.Flight.Web.csproj" />
   </Folder>
   <Folder Name="/Gateway/">
     <Project Path="Gateway/Aero.Gateway.csproj" />
   </Folder>
   <Folder Name="/Migrations/">
-    <Project Path="Migrations/Aero.Migrations.csproj" />
+    <Project Path="Migrations/Aero.Fids.Migrations/Aero.Fids.Migrations.csproj" Id="d4987b00-db11-41c5-ac06-0c0905a54e9b" />
+    <Project Path="Migrations/Aero.Flight.Migrations/Aero.Flight.Migrations.csproj" Id="9f6e4cd4-6a50-49a7-9303-f7ca3a427480" />
+    <Project Path="Migrations/Aero.Tenant.Migrations/Aero.Tenant.Migrations.csproj" Id="70477741-7b43-4f7e-bf5d-ff7b39e511f6" />
     <Project Path="Migrations/Aero.TextMessageParser.Migrations/Aero.TextMessageParser.Migrations.csproj" />
   </Folder>
   <Folder Name="/Scanner/">

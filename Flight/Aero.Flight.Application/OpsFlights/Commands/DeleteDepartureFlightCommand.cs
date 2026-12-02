@@ -1,3 +1,3 @@
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
 public sealed record DeleteDepartureFlightCommand(long Id, bool DeleteLinkedFlight = false);

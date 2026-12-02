@@ -1,3 +1,5 @@
+using Aero.Fids.Application.Signages;
+
 namespace Aero.Fids.Web.Endpoints.Signage;
 
 public static class SignageEndpoints

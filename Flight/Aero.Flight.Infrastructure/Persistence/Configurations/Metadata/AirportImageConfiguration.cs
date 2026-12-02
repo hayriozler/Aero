@@ -1,8 +1,8 @@
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Domain.Metadatas;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Metadata;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Metadata;
 
 internal sealed class AirportImageConfiguration : IEntityTypeConfiguration<AirportImage>
 {

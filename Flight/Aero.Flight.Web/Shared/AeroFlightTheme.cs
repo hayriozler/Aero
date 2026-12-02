@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Aero.Flights.Web.Shared;
+namespace Aero.Flight.Web.Shared;
 
 public static class AeroFlightTheme
 {

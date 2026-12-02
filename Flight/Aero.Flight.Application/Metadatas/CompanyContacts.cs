@@ -1,17 +1,18 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Domain.Metadatas;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Requests.Metadatas;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Domain.Metadatas;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public sealed record ListCompanyContactsQuery(string CompanyCode);
 public sealed record AddCompanyContactCommand(string CompanyCode, CompanyContactRequest Request);
 public sealed record UpdateCompanyContactCommand(string CompanyCode, int Id, CompanyContactRequest Request);
 public sealed record DeleteCompanyContactCommand(string CompanyCode, int Id);
 
-public sealed class ListCompanyContactsQueryHandler(IAeroFlightDbContext db)
+public sealed class ListCompanyContactsQueryHandler(IFlightDbContext db)
     : IQueryHandler<ListCompanyContactsQuery, IReadOnlyList<CompanyContactResponse>>
 {
     public async Task<IReadOnlyList<CompanyContactResponse>> HandleAsync(ListCompanyContactsQuery query, CancellationToken ct)
@@ -27,7 +28,7 @@ public sealed class ListCompanyContactsQueryHandler(IAeroFlightDbContext db)
         new(c.Id, c.CompanyCode, c.ContactType.ToString(), c.Value);
 }
 
-public sealed class AddCompanyContactCommandHandler(IAeroFlightDbContext db)
+public sealed class AddCompanyContactCommandHandler(IFlightDbContext db)
     : ICommandHandler<AddCompanyContactCommand, CompanyContactResponse>
 {
     public async Task<CompanyContactResponse> HandleAsync(AddCompanyContactCommand command, CancellationToken ct)
@@ -40,7 +41,7 @@ public sealed class AddCompanyContactCommandHandler(IAeroFlightDbContext db)
     }
 }
 
-public sealed class UpdateCompanyContactCommandHandler(IAeroFlightDbContext db)
+public sealed class UpdateCompanyContactCommandHandler(IFlightDbContext db)
     : ICommandHandler<UpdateCompanyContactCommand, CompanyContactResponse?>
 {
     public async Task<CompanyContactResponse?> HandleAsync(UpdateCompanyContactCommand command, CancellationToken ct)
@@ -55,7 +56,7 @@ public sealed class UpdateCompanyContactCommandHandler(IAeroFlightDbContext db)
     }
 }
 
-public sealed class DeleteCompanyContactCommandHandler(IAeroFlightDbContext db)
+public sealed class DeleteCompanyContactCommandHandler(IFlightDbContext db)
     : ICommandHandler<DeleteCompanyContactCommand, bool>
 {
     public async Task<bool> HandleAsync(DeleteCompanyContactCommand command, CancellationToken ct)

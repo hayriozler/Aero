@@ -1,7 +1,8 @@
-using Aero.Flights.Application.OpsFlights.Commands;
-using Aero.Flights.Application.OpsFlights.Queries;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Application.OpsFlights.Queries;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Handlers;
+namespace Aero.Flight.Application.OpsFlights.Handlers;
 
 public sealed class CreateArrivalFlightCommandHandler(IFlightCreationService creationService)
     : ICommandHandler<CreateArrivalFlightCommand, CreateFlightResult>

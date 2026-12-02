@@ -1,6 +1,6 @@
 @using System.Text.Json
-@using Aero.Flights.Web.Services.Flights
-@using Aero.Flights.Web.Services.Metadatas
+@using Aero.Flight.Web.Services.Flights
+@using Aero.Flight.Web.Services.Metadatas
 @implements IAsyncDisposable
 @inject IFlightsClient Flights
 @inject IMetadataClient Metadata
@@ -91,7 +91,7 @@
     private bool _loading;
     private bool _poolLoading;
     private bool _initialized;
-    private int _defaultDurationMinutes = Aero.Flights.Contracts.Flights.ResourceDefaultsConstants.FallbackDurationMinutes;
+    private int _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
     private DotNetObjectReference<ResourceGantt>? _dotNetRef;
 
     private object[] _groups = [];
@@ -214,7 +214,7 @@
             }
             catch (Exception)
             {
-                _defaultDurationMinutes = Aero.Flights.Contracts.Flights.ResourceDefaultsConstants.FallbackDurationMinutes;
+                _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
             }
 
             _pool = (await Flights.GetUnassignedFlightsAsync(option.ApiType, day, day)).ToList();
@@ -241,8 +241,15 @@
 
         if (_initialized)
         {
-            await JsRuntime.InvokeVoidAsync("ganttTimeline.updateGroups", ContainerId, _groups);
-            await JsRuntime.InvokeVoidAsync("ganttTimeline.updateItems", ContainerId, _items);
+            try
+            {
+                await JsRuntime.InvokeVoidAsync("ganttTimeline.updateGroups", ContainerId, _groups);
+                await JsRuntime.InvokeVoidAsync("ganttTimeline.updateItems", ContainerId, _items);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The user left the page, so there is no timeline to update.
+            }
         }
     }
 
@@ -268,7 +275,7 @@
             if (option.ApiType == "parkpositions")
             {
                 var route = $"/api/flights/{directionSegment}/{flightId}/parkpositions";
-                await Flights.AddParkPositionAsync(route, new Aero.Flights.Contracts.Flights.OpsParkPositionRequest(resourceCode, beginPlan, endPlan));
+                await Flights.AddParkPositionAsync(route, new OpsParkPositionRequest(resourceCode, beginPlan, endPlan));
             }
             else
             {
@@ -327,7 +334,7 @@
             if (option.ApiType == "parkpositions")
             {
                 var route = $"/api/flights/{directionSegment}/{flightId}/parkpositions/{resourceId}";
-                await Flights.UpdateParkPositionAsync(route, new Aero.Flights.Contracts.Flights.OpsParkPositionRequest(newResourceCode, beginPlan, endPlan));
+                await Flights.UpdateParkPositionAsync(route, new OpsParkPositionRequest(newResourceCode, beginPlan, endPlan));
             }
             else
             {
@@ -422,7 +429,7 @@
             if (option.ApiType == "parkpositions")
             {
                 var route = $"/api/flights/{directionSegment}/{flightId}/parkpositions";
-                await Flights.AddParkPositionAsync(route, new Aero.Flights.Contracts.Flights.OpsParkPositionRequest(resourceCode, beginPlan, endPlan));
+                await Flights.AddParkPositionAsync(route, new OpsParkPositionRequest(resourceCode, beginPlan, endPlan));
             }
             else
             {

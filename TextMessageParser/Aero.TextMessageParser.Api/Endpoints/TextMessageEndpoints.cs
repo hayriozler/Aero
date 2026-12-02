@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Aero.TextMessageParser.Api.Contracts;
 using Aero.TextMessageParser.Api.Entities;
 using Aero.TextMessageParser.Api.Extensions;
@@ -16,7 +18,7 @@ public static class TextMessageEndpoints
 
         group.MapPost("/", async (
             MessageRequest request,
-            LoggerService<TextMessage> logger,
+            ILogger<TextMessage> logger,
             TextMessageParserDbContext db,
             CancellationToken cancellationToken) =>
         {

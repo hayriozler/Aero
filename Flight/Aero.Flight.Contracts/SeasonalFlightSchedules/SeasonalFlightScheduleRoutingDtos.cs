@@ -1,4 +1,4 @@
-namespace Aero.Flights.Contracts.SeasonalFlightSchedules;
+namespace Aero.Flight.Contracts.SeasonalFlightSchedules;
 
 public sealed record SeasonalFlightScheduleRoutingRequest(
     string AirportCode,

@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Aero.Flights.Web.Services;
+namespace Aero.Flight.Web.Services;
 
 public static class TimeInputMask
 {

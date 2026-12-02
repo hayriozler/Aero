@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Aero.Flights.Web.Services.Metadatas;
+namespace Aero.Flight.Web.Services.Metadatas;
 
 // Shared MudAutocomplete SearchFunc backing for "pick a Metadata row by code" fields (payer
 // company, handling agent, handling service, ...) — matches search text against every string

@@ -1,9 +1,9 @@
-using Aero.Flights.Web.Endpoints.Auth;
-using Aero.Flights.Web.Services;
-using Aero.Flights.Web.Services.Flights;
-using Aero.Flights.Web.Services.Metadatas;
-using Aero.Flights.Web.Services.Rules;
-using Aero.Flights.Web.Services.SeasonalFlightSchedules;
+using Aero.Flight.Web.Endpoints.Auth;
+using Aero.Flight.Web.Services;
+using Aero.Flight.Web.Services.Flights;
+using Aero.Flight.Web.Services.Metadatas;
+using Aero.Flight.Web.Services.Rules;
+using Aero.Flight.Web.Services.SeasonalFlightSchedules;
 using Aero.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -46,45 +46,45 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
-
+string remoteApi = "https+http://flight-api";
 builder.Services.AddHttpClient<IApiClient, ApiClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 
 builder.Services.AddHttpClient<IMetadataClient, MetadataDataClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 
 builder.Services.AddHttpClient<IAirlineExtrasClient, AirlineExtrasClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 
 builder.Services.AddHttpClient<IAirportImagesClient, AirportImagesClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 
 builder.Services.AddHttpClient<ICompanyExtrasClient, CompanyExtrasClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 
 builder.Services.AddHttpClient<IRulesClient, RulesClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 
 builder.Services.AddHttpClient<IFlightsClient, FlightsClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 
 builder.Services.AddHttpClient<ISeasonalFlightScheduleClient, SeasonalFlightScheduleClient>(client =>
 {
-    client.BaseAddress = new Uri("https+http://api");
+    client.BaseAddress = new Uri(remoteApi);
 });
 builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
@@ -126,7 +126,7 @@ app.MapRazorPages();
 app.MapDefaultEndpoints();
 
 
-app.MapRazorComponents<Aero.Flights.Web.App>()
+app.MapRazorComponents<Aero.Flight.Web.App>()
     .AddInteractiveServerRenderMode()
     .WithStaticAssets();
 

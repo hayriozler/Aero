@@ -1,8 +1,8 @@
-using Aero.Flights.Domain.Messaging;
+using Aero.Flight.Domain.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Messaging;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Messaging;
 
 internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
 {

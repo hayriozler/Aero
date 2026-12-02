@@ -1,13 +1,13 @@
-using Aero.Flights.Application.Metadatas.Queries;
-using Aero.Flights.Infrastructure.Persistence;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.Metadatas.Queries;
 using Aero.Shared.Application;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
-namespace Aero.Flights.Application.Metadatas.Handlers;
+namespace Aero.Flight.Application.Metadatas.Handlers;
 
 public sealed class MetadataGetQueryHandler<TEntity, TResponse>(
-    AeroFlightDbContext db, IMetadataReader<TEntity, TResponse> reader)
+    IFlightDbContext db, IMetadataReader<TEntity, TResponse> reader)
     : IQueryHandler<MetadataGetQuery<TEntity>, TResponse?>
     where TEntity : class
 {

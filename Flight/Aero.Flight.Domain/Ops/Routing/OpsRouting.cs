@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Flight.Domain.Common;
 
-namespace Aero.Flights.Domain.Ops.Routing;
+namespace Aero.Flight.Domain.Ops.Routing;
 
 public abstract class OpsRouting : FlightResourceBase
 {

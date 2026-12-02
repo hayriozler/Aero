@@ -6,7 +6,6 @@
 @inject CompanyApiClient CompanyApi
 @inject RoleApiClient RoleApi
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject IStringLocalizer<SharedResources> L
 
 <PageTitle>AeroScan BRS · User Management</PageTitle>
@@ -237,10 +236,12 @@
         public HashSet<string> SelectedRoleNames { get; set; } = [];
     }
 
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthState.GetAuthenticationStateAsync();
-        var user = authState.User;
+        var user = (await AuthState).User;
         var companyType = user.FindFirst("company_type")?.Value ?? string.Empty;
         _isAirportOperator = string.Equals(companyType, ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);
         var companyCode = user.FindFirst("company_code");

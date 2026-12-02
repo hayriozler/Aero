@@ -1,4 +1,4 @@
-namespace Aero.Flights.Application.OpsFlights;
+namespace Aero.Flight.Application.OpsFlights;
 
 internal static class FlightNumberFormat
 {

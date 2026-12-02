@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Ops.Passengers;
+namespace Aero.Flight.Domain.Ops.Passengers;
 
 public sealed class OpsTransferPassenger : AuditBase<long>
 {

@@ -1,4 +1,4 @@
-namespace Aero.Flights.Web.Services.Rules;
+namespace Aero.Flight.Web.Services.Rules;
 
 public sealed record RuleConditionResponse(int Id, string Field, string Operator, string? Value);
 

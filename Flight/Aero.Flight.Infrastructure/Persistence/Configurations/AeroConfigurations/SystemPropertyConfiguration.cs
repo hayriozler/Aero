@@ -1,9 +1,10 @@
-using Aero.Flights.Domain.Configuration;
-using Aero.Flights.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Flight.Domain.Configuration;
+using Aero.Flight.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.AeroConfigurations;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.AeroConfigurations;
 
 internal sealed class SystemPropertyConfiguration : IEntityTypeConfiguration<SystemProperty>
 {

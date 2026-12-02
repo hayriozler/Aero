@@ -1,11 +1,13 @@
+using Microsoft.Extensions.Logging;
 ﻿using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Aero.Shared.WebUtilities.Middlewares;
 
 
-public sealed class ExceptionHandlingMiddleware(RequestDelegate next, LoggerService<ExceptionHandlingMiddleware> logger)
+public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context)
     {

@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Rules;
+namespace Aero.Flight.Domain.Rules;
 
 public sealed class RuleTriggerAssignment
 {

@@ -1,8 +1,9 @@
-using Aero.Flights.Application.OpsFlights;
-using Aero.Flights.Domain.Metadatas;
-using Aero.Flights.Domain.Ops;
+using Aero.Flight.Application.OpsFlights;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Domain.Ops;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
+
 
 internal sealed record CommonFlightUpdateFields(
     string? CallSign,
@@ -33,13 +34,13 @@ internal sealed record CommonFlightUpdateFields(
 
 internal static class UpdateFlightSteps
 {
-    public static void ApplyFlightNumber(Flight flight, string normalizedFlightNumber)
+    public static void ApplyFlightNumber(OpsFlight flight, string normalizedFlightNumber)
     {
         if (!string.Equals(flight.FlightNumber, normalizedFlightNumber, StringComparison.OrdinalIgnoreCase))
             flight.UpdateFlightNumber(normalizedFlightNumber);
     }
 
-    public static void ApplyStatus(Flight flight, string statusCode)
+    public static void ApplyStatus(OpsFlight flight, string statusCode)
     {
         if (statusCode == FlightStatusCodes.Cancelled)
         {
@@ -52,7 +53,7 @@ internal static class UpdateFlightSteps
         }
     }
 
-    public static async Task ApplyCommonFieldsAsync(Flight flight, IFlightCountryTypeResolver countryTypeResolver,
+    public static async Task ApplyCommonFieldsAsync(OpsFlight flight, IFlightCountryTypeResolver countryTypeResolver,
         IEnumerable<string?> routingCodes, CommonFlightUpdateFields f, CancellationToken ct)
     {
         flight.UpdateCallSign(f.CallSign);

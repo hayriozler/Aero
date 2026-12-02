@@ -1,7 +1,9 @@
 using Aero.Shared.Application;
 using Microsoft.Extensions.Caching.Memory;
+using Aero.Flight.Application.Metadatas.Queries;
+using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Flights.Application.Metadatas.Handlers;
+namespace Aero.Flight.Application.Metadatas.Handlers;
 
 internal sealed class CachedCrudListQueryHandler<TEntity, TResponse>(
     MetadataListQueryHandler<TEntity, TResponse> inner,

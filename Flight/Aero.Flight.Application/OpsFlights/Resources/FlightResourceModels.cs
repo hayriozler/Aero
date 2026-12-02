@@ -1,7 +1,7 @@
-using Aero.Flights.Contracts.Flights;
 using FluentValidation;
+using Aero.Flight.Contracts.Requests.Flights;
 
-namespace Aero.Flights.Application.OpsFlights.Resources;
+namespace Aero.Flight.Application.OpsFlights.Resources;
 
 public sealed class FlightResourceRequestValidator : AbstractValidator<FlightResourceRequest>
 {

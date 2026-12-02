@@ -1,31 +1,33 @@
-using Aero.Flights.Application.Interfaces;
-using Aero.Flights.Application.Metadatas;
-using Aero.Flights.Application.OpsFlights;
-using Aero.Flights.Application.OpsFlights.CodeShares;
-using Aero.Flights.Application.OpsFlights.Commands;
-using Aero.Flights.Application.OpsFlights.Delays;
-using Aero.Flights.Application.OpsFlights.Handlers;
-using Aero.Flights.Application.OpsFlights.InboundProcessors;
-using Aero.Flights.Application.OpsFlights.MovementMessages;
-using Aero.Flights.Application.OpsFlights.ParkPositiions;
-using Aero.Flights.Application.OpsFlights.Queries;
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Application.OpsFlights.Routings;
-using Aero.Flights.Application.OpsFlights.Services;
-using Aero.Flights.Application.Resources;
-using Aero.Flights.Application.SeasonalFlightSchedules.Commands;
-using Aero.Flights.Application.SeasonalFlightSchedules.Handlers;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Contracts.Metadatas;
-using Aero.Flights.Contracts.SeasonalFlightSchedules;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Ops.Delays;
-using Aero.Flights.Domain.Ops.MovementMessages;
-using Aero.Flights.Domain.Ops.Resources;
-using Aero.Flights.Domain.Ops.Routing;
-using Aero.Flights.Domain.Ops.Services;
-using Aero.Flights.Infrastructure.Messaging;
-using Aero.Flights.Infrastructure.Persistence.Interceptors;
+using Aero.Flight.Application.Metadata;
+using Aero.Flight.Application.DependencyInjections;
+using Aero.Shared.Application.Persistence;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.Metadatas;
+using Aero.Flight.Application.OpsFlights;
+using Aero.Flight.Application.OpsFlights.CodeShares;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Application.OpsFlights.Delays;
+using Aero.Flight.Application.OpsFlights.Handlers;
+using Aero.Flight.Application.OpsFlights.InboundProcessors;
+using Aero.Flight.Application.OpsFlights.MovementMessages;
+using Aero.Flight.Application.OpsFlights.ParkPositiions;
+using Aero.Flight.Application.OpsFlights.Queries;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Application.OpsFlights.Routings;
+using Aero.Flight.Application.OpsFlights.Services;
+using Aero.Flight.Application.Resources;
+using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
+using Aero.Flight.Application.SeasonalFlightSchedules.Handlers;
+using Aero.Flight.Contracts.Responses.Metadatas;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Delays;
+using Aero.Flight.Domain.Ops.MovementMessages;
+using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Routing;
+using Aero.Flight.Domain.Ops.Services;
+using Aero.Flight.Application.Messaging;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.Logins;
 using Aero.Shared.Application.Commands.RolePermissions;
@@ -46,47 +48,21 @@ using Aero.Shared.Application.Queries.Users;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain.Identity;
 using Aero.Shared.Domain.Identity.Audits;
-using Aero.Shared.Infrastructure.Interceptors;
-using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Aero.Flight.Domain.Metadatas;
+using Aero.Flight.Application.SeasonalFlightSchedules.Queries;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain.Enums;
 
-namespace Aero.Flights.Application;
+namespace Aero.Flight.Application;
+
 
 public static class DependencyInjectionService
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    public static IServiceCollection AddFlightApplication(this IServiceCollection services)
     {
-        services.AddHttpContextAccessor();
-        services.AddMemoryCache();
-        services.AddSingleton(TimeProvider.System);
-        services.AddScoped<AuditInterceptor>();
-        services.AddScoped<MetadataOutboxInterceptor>();
-        services.AddScoped<FlightOutboxInterceptor>();
-
-        // Connection comes from the tenant resolved for the current scope (middleware or background loop).
-        services.AddScoped<ITenantContext, TenantContext>();
-
-        services.AddDbContext<AeroFlightDbContext>((sp, options) =>
-        {
-            var audit = sp.GetRequiredService<AuditInterceptor>();
-            var outbox = sp.GetRequiredService<MetadataOutboxInterceptor>();
-            var flightOutbox = sp.GetRequiredService<FlightOutboxInterceptor>();
-            var tenant = sp.GetRequiredService<ITenantContext>();
-
-            options.UseNpgsql(tenant.ConnectionString,
-                npgsql => npgsql.MigrationsAssembly("AeroFlight.Migrations")
-                    .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
-                .AddInterceptors(audit, outbox, flightOutbox);
-
-#if DEBUG
-            options.EnableDetailedErrors();
-            options.EnableSensitiveDataLogging();
-#endif
-        });
-
-        services.AddScoped<IAeroFlightDbContext>(sp => sp.GetRequiredService<AeroFlightDbContext>());
-
         services.AddIdentityHandlers();
         services.AddMetadataDataEntities();
         services.AddFlightCoreHandlers();
@@ -96,16 +72,12 @@ public static class DependencyInjectionService
         services.AddFlightResourceHandlers();
         services.AddRules();
         services.AddFlightInboundProcessors();
-        services.AddMessaging();
 
         return services;
     }
 
     private static IServiceCollection AddIdentityHandlers(this IServiceCollection services)
     {
-        services.AddScoped<IPasswordHasherService, PasswordHasherService>();
-        services.AddScoped<IJwtTokenService, JwtTokenService>();
-        services.AddScoped<IUserPermissionService, UserPermissionService>();
 
         services.AddScoped<ICommandHandler<LoginCommand, LoginResponse?>, LoginCommandHandler>();
         services.AddScoped<ICommandHandler<ClientTokenCommand, ClientTokenResponse?>, ClientTokenCommandHandler>();
@@ -259,18 +231,6 @@ public static class DependencyInjectionService
         return services;
     }
 
-    // Outbox/inbox draining + cleanup are Quartz jobs — see AddScheduledJobs.
-    private static IServiceCollection AddMessaging(this IServiceCollection services)
-    {
-        services.AddSingleton<IMessageBus, RabbitMqMessageBus>();
-        services.AddHostedService<InboxConsumerService>();
-
-#if DEBUG
-        services.AddHostedService<DebugMessageSinkService>();
-#endif
-        return services;
-    }
-
     private static IServiceCollection AddFlightResourceCrud<TResource, TFactory>(this IServiceCollection services)
         where TResource : ResourceBase
         where TFactory : class, IFlightResourceFactory<TResource>
@@ -337,15 +297,15 @@ public static class DependencyInjectionService
         where TFactory : class, IServiceFactory<TService>
     {
         services.AddSingleton<IServiceFactory<TService>, TFactory>();
-        services.AddScoped<IQueryHandler<ListServicesQuery<TService>, IReadOnlyList<ServiceResponse>>, ListServicesQueryHandler<TService>>();
-        services.AddScoped<ICommandHandler<AddServiceCommand<TService>, ServiceResponse>, AddServiceCommandHandler<TService>>();
-        services.AddScoped<ICommandHandler<UpdateServiceCommand<TService>, ServiceResponse?>, UpdateServiceCommandHandler<TService>>();
+        services.AddScoped<IQueryHandler<ListServicesQuery<TService>, IReadOnlyList<FlightServiceResponse>>, ListServicesQueryHandler<TService>>();
+        services.AddScoped<ICommandHandler<AddServiceCommand<TService>, FlightServiceResponse>, AddServiceCommandHandler<TService>>();
+        services.AddScoped<ICommandHandler<UpdateServiceCommand<TService>, FlightServiceResponse?>, UpdateServiceCommandHandler<TService>>();
         services.AddScoped<ICommandHandler<DeleteServiceCommand<TService>, bool>, DeleteServiceCommandHandler<TService>>();
         return services;
     }
 
     private static IServiceCollection AddFieldUpdateCrud<TFlight>(this IServiceCollection services)
-        where TFlight : Flight
+        where TFlight : OpsFlight
     {
         services.AddScoped<ICommandHandler<UpdateFlightStatusCommand<TFlight>, bool>, UpdateFlightStatusCommandHandler<TFlight>>();
         services.AddScoped<ICommandHandler<UpdateFlightTerminalCommand<TFlight>, bool>, UpdateFlightTerminalCommandHandler<TFlight>>();

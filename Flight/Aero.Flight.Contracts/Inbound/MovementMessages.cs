@@ -1,4 +1,4 @@
-namespace Aero.Flights.Contracts.Inbound;
+namespace Aero.Flight.Contracts.Inbound;
 
 public sealed record MovementMessageReceived(
     long? Id,

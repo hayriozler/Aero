@@ -26,7 +26,7 @@ public class StartupTests
     [Trait("Bug", "1")]
     public void Processing_service_dependencies_resolve()
     {
-        const string Why = "The hosted service needs LoggerService and IServiceScopeFactory from the container, and ProcessMessageAsync looks up IMessageProcessor by key (BSM, BSMCHG, BSMDEL, BUM, BCMFOM, BCMFCM, BCMDBM).";
+        const string Why = "The hosted service needs ILogger and IServiceScopeFactory from the container, and ProcessMessageAsync looks up IMessageProcessor by key (BSM, BSMCHG, BSMDEL, BUM, BCMFOM, BCMFCM, BCMDBM).";
         using var factory = new ApiFactory(removeProcessingService: true);
         var service = ActivatorUtilities.CreateInstance<MessageProcessingService>(factory.Services);
         Check.True(service is not null, Why);

@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Common;
+using Aero.Flight.Domain.Common;
 
-namespace Aero.Flights.Domain.Ops.Services;
+namespace Aero.Flight.Domain.Ops.Services;
 
 public abstract class OpsService : FlightResourceBase
 {

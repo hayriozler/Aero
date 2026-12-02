@@ -1,10 +1,13 @@
-using Aero.Flights.Application.OpsFlights.CodeShares;
-using Aero.Flights.Contracts.Flights;
-using Aero.Flights.Domain.Identity;
-using Aero.Flights.Domain.Ops.Resources;
+using Aero.Shared.WebUtilities;
+using Aero.Flight.Application.OpsFlights.CodeShares;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Domain.Ops.Resources;
 using FluentValidation;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Api.Endpoints.Flights;
+namespace Aero.Flight.Api.Endpoints.Flights;
 
 public static class FlightCodeShareEndpoints
 {

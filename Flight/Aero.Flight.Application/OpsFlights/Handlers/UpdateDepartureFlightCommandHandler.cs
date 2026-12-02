@@ -1,7 +1,7 @@
-using Aero.Flights.Application.Common;
-using Aero.Flights.Application.OpsFlights.Commands;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Shared.Application;
 
-namespace Aero.Flights.Application.OpsFlights.Handlers;
+namespace Aero.Flight.Application.OpsFlights.Handlers;
 
 public sealed class UpdateDepartureFlightCommandHandler(IFlightUpdateService updateService)
     : ICommandHandler<UpdateDepartureFlightCommand, UpdateFlightResult>

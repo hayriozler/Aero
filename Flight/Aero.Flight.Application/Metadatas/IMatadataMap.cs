@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace Aero.Flights.Application.Metadatas;
+namespace Aero.Flight.Application.Metadatas;
 
 public interface IMetadataReader<TEntity, TResponse>
     where TEntity : class

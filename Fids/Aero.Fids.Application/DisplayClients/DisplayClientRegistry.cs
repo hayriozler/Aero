@@ -1,5 +1,5 @@
 using Aero.Fids.Domain.Boards;
-using Aero.Fids.Infrastructure.Persistence;
+using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +7,7 @@ using System.Collections.Concurrent;
 
 namespace Aero.Fids.Application.DisplayClients;
 
-internal sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IDisplayClientRegistry
+public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IDisplayClientRegistry
 {
     private readonly ConcurrentDictionary<string, Task<IReadOnlyList<DisplayClient>>> _byTenant = new(StringComparer.OrdinalIgnoreCase);
 

@@ -1,6 +1,6 @@
 @using System.Text.Json
-@using Aero.Flights.Web.Services.Flights
-@using Aero.Flights.Web.Services.Metadatas
+@using Aero.Flight.Web.Services.Flights
+@using Aero.Flight.Web.Services.Metadatas
 @inject IFlightsClient Flights
 @inject IMetadataClient MetadataData
 @inject ISnackbar Snackbar
@@ -141,7 +141,7 @@
     private List<FlightResourceCodeOption> _codeOptions = [];
     private List<FlightResourceCodeOption> _statusOptions = [];
     private List<FlightResourceCodeOption> _checkinClassOptions = [];
-    private int _defaultDurationMinutes = Aero.Flights.Contracts.Flights.ResourceDefaultsConstants.FallbackDurationMinutes;
+    private int _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
     private bool _loading;
     private string? _loadedRoute;
     private string? _bulkStatusCode;
@@ -233,7 +233,7 @@
         }
         catch (Exception)
         {
-            _defaultDurationMinutes = Aero.Flights.Contracts.Flights.ResourceDefaultsConstants.FallbackDurationMinutes;
+            _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
         }
     }
 

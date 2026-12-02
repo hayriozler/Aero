@@ -1,3 +1,6 @@
+using Aero.Fids.Contracts.Requests;
+using Aero.Fids.Contracts.Responses;
+
 namespace Aero.Fids.Application.Users;
 
 public interface IFidsUserService

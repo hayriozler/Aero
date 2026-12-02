@@ -1,4 +1,4 @@
-namespace Aero.Fids.Web.Boards;
+namespace Aero.Fids.Application.Flights;
 
 public interface IFlightBoardBootstrapper
 {

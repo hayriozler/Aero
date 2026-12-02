@@ -1,10 +1,11 @@
-using Aero.Flights.Application.OpsFlights.Resources;
-using Aero.Flights.Application.Rules;
-using Aero.Flights.Domain.Ops;
-using Aero.Flights.Domain.Rules;
+using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Application.Rules;
+using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Application.OpsFlights.Commands;
+namespace Aero.Flight.Application.OpsFlights.Commands;
 
 public sealed record ArrivalFlightCreationInput(
     string AirlineCode, string FlightNumber, DateTimeOffset Sta, string OriginAirportCode,
@@ -33,7 +34,7 @@ public interface IFlightCreationService
 }
 
 public sealed class FlightCreationService(
-    IAeroFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver,
+    IFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver,
     IFlightAutoLinker autoLinker, IResourceDefaultStatusResolver statusResolver)
     : IFlightCreationService
 {

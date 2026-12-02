@@ -1,8 +1,9 @@
-using Aero.Flights.Domain.Scheduling;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Flight.Domain.Scheduling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.Scheduling;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.Scheduling;
 
 internal sealed class JobScheduleConfiguration : IEntityTypeConfiguration<JobSchedule>
 {

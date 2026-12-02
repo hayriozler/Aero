@@ -1,5 +1,8 @@
 using Aero.Shared.Domain;
 
-namespace Aero.Flights.Domain.Audit.Ops.Resources;
+namespace Aero.Flight.Domain.Audit.Ops.Resources;
 
-public sealed record OpsArrivalBeltAudit : AuditLogBase { }
+public sealed record OpsArrivalBeltAudit : AuditLogBase, IFlightResourceAudit
+{
+    public long? FlightId { get; set; }
+}

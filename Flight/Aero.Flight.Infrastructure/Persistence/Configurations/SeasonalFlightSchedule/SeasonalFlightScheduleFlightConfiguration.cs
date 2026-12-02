@@ -1,9 +1,10 @@
-using Aero.Flights.Domain.SeasonalFlightSchedules;
-using Aero.Flights.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Flight.Domain.SeasonalFlightSchedules;
+using Aero.Flight.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Aero.Flights.Infrastructure.Persistence.Configurations.SeasonalFlightSchedule;
+namespace Aero.Flight.Infrastructure.Persistence.Configurations.SeasonalFlightSchedule;
 
 internal sealed class SeasonalFlightScheduleFlightConfiguration : IEntityTypeConfiguration<SeasonalFlightScheduleFlight>
 {

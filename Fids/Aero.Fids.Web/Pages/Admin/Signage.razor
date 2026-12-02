@@ -1,6 +1,5 @@
 @page "/admin/signage"
-@attribute [Authorize]
-@using Aero.Fids.Web.Services
+@attribute [Authorize(Roles = "Admin")]
 @using Aero.Fids.Application.Signages
 @inject ISignageService SignageService
 @inject IDialogService DialogService

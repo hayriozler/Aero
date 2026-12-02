@@ -1,6 +1,6 @@
-using Aero.Flights.Domain.Ops.Routing;
+using Aero.Flight.Domain.Ops.Routing;
 
-namespace Aero.Flights.Application.OpsFlights.Routings;
+namespace Aero.Flight.Application.OpsFlights.Routings;
 
 public interface IRoutingFactory<TRouting> where TRouting : OpsRouting
 {

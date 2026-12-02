@@ -1,4 +1,4 @@
-namespace Aero.Flights.Domain.Ops.Services;
+namespace Aero.Flight.Domain.Ops.Services;
 
 public sealed class OpsArrivalService : OpsService
 {

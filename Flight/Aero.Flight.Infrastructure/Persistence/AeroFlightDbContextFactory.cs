@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Flights.Infrastructure.Persistence;
+namespace Aero.Flight.Infrastructure.Persistence;
     public interface IAeroFlightDbContextFactory
     {
         AeroFlightDbContext Create(string connectionString);
