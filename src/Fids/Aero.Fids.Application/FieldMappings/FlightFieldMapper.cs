@@ -8,11 +8,11 @@ public sealed class FlightFieldMapper
 {
     private readonly IReadOnlyDictionary<string, string[]> _defaults;
     private readonly IReadOnlyDictionary<(string Target, string FlightType), string[]> _typed;
-    private readonly IReadOnlyDictionary<string, (string Operator, string Value)> _rules;
+    private readonly IReadOnlyDictionary<(string Target, string? FlightType), (string Operator, string Value)> _rules;
 
     private FlightFieldMapper(
         IReadOnlyDictionary<string, string[]> defaults, IReadOnlyDictionary<(string, string), string[]> typed,
-        IReadOnlyDictionary<string, (string, string)> rules)
+        IReadOnlyDictionary<(string, string?), (string, string)> rules)
     {
         _defaults = defaults;
         _typed = typed;
@@ -23,7 +23,7 @@ public sealed class FlightFieldMapper
     {
         var defaults = new Dictionary<string, string[]>();
         var typed = new Dictionary<(string, string), string[]>();
-        var rules = new Dictionary<string, (string, string)>();
+        var rules = new Dictionary<(string, string?), (string, string)>();
 
         foreach (var mapping in mappings)
         {
@@ -34,16 +34,23 @@ public sealed class FlightFieldMapper
                 typed[(mapping.TargetField, mapping.FlightType)] = segments;
 
             if (mapping.RuleOperator is not null && mapping.RuleValue is not null)
-                rules[mapping.TargetField] = (mapping.RuleOperator, mapping.RuleValue);
+                rules[(mapping.TargetField, mapping.FlightType)] = (mapping.RuleOperator, mapping.RuleValue);
         }
 
         return new FlightFieldMapper(defaults, typed, rules);
     }
 
-    public bool IsResourceShown(string kind, string? externalStatus)
+    /// <summary>
+    /// A rule set on a flight-type row applies to that flight type only; a rule on the default
+    /// (no flight type) row is the fallback for flight types without their own rule.
+    /// </summary>
+    public bool IsResourceShown(string kind, string? flightType, string? externalStatus)
     {
         var target = StatusTargetFor(kind);
-        return !_rules.TryGetValue(target, out var rule) || FieldMappingRuleOperators.Matches(rule.Operator, rule.Value, externalStatus);
+        (string Operator, string Value) rule = default;
+        if (flightType is null || !_rules.TryGetValue((target, flightType), out rule))
+            _rules.TryGetValue((target, null), out rule);
+        return rule == default || FieldMappingRuleOperators.Matches(rule.Operator, rule.Value, externalStatus);
     }
 
     private static string StatusTargetFor(string kind) => kind switch
@@ -82,15 +89,24 @@ public sealed class FlightFieldMapper
             BuildResources(root, flightType, statusMapper));
     }
 
+    /// <summary>The tenant time zone carried by a message, or null when the mapping has none.</summary>
+    public string? ReadTenantTimeZone(JsonElement root) =>
+        GetString(root, FidsFlightFields.TenantTimeZone, GetString(root, FidsFlightFields.FlightType, null));
+
     private List<FidsFlightDesignator> BuildDesignators(JsonElement root, string? flightType)
     {
         var airlineCodes = GetMultiValue(root, FidsFlightFields.DesignatorAirlineCodes, flightType);
         var flightNumbers = GetMultiValue(root, FidsFlightFields.DesignatorFlightNumbers, flightType);
 
+        // Index i of both lists is the same array element. A null placeholder drops that designator
+        // instead of shifting the later ones onto the wrong flight number.
         var count = Math.Min(airlineCodes.Count, flightNumbers.Count);
         var designators = new List<FidsFlightDesignator>(count);
         for (var i = 0; i < count; i++)
-            designators.Add(new FidsFlightDesignator(airlineCodes[i], flightNumbers[i]));
+        {
+            if (airlineCodes[i] is { } airline && flightNumbers[i] is { } number)
+                designators.Add(new FidsFlightDesignator(airline, number));
+        }
 
         return designators;
     }
@@ -111,15 +127,18 @@ public sealed class FlightFieldMapper
     }
 
     private static void AddResources(
-        List<FidsResource> resources, string kind, IReadOnlyList<string> codes, IReadOnlyList<string> statuses, StatusMapper statusMapper,
-        IReadOnlyList<string>? displayCodes = null)
+        List<FidsResource> resources, string kind, IReadOnlyList<string?> codes, IReadOnlyList<string?> statuses, StatusMapper statusMapper,
+        IReadOnlyList<string?>? displayCodes = null)
     {
         for (var i = 0; i < codes.Count; i++)
         {
+            if (codes[i] is not { } code)
+                continue;
+
             var externalStatus = i < statuses.Count ? statuses[i] : null;
             var status = externalStatus is not null ? statusMapper.MapResourceStatus(externalStatus, kind) : null;
             var displayCode = displayCodes is not null && i < displayCodes.Count ? displayCodes[i] : null;
-            resources.Add(new FidsResource(kind, codes[i], status, externalStatus, displayCode));
+            resources.Add(new FidsResource(kind, code, status, externalStatus, displayCode));
         }
     }
 
@@ -159,7 +178,8 @@ public sealed class FlightFieldMapper
     private DateOnly? GetDateOnly(JsonElement root, string targetField, string? flightType) =>
         Resolve(root, targetField, flightType) is { } e ? JsonElementReaders.GetDateOnly(e) : null;
 
-    private IReadOnlyList<string> GetMultiValue(JsonElement root, string targetField, string? flightType)
+    // Null entries are kept as placeholders so every list stays positionally aligned with its array.
+    private IReadOnlyList<string?> GetMultiValue(JsonElement root, string targetField, string? flightType)
     {
         var segments = SegmentsFor(targetField, flightType);
         if (segments is null)
@@ -167,7 +187,7 @@ public sealed class FlightFieldMapper
 
         var arrayIndex = Array.FindIndex(segments, s => s.EndsWith("[]", StringComparison.Ordinal));
         if (arrayIndex < 0)
-            return Resolve(root, targetField, flightType) is { } e ? JsonElementReaders.GetMultiValue(e) : [];
+            return Resolve(root, targetField, flightType) is { } e ? ReadPlain(e) : [];
 
         var current = root;
         for (var i = 0; i < arrayIndex; i++)
@@ -181,7 +201,7 @@ public sealed class FlightFieldMapper
             return [];
 
         var remaining = segments[(arrayIndex + 1)..];
-        var values = new List<string>();
+        var values = new List<string?>();
         foreach (var element in current.EnumerateArray())
         {
             var value = element;
@@ -195,10 +215,16 @@ public sealed class FlightFieldMapper
                 }
             }
 
-            if (resolved && JsonElementReaders.GetString(value) is { } s)
-                values.Add(s);
+            values.Add(resolved ? JsonElementReaders.GetString(value) : null);
         }
 
         return values;
     }
+
+    private static IReadOnlyList<string?> ReadPlain(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Array => [.. element.EnumerateArray().Select(JsonElementReaders.GetString)],
+        JsonValueKind.String => [.. (element.GetString() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+        _ => [],
+    };
 }

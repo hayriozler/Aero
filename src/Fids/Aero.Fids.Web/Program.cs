@@ -1,3 +1,5 @@
+using Aero.Fids.Application;
+using Aero.Fids.Web.Boards;
 using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
@@ -91,6 +93,7 @@ builder.Services.AddCors(options => options.AddPolicy(_publicBoardClientsCorsPol
     policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ITenantTimeZones, TenantTimeZones>();
 builder.Services.AddSingleton<IFlightBoardStore, FlightBoardStore>();
 builder.Services.AddSingleton<IFieldMappingRegistry>(sp =>
     new FieldMappingRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>()));
@@ -99,7 +102,9 @@ builder.Services.AddSingleton<IStatusMappingRegistry>(sp =>
 builder.Services.AddSingleton<IDisplayClientRegistry>(sp =>
     new DisplayClientRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>()));
 builder.Services.AddSingleton<IPublicSignageReader>(sp =>
-    new PublicSignageReader(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>()));
+    new PublicSignageReader(
+        sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>(),
+        sp.GetRequiredService<ITenantTimeZones>(), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<IConnectedClientsRegistry, ConnectedClientsRegistry>();
 builder.Services.AddHostedService<FlightUpdatesConsumer>();
 
@@ -113,9 +118,16 @@ builder.Services.AddSingleton(new FidsImageOptions(builder.Configuration["Fids:A
 
 // https+http (not plain http) — the api project redirects http->https, and HttpClient strips the
 // Authorization header when it follows a redirect, turning every authenticated call into a 401.
-builder.Services.AddHttpClient<IFlightBoardBootstrapper, FlightBoardBootstrapper>(client =>
+// The bootstrapper keeps its session and bootstrap caches in the instance, so it must be a singleton; it
+// gets its HttpClient from the factory by name. (A typed client is transient and would give every screen
+// connection its own empty caches.)
+builder.Services.AddHttpClient(FlightApiHttpClients.ClientName, client =>
     client.BaseAddress = new Uri("https+http://flight-api"));
+builder.Services.AddSingleton<IFlightApiHttpClients, FlightApiHttpClients>();
+builder.Services.AddSingleton<IFlightBoardBootstrapper, FlightBoardBootstrapper>();
 builder.Services.AddHostedService<EagerBoardBootstrapper>();
+builder.Services.AddSingleton<BoardPublisher>();
+builder.Services.AddHostedService<FlightBoardEvictionService>();
 
 builder.AddRabbitMQClient("rabbitmq");
 

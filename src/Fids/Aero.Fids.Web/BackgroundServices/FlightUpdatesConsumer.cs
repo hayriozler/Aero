@@ -1,3 +1,4 @@
+using Aero.Fids.Application;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.Statuses;
@@ -17,7 +18,7 @@ namespace Aero.Fids.Web.BackgroundServices;
 internal sealed class FlightUpdatesConsumer(
     IConnection connection, IFlightBoardStore store, IFieldMappingRegistry fieldMappings,
     IStatusMappingRegistry statusMappings,
-    IHubContext<BoardHub> hub, ILogger<FlightUpdatesConsumer> logger) : BackgroundService
+    IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -57,6 +58,7 @@ internal sealed class FlightUpdatesConsumer(
         using var document = JsonDocument.Parse(ea.Body);
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
+        timeZones.Set(tenantId, mapper.ReadTenantTimeZone(document.RootElement));
         var entry = mapper.Map(document.RootElement, statusMapper);
         if (entry is null)
         {
@@ -67,7 +69,15 @@ internal sealed class FlightUpdatesConsumer(
         }
 
         store.TryGetExisting(tenantId, entry.FlightType, entry.FlightId, out var previous);
-        store.Apply(tenantId, entry);
+
+        // The same filter as the initial load: a flight that does not belong on a board (an earlier day, say) is
+        // not stored, and screens that had it are told it is gone.
+        if (!store.Apply(tenantId, entry))
+        {
+            if (previous is not null)
+                await publisher.PublishRemovedAsync(tenantId, [previous], ct);
+            return;
+        }
 
         await PushBoardAsync(tenantId, entry, ct);
         await PushResourcesAsync(tenantId, mapper, previous, entry, ct);
@@ -102,8 +112,8 @@ internal sealed class FlightUpdatesConsumer(
         if (codes.Count == 0)
             return;
 
-        bool IsShown(string? externalStatus) => mapper.IsResourceShown(kind, externalStatus);
-        var displayType = DisplayTypeFor(kind, entry.FlightType);
+        bool IsShown(string flightType, string? externalStatus) => mapper.IsResourceShown(kind, flightType, externalStatus);
+        var displayType = BoardPublisher.DisplayTypeFor(kind, entry.FlightType);
 
         foreach (var code in codes)
         {
@@ -126,14 +136,6 @@ internal sealed class FlightUpdatesConsumer(
         var overview = ResourceDatasetProjector.ProjectOverview(kind, overviewFlights, IsShown);
         await hub.Clients.Group(BoardGroups.NameForResourceOverview(tenantId, displayType)).SendAsync("boardSnapshot", overview, ct);
     }
-
-    // ArrivalBelt/DepartureBelt are two DisplayClientTypes sharing one ResourceKinds.Belt — group
-    // names key on the DisplayClientType (what a client actually joins), not the kind.
-    private static string DisplayTypeFor(string kind, string flightType) => kind switch
-    {
-        ResourceKinds.Belt => flightType == FlightTypes.Arrival ? DisplayClientTypes.ArrivalBelt : DisplayClientTypes.DepartureBelt,
-        _ => kind,
-    };
 
     private static string? ReadTenantHeader(IReadOnlyBasicProperties? properties)
     {

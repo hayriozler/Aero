@@ -13,19 +13,19 @@ internal static class ResourceDatasetProjector
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown resource kind."),
     };
 
-    public static IReadOnlyList<object> ProjectForCode(string kind, string code, IReadOnlyList<FidsFlight> flights, Func<string?, bool> isShown) =>
+    public static IReadOnlyList<object> ProjectForCode(string kind, string code, IReadOnlyList<FidsFlight> flights, Func<string, string?, bool> isShown) =>
         [.. flights.SelectMany(f => f.Resources
-            .Where(r => string.Equals(r.Kind, kind, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase) && isShown(r.ExternalStatus))
+            .Where(r => string.Equals(r.Kind, kind, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase) && isShown(f.FlightType, r.ExternalStatus))
             .Select(r => Project(f, kind, r)))];
 
-    public static object? ProjectOne(FidsFlight? flight, string kind, string code, Func<string?, bool> isShown)
+    public static object? ProjectOne(FidsFlight? flight, string kind, string code, Func<string, string?, bool> isShown)
     {
         var resource = flight?.Resources.FirstOrDefault(r =>
             string.Equals(r.Kind, kind, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase));
-        return resource is null || !isShown(resource.ExternalStatus) ? null : Project(flight!, kind, resource);
+        return resource is null || !isShown(flight!.FlightType, resource.ExternalStatus) ? null : Project(flight!, kind, resource);
     }
 
-    public static IReadOnlyList<ResourceOverviewItem> ProjectOverview(string kind, IReadOnlyList<FidsFlight> flights, Func<string?, bool> isShown)
+    public static IReadOnlyList<ResourceOverviewItem> ProjectOverview(string kind, IReadOnlyList<FidsFlight> flights, Func<string, string?, bool> isShown)
     {
         var byCode = new Dictionary<string, (string? Status, List<ResourceOverviewFlight> Flights)>(StringComparer.OrdinalIgnoreCase);
 
@@ -33,7 +33,7 @@ internal static class ResourceDatasetProjector
         {
             foreach (var resource in flight.Resources)
             {
-                if (!string.Equals(resource.Kind, kind, StringComparison.OrdinalIgnoreCase) || !isShown(resource.ExternalStatus))
+                if (!string.Equals(resource.Kind, kind, StringComparison.OrdinalIgnoreCase) || !isShown(flight.FlightType, resource.ExternalStatus))
                     continue;
 
                 if (!byCode.TryGetValue(resource.Code, out var entry))

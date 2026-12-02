@@ -1,0 +1,223 @@
+using Aero.Fids.Application;
+using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.Statuses;
+using Aero.Fids.Domain.Flights;
+using Aero.Shared.Application.Managers;
+using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Domain;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Net;
+using System.Net.Http.Json;
+
+namespace Aero.Fids.Tests;
+
+public class FlightBoardBootstrapperTests
+{
+    private const string Tenant = "LTBA";
+    private static readonly DateTimeOffset _now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+
+    private sealed class Fixture
+    {
+        public FakeClock Clock { get; } = new(_now);
+        public FakeFlightApi Api { get; } = new();
+        public TenantTimeZones Zones { get; } = new();
+        public FlightBoardStore Store { get; }
+        public FlightBoardBootstrapper Bootstrapper { get; }
+
+        public Fixture(string? secret = "s3cret")
+        {
+            Store = new FlightBoardStore(Clock, Zones);
+            var services = new ServiceCollection().AddSingleton<IClientAppManager>(new FakeClientApps(secret)).BuildServiceProvider();
+            Bootstrapper = new FlightBoardBootstrapper(
+                new FakeHttpClients(Api), services.GetRequiredService<IServiceScopeFactory>(), Store, new FakeStatusMappings(),
+                Zones, Clock, NullLogger<FlightBoardBootstrapper>.Instance);
+        }
+    }
+
+    [Fact]
+    public async Task A_failed_login_is_not_cached_and_the_next_call_after_the_cooldown_logs_in_again_and_loads()
+    {
+        var f = new Fixture();
+        f.Api.FailLogins = true;
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        Assert.Equal(1, f.Api.Logins);
+        Assert.Empty(f.Store.GetAll(Tenant));
+
+        // Inside the cooldown a screen connection does not hammer the API.
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        Assert.Equal(1, f.Api.Logins);
+
+        f.Api.FailLogins = false;
+        f.Clock.Advance(TimeSpan.FromSeconds(11));
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+
+        Assert.Equal(2, f.Api.Logins);
+        Assert.Equal([100L], f.Store.GetAll(Tenant).Select(x => x.FlightId));
+    }
+
+    [Fact]
+    public async Task A_failed_load_is_retried_with_the_session_it_already_has()
+    {
+        var f = new Fixture();
+        f.Api.FailFlights = true;
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        Assert.Empty(f.Store.GetAll(Tenant));
+
+        f.Api.FailFlights = false;
+        f.Clock.Advance(TimeSpan.FromSeconds(11));
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+
+        Assert.Equal(1, f.Api.Logins);
+        Assert.Single(f.Store.GetAll(Tenant));
+    }
+
+    [Fact]
+    public async Task A_missing_client_app_is_not_cached_forever()
+    {
+        var f = new Fixture(secret: null);
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        Assert.Equal(0, f.Api.Logins);
+        Assert.Empty(f.Store.GetAll(Tenant));
+    }
+
+    [Fact]
+    public async Task A_second_call_does_not_log_in_or_load_again()
+    {
+        var f = new Fixture();
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Departure, default);
+
+        Assert.Equal(1, f.Api.Logins); // one session per tenant, shared by both flight types
+        Assert.Equal(2, f.Api.FlightRequests); // one load per flight type
+    }
+
+    [Fact]
+    public async Task Concurrent_callers_share_one_login_and_one_load()
+    {
+        var f = new Fixture();
+
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default)));
+
+        Assert.Equal(1, f.Api.Logins);
+        Assert.Equal(1, f.Api.FlightRequests);
+    }
+
+    [Fact]
+    public async Task The_load_does_not_overwrite_state_a_live_update_already_delivered()
+    {
+        var f = new Fixture();
+        var live = Flights.Make(100, resources: [new FidsResource(ResourceKinds.Gate, "A1", InternalResourceStatuses.Open, "OPN")]);
+        f.Store.Apply(Tenant, live);
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+
+        Assert.True(f.Store.TryGetExisting(Tenant, FlightTypes.Arrival, 100, out var existing));
+        Assert.Equal(InternalResourceStatuses.Open, existing!.Resources.Single().Status);
+        Assert.Equal("OPN", existing.Resources.Single().ExternalStatus);
+    }
+
+    [Fact]
+    public async Task The_load_asks_for_the_tenant_local_date_and_no_status_filter()
+    {
+        var f = new Fixture();
+        f.Api.TimeZone = "Europe/Istanbul";
+        f.Clock.Advance(TimeSpan.FromHours(9.5)); // 21:30 UTC on 2 Dec = 00:30 on 3 Dec in Istanbul
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+
+        var url = Assert.Single(f.Api.FlightUrls);
+        Assert.Contains("fromDate=2026-12-03", url);
+        Assert.DoesNotContain("statuses=", url);
+        Assert.Equal("Europe/Istanbul", f.Zones.Get(Tenant));
+    }
+
+    [Fact]
+    public async Task A_caller_that_cancels_stops_waiting_but_does_not_cancel_the_shared_load()
+    {
+        var f = new Fixture();
+        f.Api.Gate = new TaskCompletionSource();
+        using var cts = new CancellationTokenSource();
+
+        var first = f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, cts.Token);
+        await Task.Delay(50);
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+
+        var second = f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        f.Api.Gate.SetResult();
+        await second;
+
+        Assert.Equal(1, f.Api.Logins);
+        Assert.Equal(1, f.Api.FlightRequests);
+        Assert.Single(f.Store.GetAll(Tenant));
+    }
+
+    private sealed class FakeFlightApi : HttpMessageHandler
+    {
+        private int _logins;
+        private int _flightRequests;
+        private readonly List<string> _urls = [];
+
+        public bool FailLogins { get; set; }
+        public bool FailFlights { get; set; }
+        public string TimeZone { get; set; } = "UTC";
+        public TaskCompletionSource? Gate { get; set; }
+        public int Logins => _logins;
+        public int FlightRequests => _flightRequests;
+        public IReadOnlyList<string> FlightUrls { get { lock (_urls) return [.. _urls]; } }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            if (request.Method == HttpMethod.Post && path.EndsWith("/api/auth/client-token", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref _logins);
+                if (FailLogins)
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+                var token = new ClientTokenResponse("token", _now.AddDays(1), TimeZone);
+                return Json(new { Data = token });
+            }
+
+            Interlocked.Increment(ref _flightRequests);
+            lock (_urls) _urls.Add(path);
+            if (Gate is { } gate)
+                await gate.Task.WaitAsync(ct);
+            if (FailFlights)
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+            var row = new MergedFlightRow(
+                100, null, "TK100", "TK", "100", null, null, new DateOnly(2026, 12, 2), "SKD", null,
+                _now, null, null, null, null, "ESB", null, "A1", null, null, null, null, null, null, null, null, null);
+            return Json(new { Data = new[] { row }, Pagination = new { Page = 1, PageSize = 1000, TotalCount = 1, TotalPages = 1 } });
+        }
+
+        private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+    }
+
+    private sealed class FakeHttpClients(HttpMessageHandler handler) : IFlightApiHttpClients
+    {
+        public HttpClient Create() => new(handler, disposeHandler: false) { BaseAddress = new Uri("http://flight-api") };
+    }
+
+    private sealed class FakeClientApps(string? secret) : IClientAppManager
+    {
+        public Task<bool> VerifyAsync(string tenantId, string clientId, string clientSecret, CancellationToken ct) => Task.FromResult(true);
+
+        public Task<string?> GetSecretAsync(string tenantId, string clientId, CancellationToken ct) => Task.FromResult(secret);
+    }
+
+    private sealed class FakeStatusMappings : IStatusMappingRegistry
+    {
+        private static readonly StatusMapper _mapper = StatusMapper.Build(
+            [StatusMapping.Create(StatusMappingDimensions.Flight, null, "SKD", InternalFlightStatuses.Scheduled)]);
+
+        public Task<StatusMapper> GetMapperAsync(string tenantId, CancellationToken ct) => Task.FromResult(_mapper);
+
+        public void Invalidate(string tenantId) { }
+    }
+}

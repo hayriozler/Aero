@@ -6,12 +6,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Signages;
 
-public sealed class PublicSignageReader(IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings) : IPublicSignageReader
+public sealed class PublicSignageReader(
+    IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings, ITenantTimeZones timeZones, TimeProvider clock) : IPublicSignageReader
 {
     public async Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(string tenantId, CancellationToken ct)
     {
         await using var db = await CreateDbAsync(tenantId, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // The signage start and end dates are calendar dates at the tenant, not UTC dates.
+        var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantId));
         return await db.SignageImageSet.AsNoTracking()
             .Where(s => s.IsActive && (s.StartDate == null || s.StartDate <= today) && (s.EndDate == null || s.EndDate >= today))
             .OrderBy(s => s.DisplayOrder)
