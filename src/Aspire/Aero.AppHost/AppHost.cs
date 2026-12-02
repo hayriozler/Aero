@@ -90,9 +90,11 @@ var fidsMigrations = builder.AddDotnetProject(
 builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
     .WithReference(rabbitmq)
     .WithReference(tenantDb)
+    .WithReference(flightApi)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", fidsJwtKey)
     .WaitFor(rabbitmq)
+    .WaitFor(flightApi)
     .WaitForCompletion(fidsMigrations);
 
 builder.Build().Run();

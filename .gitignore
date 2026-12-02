@@ -12,3 +12,6 @@ publish/
 *.log
 .env
 appsettings.*.local.json
+
+# Node packages are restored with npm ci
+node_modules/

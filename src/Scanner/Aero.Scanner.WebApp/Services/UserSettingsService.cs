@@ -17,25 +17,44 @@ public sealed class UserSettingsService
 
     public async Task LoadAsync(IJSRuntime js)
     {
-        var interval = await js.InvokeAsync<string?>("brs.getStorageItem", "brs-refresh-interval");
-        if (int.TryParse(interval, out var s) && RefreshOptions.Contains(s))
-            RefreshIntervalSeconds = s;
+        try
+        {
+            var interval = await js.InvokeAsync<string?>("brs.getStorageItem", "brs-refresh-interval");
+            if (int.TryParse(interval, out var s) && RefreshOptions.Contains(s))
+                RefreshIntervalSeconds = s;
 
-        var auto = await js.InvokeAsync<string?>("brs.getStorageItem", "brs-auto-refresh");
-        AutoRefreshEnabled = auto != "false";
+            var auto = await js.InvokeAsync<string?>("brs.getStorageItem", "brs-auto-refresh");
+            AutoRefreshEnabled = auto != "false";
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // Circuit disconnected; keep the defaults.
+        }
     }
 
     public async Task SetRefreshIntervalAsync(IJSRuntime js, int seconds)
     {
         RefreshIntervalSeconds = seconds;
-        await js.InvokeVoidAsync("brs.setStorageItem", "brs-refresh-interval", seconds.ToString());
+        await SetStorageAsync(js, "brs-refresh-interval", seconds.ToString());
         OnSettingsChanged?.Invoke();
     }
 
     public async Task SetAutoRefreshAsync(IJSRuntime js, bool enabled)
     {
         AutoRefreshEnabled = enabled;
-        await js.InvokeVoidAsync("brs.setStorageItem", "brs-auto-refresh", enabled ? "true" : "false");
+        await SetStorageAsync(js, "brs-auto-refresh", enabled ? "true" : "false");
         OnSettingsChanged?.Invoke();
+    }
+
+    private static async Task SetStorageAsync(IJSRuntime js, string key, string value)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("brs.setStorageItem", key, value);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // Circuit disconnected; the in-memory value is already updated.
+        }
     }
 }

@@ -26,6 +26,12 @@ public sealed class JwtTokenService : IJwtTokenService
         if (jwtOptions.TenantId.Length > 0)
             claims.Add(new Claim("tenant", jwtOptions.TenantId));
 
+        if (jwtOptions.ExtraClaims is not null)
+        {
+            foreach (var (type, value) in jwtOptions.ExtraClaims)
+                claims.Add(new Claim(type, value));
+        }
+
         foreach (var role in jwtOptions.User.Roles)
         {
             claims.Add(new Claim("role", role.RoleName));

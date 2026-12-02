@@ -1,220 +1,263 @@
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Persistence;
-using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
-using Aero.Shared.Infrastructure.Services;
+using Aero.Scanner.Domain.Aggregates.Users;
+using Aero.Shared.Application;
+using Aero.Shared.Application.Queries.Audits;
+using Aero.Shared.Application.Services;
+using Aero.Shared.Contracts.Requests;
+using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Domain.Identity;
+using Aero.Shared.WebUtilities;
 using Aero.Shared.WebUtilities.Validations;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Scanner.Api.Endpoints;
 
+// A Scanner user is a Shared identity User plus a ScannerUserProfile (company, display name).
+// Login, refresh, change-password and logout are the Shared /api/auth endpoints.
+// Results are wrapped in ApiResponse<T>, like the other identity endpoints.
 public static class UserEndpoints
 {
     public static IEndpointRouteBuilder MapUserEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/users")
+        var group = app.MapGroup("/api/users").WithTags("Users")
             .RequireAuthorization(ScannerPolicies.AirportOrRamp);
 
-        group.MapGet("/", GetAll)
-            .WithName("GetAllUsers")
-            .Produces<IReadOnlyList<UserDto>>();
-
-        group.MapGet("/{id:int}", GetById)
-            .WithName("GetUserById")
-            .Produces<UserDto>()
-            .ProducesProblem(404);
+        group.MapGet("/", GetAll).WithName("GetAllUsers");
+        group.MapGet("/{id:int}", GetById).WithName("GetUserById");
 
         group.MapPost("/", Create)
             .WithName("CreateUser")
-            .AddEndpointFilter<EndPointValidationFilter<CreateUserRequest>>()
-            .Produces<UserDto>(201)
-            .ProducesProblem(400)
-            .ProducesProblem(409);
+            .AddEndpointFilter<EndPointValidationFilter<ScannerCreateUserRequest>>();
 
         group.MapPut("/{id:int}", Update)
             .WithName("UpdateUser")
-            .AddEndpointFilter<EndPointValidationFilter<UpdateUserRequest>>()
-            .Produces<UserDto>()
-            .ProducesProblem(403)
-            .ProducesProblem(404);
+            .AddEndpointFilter<EndPointValidationFilter<ScannerUpdateUserRequest>>();
 
-        group.MapDelete("/{id:int}", Deactivate)
-            .WithName("DeactivateUser")
-            .Produces(204)
-            .ProducesProblem(400)
-            .ProducesProblem(403)
-            .ProducesProblem(404);
+        group.MapDelete("/{id:int}", Deactivate).WithName("DeactivateUser");
 
         group.MapPost("/{id:int}/reset-password", ResetPassword)
             .WithName("AdminResetPassword")
-            .AddEndpointFilter<EndPointValidationFilter<AdminResetPasswordRequest>>()
-            .Produces(204)
-            .ProducesProblem(400)
-            .ProducesProblem(403)
-            .ProducesProblem(404);
+            .AddEndpointFilter<EndPointValidationFilter<AdminResetPasswordRequest>>();
+
+        group.MapGet("/{id:int}/audit", async (
+            int id,
+            IQueryHandler<AuditQuery<User>, IReadOnlyList<AuditEntryResponse>> handler,
+            AeroScanDataContext db,
+            HttpContext ctx,
+            CancellationToken ct) =>
+        {
+            if (!await IsVisibleAsync(id, ctx, db, ct))
+                return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
+            return ApiResult.Ok(ctx, await handler.HandleAsync(new AuditQuery<User>(id.ToString()), ct));
+        }).WithName("GetUserAudit");
 
         return app;
     }
 
-    // ── GET /api/users ────────────────────────────────────────────────────────
-    private static async Task<Ok<IReadOnlyList<UserDto>>> GetAll(
-        HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    // Handling agents only see users of their own company. Users without a profile are visible to airport operators only.
+    private static async Task<bool> IsVisibleAsync(int userId, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    {
+        var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
+        if (isAirport)
+            return await db.UserSet.AnyAsync(u => u.Id == userId, ct);
+        return await db.UserProfileSet.AnyAsync(p => p.UserId == userId && p.CompanyCode == callerCompanyCode, ct);
+    }
+
+    private static async Task<List<ScannerUserDto>> LoadDtosAsync(
+        AeroScanDataContext db, HttpContext ctx, int? id, CancellationToken ct)
     {
         var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
 
-        var query = db.UserSet
-            .AsNoTracking()
-            .Include(u => u.Company)
-            .Include(u => u.Roles).ThenInclude(ur => ur.Role)
-            .AsQueryable();
+        var users = db.UserSet.AsNoTracking().Include(u => u.Roles).AsQueryable();
+        if (id is not null)
+            users = users.Where(u => u.Id == id);
 
-        if (!isAirport)
-            query = query.Where(u => u.CompanyCode == callerCompanyCode);
+        var list = await users.OrderBy(u => u.Username).ToListAsync(ct);
+        var ids = list.Select(u => u.Id).ToList();
+        var profiles = await db.UserProfileSet.AsNoTracking()
+            .Include(p => p.Company)
+            .Where(p => ids.Contains(p.UserId))
+            .ToDictionaryAsync(p => p.UserId, ct);
 
-        var users = await query
-            .OrderBy(u => u.Username)
-            .ToListAsync(ct);
-
-        return TypedResults.Ok<IReadOnlyList<UserDto>>([.. users.Select(ToDto)]);
+        return
+        [
+            .. list
+                .Select(u => ToDto(u, profiles.GetValueOrDefault(u.Id)))
+                .Where(d => isAirport || d.CompanyCode == callerCompanyCode)
+        ];
     }
 
-    // ── GET /api/users/{id} ───────────────────────────────────────────────────
-    private static async Task<Results<Ok<UserDto>, NotFound>> GetById(
-        int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    private static async Task<IResult> GetAll(HttpContext ctx, AeroScanDataContext db, CancellationToken ct) =>
+        ApiResult.Ok(ctx, (IReadOnlyList<ScannerUserDto>)await LoadDtosAsync(db, ctx, null, ct));
+
+    private static async Task<IResult> GetById(int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
     {
-        var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
-
-        var user = await db.UserSet
-            .AsNoTracking()
-            .Include(u => u.Company)
-            .Include(u => u.Roles).ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Id == id, ct);
-
-        if (user is null) return TypedResults.NotFound();
-        if (!isAirport && user.CompanyCode != callerCompanyCode) return TypedResults.NotFound();
-
-        return TypedResults.Ok(ToDto(user));
+        var dto = (await LoadDtosAsync(db, ctx, id, ct)).FirstOrDefault();
+        return dto is null
+            ? ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.")
+            : ApiResult.Ok(ctx, dto);
     }
 
-    // ── POST /api/users ───────────────────────────────────────────────────────
-    private static async Task<Results<Created<UserDto>, BadRequest<string>, Conflict<string>>> Create(
-        CreateUserRequest request, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    private static async Task<IResult> Create(
+        ScannerCreateUserRequest request,
+        HttpContext ctx,
+        AeroScanDataContext db,
+        IPasswordHasherService hasher,
+        CancellationToken ct)
     {
         var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
 
         // Handling agents can only create users in their own company
-        var targetCompanyCode = isAirport ? request.CompanyCode : callerCompanyCode;
+        var requestedCompany = request.CompanyCode.Trim();
+        if (!isAirport && !string.Equals(requestedCompany, callerCompanyCode, StringComparison.OrdinalIgnoreCase))
+            return ApiResult.BadRequest(ctx, "COMPANY_FORBIDDEN", "You can only create users for your own company.");
 
-        if (!isAirport && request.CompanyCode != callerCompanyCode)
-            return TypedResults.BadRequest("You can only create users for your own company.");
+        var company = await db.CompanySet.FirstOrDefaultAsync(c => c.Code == requestedCompany, ct);
+        if (company is null)
+            return ApiResult.BadRequest(ctx, "COMPANY_NOT_FOUND", "Company not found.");
 
-        var companyExists = await db.CompanySet.AnyAsync(c => c.Code == targetCompanyCode, ct);
-        if (!companyExists) return TypedResults.BadRequest("Company not found.");
+        var roleError = await ValidateRolesAsync(request.RoleNames, isAirport, db, ct);
+        if (roleError is not null)
+            return ApiResult.BadRequest(ctx, "ROLE_INVALID", roleError);
 
-        var usernameExists = await db.UserSet
-            .AnyAsync(u => u.Username == request.Username.ToLowerInvariant().Trim(), ct);
-        if (usernameExists)
-            return TypedResults.Conflict($"Username '{request.Username}' is already taken.");
+        var username = request.Username.Trim();
+        if (await db.UserSet.AnyAsync(u => u.Username == username, ct))
+            return ApiResult.Conflict(ctx, "USERNAME_TAKEN", $"Username '{username}' is already taken.");
 
-        var passwordHash = PasswordHasherService.Hash(request.Password);
-        var user = ScannerUser.Create(request.Username, request.DisplayName, passwordHash, targetCompanyCode);
+        var user = User.Create(username, hasher.Hash(request.Password), request.DisplayName.Trim());
+        foreach (var roleName in request.RoleNames.Distinct())
+            user.AssignRole(roleName);
         db.UserSet.Add(user);
         await db.SaveChangesAsync(ct);
 
-        foreach (var roleName in request.RoleNames.Distinct())
+        // The profile needs the generated user id. Without a profile the user has no company claims and every
+        // company-scoped policy denies it, so a failure here is safe.
+        db.UserProfileSet.Add(ScannerUserProfile.Create(user.Id, company.Code, request.DisplayName));
+        await db.SaveChangesAsync(ct);
+
+        var dto = (await LoadDtosAsync(db, ctx, user.Id, ct)).First();
+        return ApiResult.Created(ctx, dto, $"/api/users/{user.Id}");
+    }
+
+    private static async Task<IResult> Update(
+        int id,
+        ScannerUpdateUserRequest request,
+        HttpContext ctx,
+        AeroScanDataContext db,
+        CancellationToken ct)
+    {
+        var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
+
+        var user = await db.UserSet.Include(u => u.Roles).FirstOrDefaultAsync(u => u.Id == id, ct);
+        var profile = await db.UserProfileSet.FirstOrDefaultAsync(p => p.UserId == id, ct);
+
+        // Handling agents can only edit users of their own company; other users do not exist for them.
+        if (user is null || (!isAirport && profile?.CompanyCode != callerCompanyCode))
+            return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
+
+        var roleError = await ValidateRolesAsync(request.RoleNames, isAirport, db, ct);
+        if (roleError is not null)
+            return ApiResult.BadRequest(ctx, "ROLE_INVALID", roleError);
+
+        // Only airport operators can move a user to another company.
+        var companyCode = profile?.CompanyCode ?? string.Empty;
+        if (isAirport && !string.IsNullOrWhiteSpace(request.CompanyCode))
         {
-            if (await db.RoleSet.AnyAsync(r => r.Name == roleName, ct))
-                user.AssignRole(roleName);
+            companyCode = request.CompanyCode.Trim();
+            if (!await db.CompanySet.AnyAsync(c => c.Code == companyCode, ct))
+                return ApiResult.BadRequest(ctx, "COMPANY_NOT_FOUND", "Company not found.");
         }
+        if (string.IsNullOrEmpty(companyCode))
+            return ApiResult.BadRequest(ctx, "COMPANY_REQUIRED", "The user has no company; a company code is required.");
+
+        user.UpdateProfile(request.DisplayName.Trim());
+        if (profile is null)
+            db.UserProfileSet.Add(ScannerUserProfile.Create(user.Id, companyCode, request.DisplayName));
+        else
+            profile.Update(companyCode, request.DisplayName);
+
+        var wanted = request.RoleNames.Distinct().ToHashSet();
+        foreach (var existing in user.Roles.Where(r => !wanted.Contains(r.RoleName)).ToList())
+            user.RemoveRole(existing.RoleName);
+        foreach (var roleName in wanted)
+            user.AssignRole(roleName);
         await db.SaveChangesAsync(ct);
 
-        var created = await db.UserSet
-            .Include(u => u.Company)
-            .Include(u => u.Roles).ThenInclude(ur => ur.Role)
-            .FirstAsync(u => u.Id == user.Id, ct);
-
-        return TypedResults.Created($"/api/users/{user.Id}", ToDto(created));
+        var dto = (await LoadDtosAsync(db, ctx, id, ct)).First();
+        return ApiResult.Ok(ctx, dto);
     }
 
-    // ── PUT /api/users/{id} ───────────────────────────────────────────────────
-    // Airport operators can edit any user.
-    // Handling agents can only edit users within their own company.
-    private static async Task<Results<Ok<UserDto>, ForbidHttpResult, NotFound>> Update(
-        int id, UpdateUserRequest request, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    // Soft delete: the user can no longer log in and every refresh token is revoked.
+    private static async Task<IResult> Deactivate(int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
     {
-        var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
+        if (!await IsVisibleAsync(id, ctx, db, ct))
+            return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
 
-        var user = await db.UserSet
-            .Include(u => u.Company)
-            .Include(u => u.Roles).ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Id == id, ct);
+        var user = await db.UserSet.FirstAsync(u => u.Id == id, ct);
+        if (string.Equals(user.Username, "admin", StringComparison.OrdinalIgnoreCase))
+            return ApiResult.Conflict(ctx, "USER_PROTECTED", "The default admin user cannot be deactivated.");
 
-        if (user is null) return TypedResults.NotFound();
-
-        // Handling agent: not own company → 404
-        if (!isAirport && user.CompanyCode != callerCompanyCode)
-            return TypedResults.NotFound();
-
-        user.UpdateDetails(request.DisplayName);
-
-        // Replace roles
-        foreach (var ur in user.Roles.ToList())
-            user.RemoveRole(ur.RoleName);
-        foreach (var roleName in request.RoleNames.Distinct())
-        {
-            if (await db.RoleSet.AnyAsync(r => r.Name == roleName, ct))
-                user.AssignRole(roleName);
-        }
+        user.Deactivate();
         await db.SaveChangesAsync(ct);
+        await RevokeRefreshTokensAsync(db, id, ct);
 
-        return TypedResults.Ok(ToDto(user));
+        return ApiResult.NoContent(ctx);
     }
 
-    // ── DELETE /api/users/{id} (soft-delete / deactivate) ────────────────────
-    private static async Task<Results<NoContent, BadRequest<string>, ForbidHttpResult, NotFound>> Deactivate(
-        int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    private static async Task<IResult> ResetPassword(
+        int id,
+        AdminResetPasswordRequest request,
+        HttpContext ctx,
+        AeroScanDataContext db,
+        IPasswordHasherService hasher,
+        CancellationToken ct)
     {
-        var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
+        if (!await IsVisibleAsync(id, ctx, db, ct))
+            return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
 
-        var user = await db.UserSet
-            .Include(u => u.Company)
-            .FirstOrDefaultAsync(u => u.Id == id, ct);
-
-        if (user is null) return TypedResults.NotFound();
-        if (!isAirport && user.CompanyCode != callerCompanyCode) return TypedResults.NotFound();
-
+        var user = await db.UserSet.FirstAsync(u => u.Id == id, ct);
+        var result = user.UpdatePassword(hasher.Hash(request.NewPassword));
+        if (result.IsFailure)
+            return ApiResult.BadRequest(ctx, "PASSWORD_INVALID", result.Error!);
         await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
+        await RevokeRefreshTokensAsync(db, id, ct);
+
+        return ApiResult.NoContent(ctx);
     }
 
-    // ── POST /api/users/{id}/reset-password ───────────────────────────────────
-    private static async Task<Results<NoContent, BadRequest<string>, ForbidHttpResult, NotFound>> ResetPassword(
-        int id, AdminResetPasswordRequest request, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    private static Task<int> RevokeRefreshTokensAsync(AeroScanDataContext db, int userId, CancellationToken ct) =>
+        db.RefreshTokenSet
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(t => t.SetProperty(x => x.RevokedAt, DateTime.UtcNow), ct);
+
+    private static async Task<string?> ValidateRolesAsync(
+        IEnumerable<string> roleNames, bool callerIsAirport, AeroScanDataContext db, CancellationToken ct)
     {
-        var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
+        var names = roleNames.Distinct().ToList();
+        if (names.Count == 0)
+            return null;
 
-        var user = await db.UserSet.FirstOrDefaultAsync(u => u.Id == id, ct);
-        if (user is null) return TypedResults.NotFound();
-        if (!isAirport && user.CompanyCode != callerCompanyCode) return TypedResults.NotFound();
+        // Only airport operators can hand out the admin role.
+        if (!callerIsAirport && names.Contains(SystemDefinedRoles.Admin))
+            return "Only airport operators can assign the admin role.";
 
-        var hash = PasswordHasherService.Hash(request.NewPassword);
-        user.UpdatePassword(hash);
-        await db.SaveChangesAsync(ct);
-
-        return TypedResults.NoContent();
+        var known = await db.RoleSet.Where(r => names.Contains(r.Id)).Select(r => r.Id).ToListAsync(ct);
+        var unknown = names.Except(known).ToList();
+        return unknown.Count == 0 ? null : $"Unknown role(s): {string.Join(", ", unknown)}.";
     }
 
-
-    private static UserDto ToDto(ScannerUser u) => new(
+    private static ScannerUserDto ToDto(User u, ScannerUserProfile? p) => new(
         u.Id,
         u.Username,
-        u.DisplayName,
-        [.. u.Roles.Where(ur => ur.Role is not null).Select(ur => ur.Role.Name)],
-        u.Company?.Code ?? string.Empty,
-        u.Company?.Name ?? string.Empty,
-        u.Company?.Type.ToString() ?? string.Empty,
+        p?.DisplayName ?? u.RealName ?? u.Username,
+        [.. u.Roles.Select(r => r.RoleName)],
+        p?.CompanyCode ?? string.Empty,
+        p?.Company?.Name ?? string.Empty,
+        p?.Company?.Type.ToString() ?? string.Empty,
+        u.IsActive,
         u.LastLoginAt);
 }

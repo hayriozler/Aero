@@ -2,7 +2,6 @@
 @attribute [Authorize]
 @inject ContainerApiClient Api
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject IStringLocalizer<SharedResources> L
 @using System.Text.Json
 @using Aero.Scanner.Contracts.Consts
@@ -126,6 +125,9 @@
 <AuditDrawer EntityType="ResourceStatusMap" PrimaryKey="@_auditPk" Label="@_auditLabel" @bind-IsOpen="_auditOpen" />
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private IReadOnlyList<ResourceStatusMapDto> _items = [];
     private bool _loading;
     private bool _formVisible;
@@ -149,7 +151,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthState.GetAuthenticationStateAsync();
+        var authState = await AuthStateTask;
         _isAirportOperator = string.Equals(
             authState.User.FindFirst("company_type")?.Value,
             ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);

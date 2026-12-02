@@ -28,9 +28,23 @@ internal static class HttpResponseExtensions
             using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
 
+            // Wrapped ApiResponse errors: [{ code, message, field }]
+            if (root.TryGetProperty("errors", out var apiErrors) && apiErrors.ValueKind == JsonValueKind.Array)
+            {
+                var messages = new List<string>();
+                foreach (var item in apiErrors.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Object &&
+                        item.TryGetProperty("message", out var m) && m.GetString() is { Length: > 0 } text)
+                        messages.Add(text);
+                }
+                if (messages.Count > 0)
+                    return string.Join(" ", messages);
+            }
+
             // 400 Validation Problem — collect all field errors
             if (response.StatusCode == HttpStatusCode.BadRequest &&
-                root.TryGetProperty("errors", out var errors))
+                root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
             {
                 var messages = new List<string>();
                 foreach (var field in errors.EnumerateObject())

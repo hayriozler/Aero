@@ -10,4 +10,5 @@ public sealed record LoginResponse(
     string DateFormat,
     string TimeFormat,
     string RefreshToken,
-    string? RealName);
+    string? RealName,
+    IReadOnlyDictionary<string, string>? Claims = null);

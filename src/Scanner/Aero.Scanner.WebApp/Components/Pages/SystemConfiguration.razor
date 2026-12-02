@@ -4,7 +4,6 @@
 @attribute [Authorize]
 @inject SystemConfigurationApiClient Api
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject IStringLocalizer<SharedResources> L
 
 <PageTitle>AeroScan BRS · System Configurations</PageTitle>
@@ -111,6 +110,9 @@
 </div>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private IReadOnlyList<SystemConfigurationDto> _items = [];
     private bool _loading;
     private bool _formVisible;
@@ -130,7 +132,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthState.GetAuthenticationStateAsync();
+        var authState = await AuthStateTask;
         _isAirportOperator = string.Equals(
             authState.User.FindFirst("company_type")?.Value,
             ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);

@@ -1,22 +1,29 @@
 using Aero.Scanner.Contracts.Requests;
+using Aero.Shared.Contracts.Requests;
 using FluentValidation;
 
 namespace Aero.Scanner.Api.Validators;
 
-public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+public sealed class ScannerCreateUserRequestValidator : AbstractValidator<ScannerCreateUserRequest>
 {
-    public CreateUserRequestValidator()
+    public ScannerCreateUserRequestValidator()
     {
         RuleFor(x => x.Username).NotEmpty().MaximumLength(50);
         RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
-        RuleFor(x => x.CompanyCode).NotEmpty().MinimumLength(1);
+        RuleFor(x => x.CompanyCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.RoleNames).NotNull();
     }
 }
 
-public sealed class UpdateUserRequestValidator : AbstractValidator<UpdateUserRequest>
+public sealed class ScannerUpdateUserRequestValidator : AbstractValidator<ScannerUpdateUserRequest>
 {
-    public UpdateUserRequestValidator() => RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
+    public ScannerUpdateUserRequestValidator()
+    {
+        RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.RoleNames).NotNull();
+        RuleFor(x => x.CompanyCode).MaximumLength(20);
+    }
 }
 
 public sealed class AdminResetPasswordRequestValidator : AbstractValidator<AdminResetPasswordRequest>

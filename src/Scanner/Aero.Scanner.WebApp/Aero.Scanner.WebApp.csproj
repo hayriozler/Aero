@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Contracts\Aero.Shared.Contracts.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
   </ItemGroup>
 

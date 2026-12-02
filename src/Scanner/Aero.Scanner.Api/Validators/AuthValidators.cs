@@ -1,4 +1,4 @@
-using Aero.Scanner.Contracts.Requests;
+using Aero.Shared.Contracts.Requests;
 using FluentValidation;
 
 namespace Aero.Scanner.Api.Validators;

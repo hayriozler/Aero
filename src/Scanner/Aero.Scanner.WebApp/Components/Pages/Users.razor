@@ -83,7 +83,7 @@
                                        checked="@_form.SelectedRoleNames.Contains(role.Name)"
                                        @onchange="e => ToggleRole(role.Name, (bool)(e.Value ?? false))"
                                        class="accent-primary" />
-                                @role.DisplayName
+                                @(role.Description ?? role.Name)
                                 <span class="font-mono text-[10px] text-on-surface-variant">(@role.Name)</span>
                             </label>
                         }
@@ -132,7 +132,7 @@
     }
 
     <!-- Users data grid -->
-    <MudDataGrid T="UserDto" Items="@_users" SortMode="SortMode.Multiple" Filterable="true"
+    <MudDataGrid T="ScannerUserDto" Items="@_users" SortMode="SortMode.Multiple" Filterable="true"
                  FilterMode="DataGridFilterMode.ColumnFilterRow" Dense="true" Hover="true"
                  Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
         <Columns>
@@ -159,7 +159,19 @@
                         }
                     </div>
                 </CellTemplate>
-            </PropertyColumn>            
+            </PropertyColumn>
+            <TemplateColumn Title="Status" Sortable="false" Filterable="false">
+                <CellTemplate>
+                    @if (context.Item.IsActive)
+                    {
+                        <span class="text-[10px] px-1.5 py-0.5 bg-primary-container/10 text-primary-container font-headline uppercase">Active</span>
+                    }
+                    else
+                    {
+                        <span class="text-[10px] px-1.5 py-0.5 bg-error-container/20 text-error font-headline uppercase">Inactive</span>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
             <TemplateColumn Title="Actions" Sortable="false" Filterable="false">
                 <CellTemplate>
                     @{
@@ -176,6 +188,13 @@
                                     class="text-on-surface-variant hover:text-secondary transition-colors">
                                 <span class="material-symbols-outlined text-sm">lock_reset</span>
                             </button>
+                            @if (context.Item.IsActive)
+                            {
+                                <button @onclick="() => DeactivateAsync(context.Item)" title="Deactivate"
+                                        class="text-on-surface-variant hover:text-error transition-colors">
+                                    <span class="material-symbols-outlined text-sm">person_off</span>
+                                </button>
+                            }
                         }
                         else
                         {
@@ -195,7 +214,7 @@
             </div>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="UserDto" PageSizeOptions="[15, 30, 50]" />
+            <MudDataGridPager T="ScannerUserDto" PageSizeOptions="[15, 30, 50]" />
         </PagerContent>
     </MudDataGrid>
 </div>
@@ -203,9 +222,9 @@
 <AuditDrawer EntityType="User" PrimaryKey="@_auditPk" Label="@_auditLabel" @bind-IsOpen="_auditOpen" />
 
 @code {
-    private IReadOnlyList<UserDto> _users = [];
+    private IReadOnlyList<ScannerUserDto> _users = [];
     private IReadOnlyList<CompanyDto> _allCompanies = [];
-    private IReadOnlyList<RoleDto> _allRoles = [];
+    private IReadOnlyList<RoleResponse> _allRoles = [];
     private bool _loading;
     private bool _formVisible;
     private bool _saving;
@@ -267,7 +286,7 @@
 
     // Airport operators can edit all users.
     // Handling agents can only edit users within their own company.
-    private bool CanEdit(UserDto u)
+    private bool CanEdit(ScannerUserDto u)
     {
         if (_isAirportOperator) return true;
         return u.CompanyCode == _myCompanyCode;
@@ -288,7 +307,7 @@
         _formVisible = true;
     }
 
-    private void OpenEditForm(UserDto u)
+    private void OpenEditForm(ScannerUserDto u)
     {
         _editId = u.Id;
         _form = new()
@@ -325,12 +344,12 @@
 
         if (_editId.HasValue)
         {
-            var req = new UpdateUserRequest(_form.DisplayName, roleNames);
+            var req = new ScannerUpdateUserRequest(_form.DisplayName, roleNames);
             (success, _, error) = await Api.UpdateAsync(_editId.Value, req);
         }
         else
         {
-            var req = new CreateUserRequest(_form.Username, _form.DisplayName, _form.Password, _form.CompanyCode, roleNames);
+            var req = new ScannerCreateUserRequest(_form.Username, _form.DisplayName, _form.Password, _form.CompanyCode, roleNames);
             (success, _, error) = await Api.CreateAsync(req);
         }
         _saving = false;
@@ -347,7 +366,7 @@
         }
     }
 
-    private async Task DeactivateAsync(UserDto u)
+    private async Task DeactivateAsync(ScannerUserDto u)
     {
         var (ok, err) = await Api.DeactivateAsync(u.Id);
         if (ok)
@@ -361,7 +380,7 @@
         }
     }
 
-    private void OpenResetPassword(UserDto u)
+    private void OpenResetPassword(ScannerUserDto u)
     {
         _resetPasswordUserId = u.Id;
         _resetPasswordUsername = u.Username;
@@ -376,9 +395,9 @@
             return;
         }
         _saving = true;
-        var ok = await Api.ResetPasswordAsync(
+        var (ok, resetError) = await Api.ResetPasswordAsync(
             _resetPasswordUserId!.Value,
-            new Aero.Scanner.Contracts.Requests.AdminResetPasswordRequest(_newPassword));
+            new AdminResetPasswordRequest(_newPassword));
         _saving = false;
 
         if (ok)
@@ -389,7 +408,7 @@
         }
         else
         {
-            Snackbar.Add("Failed to reset password.", Severity.Error);
+            Snackbar.Add(resetError ?? "Failed to reset password.", Severity.Error);
         }
     }
 }

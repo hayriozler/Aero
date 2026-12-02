@@ -14,7 +14,8 @@ public sealed class LoginSession(
     IJwtTokenService tokens,
     ITenantContext tenant,
     IAeroConfigManager aeroConfig,
-    IOptions<JwtOptions> jwt)
+    IOptions<JwtOptions> jwt,
+    IEnumerable<ILoginClaimsProvider> claimsProviders)
 {
     private const int _refreshTokenDays = 7;
 
@@ -22,6 +23,14 @@ public sealed class LoginSession(
     public async Task<LoginResponse> IssueAsync(User user, CancellationToken ct)
     {
         var settings = jwt.Value;
+
+        Dictionary<string, string>? extra = null;
+        foreach (var provider in claimsProviders)
+        {
+            foreach (var (type, value) in await provider.GetClaimsAsync(user, ct))
+                (extra ??= [])[type] = value;
+        }
+
         var (token, expiresAt) = tokens.GenerateToken(new JwtOptions
         {
             Key = settings.Key,
@@ -29,7 +38,8 @@ public sealed class LoginSession(
             Audience = settings.Audience,
             ExpiryMinutes = settings.ExpiryMinutes,
             TenantId = tenant.TenantId,
-            User = user
+            User = user,
+            ExtraClaims = extra
         });
 
         var refreshToken = tokens.GenerateRefreshToken();
@@ -49,6 +59,7 @@ public sealed class LoginSession(
             display.GetValueOrDefault("DateFormat") ?? "dd/MM/yyyy",
             display.GetValueOrDefault("TimeFormat") ?? "HH:mm",
             refreshToken,
-            user.RealName);
+            user.RealName,
+            extra);
     }
 }

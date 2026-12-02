@@ -55,6 +55,33 @@ public static class AuthEndpoints
         return app;
     }
 
+    /// <summary>
+    /// Client-credentials token for service callers such as Aero.Fids. Mapped separately from
+    /// <see cref="MapAuthEndpoints"/> because only hosts that register the client-token handler can serve it.
+    /// </summary>
+    public static IEndpointRouteBuilder MapClientTokenEndpoint(this IEndpointRouteBuilder app, string prefix = "/api/auth")
+    {
+        app.MapGroup(prefix)
+            .MapPost("/client-token", ClientToken)
+            .WithName("ClientToken")
+            .AllowAnonymous()
+            .AddEndpointFilter<EndPointValidationFilter<ClientTokenCommand>>()
+            .Produces<ApiResponse<ClientTokenResponse>>()
+            .ProducesProblem(401);
+
+        return app;
+    }
+
+    private static async Task<IResult> ClientToken(
+        ClientTokenCommand request,
+        ICommandHandler<ClientTokenCommand, ClientTokenResponse?> handler,
+        HttpContext ctx,
+        CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(request, ct);
+        return result is null ? ApiResult.Unauthorized(ctx) : ApiResult.Ok(ctx, result);
+    }
+
     private static async Task<IResult> Login(
         LoginRequest request,
         ICommandHandler<LoginCommand, LoginResponse?> handler,

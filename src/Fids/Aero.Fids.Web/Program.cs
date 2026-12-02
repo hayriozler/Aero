@@ -114,7 +114,7 @@ builder.Services.AddSingleton(new FidsImageOptions(builder.Configuration["Fids:A
 // https+http (not plain http) — the api project redirects http->https, and HttpClient strips the
 // Authorization header when it follows a redirect, turning every authenticated call into a 401.
 builder.Services.AddHttpClient<IFlightBoardBootstrapper, FlightBoardBootstrapper>(client =>
-    client.BaseAddress = new Uri("https+http://api"));
+    client.BaseAddress = new Uri("https+http://flight-api"));
 builder.Services.AddHostedService<EagerBoardBootstrapper>();
 
 builder.AddRabbitMQClient("rabbitmq");

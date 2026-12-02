@@ -1,69 +1,62 @@
-﻿using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Domain.Aggregates.Companies;
 using Aero.Scanner.Domain.Aggregates.Containers;
 using Aero.Scanner.Domain.Aggregates.Mappings;
-using Aero.Scanner.Domain.Aggregates.Permissions;
-using Aero.Scanner.Domain.Aggregates.Roles;
 using Aero.Scanner.Domain.Aggregates.Settings;
 using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Domain.Enums;
-using Aero.Scanner.Contracts.Consts;
-using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Application.Services;
+using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Scanner.Api.Services;
 
-public class DataSeedService(AeroScanDataContext dataContext)
+public class DataSeedService(
+    AeroScanDataContext dataContext,
+    IPasswordHasherService passwordHasher,
+    IConfiguration configuration,
+    ILogger<DataSeedService> logger)
 {
     public async Task SeedAsync()
     {
-
         await dataContext.Database.MigrateAsync();
 
-        // ── Seed: Roller ──────────────────────────────────────────────────────
+        // Roles (Shared identity model)
         var allRoles = new[]
         {
-        (SystemDefinedRoles.Admin,          "System Administrator"),
-        (SystemDefinedRoles.RamSupervisor,  "Supervisor"),
-        (SystemDefinedRoles.BaggageAgent,   "Baggage Agent"),
-    };
+            (SystemDefinedRoles.Admin,         "System Administrator"),
+            (SystemDefinedRoles.RamSupervisor, "Supervisor"),
+            (SystemDefinedRoles.BaggageAgent,  "Baggage Agent"),
+        };
 
-        var existingRoleNames = await dataContext.RoleSet.Select(r => r.Name).ToHashSetAsync();
-        foreach (var (name, displayName) in allRoles)
+        var existingRoleNames = await dataContext.RoleSet.Select(r => r.Id).ToHashSetAsync();
+        foreach (var (name, description) in allRoles)
         {
             if (!existingRoleNames.Contains(name))
-                dataContext.RoleSet.Add(Role.Create(name, displayName));
+                dataContext.RoleSet.Add(Role.Create(name, description));
         }
         await dataContext.SaveChangesAsync();
 
-        // ── Seed: Permissions ─────────────────────────────────────────────────
-        var defaultPermissions = new[]
+        // Permissions: the Shared permission codes. The admin role gets all of them, supervisors can manage users.
+        var existingPermissionCodes = await dataContext.PermissionSet.Select(p => p.Code).ToHashSetAsync();
+        foreach (var (code, description) in Permissions.All)
         {
-            ("users.view",            "View Users",                "Users"),
-            ("users.create",          "Create Users",              "Users"),
-            ("users.edit",            "Edit Users",                "Users"),
-            ("users.delete",          "Delete Users",              "Users"),
-            ("roles.view",            "View Roles",                "Roles"),
-            ("roles.manage",          "Manage Roles",              "Roles"),
-            ("permissions.manage",    "Manage Permissions",        "Permissions"),
-            ("flights.view",          "View Flights",              "Flights"),
-            ("bags.view",             "View Bags",                 "Bags"),
-            ("bags.scan",             "Scan Bags",                 "Bags"),
-            ("reports.view",          "View Reports",              "Reports"),
-            ("contracts.view",        "View Handling Contracts",   "Contracts"),
-            ("contracts.manage",      "Manage Handling Contracts", "Contracts"),
-            ("hht.view",              "View HHT Terminals",        "HHT"),
-            ("hht.manage",            "Manage HHT Terminals",      "HHT"),
-            ("companies.view",        "View Companies",            "Companies"),
-            ("companies.manage",      "Manage Companies",          "Companies"),
-        };
-
-        var existingPermNames = await dataContext.PermissionSet.Select(p => p.Name).ToHashSetAsync();
-        foreach (var (name, displayName, group) in defaultPermissions)
-        {
-            if (!existingPermNames.Contains(name))
-                dataContext.PermissionSet.Add(Permission.Create(name, displayName, group));
+            if (!existingPermissionCodes.Contains(code))
+                dataContext.PermissionSet.Add(Permission.Create(code, description));
         }
+        await dataContext.SaveChangesAsync();
+
+        var granted = (await dataContext.RolePermissionSet
+            .Select(rp => new { rp.RoleName, rp.PermissionCode }).ToListAsync())
+            .Select(rp => (rp.RoleName, rp.PermissionCode)).ToHashSet();
+        foreach (var (code, _) in Permissions.All)
+        {
+            if (!granted.Contains((SystemDefinedRoles.Admin, code)))
+                dataContext.RolePermissionSet.Add(RolePermission.Create(SystemDefinedRoles.Admin, code));
+        }
+        if (!granted.Contains((SystemDefinedRoles.RamSupervisor, Permissions.UserManage)))
+            dataContext.RolePermissionSet.Add(RolePermission.Create(SystemDefinedRoles.RamSupervisor, Permissions.UserManage));
         await dataContext.SaveChangesAsync();
 
         if (!await dataContext.CompanySet.AnyAsync())
@@ -75,42 +68,7 @@ public class DataSeedService(AeroScanDataContext dataContext)
             await dataContext.SaveChangesAsync();
         }
 
-        if (!await dataContext.UserSet.AnyAsync())
-        {
-            var defaultCompany = await dataContext.CompanySet.FirstAsync(w => w.Type == CompanyType.AirportOperator);
-            var adminRole = await dataContext.RoleSet.FirstAsync(r => r.Name == SystemDefinedRoles.Admin);
-
-            var ramSupervisorRole = await dataContext.RoleSet.FirstAsync(r => r.Name == SystemDefinedRoles.RamSupervisor);
-
-            var adminUser = ScannerUser.Create(
-                username: "admin",
-                displayName: "System Administrator",
-                passwordHash: PasswordHasherService.Hash("Admin@12345"),
-                companyCode: defaultCompany.Code);
-
-            dataContext.UserSet.Add(adminUser);
-            adminUser.AssignRole(adminRole.Name);
-
-            var celebiCompany = await dataContext.CompanySet.FirstAsync(w => w.Type == CompanyType.HandlingAgent && w.Code == "CELEBI");
-            var ramCelebiSuperVisor = ScannerUser.Create(
-                username: "ramCelebiSuperVisor",
-                displayName: "Çelebi Ram Supervisor",
-                passwordHash: PasswordHasherService.Hash("Admin@12345"),
-                companyCode: celebiCompany.Code);
-            dataContext.UserSet.Add(ramCelebiSuperVisor);
-            ramCelebiSuperVisor.AssignRole(ramSupervisorRole.Name);
-
-            var tgsCompany = await dataContext.CompanySet.FirstAsync(w => w.Type == CompanyType.HandlingAgent && w.Code == "TGS");
-            var ramTgsSuperVisor = ScannerUser.Create(
-            username: "ramTgsSuperVisor",
-            displayName: "Tgs Ram supervisor",
-            passwordHash: PasswordHasherService.Hash("Admin@12345"),
-            companyCode: tgsCompany.Code);
-            dataContext.UserSet.Add(ramTgsSuperVisor);
-            ramTgsSuperVisor.AssignRole(ramSupervisorRole.Name);
-
-            await dataContext.SaveChangesAsync();
-        }
+        await SeedInitialUsersAsync();
 
         if (!await dataContext.ContainerTypeSet.AnyAsync())
         {
@@ -199,4 +157,40 @@ public class DataSeedService(AeroScanDataContext dataContext)
         await dataContext.SaveChangesAsync();
     }
 
+    // Initial accounts are only created when Seed:InitialPassword is configured (appsettings.Development.json, user
+    // secrets or environment variables). There is no password in source for non-development environments.
+    private async Task SeedInitialUsersAsync()
+    {
+        var initialPassword = configuration["Seed:InitialPassword"];
+        if (string.IsNullOrWhiteSpace(initialPassword))
+        {
+            logger.LogInformation("Seed:InitialPassword is not configured; no initial users were created.");
+            return;
+        }
+
+        if (await dataContext.UserSet.AnyAsync())
+            return;
+
+        var airport = await dataContext.CompanySet.FirstAsync(c => c.Type == CompanyType.AirportOperator);
+        var celebi = await dataContext.CompanySet.FirstAsync(c => c.Code == "CELEBI");
+        var tgs = await dataContext.CompanySet.FirstAsync(c => c.Code == "TGS");
+
+        var accounts = new[]
+        {
+            ("admin", "System Administrator", airport.Code, SystemDefinedRoles.Admin),
+            ("ramCelebiSuperVisor", "Çelebi Ram Supervisor", celebi.Code, SystemDefinedRoles.RamSupervisor),
+            ("ramTgsSuperVisor", "Tgs Ram Supervisor", tgs.Code, SystemDefinedRoles.RamSupervisor),
+        };
+
+        foreach (var (username, displayName, companyCode, role) in accounts)
+        {
+            var user = User.Create(username, passwordHasher.Hash(initialPassword), displayName);
+            user.AssignRole(role);
+            dataContext.UserSet.Add(user);
+            await dataContext.SaveChangesAsync();
+
+            dataContext.UserProfileSet.Add(ScannerUserProfile.Create(user.Id, companyCode, displayName));
+            await dataContext.SaveChangesAsync();
+        }
+    }
 }

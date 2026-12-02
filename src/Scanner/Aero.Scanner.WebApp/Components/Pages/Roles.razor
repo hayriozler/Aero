@@ -1,11 +1,8 @@
 @page "/roles"
-@using Aero.Scanner.Contracts.Consts
-@using Aero.Scanner.Contracts.Requests
 @using Aero.Scanner.WebApp.Resources
 @attribute [Authorize(Roles = SystemDefinedRoles.Admin+ "," + SystemDefinedRoles.RamSupervisor)]
 @inject RoleApiClient Api
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject IStringLocalizer<SharedResources> L
 
 <PageTitle>AeroScan BRS · Role Management</PageTitle>
@@ -40,43 +37,42 @@
     {
         <section class="bg-surface-container p-6 space-y-5 border border-outline-variant/40">
             <h2 class="text-xs font-bold uppercase tracking-widest text-on-surface-variant font-headline">
-                @(!string.IsNullOrWhiteSpace(_editName) ? "Edit Role" : "New Role")
+                @(IsEditing ? "Edit Role" : "New Role")
             </h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                @if (!string.IsNullOrWhiteSpace(_editName))
-                {
-                    <div class="space-y-1">
-                        <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">System Name *</label>
-                        <MudTextField @bind-Value="_form.Name" Placeholder="e.g. ramp-supervisor" Variant="Variant.Outlined"
-                                      Margin="Margin.Dense" MaxLength="50" HelperText="Lowercase, no spaces — used in code" />
-                    </div>
-                }
-                <div class="@(string.IsNullOrWhiteSpace(_editName)? "space-y-1 md:col-span-2" : "space-y-1")">
-                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Display Name *</label>
-                    <MudTextField @bind-Value="_form.DisplayName" Placeholder="e.g. Ramp Supervisor" Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" MaxLength="100" />
+                <div class="space-y-1">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">System Name *</label>
+                    <MudTextField @bind-Value="_form.Name" Placeholder="e.g. ramp-supervisor" Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" MaxLength="50" Disabled="@IsEditing"
+                                  HelperText="Used in code; cannot be changed after creation" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Description</label>
+                    <MudTextField @bind-Value="_form.Description" Placeholder="e.g. Ramp Supervisor" Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" MaxLength="200" />
                 </div>
             </div>
 
-            <!-- Permissions grouped by category -->
+            <!-- Permissions (read-only catalogue of code constants) -->
             <div class="space-y-3">
                 <p class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Permissions</p>
-                @foreach (var group in _allPermissions.GroupBy(p => p.Group).OrderBy(g => g.Key))
+                @if (_editName == SystemDefinedRoles.Admin)
                 {
-                    <div class="bg-surface-container-low p-3 space-y-2">
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">@group.Key</p>
-                        <div class="flex flex-wrap gap-x-4 gap-y-1">
-                            @foreach (var perm in group.OrderBy(p => p.DisplayName))
-                            {
-                                <label class="flex items-center gap-2 cursor-pointer text-xs text-on-surface">
-                                    <input type="checkbox"
-                                           checked="@_form.SelectedPermissionIds.Contains(perm.Id)"
-                                           @onchange="e => TogglePermission(perm.Id, (bool)(e.Value ?? false))"
-                                           class="accent-primary" />
-                                    @perm.DisplayName
-                                </label>
-                            }
-                        </div>
+                    <p class="text-[10px] text-on-surface-variant/70 italic">The Admin role always has every permission.</p>
+                }
+                else
+                {
+                    <div class="bg-surface-container-low p-3 flex flex-wrap gap-x-4 gap-y-1">
+                        @foreach (var perm in _allPermissions.OrderBy(p => p.Code))
+                        {
+                            <label class="flex items-center gap-2 cursor-pointer text-xs text-on-surface" title="@perm.Description">
+                                <input type="checkbox"
+                                       checked="@_form.SelectedPermissionCodes.Contains(perm.Code)"
+                                       @onchange="e => TogglePermission(perm.Code, (bool)(e.Value ?? false))"
+                                       class="accent-primary" />
+                                <span class="font-mono">@perm.Code</span>
+                            </label>
+                        }
                     </div>
                 }
             </div>
@@ -108,19 +104,19 @@
         {
             @foreach (var role in _roles)
             {
+                var permissions = _rolePermissions.GetValueOrDefault(role.Name) ?? [];
                 <div class="bg-surface-container p-5 shadow-sm">
                     <div class="flex justify-between items-start">
                         <div>
-                            <span class="font-headline font-bold text-on-surface text-base">@role.DisplayName</span>
+                            <span class="font-headline font-bold text-on-surface text-base">@(role.Description ?? role.Name)</span>
                             <span class="ml-2 font-mono text-xs text-on-surface-variant bg-surface-container-high px-2 py-0.5">@role.Name</span>
-                            <span class="ml-2 text-xs text-on-surface-variant">@role.UserCount user(s)</span>
                         </div>
                         <div class="flex gap-2">
                             <button @onclick="() => OpenEditForm(role)" title="Edit"
                                     class="text-on-surface-variant hover:text-primary-container transition-colors">
                                 <span class="material-symbols-outlined text-sm">edit</span>
                             </button>
-                            @if (role.UserCount == 0)
+                            @if (role.Name != SystemDefinedRoles.Admin)
                             {
                                 <button @onclick="() => DeleteAsync(role)" title="Delete"
                                         class="text-on-surface-variant hover:text-error transition-colors">
@@ -129,12 +125,12 @@
                             }
                         </div>
                     </div>
-                    @if (role.Permissions.Count > 0)
+                    @if (permissions.Count > 0)
                     {
                         <div class="mt-3 flex flex-wrap gap-1">
-                            @foreach (var perm in role.Permissions.OrderBy(p => p.Group).ThenBy(p => p.DisplayName))
+                            @foreach (var code in permissions.OrderBy(p => p))
                             {
-                                <span class="text-[10px] px-2 py-0.5 bg-primary-container/10 text-primary-container font-mono rounded-sm">@perm.Name</span>
+                                <span class="text-[10px] px-2 py-0.5 bg-primary-container/10 text-primary-container font-mono rounded-sm">@(code)</span>
                             }
                         </div>
                     }
@@ -149,8 +145,9 @@
 </div>
 
 @code {
-    private IReadOnlyList<RoleDto> _roles = [];
-    private IReadOnlyList<PermissionDto> _allPermissions = [];
+    private IReadOnlyList<RoleResponse> _roles = [];
+    private IReadOnlyList<PermissionInfo> _allPermissions = [];
+    private Dictionary<string, IReadOnlyList<string>> _rolePermissions = [];
     private bool _loading;
     private bool _formVisible;
     private bool _saving;
@@ -160,27 +157,42 @@
 
     private RoleFormModel _form = new();
 
+    private bool IsEditing => !string.IsNullOrWhiteSpace(_editName);
+
     private sealed class RoleFormModel
     {
         public string Name        { get; set; } = string.Empty;
-        public string DisplayName { get; set; } = string.Empty;
-        public HashSet<int> SelectedPermissionIds { get; set; } = [];
+        public string Description { get; set; } = string.Empty;
+        public HashSet<string> SelectedPermissionCodes { get; set; } = [];
     }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthState.GetAuthenticationStateAsync();
-        var companyType = authState.User.FindFirst("company_type")?.Value ?? string.Empty;
+        var user = (await AuthState).User;
+        var companyType = user.FindFirst(ScannerClaimTypes.CompanyType)?.Value ?? string.Empty;
         _isAirportOperator = string.Equals(companyType, ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);
         if (!_isAirportOperator) return;
 
         _loading = true;
-        var rolesTask = Api.GetAllAsync();
-        var permsTask = Api.GetPermissionsAsync();
-        await Task.WhenAll(rolesTask, permsTask);
-        _roles = rolesTask.Result;
-        _allPermissions = permsTask.Result;
-        _loading = false;
+        try
+        {
+            await ReloadAsync();
+            _allPermissions = await Api.GetPermissionsAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _roles = await Api.GetAllAsync();
+        var lists = await Task.WhenAll(_roles.Select(async r => (r.Name, Codes: await Api.GetRolePermissionsAsync(r.Name))));
+        _rolePermissions = lists.ToDictionary(x => x.Name, x => x.Codes);
     }
 
     private void OpenAddForm()
@@ -191,14 +203,14 @@
         _formVisible = true;
     }
 
-    private void OpenEditForm(RoleDto role)
+    private void OpenEditForm(RoleResponse role)
     {
         _editName = role.Name;
         _form = new()
         {
             Name        = role.Name,
-            DisplayName = role.DisplayName,
-            SelectedPermissionIds = role.Permissions.Select(p => p.Id).ToHashSet()
+            Description = role.Description ?? string.Empty,
+            SelectedPermissionCodes = (_rolePermissions.GetValueOrDefault(role.Name) ?? []).ToHashSet()
         };
         _formError = string.Empty;
         _formVisible = true;
@@ -206,57 +218,60 @@
 
     private void CloseForm() { _formVisible = false; _formError = string.Empty; }
 
-    private void TogglePermission(int id, bool selected)
+    private void TogglePermission(string code, bool selected)
     {
-        if (selected) _form.SelectedPermissionIds.Add(id);
-        else _form.SelectedPermissionIds.Remove(id);
+        if (selected) _form.SelectedPermissionCodes.Add(code);
+        else _form.SelectedPermissionCodes.Remove(code);
     }
 
     private async Task SaveAsync()
     {
         _formError = string.Empty;
-        if (string.IsNullOrWhiteSpace(_form.DisplayName)) { _formError = L["Validation.Required.DisplayName"]; return; }
-        if (!string.IsNullOrWhiteSpace(_editName) && string.IsNullOrWhiteSpace(_form.Name)) { _formError = L["Validation.Required.SystemName"]; return; }
+        if (string.IsNullOrWhiteSpace(_form.Name)) { _formError = L["Validation.Required.SystemName"]; return; }
 
         _saving = true;
-        bool success; string? error;
+        try
+        {
+            bool success; string? error;
+            var roleName = _form.Name.Trim();
 
-        var permIds = _form.SelectedPermissionIds.ToList();
+            if (IsEditing)
+                (success, _, error) = await Api.UpdateAsync(_editName!, new UpdateRoleBody(_form.Description));
+            else
+                (success, _, error) = await Api.CreateAsync(new CreateRoleBody(roleName, _form.Description));
 
-        if (!string.IsNullOrWhiteSpace(_editName))
-        {
-            var req = new UpdateRoleRequest(_form.DisplayName, permIds);
-            (success, _, error) = await Api.UpdateAsync(_editName, req);
-        }
-        else
-        {
-            var req = new CreateRoleRequest(_form.Name, _form.DisplayName, permIds);
-            (success, _, error) = await Api.CreateAsync(req);
-        }
-        _saving = false;
+            // The Admin role keeps every permission and the API rejects changes to it.
+            if (success && roleName != SystemDefinedRoles.Admin)
+                (success, error) = await Api.SetRolePermissionsAsync(IsEditing ? _editName! : roleName, _form.SelectedPermissionCodes.ToList());
 
-        if (success)
-        {
-            Snackbar.Add(!string.IsNullOrWhiteSpace(_editName) ? "Role updated." : "Role created.", Severity.Success);
-            CloseForm();
-            _roles = await Api.GetAllAsync();
+            if (success)
+            {
+                Snackbar.Add(IsEditing ? "Role updated." : "Role created.", Severity.Success);
+                CloseForm();
+                await ReloadAsync();
+            }
+            else
+            {
+                _formError = error ?? "An unexpected error occurred.";
+            }
         }
-        else
+        finally
         {
-            _formError = error ?? "An unexpected error occurred.";
+            _saving = false;
         }
     }
 
-    private async Task DeleteAsync(RoleDto role)
+    private async Task DeleteAsync(RoleResponse role)
     {
-        if (await Api.DeleteAsync(role.Name))
+        var (ok, error) = await Api.DeleteAsync(role.Name);
+        if (ok)
         {
-            Snackbar.Add($"Role '{role.DisplayName}' deleted.", Severity.Info);
-            _roles = await Api.GetAllAsync();
+            Snackbar.Add($"Role '{role.Name}' deleted.", Severity.Info);
+            await ReloadAsync();
         }
         else
         {
-            Snackbar.Add("Failed to delete role.", Severity.Error);
+            Snackbar.Add(error ?? "Failed to delete role.", Severity.Error);
         }
     }
 }

@@ -305,9 +305,16 @@
 
     private async Task PrintContainerAsync(ContainerDto c)
     {
-        await JS.InvokeVoidAsync("brs.printContainer",
-            new { Flight.RemoteSystemId, Flight.Destination },
-            new { c.Id, c.ContainerCode, c.ContainerClassCode });
+        try
+        {
+            await JS.InvokeVoidAsync("brs.printContainer",
+                new { Flight.RemoteSystemId, Flight.Destination },
+                new { c.Id, c.ContainerCode, c.ContainerClassCode });
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // Circuit disconnected; nothing to print.
+        }
     }
 
     private async Task DeleteAsync(ContainerDto c)

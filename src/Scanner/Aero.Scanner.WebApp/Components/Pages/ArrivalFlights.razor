@@ -10,7 +10,6 @@
 @inject ClientTimeService Time
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject IStringLocalizer<SharedResources> L
 
 <PageTitle>AeroScan BRS · Arrival Flights</PageTitle>
@@ -290,6 +289,9 @@
 }
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private IReadOnlyList<ArrivalFlightDto> _flights = [];
     private string _searchText = string.Empty;
     private ArrivalFlightStatus? _statusFilter;
@@ -334,7 +336,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        var authState = await AuthState.GetAuthenticationStateAsync();
+        var authState = await AuthStateTask;
         _isAirportOperator = string.Equals(
             authState.User.FindFirst("company_type")?.Value,
             ScannerPolicies.AirportOperator,

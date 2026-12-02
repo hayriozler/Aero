@@ -1,8 +1,8 @@
 using Aero.Scanner.WebApp.Services;
-using Aero.Shared.Contracts.Dtos;
+using Aero.Shared.Contracts.Requests;
+using Aero.Shared.Contracts.Responses;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using System.Security.Claims;
 
 namespace Aero.Scanner.WebApp.EndPoints;
 
@@ -12,84 +12,69 @@ public static class AuthEndpoints
     {
         var auth = app.MapGroup("/auth");
 
+        // Binding IFormCollection makes the endpoint require a valid antiforgery token (the login form renders one).
         auth.MapPost("/signin", async (
             HttpContext ctx,
-            AuthApiClient api,
-            string? returnUrl) =>
+            IFormCollection form,
+            AuthApiClient api) =>
         {
-            var form = ctx.Request.Form;
             var username = form["username"].ToString().Trim();
             var password = form["password"].ToString();
+            var returnUrl = SafeLocalUrl(form["returnUrl"].ToString());
 
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-                return Results.Redirect("/login?error=missing");
+                return Results.LocalRedirect("/login?error=missing");
 
-            LoginResponseDto? response;
+            LoginResponse? response;
             try
             {
-                response = await api.LoginAsync(username, password);
+                response = await api.LoginAsync(username, password, ctx.RequestAborted);
             }
-            catch
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return Results.Redirect("/login?error=server");
+                return Results.LocalRedirect("/login?error=server");
             }
 
             if (response is null)
-                return Results.Redirect("/login?error=invalid");
+                return Results.LocalRedirect("/login?error=invalid");
 
-            await SignInWithResponseAsync(ctx, response);
+            await SessionPrincipalFactory.SignInAsync(ctx, response);
 
-            var redirect = !string.IsNullOrEmpty(returnUrl) && Uri.IsWellFormedUriString(returnUrl, UriKind.Relative)
-                ? returnUrl
-                : "/";
+            return Results.LocalRedirect(returnUrl);
+        }).AllowAnonymous();
 
-            return Results.Redirect(redirect);
-        }).AllowAnonymous().DisableAntiforgery();
-
-        auth.MapGet("/signout", async (HttpContext ctx, IHttpClientFactory clientFactory) =>
+        // POST + antiforgery so a third-party page cannot sign the user out with a link or image.
+        auth.MapPost("/signout", async (HttpContext ctx, IFormCollection form, IHttpClientFactory clientFactory) =>
         {
-            var refreshToken = ctx.User.FindFirst("refresh_token")?.Value;
+            var refreshToken = ctx.User.FindFirst(SessionPrincipalFactory.RefreshTokenClaim)?.Value;
             if (!string.IsNullOrEmpty(refreshToken))
             {
-                // Use the dedicated refresh client (no AuthTokenHandler) to reach the logout endpoint
-                var client = clientFactory.CreateClient("refresh");
-                await client.PostAsJsonAsync("/api/auth/logout",
-                    new LogoutRequest(refreshToken));
+                try
+                {
+                    // Use the dedicated refresh client (no AuthTokenHandler) to reach the logout endpoint
+                    var client = clientFactory.CreateClient("refresh");
+                    await client.PostAsJsonAsync("/api/auth/logout",
+                        new LogoutRequest(refreshToken), ctx.RequestAborted);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    // Best effort: the local cookie is removed either way.
+                }
             }
 
             await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.Redirect("/login");
+            return Results.LocalRedirect("/login");
         }).AllowAnonymous();
 
         return app;
     }
 
-    internal static async Task SignInWithResponseAsync(HttpContext ctx, LoginResponseDto response)
+    /// <summary>Accepts only app-relative paths ("/x"); rejects "//host", "/\\host", absolute URLs and anything with control characters.</summary>
+    internal static string SafeLocalUrl(string? url)
     {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.Name, response.Username),
-            new("display_name",  response.DisplayName),
-            new("company_id",    response.CompanyCode),
-            new("company_name",  response.CompanyName),
-            new("company_type",  response.CompanyType),
-            new("jwt",           response.Token),
-            new("refresh_token", response.RefreshToken),
-        };
-
-        foreach (var role in response.Roles)
-            claims.Add(new Claim(ClaimTypes.Role, role));
-
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        var principal = new ClaimsPrincipal(identity);
-
-        await ctx.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            principal,
-            new AuthenticationProperties
-            {
-                IsPersistent = true,
-                ExpiresUtc   = DateTimeOffset.UtcNow.AddDays(7),
-            });
+        if (string.IsNullOrEmpty(url) || url[0] != '/') return "/";
+        if (url.Length > 1 && (url[1] == '/' || url[1] == '\\')) return "/";
+        if (url.Any(char.IsControl) || url.Contains('\\')) return "/";
+        return url;
     }
 }

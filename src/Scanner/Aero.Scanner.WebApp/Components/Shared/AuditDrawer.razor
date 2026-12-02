@@ -93,8 +93,15 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender) return;
+        try
+        {
             _utcOffsetMinutes = await JS.InvokeAsync<int>("brs.getUtcOffsetMinutes");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // Circuit disconnected; timestamps stay in UTC.
+        }
     }
 
     protected override async Task OnParametersSetAsync()

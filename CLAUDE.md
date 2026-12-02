@@ -20,8 +20,8 @@ See `README.md` for the layout and how to run things. Rules to follow when chang
 
 ## Build and verify
 
-- `dotnet build` a single project or the host you are changing; building `Aero.slnx` also builds
-  Scanner.Api and Scanner.WebApp, which are known to fail (unfinished move to Shared).
+- `dotnet build` a single project or the host you are changing. `dotnet build Aero.slnx` builds
+  everything and is expected to finish with 0 errors and 0 warnings.
 - Warnings are errors (`Directory.Build.props`).
 - After renaming an entity or changing the EF model, run
   `dotnet ef migrations has-pending-model-changes --project src/Flight/Aero.Flight.Migrations --context AeroFlightDbContext`

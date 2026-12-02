@@ -12,7 +12,6 @@
 @inject ClientTimeService Time
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject IStringLocalizer<SharedResources> L
 
 <PageTitle>AeroScan BRS · Departure Flights</PageTitle>
@@ -290,6 +289,9 @@
 }
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private IReadOnlyList<DepartureFlightDto> _flights = [];
     private string _searchText = string.Empty;
     private DepartureFlightStatus? _statusFilter;
@@ -337,7 +339,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        var authState = await AuthState.GetAuthenticationStateAsync();
+        var authState = await AuthStateTask;
         var companyType = authState.User.FindFirst("company_type")?.Value;
         _isAirportOperator  = string.Equals(companyType, ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);
         _isHandlingCompany  = string.Equals(companyType, "HandlingAgent", StringComparison.OrdinalIgnoreCase);

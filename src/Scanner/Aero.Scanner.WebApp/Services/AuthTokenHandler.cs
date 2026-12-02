@@ -1,10 +1,7 @@
-using Aero.Shared.Contracts.Dtos;
+using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Contracts.Requests;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
-using System.Security.Claims;
 
 namespace Aero.Scanner.WebApp.Services;
 
@@ -23,12 +20,12 @@ public sealed class AuthTokenHandler(
 
         // In-request cache: if a refresh already happened this request, reuse the result
         var jwt = ctx?.Items["__refreshed_jwt"] as string
-               ?? ctx?.User.FindFirst("jwt")?.Value;
+               ?? ctx?.User.FindFirst(SessionPrincipalFactory.JwtClaim)?.Value;
 
         if (!string.IsNullOrEmpty(jwt) && IsNearExpiry(jwt))
         {
             var refreshToken = ctx!.Items["__refreshed_refresh_token"] as string
-                            ?? ctx.User.FindFirst("refresh_token")?.Value;
+                            ?? ctx.User.FindFirst(SessionPrincipalFactory.RefreshTokenClaim)?.Value;
 
             if (!string.IsNullOrEmpty(refreshToken))
             {
@@ -68,7 +65,7 @@ public sealed class AuthTokenHandler(
 
             if (!response.IsSuccessStatusCode) return null;
 
-            var result = await response.Content.ReadFromJsonAsync<LoginResponseDto>(ct);
+            var result = (await response.Content.ReadFromJsonAsync<ApiResponse<LoginResponse>>(ct))?.Data;
             if (result is null) return null;
 
             ctx.Items["__refreshed_jwt"]           = result.Token;
@@ -84,34 +81,11 @@ public sealed class AuthTokenHandler(
         }
     }
 
-    private static async Task TryUpdateCookieAsync(HttpContext ctx, LoginResponseDto result)
+    private static async Task TryUpdateCookieAsync(HttpContext ctx, LoginResponse result)
     {
         try
         {
-            var claims = new List<Claim>
-            {
-                new(ClaimTypes.Name, result.Username),
-                new("display_name",  result.DisplayName),
-                new("company_id",    result.CompanyCode),
-                new("company_name",  result.CompanyName),
-                new("company_type",  result.CompanyType),
-                new("jwt",           result.Token),
-                new("refresh_token", result.RefreshToken),
-            };
-            foreach (var role in result.Roles)
-                claims.Add(new Claim(ClaimTypes.Role, role));
-
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            var principal = new ClaimsPrincipal(identity);
-
-            await ctx.SignInAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                principal,
-                new AuthenticationProperties
-                {
-                    IsPersistent = true,
-                    ExpiresUtc   = DateTimeOffset.UtcNow.AddDays(7),
-                });
+            await SessionPrincipalFactory.SignInAsync(ctx, result);
         }
         catch
         {

@@ -155,19 +155,24 @@
     private async Task SetCultureAsync(string culture)
     {
         if (_currentCulture == culture) return;
-        await JS.InvokeVoidAsync("brs.setCulture", culture);
+        try
+        {
+            await JS.InvokeVoidAsync("brs.setCulture", culture);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // Circuit disconnected; nothing to do.
+        }
     }
 
     private async Task ToggleThemeAsync()
     {
         await Theme.ToggleAsync(JS);
-        StateHasChanged();
     }
 
     private async Task ToggleAutoRefreshAsync()
     {
         await UserSetting.SetAutoRefreshAsync(JS, !UserSetting.AutoRefreshEnabled);
-        StateHasChanged();
     }
 
     private async Task SetIntervalAsync(int seconds)

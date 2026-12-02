@@ -3,7 +3,8 @@
 @code {
     protected override void OnInitialized()
     {
-        var returnUrl = Uri.EscapeDataString(Nav.Uri);
+        // Only a base-relative path is passed on; /auth/signin rejects absolute return URLs.
+        var returnUrl = Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri));
         Nav.NavigateTo($"/login?returnUrl={returnUrl}", forceLoad: true);
     }
 }

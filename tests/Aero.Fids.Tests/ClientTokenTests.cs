@@ -1,0 +1,97 @@
+using Aero.Shared.Application.Commands.Logins;
+using Aero.Shared.Application.Handlers.Logins;
+using Aero.Shared.Application.Managers;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
+using Aero.Shared.Infrastructure.Services;
+using Microsoft.Extensions.Options;
+using System.IdentityModel.Tokens.Jwt;
+
+namespace Aero.Fids.Tests;
+
+/// <summary>
+/// The client-credentials token is how Aero.Fids loads its boards from the Flight API.
+/// These tests run the real handler and the real token service and decode the token.
+/// </summary>
+public class ClientTokenTests
+{
+    private const string TenantId = "LTBA";
+    private const string Secret = "s3cret";
+
+    [Fact]
+    public async Task Valid_Fids_credentials_give_a_token_with_the_FidsService_role_and_the_tenant()
+    {
+        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, Secret), default);
+
+        Assert.NotNull(response);
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(response.Token);
+
+        Assert.Equal("test-issuer", token.Issuer);
+        Assert.Contains("test-audience", token.Audiences);
+        Assert.Equal(ClientAppRoles.FidsClientId, token.Claims.First(c => c.Type == JwtRegisteredClaimNames.UniqueName).Value);
+        Assert.Equal(TenantId, token.Claims.First(c => c.Type == "tenant").Value);
+        Assert.Equal(ClientAppRoles.FidsClientId, token.Claims.First(c => c.Type == "client_id").Value);
+        Assert.Equal([ClientAppRoles.FidsServiceRole], token.Claims.Where(c => c.Type == "role").Select(c => c.Value));
+        Assert.Equal("Europe/Istanbul", response.TimeZone);
+    }
+
+    [Fact]
+    public async Task A_wrong_secret_gives_no_token()
+    {
+        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, "wrong"), default);
+
+        Assert.Null(response);
+    }
+
+    [Fact]
+    public async Task A_verified_client_without_a_role_mapping_gets_a_token_with_no_roles()
+    {
+        var response = await CreateHandler(knownClient: "Other.App").HandleAsync(new ClientTokenCommand("Other.App", Secret), default);
+
+        Assert.NotNull(response);
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(response.Token);
+        Assert.DoesNotContain(token.Claims, c => c.Type == "role");
+    }
+
+    private static ClientTokenCommandHandler CreateHandler(string knownClient = ClientAppRoles.FidsClientId) =>
+        new(
+            new FakeClientApps(knownClient),
+            new JwtTokenService(),
+            new FakeTenant(),
+            new FakeConfig(),
+            Options.Create(new JwtOptions
+            {
+                Key = "test-signing-key-that-is-at-least-32-bytes-long",
+                Issuer = "test-issuer",
+                Audience = "test-audience",
+                ExpiryMinutes = 30
+            }));
+
+    private sealed class FakeClientApps(string knownClient) : IClientAppManager
+    {
+        public Task<bool> VerifyAsync(string tenantId, string clientId, string clientSecret, CancellationToken ct) =>
+            Task.FromResult(tenantId == TenantId && clientId == knownClient && clientSecret == Secret);
+
+        public Task<string?> GetSecretAsync(string tenantId, string clientId, CancellationToken ct) =>
+            Task.FromResult<string?>(clientId == knownClient ? Secret : null);
+    }
+
+    private sealed class FakeTenant : ITenantContext
+    {
+        public string TenantId => ClientTokenTests.TenantId;
+        public string ConnectionString => string.Empty;
+        public string HomeAirportCode => "IST";
+        public bool IsResolved => true;
+        public void Set(TenantInfo tenant) { }
+    }
+
+    private sealed class FakeConfig : IAeroConfigManager
+    {
+        public Task<string?> GetAsync(string configurationName, CancellationToken ct) => Task.FromResult<string?>(null);
+        public Task<int> GetIntAsync(string configurationName, int fallback, CancellationToken ct) => Task.FromResult(fallback);
+        public Task SetAsync(string configurationName, string value, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<IReadOnlyDictionary<string, string>> GetByPrefixAsync(string prefix, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string> { ["TimeZone"] = "Europe/Istanbul" });
+    }
+}

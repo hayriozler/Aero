@@ -6,7 +6,7 @@ using Aero.Shared.Application.Services;
 
 namespace Aero.Scanner.Api.Services.BaggageMessagesHandlers;
 
-public sealed class BaggageBumMessageServiceHandler(ILogger<BaggageBumMessageServiceHandler> logger, AeroScanDataContext dbContext)
+public sealed class BaggageBumMessageServiceHandler
     : IBaggageMessageHandler<TextMessageBumRequest>
 {
     public Task HandleAsync(TextMessageBumRequest request, CancellationToken cancellationToken) => throw new NotImplementedException();

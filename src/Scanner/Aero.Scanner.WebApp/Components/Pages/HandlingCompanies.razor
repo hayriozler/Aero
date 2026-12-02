@@ -4,7 +4,6 @@
 @attribute [Authorize(Roles = SystemDefinedRoles.Admin+ "," + SystemDefinedRoles.RamSupervisor)]
 @inject CompanyApiClient Api
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject IStringLocalizer<SharedResources> L
 @inject ClientTimeService Time
 @inject IJSRuntime JS
@@ -121,6 +120,9 @@
 <AuditDrawer EntityType="Company" PrimaryKey="@_auditPk" Label="@_auditLabel" @bind-IsOpen="_auditOpen" />
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private IReadOnlyList<CompanyDto> _companies = [];
     private bool _loading;
     private bool _formVisible;
@@ -149,7 +151,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthState.GetAuthenticationStateAsync();
+        var authState = await AuthStateTask;
         var companyType = authState.User.FindFirst("company_type")?.Value ?? string.Empty;
         _isAirportOperator = string.Equals(companyType, ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);
 

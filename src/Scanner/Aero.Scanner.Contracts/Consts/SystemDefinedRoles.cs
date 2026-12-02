@@ -1,8 +1,11 @@
-﻿namespace Aero.Scanner.Contracts.Consts;
+using Aero.Shared.Domain.Consts;
+
+namespace Aero.Scanner.Contracts.Consts;
 
 public static class SystemDefinedRoles
 {
     public const string BaggageAgent = "baggage-agent";
     public const string RamSupervisor = "ramp-supervisor";
-    public const string Admin = "admin";
+    // The Shared admin role name: Shared handlers refuse to delete it.
+    public const string Admin = FixedRole.Admin;
 }

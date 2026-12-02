@@ -15,10 +15,11 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Scanner.Mobile (MAUI) is not part of CI, and Scanner.Api and Scanner.WebApp are
-      # excluded until their move to Shared is finished.
+      # Scanner.Mobile (MAUI) is not part of CI.
       - name: Build services
         run: |
+          dotnet build src/Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj -c Release
+          dotnet build src/Scanner/Aero.Scanner.WebApp/Aero.Scanner.WebApp.csproj -c Release
           dotnet build src/Flight/Aero.Flight.Api/Aero.Flight.Api.csproj -c Release
           dotnet build src/Flight/Aero.Flight.Web/Aero.Flight.Web.csproj -c Release
           dotnet build src/Fids/Aero.Fids.Web/Aero.Fids.Web.csproj -c Release

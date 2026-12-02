@@ -1,8 +1,19 @@
 ﻿using Aero.Scanner.Api.Services.BaggageMessageResolvers;
 using Aero.Scanner.Api.Services.BaggageMessagesHandlers;
-using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Requests.TextMessages;
+using Aero.Scanner.Api.Services;
+using Aero.Scanner.Domain.Enums;
+using Aero.Shared.Application;
+using Aero.Shared.Application.Commands.RolePermissions;
+using Aero.Shared.Application.Commands.Roles;
+using Aero.Shared.Application.Handlers.RolePermissions;
+using Aero.Shared.Application.Handlers.Roles;
+using Aero.Shared.Application.Queries.RolePermissions;
+using Aero.Shared.Application.Queries.Roles;
+using Aero.Shared.Application.Services;
+using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Domain.Enums;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -11,10 +22,12 @@ namespace Aero.Scanner.Api.Extensions;
 
 public static class InstallServices
 {
+    // Validates the tokens issued by the Shared login (Jwt:Key, Jwt:Issuer, Jwt:Audience) and defines the Scanner policies.
+    // They rely on the company_type claim added by ScannerLoginClaimsProvider.
     public static IServiceCollection AddAeroScanJwtAuth(this IServiceCollection services, IConfiguration configuration)
     {
-        var signingKey = configuration["Jwt:SigningKey"]
-            ?? throw new InvalidOperationException("Jwt:SigningKey is not configured.");
+        var key = configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -22,35 +35,35 @@ public static class InstallServices
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
-                    ValidIssuer = configuration["Jwt:Issuer"] ?? "aeroscan",
+                    ValidIssuer = configuration["Jwt:Issuer"],
                     ValidateAudience = true,
-                    ValidAudience = configuration["Jwt:Audience"] ?? "aeroscan-clients",
+                    ValidAudience = configuration["Jwt:Audience"],
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
                     ClockSkew = TimeSpan.FromMinutes(1)
                 };
             });
-        //services.AddSingleton<IAuthorizationHandler, DebugRoleHandler>();
+
         services.AddAuthorizationBuilder()
             .AddPolicy(ScannerPolicies.BaggageAgent, p =>
             {
                 p.RequireRole(SystemDefinedRoles.BaggageAgent);
-                p.RequireClaim("company_type", CompanyType.HandlingAgent.ToString());
+                p.RequireClaim(ScannerClaimTypes.CompanyType, CompanyType.HandlingAgent.ToString());
             })
             .AddPolicy(ScannerPolicies.RamSupervisor, p =>
             {
                 p.RequireRole(SystemDefinedRoles.RamSupervisor);
-                p.RequireClaim("company_type", CompanyType.HandlingAgent.ToString());
+                p.RequireClaim(ScannerClaimTypes.CompanyType, CompanyType.HandlingAgent.ToString());
             })
             .AddPolicy(ScannerPolicies.AirportOperator, p =>
             {
                 p.RequireRole(SystemDefinedRoles.Admin);
-                p.RequireClaim("company_type", CompanyType.AirportOperator.ToString());
+                p.RequireClaim(ScannerClaimTypes.CompanyType, CompanyType.AirportOperator.ToString());
             })
             .AddPolicy(ScannerPolicies.AirportOrRamp, p => p.RequireAssertion(ctx =>
             {
-                var companyType = ctx.User.FindFirst("company_type")?.Value;
+                var companyType = ctx.User.FindFirst(ScannerClaimTypes.CompanyType)?.Value;
                 return (ctx.User.IsInRole(SystemDefinedRoles.Admin) &&
                         companyType == CompanyType.AirportOperator.ToString())
                     || (ctx.User.IsInRole(SystemDefinedRoles.RamSupervisor) &&
@@ -63,19 +76,35 @@ public static class InstallServices
 
         return services;
     }
+
+    // Role and permission handlers from Shared (AddUserManagement registers the user handlers) and the company claims.
+    public static IServiceCollection AddScannerIdentity(this IServiceCollection services)
+    {
+        services.AddScoped<IQueryHandler<GetRolesQuery, IReadOnlyList<RoleResponse>>, GetRolesQueryHandler>();
+        services.AddScoped<IQueryHandler<GetRoleQuery, RoleResponse?>, GetRoleQueryHandler>();
+        services.AddScoped<ICommandHandler<CreateRoleCommand, RoleResponse>, CreateRoleCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateRoleCommand, RoleResponse?>, UpdateRoleCommandHandler>();
+        services.AddScoped<ICommandHandler<DeleteRoleCommand, DeleteRoleResult>, DeleteRoleCommandHandler>();
+        services.AddScoped<IQueryHandler<GetRolePermissionsQuery, IReadOnlyList<string>>, GetRolePermissionsQueryHandler>();
+        services.AddScoped<ICommandHandler<SetRolePermissionsCommand>, SetRolePermissionsCommandHandler>();
+        services.AddScoped<ILoginClaimsProvider, ScannerLoginClaimsProvider>();
+        return services;
+    }
+
     public static IServiceCollection InstallMessageHandlers(this IServiceCollection services)
     {
-        services.AddSingleton<IBaggageMessageHandler<TextMessageDepartureBagRequest>, BaggageBsmMessageServiceHandler>();
-        services.AddSingleton<IBaggageMessageHandler<TextMessageBumRequest>, BaggageChgMessageServiceHandler>();
-        services.AddSingleton<IBaggageMessageHandler<TextMessageDepartureBagDeleteRequest>, BaggageDeleteMessageServiceHandler>();
-        services.AddSingleton<IBaggageMessageHandler<TextMessageBcmRequest>, BaggageBcmMessageServiceHandler>();
-        services.AddSingleton<IBaggageMessageHandler<TextMessageBumRequest>, BaggageBumMessageServiceHandler>();
+        // Scoped: the handlers use the scoped DbContext.
+        services.AddScoped<IBaggageMessageHandler<TextMessageDepartureBagRequest>, BaggageBsmMessageServiceHandler>();
+        services.AddScoped<IBaggageMessageHandler<TextMessageDepartureBagChgRequest>, BaggageChgMessageServiceHandler>();
+        services.AddScoped<IBaggageMessageHandler<TextMessageDepartureBagDeleteRequest>, BaggageDeleteMessageServiceHandler>();
+        services.AddScoped<IBaggageMessageHandler<TextMessageBcmRequest>, BaggageBcmMessageServiceHandler>();
+        services.AddScoped<IBaggageMessageHandler<TextMessageBumRequest>, BaggageBumMessageServiceHandler>();
 
-        services.AddSingleton<IBaggageMessageHandlerResolver<TextMessageDepartureBagRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagRequest>>();
-        services.AddSingleton<IBaggageMessageHandlerResolver<TextMessageBumRequest>, BaggageMessageHandlerResolver<TextMessageBumRequest>>();
-        services.AddSingleton<IBaggageMessageHandlerResolver<TextMessageDepartureBagDeleteRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagDeleteRequest>>();
-        services.AddSingleton<IBaggageMessageHandlerResolver<TextMessageBcmRequest>, BaggageMessageHandlerResolver<TextMessageBcmRequest>>();
-        services.AddSingleton<IBaggageMessageHandlerResolver<TextMessageBumRequest>, BaggageMessageHandlerResolver<TextMessageBumRequest>>();
+        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageDepartureBagRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagRequest>>();
+        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageDepartureBagChgRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagChgRequest>>();
+        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageDepartureBagDeleteRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagDeleteRequest>>();
+        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageBcmRequest>, BaggageMessageHandlerResolver<TextMessageBcmRequest>>();
+        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageBumRequest>, BaggageMessageHandlerResolver<TextMessageBumRequest>>();
 
         return services;
     }

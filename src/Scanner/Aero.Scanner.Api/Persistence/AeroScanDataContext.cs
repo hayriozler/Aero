@@ -10,6 +10,7 @@ using Aero.Scanner.Domain.Aggregates.Settings;
 using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Domain.Audits;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Scanner.Api.Persistence;
@@ -45,9 +46,7 @@ public class AeroScanDataContext(DbContextOptions<AeroScanDataContext> options)
     public DbSet<AirlineHandlingContract> HandlingContractSet => Set<AirlineHandlingContract>();
     public DbSet<AirlineHandlingContractFlightNumber> HandlingContractFlightSet => Set<AirlineHandlingContractFlightNumber>();
     public DbSet<Company> CompanySet => Set<Company>();
-    public DbSet<Role> RoleSet => Set<Role>();
-    public DbSet<Permission> PermissionSet => Set<Permission>();
-    public DbSet<ScannerUser> UserSet => Set<ScannerUser>();
+    public DbSet<ScannerUserProfile> UserProfileSet => Set<ScannerUserProfile>();
     public DbSet<HandheldTerminal> HandheldTerminalSet => Set<HandheldTerminal>();
     public DbSet<ContainerType> ContainerTypeSet => Set<ContainerType>();
     public DbSet<ContainerTypeClass> ContainerTypeClassSet => Set<ContainerTypeClass>();
@@ -68,9 +67,14 @@ public class AeroScanDataContext(DbContextOptions<AeroScanDataContext> options)
     public DbSet<ContainerTypeClassLog> ContainerTypeClassLogSet => Set<ContainerTypeClassLog>();
 
     public DbSet<HandheldTerminalLog> HandheldTerminalLogSet => Set<HandheldTerminalLog>();
-    public DbSet<PermissionLog> PermissionLogSet => Set<PermissionLog>();
     public DbSet<ResourceStatusMapLog> ResourceStatusMapLogSet => Set<ResourceStatusMapLog>();
-    public DbSet<RoleLog> RoleLogSet => Set<RoleLog>();
-    public DbSet<UserLog> UserLogSet => Set<UserLog>();
     public DbSet<SystemConfigurationLog> SystemConfigurationLogSet => Set<SystemConfigurationLog>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasPostgresExtension("citext");
+        base.OnModelCreating(modelBuilder);
+        // The user, role and permission audit tables are mapped in the shared project.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(BaseAuditConfiguration<>).Assembly);
+    }
 }

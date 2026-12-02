@@ -5,7 +5,6 @@
 @attribute [Authorize(Roles = SystemDefinedRoles.Admin+ "," + SystemDefinedRoles.RamSupervisor)]
 @inject HandlingContractApiClient Api
 @inject ISnackbar Snackbar
-@inject AuthenticationStateProvider AuthState
 @inject ClientTimeService Time
 @inject IJSRuntime JS
 @inject IStringLocalizer<SharedResources> L
@@ -289,6 +288,9 @@
 <AuditDrawer EntityType="AirlineHandlingContract" PrimaryKey="@_auditPk" Label="@_auditLabel" @bind-IsOpen="_auditOpen" />
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     private IReadOnlyList<AirlineHandlingContractDto> _contracts = [];
     private IReadOnlyList<CompanyDto> _handlingCompanies = [];
     private bool _loading;
@@ -321,7 +323,7 @@
     protected override async Task OnInitializedAsync()
     {
         // Resolve the current user's company context from auth claims
-        var authState = await AuthState.GetAuthenticationStateAsync();
+        var authState = await AuthStateTask;
         var user = authState.User;
 
         var companyType = user.FindFirst("company_type")?.Value ?? string.Empty;

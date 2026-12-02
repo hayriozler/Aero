@@ -229,11 +229,14 @@
                     <span class="material-symbols-outlined flex-shrink-0 text-sm mr-3">lock_reset</span>
                     <span class="truncate">@L["Nav.ChangePassword"]</span>
                 </NavLink>
-                <button @onclick="SignOut"
-                        class="flex items-center py-2 text-on-surface/50 hover:text-primary-container font-headline uppercase text-xs font-medium transition-colors w-full text-left">
-                    <span class="material-symbols-outlined flex-shrink-0 text-sm mr-3">logout</span>
-                    <span class="truncate">@L["Nav.SignOut"]</span>
-                </button>
+                <form method="post" action="/auth/signout">
+                    <AntiforgeryToken />
+                    <button type="submit"
+                            class="flex items-center py-2 text-on-surface/50 hover:text-primary-container font-headline uppercase text-xs font-medium transition-colors w-full text-left">
+                        <span class="material-symbols-outlined flex-shrink-0 text-sm mr-3">logout</span>
+                        <span class="truncate">@L["Nav.SignOut"]</span>
+                    </button>
+                </form>
             </div>
         }
     </aside>
@@ -259,11 +262,14 @@
                 <AuthorizeView>
                     <Authorized>
                         <span class="text-xs font-headline text-on-surface-variant uppercase tracking-widest hidden sm:block">
-                            @context.User.FindFirst("display_name")?.Value
+                            @context.User.FindFirst(ScannerClaimTypes.DisplayName)?.Value
                         </span>
-                        <button @onclick="SignOut" class="material-symbols-outlined text-on-surface-variant hover:text-primary-container transition-colors">
-                            logout
-                        </button>
+                        <form method="post" action="/auth/signout">
+                            <AntiforgeryToken />
+                            <button type="submit" class="material-symbols-outlined text-on-surface-variant hover:text-primary-container transition-colors">
+                                logout
+                            </button>
+                        </form>
                     </Authorized>
                 </AuthorizeView>
             </div>
@@ -384,7 +390,6 @@
     private async Task ToggleThemeAsync()
     {
         await Theme.ToggleAsync(JS);
-        StateHasChanged();
     }
 
     private void RecoverAsync()
@@ -392,6 +397,4 @@
         _errorBoundary?.Recover();
         Nav.NavigateTo(Nav.Uri, forceLoad: true);
     }
-
-    private void SignOut() => Nav.NavigateTo("/auth/signout", forceLoad: true);
 }
