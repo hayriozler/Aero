@@ -26,7 +26,8 @@ See `README.md` for the layout and how to run things. Rules to follow when chang
 - After renaming an entity or changing the EF model, run
   `dotnet ef migrations has-pending-model-changes --project src/Flight/Aero.Flight.Migrations --context AeroFlightDbContext`
   and keep the snapshot and designer files consistent.
-- The AppHost does not start Gateway, `Scanner.Api` or `Scanner.WebApp`.
+- The AppHost starts every service, including the gateway and the Scanner projects. The gateway holds no signing
+  keys: each service validates its own tokens.
 
 ## Working tree
 

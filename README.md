@@ -21,7 +21,7 @@ src/
   Tenancy/       Aero.Tenant.Migrations
 tests/
   Aero.Architecture.Tests   layering rules, read from the .csproj reference graph
-  Aero.Flight.Tests  Aero.Fids.Tests  Aero.Scanner.Tests  Aero.TextMessageParser.Api.Tests
+  Aero.Flight.Tests  Aero.Fids.Tests  Aero.Scanner.Tests  Aero.Gateway.Tests  Aero.TextMessageParser.Api.Tests
 ```
 
 ## Layering
@@ -39,8 +39,12 @@ Domain, Contracts  <-  Application  <-  Infrastructure      hosts (Api, Web, Gat
 
 ## Running locally
 
-Start `src/Aspire/Aero.AppHost`. It brings up PostgreSQL, RabbitMQ, the migrations, and the Flight, Fids
-and TextMessageParser services. It does **not** start the Gateway, `Scanner.Api` or `Scanner.WebApp`.
+Start `src/Aspire/Aero.AppHost`. It brings up PostgreSQL, RabbitMQ, the migrations, and the Flight, Fids,
+Scanner and TextMessageParser services, plus the gateway (`api-gateway`) and `scanner-webapp`.
+
+The gateway only routes and rate limits; each service validates its own tokens. `/api/**` goes to `scanner-api`
+(`/api/textmessages` and `/api/parsedmessages` to `textmessageparser-api`), `/flight/**` to `flight-api` and
+`/fids/**` to `fids-service`, with the prefix removed.
 
 The AppHost reads these parameters from its user secrets: `postgres-password`, `rabbitmq-password`,
 `seed-admin-password`, `seed-normal-password`, `seed-readonly-password`, `tenancy-encryption-key`
@@ -62,6 +66,7 @@ dotnet test tests/Aero.Architecture.Tests
 dotnet test tests/Aero.Flight.Tests
 dotnet test tests/Aero.Fids.Tests
 dotnet test tests/Aero.Scanner.Tests
+dotnet test tests/Aero.Gateway.Tests
 dotnet test tests/Aero.TextMessageParser.Api.Tests
 ```
 

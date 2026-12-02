@@ -43,7 +43,7 @@ var textMessageParserMigrations = builder.AddDotnetProject(
     .WithReference(textMessageParserDb)
     .WaitFor(textMessageParserDb);
 
-builder.AddDotnetProject(
+var textMessageParserApi = builder.AddDotnetProject(
         "textmessageparser-api",
         "../../TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj")
     .WithReference(tenantDb)
@@ -87,7 +87,7 @@ var fidsMigrations = builder.AddDotnetProject(
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WaitForCompletion(tenantMigrations)
     .WaitForCompletion(flightMigrations);
-builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
+var fidsService = builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
     .WithReference(rabbitmq)
     .WithReference(tenantDb)
     .WithReference(flightApi)
@@ -106,10 +106,23 @@ var scannerMigrations = builder.AddDotnetProject(
     .WithReference(scannerDb)
     .WaitFor(scannerDb);
 
-builder.AddDotnetProject(
+var scannerApi = builder.AddDotnetProject(
         "scanner-api",
         "../../Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj")
     .WithReference(scannerDb)
     .WaitForCompletion(scannerMigrations);
+
+// The gateway is the front door for the Scanner clients (the WebApp calls it as api-gateway). It only routes:
+// /api/** goes to scanner-api (text message paths to textmessageparser-api), /flight/** and /fids/** to those services.
+var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
+    .WithReference(scannerApi)
+    .WithReference(flightApi)
+    .WithReference(fidsService)
+    .WithReference(textMessageParserApi)
+    .WaitFor(scannerApi);
+
+builder.AddDotnetProject("scanner-webapp", "../../Scanner/Aero.Scanner.WebApp/Aero.Scanner.WebApp.csproj")
+    .WithReference(gateway)
+    .WaitFor(gateway);
 
 builder.Build().Run();

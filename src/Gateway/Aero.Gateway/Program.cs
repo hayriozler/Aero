@@ -1,125 +1,34 @@
 using Aero.ServiceDefaults;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-var scannerJwtKey = builder.Configuration["Jwt:Scanner:Key"];
-var flightJwtKey = builder.Configuration["Jwt:Flight:Key"];
-var fidsJwtKey = builder.Configuration["Jwt:Fids:Key"];
 
-if (!string.IsNullOrEmpty(scannerJwtKey))
-{
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer("ScannerJwt", options =>
-        {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer           = true,
-                ValidIssuer              = builder.Configuration["Jwt:Scanner:Issuer"] ?? "scanner-issuer",
-                ValidateAudience         = true,
-                ValidAudience            = builder.Configuration["Jwt:Scanner:Audience"] ?? "scanner-api",
-                ValidateLifetime         = true,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(scannerJwtKey)),
-                ClockSkew                = TimeSpan.FromMinutes(1)
-            };
-        });
-}
-if (!string.IsNullOrEmpty(flightJwtKey))
-{
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer("FlightJwt", options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer           = true,
-            ValidIssuer              = builder.Configuration["Jwt:Flight:Issuer"] ?? "flight-issuer",
-            ValidateAudience         = true,
-            ValidAudience            = builder.Configuration["Jwt:Flight:Audience"] ?? "flight-api",
-            ValidateLifetime         = true,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(flightJwtKey)),
-            ClockSkew                = TimeSpan.FromMinutes(1)
-        };
-    });
+// The gateway only routes. Every backend validates its own tokens with the shared auth, and that is the
+// security boundary, so the gateway holds no signing keys and passes the Authorization header through.
 
-}
-if (!string.IsNullOrEmpty(fidsJwtKey))
-{
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer("FidsJwt", options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer           = true,
-            ValidIssuer              = builder.Configuration["Jwt:Fids:Issuer"] ?? "fids-issuer",
-            ValidateAudience         = true,
-            ValidAudience            = builder.Configuration["Jwt:Fids:Audience"] ?? "fids-api",
-            ValidateLifetime         = true,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(fidsJwtKey)),
-            ClockSkew                = TimeSpan.FromMinutes(1)
-        };
-    });
-
-}
-var authBuilder = builder.Services.AddAuthorizationBuilder();
-if (string.IsNullOrEmpty(scannerJwtKey))
-{
-    authBuilder.AddPolicy("ScannerJwt", policy =>
-    {
-        policy.AddAuthenticationSchemes("ScannerJwt");
-        policy.RequireAuthenticatedUser();
-    });
-}
-if (string.IsNullOrEmpty(flightJwtKey))
-{
-    authBuilder.AddPolicy("FlightJwt", policy =>
-    {
-        policy.AddAuthenticationSchemes("FlightJwt");
-        policy.RequireAuthenticatedUser();
-    });
-}
-if (!string.IsNullOrEmpty(fidsJwtKey))
-{
-    authBuilder.AddPolicy("FidsJwt", policy =>
-    {
-        policy.AddAuthenticationSchemes("FidsJwt");
-        policy.RequireAuthenticatedUser();
-    });
-}
-if (!string.IsNullOrEmpty(fidsJwtKey))
-{
-    authBuilder.AddPolicy("FidsJwt", policy =>
-    {
-        policy.AddAuthenticationSchemes("FidsJwt");
-        policy.RequireAuthenticatedUser();
-    });
-}
-
-// ── Rate limiting ──────────────────────────────────────────────────────────
+// ── Rate limiting ───────────────────────────────────────────────────────
+// One bucket per client address, so one noisy caller cannot use up the limit of everyone else.
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddSlidingWindowLimiter("api", limiterOptions =>
-    {
-        limiterOptions.Window                = TimeSpan.FromMinutes(1);
-        limiterOptions.SegmentsPerWindow     = 6;
-        limiterOptions.PermitLimit           = 300;
-        limiterOptions.QueueLimit            = 50;
-        limiterOptions.QueueProcessingOrder  = QueueProcessingOrder.OldestFirst;
-    });
+    options.AddPolicy("api", httpContext => RateLimitPartition.GetSlidingWindowLimiter(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new SlidingWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            SegmentsPerWindow = 6,
+            PermitLimit = 300,
+            QueueLimit = 50,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+        }));
 
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
-// ── Gateway services ──────────────────────────────────────────────────────
-
-// ── YARP reverse proxy ─────────────────────────────────────────────────────
+// ── YARP reverse proxy ──────────────────────────────────────────────────
+// Routes and clusters are in appsettings.json. Destinations are Aspire service names.
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddServiceDiscoveryDestinationResolver();
@@ -128,7 +37,7 @@ var app = builder.Build();
 
 app.MapDefaultEndpoints();
 
-// Log every request that passes through the gateway
+// Log every request that passes through the gateway. The query string is left out: it can carry tokens or personal data.
 var gatewayLogger = app.Services.GetRequiredService<ILogger<Program>>();
 
 app.Use(async (ctx, next) =>
@@ -138,19 +47,19 @@ app.Use(async (ctx, next) =>
     var elapsed = TimeProvider.System.GetElapsedTime(start);
 
     gatewayLogger.LogInformation(
-        "[{Method}] {Path}{Query} → {StatusCode} in {ElapsedMs}ms  user={User}",
+        "[{Method}] {Path} → {StatusCode} in {ElapsedMs}ms",
         ctx.Request.Method,
         ctx.Request.Path.ToString(),
-        ctx.Request.QueryString.ToString(),
         ctx.Response.StatusCode,
-        (long)elapsed.TotalMilliseconds,
-        ctx.User.Identity?.Name ?? "anonymous");
+        (long)elapsed.TotalMilliseconds);
 });
 
-app.UseAuthentication();
-app.UseAuthorization();
+// Rate limiting runs before routing so rejected calls never reach a backend.
 app.UseRateLimiter();
 
 app.MapReverseProxy();
 
 app.Run();
+
+// Lets tests start the gateway in memory.
+public partial class Program;

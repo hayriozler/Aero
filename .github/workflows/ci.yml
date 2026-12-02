@@ -40,5 +40,6 @@ jobs:
           dotnet test tests/Aero.Architecture.Tests -c Release
           dotnet test tests/Aero.Flight.Tests -c Release
           dotnet test tests/Aero.Fids.Tests -c Release
+          dotnet test tests/Aero.Gateway.Tests -c Release
           dotnet test tests/Aero.Scanner.Tests -c Release
           dotnet test tests/Aero.TextMessageParser.Api.Tests -c Release
