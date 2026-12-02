@@ -15,31 +15,22 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Scanner.Mobile (MAUI) is not part of CI.
-      - name: Build services
+      # Every project under src and every test project under tests is picked up, so a new project is built and
+      # tested without editing this file. Scanner.Mobile (MAUI) needs a workload and is left out.
+      - name: Build
         run: |
-          dotnet build src/Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj -c Release
-          dotnet build src/Scanner/Aero.Scanner.WebApp/Aero.Scanner.WebApp.csproj -c Release
-          dotnet build src/Flight/Aero.Flight.Api/Aero.Flight.Api.csproj -c Release
-          dotnet build src/Flight/Aero.Flight.Web/Aero.Flight.Web.csproj -c Release
-          dotnet build src/Fids/Aero.Fids.Web/Aero.Fids.Web.csproj -c Release
-          dotnet build src/Gateway/Aero.Gateway/Aero.Gateway.csproj -c Release
-          dotnet build src/TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj -c Release
-          dotnet build src/Aspire/Aero.AppHost/Aero.AppHost.csproj -c Release
-
-      - name: Build migrations
-        run: |
-          dotnet build src/Flight/Aero.Flight.Migrations/Aero.Flight.Migrations.csproj -c Release
-          dotnet build src/Fids/Aero.Fids.Migrations/Aero.Fids.Migrations.csproj -c Release
-          dotnet build src/Scanner/Aero.Scanner.Migrations/Aero.Scanner.Migrations.csproj -c Release
-          dotnet build src/Tenancy/Aero.Tenant.Migrations/Aero.Tenant.Migrations.csproj -c Release
-          dotnet build src/TextMessageParser/Aero.TextMessageParser.Migrations/Aero.TextMessageParser.Migrations.csproj -c Release
+          set -e
+          for project in $(find src -name '*.csproj' ! -path '*/Aero.Scanner.Mobile/*' | sort); do
+            echo "::group::build $project"
+            dotnet build "$project" -c Release
+            echo "::endgroup::"
+          done
 
       - name: Test
         run: |
-          dotnet test tests/Aero.Architecture.Tests -c Release
-          dotnet test tests/Aero.Flight.Tests -c Release
-          dotnet test tests/Aero.Fids.Tests -c Release
-          dotnet test tests/Aero.Gateway.Tests -c Release
-          dotnet test tests/Aero.Scanner.Tests -c Release
-          dotnet test tests/Aero.TextMessageParser.Api.Tests -c Release
+          set -e
+          for project in $(find tests -name '*.csproj' | sort); do
+            echo "::group::test $project"
+            dotnet test "$project" -c Release
+            echo "::endgroup::"
+          done
