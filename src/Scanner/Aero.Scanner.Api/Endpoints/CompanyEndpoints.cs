@@ -77,13 +77,17 @@ public static class CompanyEndpoints
     private static async Task<Results<Created<CompanyDto>, BadRequest<string>, Conflict<string>>> Create(
         CreateCompanyRequest request, AeroScanDataContext db, CancellationToken ct)
     {
-        var type = Enum.Parse<CompanyType>(request.Type, ignoreCase: true);
+        if (!Enum.TryParse<CompanyType>(request.Type, ignoreCase: true, out var type))
+            return TypedResults.BadRequest($"Unknown company type '{request.Type}'.");
 
-        var exists = await db.CompanySet.AnyAsync(c => c.Code.Equals(request.Code), ct);
+        // Company.Create upper-cases the code, so compare the normalised form or a lower-case duplicate gets through.
+        var code = request.Code.Trim().ToUpperInvariant();
+        var exists = await db.CompanySet.AnyAsync(c => c.Code == code, ct);
         if (exists)
-            return TypedResults.Conflict($"A company with code '{request.Code}' already exists.");
+            return TypedResults.Conflict($"A company with code '{code}' already exists.");
 
-        var company = Company.Create(request.Name, request.Code, type);
+        // Named arguments: the signature is (code, name, type) and the two strings are easy to swap.
+        var company = Company.Create(code: request.Code, name: request.Name, type: type);
         db.CompanySet.Add(company);
         await db.SaveChangesAsync(ct);
 
@@ -93,12 +97,17 @@ public static class CompanyEndpoints
     private static async Task<Results<Ok<CompanyDto>, BadRequest<string>, NotFound>> Update(
         string code, UpdateCompanyRequest request, AeroScanDataContext db, CancellationToken ct)
     {
-        var type = Enum.Parse<CompanyType>(request.Type, ignoreCase: true);
+        if (!Enum.TryParse<CompanyType>(request.Type, ignoreCase: true, out var type))
+            return TypedResults.BadRequest($"Unknown company type '{request.Type}'.");
 
         var company = await db.CompanySet.FirstOrDefaultAsync(c => c.Code == code, ct);
         if (company is null) return TypedResults.NotFound();
 
-        company.Update(request.Name, request.Code, type);
+        // The code is the key other tables point at, so it cannot be changed here.
+        if (!string.Equals(request.Code.Trim(), company.Code, StringComparison.OrdinalIgnoreCase))
+            return TypedResults.BadRequest("The company code cannot be changed.");
+
+        company.Update(code: company.Code, name: request.Name, type: type);
         await db.SaveChangesAsync(ct);
 
         return TypedResults.Ok(ToDto(company));
