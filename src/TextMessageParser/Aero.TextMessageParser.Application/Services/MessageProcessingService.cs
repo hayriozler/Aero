@@ -1,5 +1,8 @@
-using Aero.TextMessageParser.Domain;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Tenancy;
+using Aero.Shared.Domain;
 using Aero.TextMessageParser.Application.Persistence;
+using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -8,14 +11,27 @@ namespace Aero.TextMessageParser.Application.Services;
 public class MessageProcessingService(
     ILogger<MessageProcessingService> logger,
     IServiceScopeFactory serviceFactory,
+    ITenantStore tenantStore,
     IOptions<MessageProcessingOptions> optionsAccessor) : BackgroundService
 {
-
     private readonly MessageProcessingOptions _options = optionsAccessor.Value;
+    private readonly Dictionary<string, DateTime> _nextRecoveryAt = new(StringComparer.OrdinalIgnoreCase);
+    private string? _tenantSummary;
 
-    private async Task RecoverStaleRecordsAsync(CancellationToken cancellationToken)
+    private AsyncServiceScope CreateTenantScope(TenantInfo tenant)
     {
-        using var scope = serviceFactory.CreateScope();
+        var scope = serviceFactory.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
+        return scope;
+    }
+
+    private static bool HasParserDatabase(TenantInfo tenant) =>
+        tenant.TenantInterfaces.Any(i => i.Settings.Any(s =>
+            string.Equals(s.Key, TenantInterfaceSettingConst.TextParserConnectionStringKey, StringComparison.OrdinalIgnoreCase)));
+
+    private async Task RecoverStaleRecordsAsync(TenantInfo tenant, CancellationToken cancellationToken)
+    {
+        await using var scope = CreateTenantScope(tenant);
         var dbContext = scope.ServiceProvider.GetRequiredService<ITextMessageParserDbContext>();
         var cutoff = DateTime.UtcNow - _options.StaleThreshold;
         var maxAttempts = _options.MaxAttempts;
@@ -38,15 +54,15 @@ public class MessageProcessingService(
                 cancellationToken);
 
         if (exhausted > 0)
-            logger.LogWarning("Marked {Count} stale PROCESSING records as ERROR after {MaxAttempts} attempts", exhausted, maxAttempts);
+            logger.LogWarning("Tenant {TenantId}: marked {Count} stale PROCESSING records as ERROR after {MaxAttempts} attempts", tenant.Id, exhausted, maxAttempts);
         if (recovered > 0)
-            logger.LogWarning("Recovered {Count} stale PROCESSING records", recovered);
+            logger.LogWarning("Tenant {TenantId}: recovered {Count} stale PROCESSING records", tenant.Id, recovered);
     }
 
-    private async Task<int> ProcessBatchAsync(CancellationToken cancellationToken)
+    private async Task<int> ProcessBatchAsync(TenantInfo tenant, CancellationToken cancellationToken)
     {
         List<long> claimedIds;
-        using (var scope = serviceFactory.CreateScope())
+        await using (var scope = CreateTenantScope(tenant))
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<ITextMessageParserDbContext>();
             claimedIds = await dbContext.ClaimPendingAsync(DateTime.UtcNow, _options.BatchSize, cancellationToken);
@@ -54,25 +70,25 @@ public class MessageProcessingService(
 
         if (claimedIds.Count == 0)
         {
-            logger.LogDebug("No messages found for processing");
+            logger.LogDebug("Tenant {TenantId}: no messages found for processing", tenant.Id);
             return 0;
         }
 
-        logger.LogInformation("Processing batch of {Count} messages", claimedIds.Count);
+        logger.LogInformation("Tenant {TenantId}: processing batch of {Count} messages", tenant.Id, claimedIds.Count);
 
         await Parallel.ForEachAsync(
             claimedIds,
             new ParallelOptions { MaxDegreeOfParallelism = _options.MaxParallelism, CancellationToken = cancellationToken },
-            ProcessOneAsync);
+            (messageId, ct) => ProcessOneAsync(tenant, messageId, ct));
 
         return claimedIds.Count;
     }
 
-    private async ValueTask ProcessOneAsync(long messageId, CancellationToken cancellationToken)
+    private async ValueTask ProcessOneAsync(TenantInfo tenant, long messageId, CancellationToken cancellationToken)
     {
         try
         {
-            using var scope = serviceFactory.CreateScope();
+            await using var scope = CreateTenantScope(tenant);
             var dbContext = scope.ServiceProvider.GetRequiredService<ITextMessageParserDbContext>();
             var message = await dbContext.TextMessages.FirstAsync(m => m.Id == messageId, cancellationToken);
 
@@ -80,27 +96,27 @@ public class MessageProcessingService(
             if (isSuccess)
             {
                 message.MarkProcessed(DateTime.UtcNow);
-                logger.LogInformation("Message {Id} processed successfully", message.Id);
+                logger.LogInformation("Tenant {TenantId}: message {Id} processed successfully", tenant.Id, message.Id);
             }
             else
             {
                 message.MarkFailed(DateTime.UtcNow);
-                logger.LogInformation("Message {Id} processed with errors", message.Id);
+                logger.LogInformation("Tenant {TenantId}: message {Id} processed with errors", tenant.Id, message.Id);
             }
             await dbContext.SaveChangesAsync(cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogError(ex, "Failed to process message {Id}", messageId);
-            await RecordFailureAsync(messageId, ex, cancellationToken);
+            logger.LogError(ex, "Failed to process message {Id} of tenant {TenantId}", messageId, tenant.Id);
+            await RecordFailureAsync(tenant, messageId, ex, cancellationToken);
         }
     }
 
-    private async Task RecordFailureAsync(long messageId, Exception exception, CancellationToken cancellationToken)
+    private async Task RecordFailureAsync(TenantInfo tenant, long messageId, Exception exception, CancellationToken cancellationToken)
     {
         try
         {
-            using var scope = serviceFactory.CreateScope();
+            await using var scope = CreateTenantScope(tenant);
             var dbContext = scope.ServiceProvider.GetRequiredService<ITextMessageParserDbContext>();
             var message = await dbContext.TextMessages.FirstAsync(m => m.Id == messageId, cancellationToken);
 
@@ -108,7 +124,7 @@ public class MessageProcessingService(
             if (!retry)
                 message.MarkFailed(DateTime.UtcNow);
             else
-                logger.LogWarning("Message {Id} will be retried, attempt {Attempt} of {MaxAttempts}", messageId, message.AttemptCount, _options.MaxAttempts);
+                logger.LogWarning("Tenant {TenantId}: message {Id} will be retried, attempt {Attempt} of {MaxAttempts}", tenant.Id, messageId, message.AttemptCount, _options.MaxAttempts);
 
             var description = $"{exception.GetType().Name}: {exception.Message}";
             if (description.Length > 250) description = description[..250];
@@ -118,7 +134,7 @@ public class MessageProcessingService(
         }
         catch (Exception recordingFailure) when (recordingFailure is not OperationCanceledException)
         {
-            logger.LogError(recordingFailure, "Could not record the failure of message {Id}", messageId);
+            logger.LogError(recordingFailure, "Could not record the failure of message {Id} of tenant {TenantId}", messageId, tenant.Id);
         }
     }
 
@@ -148,29 +164,66 @@ public class MessageProcessingService(
     {
         logger.LogInformation("MessageProcessingService started");
 
-        var nextRecoveryAt = DateTime.UtcNow;
-
         while (!stoppingToken.IsCancellationRequested)
         {
+            var moreWork = false;
             try
             {
-                if (DateTime.UtcNow >= nextRecoveryAt)
-                {
-                    await RecoverStaleRecordsAsync(stoppingToken);
-                    nextRecoveryAt = DateTime.UtcNow + _options.RecoveryInterval;
-                }
-                var claimed = await ProcessBatchAsync(stoppingToken);
-                if (claimed >= _options.BatchSize)
-                    continue;
+                var tenants = await tenantStore.GetActiveTenantsAsync(stoppingToken);
+                var parserTenants = tenants.Where(HasParserDatabase).ToList();
+                LogTenantsWhenChanged(parserTenants, tenants);
+                foreach (var tenant in parserTenants)
+                    moreWork |= await ProcessTenantAsync(tenant, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Unhandled error in message processing batch");
+                logger.LogError(ex, "Could not read the active tenants");
             }
+
+            if (moreWork)
+                continue;
 
             await Task.Delay(_options.PollInterval, stoppingToken);
         }
 
         logger.LogInformation("MessageProcessingService stopped");
+    }
+
+    // Returns true when a tenant claimed a full batch, so the loop runs again without waiting.
+    private async Task<bool> ProcessTenantAsync(TenantInfo tenant, CancellationToken stoppingToken)
+    {
+        using var tenantScope = logger.BeginScope(new Dictionary<string, object> { ["TenantId"] = tenant.Id });
+        try
+        {
+            logger.LogDebug("Polling tenant {TenantId}", tenant.Id);
+            var now = DateTime.UtcNow;
+            if (!_nextRecoveryAt.TryGetValue(tenant.Id, out var nextRecoveryAt) || now >= nextRecoveryAt)
+            {
+                await RecoverStaleRecordsAsync(tenant, stoppingToken);
+                _nextRecoveryAt[tenant.Id] = now + _options.RecoveryInterval;
+            }
+
+            return await ProcessBatchAsync(tenant, stoppingToken) >= _options.BatchSize;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Unhandled error in the message processing batch of tenant {TenantId}", tenant.Id);
+            return false;
+        }
+    }
+
+    private void LogTenantsWhenChanged(IReadOnlyList<TenantInfo> parserTenants, IReadOnlyList<TenantInfo> activeTenants)
+    {
+        var processed = string.Join(", ", parserTenants.Select(t => t.Id).Order(StringComparer.OrdinalIgnoreCase));
+        var skipped = string.Join(", ", activeTenants.Except(parserTenants).Select(t => t.Id).Order(StringComparer.OrdinalIgnoreCase));
+        var summary = processed + "|" + skipped;
+        if (summary == _tenantSummary)
+            return;
+
+        _tenantSummary = summary;
+        if (parserTenants.Count == 0)
+            logger.LogWarning("No active tenant has a text parser database; nothing to process. Skipped: {SkippedTenants}", skipped);
+        else
+            logger.LogInformation("Processing messages for tenants: {Tenants}. Skipped, no text parser database: {SkippedTenants}", processed, skipped);
     }
 }

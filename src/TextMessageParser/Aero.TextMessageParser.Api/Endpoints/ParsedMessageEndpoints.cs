@@ -1,16 +1,17 @@
 using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
+using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.TextMessageParser.Api.Endpoints;
 
-public static class ParsedMessageEndpoints
+internal sealed class ParsedMessageEndpoints : ITenantEndpoints
 {
     private const int _defaultLimit = 100;
     private const int _maxLimit = 500;
 
-    public static IEndpointRouteBuilder MapParsedMessageEndpoints(this IEndpointRouteBuilder app)
+    public void MapEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/parsedmessages").WithTags("ParsedMessages");
 
@@ -66,7 +67,6 @@ public static class ParsedMessageEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .AllowAnonymous();
 
-        return app;
     }
 
     private static ParsedMessageResponse ToResponse(ParsedMessage m) => new(

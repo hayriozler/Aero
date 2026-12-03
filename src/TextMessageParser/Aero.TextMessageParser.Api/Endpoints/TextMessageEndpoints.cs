@@ -2,13 +2,14 @@ using Aero.TextMessageParser.Contracts.Requests;
 using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Extensions;
+using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Application.Persistence;
 
 namespace Aero.TextMessageParser.Api.Endpoints;
 
-public static class TextMessageEndpoints
+internal sealed class TextMessageEndpoints : ITenantEndpoints
 {
-    public static IEndpointRouteBuilder MapMessagingEndpoints(this IEndpointRouteBuilder app)
+    public void MapEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/textmessages").WithTags("TextMessages");
 
@@ -56,6 +57,5 @@ public static class TextMessageEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
         .AllowAnonymous();
-        return app;
     }
 }

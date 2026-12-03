@@ -44,6 +44,7 @@ var textMessageParserApi = builder.AddDotnetProject(
         "textmessageparser-api",
         "../../TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj")
     .WithReference(tenantDb)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WaitFor(tenantDb)
     .WaitForCompletion(textMessageParserMigrations);
 

@@ -1,9 +1,10 @@
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
 using Aero.Shared.Infrastructure.Persistence;
 using Aero.TextMessageParser.Application.Persistence;
 using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -11,15 +12,17 @@ namespace Aero.TextMessageParser.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddTextMessageParserInfrastructure(
-        this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddTextMessageParserInfrastructure(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
         services.AddScoped<QueryCollector>();
         services.AddScoped<QueryCollectorInterceptor>();
+        // The connection comes from the tenant set on the scope: by the request middleware or the processing loop.
         services.AddDbContext<TextMessageParserDbContext>((sp, opt) =>
         {
-            opt.UseNpgsql(configuration.GetConnectionString("textmessageparser"), npgsql =>
+            var connectionString = sp.GetRequiredService<ITenantContext>()
+                .GetRequiredSettingValue(TenantInterfaceSettingConst.TextParserConnectionStringKey);
+            opt.UseNpgsql(connectionString, npgsql =>
                 npgsql.ExecutionStrategy(dependencies => new PostgresRetryStrategy(
                     dependencies,
                     sp.GetRequiredService<ILogger<PostgresRetryStrategy>>(),

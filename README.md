@@ -44,7 +44,9 @@ Scanner and TextMessageParser services, plus the gateway (`api-gateway`) and `sc
 
 The gateway only routes and rate limits; each service validates its own tokens. `/api/**` goes to `scanner-api`
 (`/api/textmessages` and `/api/parsedmessages` to `textmessageparser-api`), `/flight/**` to `flight-api` and
-`/fids/**` to `fids-service`, with the prefix removed.
+`/fids/**` to `fids-service`, with the prefix removed. Calls to `textmessageparser-api` name their tenant in
+the `X-Tenant-Id` header; its background processor works through every active tenant that has a text parser
+database.
 
 The AppHost reads these parameters from its user secrets: `postgres-password`, `rabbitmq-password`,
 `seed-admin-password`, `seed-normal-password`, `seed-readonly-password`, `tenancy-encryption-key`
