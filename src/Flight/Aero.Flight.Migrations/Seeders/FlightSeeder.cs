@@ -4,6 +4,7 @@ using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
 using Aero.Flight.Infrastructure.Persistence;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Reflection;
@@ -45,9 +46,9 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             logger.LogInformation("Flights already seeded.");
             return;
         }
-
+        var homeAirportCode = await tenantContext.GetSettingValueAsync(TenantInterfaceSettingConst.FlightHomeAirportKey, ct);
         var airlines = LoadCodes("airlines", maxLength: 3);
-        var airports = LoadCodes("airports").Where(a => a != tenantContext.HomeAirportCode).ToList();
+        var airports = LoadCodes("airports").Where(a => a != homeAirportCode).ToList();
         var gates = LoadCodes("gates");
         var counters = LoadCodes("counters");
         var arrivalBelts = LoadCodes("arrival_belts");

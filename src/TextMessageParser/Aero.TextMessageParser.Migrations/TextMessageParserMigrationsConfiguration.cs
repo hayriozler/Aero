@@ -17,7 +17,7 @@ internal static class TextMessageParserMigrationsConfiguration
     public static DbContextOptionsBuilder UseTextMessageParserNpgsql(this DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql
             .MigrationsAssembly(typeof(TextMessageParserMigrationsConfiguration).Assembly.GetName().Name)
-            .MigrationsHistoryTable("MigrationsHistory", HistorySchema));
+            .MigrationsHistoryTable("MigrationHistory", HistorySchema));
 }
 
 internal sealed class TextMessageParserDesignTimeDbContextFactory : IDesignTimeDbContextFactory<TextMessageParserDbContext>

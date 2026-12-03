@@ -25,7 +25,7 @@ public sealed class ScannerTenantMiddleware(RequestDelegate next)
                 return;
             }
 
-            resolver.Resolve(tenant);
+            await resolver.ResolveAsync(tenant);
         }
         else if (context.Request.Path.StartsWithSegments("/api/auth/login")
                  || context.Request.Path.StartsWithSegments("/api/auth/refresh"))

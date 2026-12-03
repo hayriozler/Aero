@@ -6,11 +6,11 @@ using Aero.Flight.Infrastructure.Persistence.Interceptors;
 using Aero.Shared.Application.Persistence;
 using Aero.Shared.Application.Services;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Interceptors;
 using Aero.Shared.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Flight.Infrastructure;
 
@@ -34,11 +34,9 @@ public static class DependencyInjection
             var audit = sp.GetRequiredService<AuditInterceptor>();
             var outbox = sp.GetRequiredService<MetadataOutboxInterceptor>();
             var flightOutbox = sp.GetRequiredService<FlightOutboxInterceptor>();
-            var tenant = sp.GetRequiredService<ITenantContext>();
-
-            options.UseNpgsql(tenant.GetSetting(TenantInterfaceSettingConst.FlightConnectionStringKey),
-                npgsql => npgsql.MigrationsAssembly("Aero.Flight.Migrations")
-                    .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
+            var connectionString = sp.GetRequiredService<ITenantContext>()
+                .GetRequiredSettingValue(TenantInterfaceSettingConst.FlightConnectionStringKey);
+            options.UseNpgsql(connectionString)
                 .AddInterceptors(audit, outbox, flightOutbox);
 
 #if DEBUG

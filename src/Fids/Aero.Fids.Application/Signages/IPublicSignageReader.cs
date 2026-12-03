@@ -4,6 +4,6 @@ namespace Aero.Fids.Application.Signages;
 
 public interface IPublicSignageReader
 {
-    Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(string tenantId, CancellationToken ct);
-    Task<(byte[] Data, string ContentType)?> GetImageAsync(string tenantId, long id, CancellationToken ct);
+    Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(CancellationToken ct);
+    Task<(byte[] Data, string ContentType)?> GetImageAsync(long id, CancellationToken ct);
 }

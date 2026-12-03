@@ -6,12 +6,12 @@ public static class SignageEndpoints
 {
     public static IEndpointRouteBuilder MapSignageEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/signage/active", async (string tenant, IPublicSignageReader reader, CancellationToken ct) =>
-            Results.Ok(await reader.GetActiveAsync(tenant, ct)));
+        app.MapGet("/api/signage/active", async (IPublicSignageReader reader, CancellationToken ct) =>
+            Results.Ok(await reader.GetActiveAsync(ct)));
 
-        app.MapGet("/api/signage/{id:long}/image", async (long id, string tenant, IPublicSignageReader reader, HttpContext ctx, CancellationToken ct) =>
+        app.MapGet("/api/signage/{id:long}/image", async (long id, IPublicSignageReader reader, HttpContext ctx, CancellationToken ct) =>
         {
-            var image = await reader.GetImageAsync(tenant, id, ct);
+            var image = await reader.GetImageAsync(id, ct);
             if (image is null)
                 return Results.NotFound();
 

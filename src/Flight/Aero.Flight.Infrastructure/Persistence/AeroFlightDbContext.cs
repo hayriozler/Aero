@@ -1,4 +1,4 @@
-using Aero.Shared.Domain;
+using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Domain.Audit.MetaData;
 using Aero.Flight.Domain.Configuration;
 using Aero.Flight.Domain.Messaging;
@@ -14,8 +14,6 @@ using Aero.Flight.Domain.Rules;
 using Aero.Flight.Domain.Scheduling;
 using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Infrastructure.Persistence;
-using Aero.Shared.Application.Persistence;
-using Aero.Flight.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Infrastructure.Persistence;

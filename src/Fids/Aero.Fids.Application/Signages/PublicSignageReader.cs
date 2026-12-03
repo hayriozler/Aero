@@ -1,19 +1,19 @@
-using Aero.Fids.Domain.Signages;
 using Aero.Fids.Application.Persistence;
-using Aero.Shared.Application.Managers;
+using Aero.Fids.Domain.Signages;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
-using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Fids.Application.Signages;
 
 public sealed class PublicSignageReader(
-    IFidsDbContextFactory dbFactory, IInterfaceSettingsManager interfaceSettings, ITenantTimeZones timeZones, TimeProvider clock) : IPublicSignageReader
+    IFidsDbContextFactory dbFactory, ITenantContext tenantContext, ITenantTimeZones timeZones, TimeProvider clock) : IPublicSignageReader
 {
-    public async Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(string tenantId, CancellationToken ct)
+    public async Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(CancellationToken ct)
     {
-        await using var db = await CreateDbAsync(tenantId, ct);
+        await using var db = await CreateDbAsync(ct);
         // The signage start and end dates are calendar dates at the tenant, not UTC dates.
-        var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantId));
+        var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantContext.TenantId));
         return await db.SignageImageSet.AsNoTracking()
             .Where(s => s.IsActive && (s.StartDate == null || s.StartDate <= today) && (s.EndDate == null || s.EndDate >= today))
             .OrderBy(s => s.DisplayOrder)
@@ -21,17 +21,17 @@ public sealed class PublicSignageReader(
             .ToListAsync(ct);
     }
 
-    public async Task<(byte[] Data, string ContentType)?> GetImageAsync(string tenantId, long id, CancellationToken ct)
+    public async Task<(byte[] Data, string ContentType)?> GetImageAsync(long id, CancellationToken ct)
     {
-        await using var db = await CreateDbAsync(tenantId, ct);
+        await using var db = await CreateDbAsync(ct);
         var image = await db.SignageImageSet.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
         return image is null ? null : (image.ImageData, image.ContentType);
     }
 
-    private async Task<IFidsDbContext> CreateDbAsync(string tenantId, CancellationToken ct)
+    private async Task<IFidsDbContext> CreateDbAsync(CancellationToken ct)
     {
-        var connectionString = await interfaceSettings.FindAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
-            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantId}'.");
+        var connectionString = await tenantContext.GetSettingValueAsync(TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
+            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantContext.TenantId}'.");
         return dbFactory.Create(connectionString);
     }
 }

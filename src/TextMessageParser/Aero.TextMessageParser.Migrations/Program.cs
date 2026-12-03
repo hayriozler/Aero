@@ -1,6 +1,5 @@
-using Aero.Shared.Application.Services;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Contracts.Tenancy;
+using Aero.Shared.Domain;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Aero.TextMessageParser.Infrastructure.Persistence;
 using Aero.TextMessageParser.Migrations;
@@ -22,6 +21,12 @@ if (string.IsNullOrWhiteSpace(tenantConnectionString) || string.IsNullOrWhiteSpa
 }
 
 builder.Services.AddTenant(tenantConnectionString, encryptionKey);
+builder.Services.AddScoped(sp =>
+{
+    var options = new DbContextOptionsBuilder<TextMessageParserDbContext>();
+    options.UseTextMessageParserNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.TextParserConnectionStringKey));
+    return new TextMessageParserDbContext(options.Options);
+});
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
 var ct = CancellationToken.None;
@@ -32,20 +37,20 @@ if (tenants.Count == 0)
     logger.LogError("No active tenants found. Run the tenant migrations first: they create the tenants.");
     return 1;
 }
-var stringProtector = host.Services.GetRequiredService<IStringProtector>();
 foreach (var tenant in tenants)
 {
-    var options = new DbContextOptionsBuilder<TextMessageParserDbContext>();
-    var textParserConnectionString = tenant.TenantInterfaces.Where(p => p.InterfaceCode == tenant.Name).Where(p => p.Settings.Any(s => s.Key == TenantInterfaceSettingConst.TextParserConnectionStringKey)).SelectMany(p => p.Settings).ToDictionary(p => p.Key, p => p.Value)
-        .GetValueOrDefault(TenantInterfaceSettingConst.TextParserConnectionStringKey);
-    if (textParserConnectionString is null)
+    await using var scope = host.Services.CreateAsyncScope();
+    var services = scope.ServiceProvider;
+    var tenantContext = services.GetRequiredService<ITenantContext>();
+    tenantContext.Set(tenant);
+
+    if (tenantContext.GetSettingValue(TenantInterfaceSettingConst.TextParserConnectionStringKey) is null)
     {
-        logger.LogError("Text parser connection string not found for tenant {TenantId}.", tenant.Id);
-        return 1;
+        logger.LogError("Tenant {TenantId} has no {Key} setting; skipping.", tenant.Id, TenantInterfaceSettingConst.TextParserConnectionStringKey);
+        continue;
     }
-    var unprotectedConnectionString = stringProtector.Unprotect(textParserConnectionString);
-    options.UseTextMessageParserNpgsql(unprotectedConnectionString);
-    await using var db = new TextMessageParserDbContext(options.Options);
+
+    var db = services.GetRequiredService<TextMessageParserDbContext>();
 
     if (!db.Database.GetMigrations().Any())
     {

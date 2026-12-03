@@ -1,4 +1,4 @@
-namespace Aero.Shared.Contracts.Tenancy;
+namespace Aero.Shared.Domain;
 
 public static class TenantInterfaceSettingConst
 {

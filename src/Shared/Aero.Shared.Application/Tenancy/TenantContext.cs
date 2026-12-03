@@ -2,23 +2,36 @@ using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Shared.Application.Tenancy;
 
-public sealed class TenantContext : ITenantContext
+public sealed class TenantContext(ITenantStore tenantStore) : ITenantContext
 {
     private TenantInfo? _tenant;
 
     public string TenantId => _tenant?.Id ?? string.Empty;
 
-    public string HomeAirportCode => _tenant?.HomeAirport ?? string.Empty;
-
-    public IReadOnlyList<TenantInterfaceInfo> Interfaces => _tenant?.TenantInterfaces ?? [];
-
     public bool IsResolved => _tenant is not null;
 
-    public string? FindSetting(string key) => _tenant?.FindSetting(key);
+    public async Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenant?.Id;
+        if (tenantId is null)
+            return null;
 
-    public string GetSetting(string key)
-        => (_tenant ?? throw new InvalidOperationException("No tenant has been resolved for the current scope."))
-            .GetSetting(key);
+        _tenant = await tenantStore.FindAsync(tenantId, cancellationToken);
+        return GetSettingValue(key);
+    }
+
+    public string? GetSettingValue(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (_tenant?.TenantInterfaces is not { } interfaces)
+            return null;
+
+        return interfaces
+            .Where(i => i?.Settings is not null)
+            .SelectMany(i => i.Settings)
+            .FirstOrDefault(s => s is not null && string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase))
+            ?.Value;
+    }
 
     public void Set(TenantInfo tenant) => _tenant = tenant;
 }

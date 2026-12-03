@@ -28,7 +28,6 @@ public static class TenantCatalogServiceCollectionExtensions
         services.AddSingleton<ITenantStore, TenantStore>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<IClientAppManager, ClientAppManager>();
-        services.AddSingleton<IInterfaceSettingsManager, InterfaceSettingsManager>();
         services.AddScoped<ITenantContext, TenantContext>();
         return services;
     }

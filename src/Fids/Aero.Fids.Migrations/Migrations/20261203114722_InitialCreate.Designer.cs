@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Fids.Migrations.Migrations;
 
 [DbContext(typeof(FidsDbContext))]
-[Migration("20261130133854_InitialCreate")]
-partial class _20261130133854_InitialCreate
+[Migration("20261203114722_InitialCreate")]
+partial class _20261203114722_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

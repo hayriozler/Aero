@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Scanner.Migrations.Migrations;
 
 [DbContext(typeof(AeroScanDataContext))]
-[Migration("20261202113941_InitialCreate")]
-partial class _20261202113941_InitialCreate
+[Migration("20261203114922_InitialCreate")]
+partial class _20261203114922_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

@@ -1,4 +1,4 @@
-using Aero.Shared.Application.Managers;
+﻿using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Services;
 using Aero.Shared.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -8,8 +8,7 @@ using System.Text;
 namespace Aero.Shared.Infrastructure.Tenancy;
 
 public sealed class ClientAppManager(
-    TenantDbContext tenantDbContext,
-    IStringProtector protector, TimeProvider clock) : IClientAppManager
+    IDbContextFactory<TenantDbContext> contextFactory, IStringProtector protector, TimeProvider clock) : IClientAppManager
 {
     public async Task<bool> VerifyAsync(string tenantId, string clientId, string clientSecret, CancellationToken ct)
     {
@@ -24,7 +23,8 @@ public sealed class ClientAppManager(
 
     public async Task<string?> GetSecretAsync(string tenantId, string clientId, CancellationToken ct)
     {
-        var clientApp = await tenantDbContext.ClientAppSet.AsNoTracking()
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        var clientApp = await db.ClientAppSet.AsNoTracking()
             .FirstOrDefaultAsync(c => c.Name == clientId && c.TenantId == tenantId, ct);
         if (clientApp is null)
             return null;

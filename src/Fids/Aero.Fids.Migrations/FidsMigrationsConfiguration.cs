@@ -16,7 +16,7 @@ internal static class FidsMigrationsConfiguration
     public static DbContextOptionsBuilder UseFidsNpgsql(this DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql
             .MigrationsAssembly(typeof(FidsMigrationsConfiguration).Assembly.GetName().Name)
-            .MigrationsHistoryTable("MigrationsHistory"));
+            .MigrationsHistoryTable("MigrationHistory"));
 }
 
 internal sealed class FidsDesignTimeDbContextFactory : IDesignTimeDbContextFactory<FidsDbContext>

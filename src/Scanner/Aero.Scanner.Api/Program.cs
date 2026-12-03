@@ -36,7 +36,7 @@ builder.Services.AddDbContext<AeroScanDataContext>((sp, opt) =>
         ?? throw new InvalidOperationException("No tenant has been resolved for the current scope.");
     opt.UseNpgsql(connectionStr, npgsqlOptions =>
     {
-        npgsqlOptions.MigrationsHistoryTable("MigrationsHistory", "references");
+        npgsqlOptions.MigrationsHistoryTable("MigrationHistory", "references");
         npgsqlOptions.ExecutionStrategy(dependencies => new PostgresRetryStrategy(
             dependencies,
             sp.GetRequiredService<ILogger<PostgresRetryStrategy>>(),
@@ -87,7 +87,7 @@ var app = builder.Build();
 foreach (var tenant in await app.Services.GetRequiredService<ITenantStore>().GetActiveTenantsAsync())
 {
     await using var scope = app.Services.CreateAsyncScope();
-    scope.ServiceProvider.GetRequiredService<ScannerTenantResolver>().Resolve(tenant);
+    await scope.ServiceProvider.GetRequiredService<ScannerTenantResolver>().ResolveAsync(tenant);
 
     // Reference data and roles are seeded on every start. Initial users need Seed:InitialPassword.
     var seeder = scope.ServiceProvider.GetRequiredService<DataSeedService>();

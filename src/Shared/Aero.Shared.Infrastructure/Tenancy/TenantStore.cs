@@ -1,6 +1,7 @@
 using Aero.Shared.Application.Services;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Tenancy;
+using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;

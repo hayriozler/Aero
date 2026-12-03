@@ -1,10 +1,9 @@
 ﻿using Aero.Fids.Infrastructure.Persistence;
 using Aero.Fids.Migrations;
 using Aero.Fids.Migrations.Seeders;
-using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Services;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Contracts.Tenancy;
+using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Services;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +27,7 @@ builder.Services.AddTenant(tenantConnectionString, encryptionKey);
 builder.Services.AddScoped(sp =>
 {
     var options = new DbContextOptionsBuilder<FidsDbContext>();
-    options.UseFidsNpgsql(sp.GetRequiredService<ITenantContext>().GetSetting(TenantInterfaceSettingConst.FidsConnectionStringKey));
+    options.UseFidsNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.FidsConnectionStringKey));
     return new FidsDbContext(options.Options);
 });
 builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.Section));
@@ -47,16 +46,21 @@ if (tenants.Count == 0)
     Console.Error.WriteLine("No active tenants found. Run Aero.Tenant.Migrations first: it creates the tenants.");
     return 1;
 }
-
 foreach (var tenant in tenants)
 {
-
     await using var scope = host.Services.CreateAsyncScope();
     var services = scope.ServiceProvider;
-    // The FIDS database comes from the tenant's FIDS.ConnectionString setting (stored by Aero.Tenant.Migrations).
-    services.GetRequiredService<ITenantContext>().Set(tenant);
+    var tenantContext = services.GetRequiredService<ITenantContext>();
+    tenantContext.Set(tenant);
+
+    if (tenantContext.GetSettingValue(TenantInterfaceSettingConst.FidsConnectionStringKey) is null)
+    {
+        logger.LogError("Tenant {TenantId} has no {Key} setting; skipping.", tenant.Id, TenantInterfaceSettingConst.FidsConnectionStringKey);
+        continue;
+    }
 
     var db = services.GetRequiredService<FidsDbContext>();
+
     var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
     logger.LogInformation("Tenant {TenantId}: applying {Count} migration(s).", tenant.Id, pending.Count);
     await db.Database.MigrateAsync(ct);

@@ -1,17 +1,17 @@
 using Aero.Fids.Application;
-using Aero.Fids.Web.Boards;
 using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.Persistence;
 using Aero.Fids.Application.Signages;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Application.Users;
 using Aero.Fids.Domain.Contracts;
-using Aero.Fids.Application.Persistence;
 using Aero.Fids.Infrastructure;
 using Aero.Fids.Web;
 using Aero.Fids.Web.BackgroundServices;
+using Aero.Fids.Web.Boards;
 using Aero.Fids.Web.Endpoints.Boards;
 using Aero.Fids.Web.Endpoints.ConnectedClients;
 using Aero.Fids.Web.Endpoints.DisplayClients;
@@ -21,11 +21,7 @@ using Aero.Fids.Web.Endpoints.Images;
 using Aero.Fids.Web.Endpoints.Signage;
 using Aero.Fids.Web.Endpoints.StatusMappings;
 using Aero.ServiceDefaults;
-using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Domain;
-using Aero.Shared.Infrastructure.Persistence;
-using Aero.Shared.Application.Persistence;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Aero.Shared.WebUtilities.EndPoints;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -96,14 +92,14 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITenantTimeZones, TenantTimeZones>();
 builder.Services.AddSingleton<IFlightBoardStore, FlightBoardStore>();
 builder.Services.AddSingleton<IFieldMappingRegistry>(sp =>
-    new FieldMappingRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>()));
+    new FieldMappingRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>()));
 builder.Services.AddSingleton<IStatusMappingRegistry>(sp =>
-    new StatusMappingRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>()));
+    new StatusMappingRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>()));
 builder.Services.AddSingleton<IDisplayClientRegistry>(sp =>
-    new DisplayClientRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>()));
+    new DisplayClientRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>()));
 builder.Services.AddSingleton<IPublicSignageReader>(sp =>
     new PublicSignageReader(
-        sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<IInterfaceSettingsManager>(),
+        sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>(),
         sp.GetRequiredService<ITenantTimeZones>(), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<IConnectedClientsRegistry, ConnectedClientsRegistry>();
 builder.Services.AddHostedService<FlightUpdatesConsumer>();

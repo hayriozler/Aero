@@ -13,6 +13,7 @@ public sealed class TenantProvisioner(
     ITenantStore store,
     TimeProvider clock) : ITenantProvisioner
 {
+    // Callers pass plain values; the ones flagged IsEncrypted are encrypted here before they are stored.
     public async Task UpsertTenantAsync(string id, string name,
         IReadOnlyList<TenantInterfaceInfo> tenantInterfaces, bool isActive = true, CancellationToken ct = default)
     {

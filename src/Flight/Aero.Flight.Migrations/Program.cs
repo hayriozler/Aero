@@ -1,4 +1,5 @@
 ﻿using Aero.Flight.Application.OpsFlights.Resources;
+using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Infrastructure.Persistence;
 using Aero.Flight.Migrations;
@@ -6,7 +7,7 @@ using Aero.Flight.Migrations.Seeders;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Persistence;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Contracts.Tenancy;
+using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Services;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Microsoft.EntityFrameworkCore;
@@ -27,15 +28,15 @@ if (string.IsNullOrWhiteSpace(tenantConnectionString) || string.IsNullOrWhiteSpa
 }
 
 builder.Services.AddTenant(tenantConnectionString, encryptionKey);
-builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped(sp =>
 {
     var options = new DbContextOptionsBuilder<AeroFlightDbContext>();
-    options.UseFlightNpgsql(sp.GetRequiredService<ITenantContext>().GetSetting(TenantInterfaceSettingConst.FlightConnectionStringKey))
+    options.UseFlightNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.FlightConnectionStringKey))
         .AddInterceptors(new SeedAuditInterceptor());
     return new AeroFlightDbContext(options.Options);
 });
 builder.Services.AddScoped<IDataStoreContext>(sp => sp.GetRequiredService<AeroFlightDbContext>());
+builder.Services.AddScoped<IFlightDbContext>(sp => sp.GetRequiredService<AeroFlightDbContext>());
 
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IAeroConfigManager, AeroConfigManager>();
@@ -59,11 +60,24 @@ using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
 
 var ct = CancellationToken.None;
-foreach (var tenant in await host.Services.GetRequiredService<ITenantStore>().GetActiveTenantsAsync(ct))
+var tenants = await host.Services.GetRequiredService<ITenantStore>().GetActiveTenantsAsync(ct);
+if (tenants.Count == 0)
+{
+    logger.LogError("No active tenants found. Run the tenant migrations first: they create the tenants.");
+    return 1;
+}
+foreach (var tenant in tenants)
 {
     await using var scope = host.Services.CreateAsyncScope();
     var services = scope.ServiceProvider;
-    services.GetRequiredService<ITenantContext>().Set(tenant);
+    var tenantContext = services.GetRequiredService<ITenantContext>();
+    tenantContext.Set(tenant);
+
+    if (tenantContext.GetSettingValue(TenantInterfaceSettingConst.FlightConnectionStringKey) is null)
+    {
+        logger.LogError("Tenant {TenantId} has no {Key} setting; skipping.", tenant.Id, TenantInterfaceSettingConst.FlightConnectionStringKey);
+        continue;
+    }
 
     var db = services.GetRequiredService<AeroFlightDbContext>();
     if (!db.Database.GetMigrations().Any())

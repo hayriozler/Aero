@@ -19,7 +19,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Aero.Flight.Application.Interfaces;
 
-/// <summary>The tenant's flight database as the application layer sees it. Implemented by the infrastructure DbContext.</summary>
 public interface IFlightDbContext : IDataStoreContext
 {
     DatabaseFacade Database { get; }

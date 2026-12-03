@@ -5,16 +5,8 @@ namespace Aero.Shared.Application.Tenancy;
 public interface ITenantContext
 {
     string TenantId { get; }
-    string HomeAirportCode { get; }
-
-    // The interfaces and settings of the resolved tenant. Each service reads its own keys,
-    // for example TenantInterfaceSettingConst.FlightConnectionStringKey.
-    IReadOnlyList<TenantInterfaceInfo> Interfaces { get; }
     bool IsResolved { get; }
-
-    string? FindSetting(string key);
-
-    // Throws when no tenant is resolved or the setting is missing.
-    string GetSetting(string key);
+    string? GetSettingValue(string key);
+    Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default);
     void Set(TenantInfo tenant);
 }

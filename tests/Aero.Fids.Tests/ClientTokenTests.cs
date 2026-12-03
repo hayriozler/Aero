@@ -81,8 +81,8 @@ public class ClientTokenTests
     {
         public string TenantId => ClientTokenTests.TenantId;
         public IReadOnlyList<TenantInterfaceInfo> Interfaces => [];
-        public string? FindSetting(string key) => null;
-        public string GetSetting(string key) => string.Empty;
+        public string? GetSettingValue(string key) => null;
+        public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
         public string HomeAirportCode => "IST";
         public bool IsResolved => true;
         public void Set(TenantInfo tenant) { }

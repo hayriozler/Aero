@@ -1,19 +1,14 @@
-﻿using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Application.Commands.Logins;
+﻿using Aero.Shared.Application.Commands.Logins;
 using Aero.Shared.Application.Managers;
-using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Application.Services;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity;
 using Microsoft.Extensions.Options;
 
 namespace Aero.Shared.Application.Handlers.Logins;
 
-/// <summary>
-/// Client-credentials login for service callers (for example Aero.Fids calling the Flight API).
-/// The token is a normal JWT for a synthetic principal named after the client. Its only role comes from
-/// <see cref="ClientAppRoles"/>, so a client that has no mapping gets a token that authorises nothing.
-/// </summary>
 public sealed class ClientTokenCommandHandler(
     IClientAppManager clientApps,
     IJwtTokenService jwtTokenService,

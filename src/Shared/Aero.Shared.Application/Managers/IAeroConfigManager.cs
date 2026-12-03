@@ -7,4 +7,3 @@ public interface IAeroConfigManager
     Task<IReadOnlyDictionary<string, string>> GetByPrefixAsync(string prefix, CancellationToken ct);
     Task SetAsync(string configurationName, string value, CancellationToken ct);
 }
-

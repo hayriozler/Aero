@@ -1,11 +1,11 @@
-using Aero.Shared.Application.Managers;
 using Aero.Flight.Application.Interfaces;
-using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Domain.Ops;
+using Aero.Shared.Application;
+using Aero.Shared.Application.Managers;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
-using Aero.Shared.Application;
-using Aero.Shared.Application.Tenancy;
 
 namespace Aero.Flight.Application.OpsFlights.Queries;
 
@@ -80,7 +80,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         var ordered = pairs.OrderBy(p => p.Arrival?.Sta ?? p.Departure!.Std).ToList();
 
         var totalCount = ordered.Count;
-        var homeAirportCode = tenantContext.HomeAirportCode;
+        var homeAirportCode = (await tenantContext.GetSettingValueAsync(TenantInterfaceSettingConst.FlightHomeAirportKey, ct))!;
         var items = ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

@@ -19,7 +19,7 @@ internal static class ScannerMigrationsConfiguration
     public static DbContextOptionsBuilder UseScannerNpgsql(this DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql
             .MigrationsAssembly(typeof(ScannerMigrationsConfiguration).Assembly.GetName().Name)
-            .MigrationsHistoryTable("MigrationsHistory", HistorySchema));
+            .MigrationsHistoryTable("MigrationHistory", HistorySchema));
 }
 
 internal sealed class ScannerDesignTimeDbContextFactory : IDesignTimeDbContextFactory<AeroScanDataContext>

@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Scanner.Migrations.Migrations;
 
 /// <inheritdoc />
-public partial class _20261202113941_InitialCreate : Migration
+public partial class _20261203114922_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
