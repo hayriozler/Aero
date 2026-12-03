@@ -22,8 +22,13 @@ public static class TenantCatalogServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IStringProtector>(new ConnectionStringProtectorService(key));
         // A factory (it also resolves a scoped TenantDbContext): the singleton catalog services create short-lived contexts.
+        // Catalog queries are not traced, so the Npgsql spans in the dashboard are only the tenant databases.
         services.AddDbContextFactory<TenantDbContext>(options =>
-            options.UseNpgsql(tenantConnectionString, npgsql => npgsql.MigrationsAssembly("Aero.Tenant.Migrations")));
+            options.UseNpgsql(tenantConnectionString, npgsql => npgsql
+                .MigrationsAssembly("Aero.Tenant.Migrations")
+                .ConfigureDataSource(dataSource => dataSource.ConfigureTracing(tracing => tracing
+                    .ConfigureCommandFilter(_ => false)
+                    .ConfigureBatchFilter(_ => false)))));
 
         services.AddSingleton<ITenantStore, TenantStore>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
