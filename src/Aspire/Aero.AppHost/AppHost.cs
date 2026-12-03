@@ -16,8 +16,8 @@ var postgres = builder.AddPostgres("postgres", password: postgresPassword)
     .WithHostPort(5050)
     .WithDataVolume("aeroflight-postgres-data")
     .WithArgs(
-        "-c", "log_min_duration_statement=200",          // every statement, with its duration and parameters
-        "-c", "log_line_prefix=%m [%p] db=%d app=%a "); ;
+        "-c", "log_min_duration_statement=200",          // if statement runs more than 200 ms , with its duration and parameters
+        "-c", "log_line_prefix=%m [%p] db=%d app=%a ");
 
 var rabbitmq = builder.AddRabbitMQ("rabbitmq", password: rabbitmqPassword)
     .WithDataVolume("aeroflight-rabbitmq-data")
