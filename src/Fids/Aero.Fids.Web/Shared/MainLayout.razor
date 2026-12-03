@@ -1,9 +1,4 @@
-@using Aero.Fids.Domain.Contracts
-@using Aero.Shared.Application.Tenancy
 @inherits LayoutComponentBase
-@inject ITenantContext TenantContext
-@inject ITenantStore TenantStore
-@inject FidsTenantResolver TenantResolver
 <PageTitle>Aero.Fids</PageTitle>
 
 <MudLayout>
@@ -38,28 +33,6 @@
 </MudLayout>
 
 @code {
+    // The circuit's tenant is set by FidsTenantCircuitHandler before any component is created.
     private bool _drawerOpen = true;
-
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthState { get; set; }
-
-    // The Blazor Server circuit has its own DI scope, separate from the HTTP request that
-    // negotiated the SignalR connection — the tenant-resolution middleware in Program.cs sets
-    // ITenantContext on that request's scope, which components never see. Doing it here instead,
-    // from inside the component tree, reaches the actual scope [Inject]-ed services resolve from.
-    // OnParametersSetAsync also runs when the cascaded authentication state changes.
-    protected override async Task OnParametersSetAsync()
-    {
-        if (TenantContext.IsResolved || AuthState is null)
-            return;
-
-        var state = await AuthState;
-        var tenantId = state.User.FindFirst(FidsClaimTypes.Tenant)?.Value;
-        if (string.IsNullOrEmpty(tenantId))
-            return;
-
-        var tenant = await TenantStore.FindAsync(tenantId, CancellationToken.None);
-        if (tenant is not null)
-            await TenantResolver.ResolveAsync(tenant, CancellationToken.None);
-    }
 }

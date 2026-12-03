@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Aero.Fids.Application;
 using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
@@ -82,6 +83,7 @@ builder.Services.AddSharedAuth(builder.Configuration);
 builder.Services.AddUserManagement();
 
 builder.Services.AddScoped<FidsTenantResolver>();
+builder.Services.AddScoped<CircuitHandler, FidsTenantCircuitHandler>();
 builder.Services.AddFidsInfrastructure(sp => sp.GetRequiredService<FidsTenantResolver>().FidsConnectionString);
 
 const string _publicBoardClientsCorsPolicy = "PublicBoardClients";

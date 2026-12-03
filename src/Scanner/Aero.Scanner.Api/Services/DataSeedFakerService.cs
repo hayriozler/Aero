@@ -3,6 +3,7 @@ using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
 using Aero.Scanner.Domain.Enums;
 using Bogus;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Scanner.Api.Services;
 
@@ -144,6 +145,11 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
 
     public async Task FeedDummyDataAsync(int top)
     {
+        // Runs on every development start. The ids (ARR0003KL, DEP0007TK) repeat between runs, so seeding a database
+        // that already has flights would break the unique RemoteSystemId index.
+        if (await dataContext.ArrivalFlightSet.AnyAsync() || await dataContext.DepartureFlightSet.AnyAsync())
+            return;
+
         var f = new Faker();
 
         var depFlights = BuildDepartureFlights(f, top);

@@ -90,7 +90,7 @@ foreach (var tenant in tenants)
     await db.Database.MigrateAsync(ct);
 
     await services.GetRequiredService<IdentitySeeder>().SeedAsync(ct);
-    if (tenant.Id == "ayt")
+    if (string.Equals(tenant.Id, "AYT", StringComparison.OrdinalIgnoreCase))
         await services.GetRequiredService<ClientAppSeeder>().SeedAsync(ct);
     await services.GetRequiredService<ResourceSeeder>().SeedAsync(ct);
     await services.GetRequiredService<JobScheduleSeeder>().SeedAsync(ct);
