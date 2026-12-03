@@ -6,6 +6,7 @@ using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Web.Boards;
 using Aero.Flight.Contracts.Topology;
+using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.AspNetCore.SignalR;
 using RabbitMQ.Client;
@@ -55,6 +56,7 @@ internal sealed class FlightUpdatesConsumer(
             return;
         }
 
+        using var tenantScope = logger.BeginTenantScope(tenantId);
         using var document = JsonDocument.Parse(ea.Body);
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);

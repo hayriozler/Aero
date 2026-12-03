@@ -20,18 +20,7 @@ public sealed class TenantContext(ITenantStore tenantStore) : ITenantContext
         return GetSettingValue(key);
     }
 
-    public string? GetSettingValue(string key)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        if (_tenant?.TenantInterfaces is not { } interfaces)
-            return null;
-
-        return interfaces
-            .Where(i => i?.Settings is not null)
-            .SelectMany(i => i.Settings)
-            .FirstOrDefault(s => s is not null && string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase))
-            ?.Value;
-    }
+    public string? GetSettingValue(string key) => _tenant.GetSettingValue(key);
 
     public void Set(TenantInfo tenant) => _tenant = tenant;
 }

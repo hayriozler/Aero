@@ -7,13 +7,13 @@ using System.Collections.Concurrent;
 
 namespace Aero.Fids.Application.DisplayClients;
 
-public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, ITenantContext tenantContext) : IDisplayClientRegistry
+public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IDisplayClientRegistry
 {
     private readonly ConcurrentDictionary<string, Task<IReadOnlyList<DisplayClient>>> _byTenant = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<DisplayClient?> FindByNameAsync(string tenantId, string name, CancellationToken ct)
     {
-        var task = _byTenant.GetOrAdd(tenantId, id => LoadAsync(ct));
+        var task = _byTenant.GetOrAdd(tenantId, id => LoadAsync(id, ct));
         IReadOnlyList<DisplayClient> clients;
         try
         {
@@ -30,10 +30,9 @@ public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, ITena
 
     public void Invalidate(string tenantId) => _byTenant.TryRemove(tenantId, out _);
 
-    private async Task<IReadOnlyList<DisplayClient>> LoadAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<DisplayClient>> LoadAsync(string tenantId, CancellationToken ct)
     {
-        var connectionString = await tenantContext.GetSettingValueAsync(TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
-            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantContext.TenantId}'.");
+        var connectionString = await tenantStore.GetRequiredSettingValueAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct);
         await using var db = dbFactory.Create(connectionString);
         return await db.DisplayClientSet.AsNoTracking().Where(c => c.IsActive).ToListAsync(ct);
     }

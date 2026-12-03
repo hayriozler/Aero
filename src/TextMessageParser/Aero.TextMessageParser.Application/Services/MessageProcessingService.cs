@@ -192,7 +192,7 @@ public class MessageProcessingService(
     // Returns true when a tenant claimed a full batch, so the loop runs again without waiting.
     private async Task<bool> ProcessTenantAsync(TenantInfo tenant, CancellationToken stoppingToken)
     {
-        using var tenantScope = logger.BeginScope(new Dictionary<string, object> { ["TenantId"] = tenant.Id });
+        using var tenantScope = logger.BeginTenantScope(tenant.Id);
         try
         {
             logger.LogDebug("Polling tenant {TenantId}", tenant.Id);

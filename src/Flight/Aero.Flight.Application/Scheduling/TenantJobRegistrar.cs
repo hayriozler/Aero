@@ -47,6 +47,7 @@ internal sealed class TenantJobRegistrar(
 
     private async Task RegisterTenantJobsAsync(IScheduler scheduler, TenantInfo tenant, CancellationToken ct)
     {
+        using var tenantScope = logger.BeginTenantScope(tenant.Id);
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
         var db = scope.ServiceProvider.GetRequiredService<IFlightDbContext>();

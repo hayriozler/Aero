@@ -6,13 +6,13 @@ using System.Collections.Concurrent;
 
 namespace Aero.Fids.Application.FieldMappings;
 
-public sealed class FieldMappingRegistry(IFidsDbContextFactory dbFactory, ITenantContext tenantContext) : IFieldMappingRegistry
+public sealed class FieldMappingRegistry(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IFieldMappingRegistry
 {
     private readonly ConcurrentDictionary<string, Task<FlightFieldMapper>> _byTenant = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<FlightFieldMapper> GetMapperAsync(string tenantId, CancellationToken ct)
     {
-        var task = _byTenant.GetOrAdd(tenantId, id => LoadAsync(ct));
+        var task = _byTenant.GetOrAdd(tenantId, id => LoadAsync(id, ct));
         try
         {
             return await task;
@@ -26,10 +26,9 @@ public sealed class FieldMappingRegistry(IFidsDbContextFactory dbFactory, ITenan
 
     public void Invalidate(string tenantId) => _byTenant.TryRemove(tenantId, out _);
 
-    private async Task<FlightFieldMapper> LoadAsync(CancellationToken ct)
+    private async Task<FlightFieldMapper> LoadAsync(string tenantId, CancellationToken ct)
     {
-        var connectionString = await tenantContext.GetSettingValueAsync(TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
-            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantContext.TenantId}'.");
+        var connectionString = await tenantStore.GetRequiredSettingValueAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct);
         await using var db = dbFactory.Create(connectionString);
         var mappings = await db.FieldMappingSet.AsNoTracking().ToListAsync(ct);
         return FlightFieldMapper.Build(mappings);

@@ -60,17 +60,17 @@ var flightMigrations = builder.AddDotnetProject(
     .WaitForCompletion(tenantMigrations);
 
 
-//var flightApi = builder.AddDotnetProject("flight-api",
-//    "../../Flight/Aero.Flight.Api/Aero.Flight.Api.csproj")
-//    .WithReference(tenantDb)
-//    .WithReference(rabbitmq)
-//    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
-//    .WithEnvironment("Jwt__Key", flightJwtKey)
-//    .WaitForCompletion(tenantMigrations)
-//    .WaitForCompletion(flightMigrations);
+var flightApi = builder.AddDotnetProject("flight-api",
+    "../../Flight/Aero.Flight.Api/Aero.Flight.Api.csproj")
+    .WithReference(tenantDb)
+    .WithReference(rabbitmq)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Jwt__Key", flightJwtKey)
+    .WaitForCompletion(tenantMigrations)
+    .WaitForCompletion(flightMigrations);
 
-//builder.AddDotnetProject("flight-web", "../../Flight/Aero.Flight.Web/Aero.Flight.Web.csproj")
-//    .WithReference(flightApi);
+builder.AddDotnetProject("flight-web", "../../Flight/Aero.Flight.Web/Aero.Flight.Web.csproj")
+    .WithReference(flightApi);
 
 var fidsMigrations = builder.AddDotnetProject(
         "fids-migrations",
@@ -81,15 +81,15 @@ var fidsMigrations = builder.AddDotnetProject(
     .WaitForCompletion(tenantMigrations)
     .WaitForCompletion(flightMigrations);
 
-//var fidsService = builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
-//    .WithReference(rabbitmq)
-//    .WithReference(tenantDb)
-//    .WithReference(flightApi)
-//    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
-//    .WithEnvironment("Jwt__Key", fidsJwtKey)
-//    .WaitFor(rabbitmq)
-//    .WaitFor(flightApi)
-//    .WaitForCompletion(fidsMigrations);
+var fidsService = builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
+    .WithReference(rabbitmq)
+    .WithReference(tenantDb)
+    .WithReference(flightApi)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Jwt__Key", fidsJwtKey)
+    .WaitFor(rabbitmq)
+    .WaitFor(flightApi)
+    .WaitForCompletion(fidsMigrations);
 
 var scannerMigrations = builder.AddDotnetProject(
         "scanner-migrations",
@@ -99,22 +99,22 @@ var scannerMigrations = builder.AddDotnetProject(
     .WaitFor(tenantDb)
     .WaitForCompletion(tenantMigrations);
 
-//var scannerApi = builder.AddDotnetProject(
-//        "scanner-api",
-//        "../../Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj")
-//    .WithReference(tenantDb)
-//    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
-//    .WaitForCompletion(scannerMigrations);
+var scannerApi = builder.AddDotnetProject(
+        "scanner-api",
+        "../../Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj")
+    .WithReference(tenantDb)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WaitForCompletion(scannerMigrations);
 
-//var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
-//    .WithReference(scannerApi)
-//    .WithReference(flightApi)
-//    .WithReference(fidsService)
-//    .WithReference(textMessageParserApi)
-//    .WaitFor(scannerApi);
+var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
+    .WithReference(scannerApi)
+    .WithReference(flightApi)
+    .WithReference(fidsService)
+    .WithReference(textMessageParserApi)
+    .WaitFor(scannerApi);
 
-//builder.AddDotnetProject("scanner-webapp", "../../Scanner/Aero.Scanner.WebApp/Aero.Scanner.WebApp.csproj")
-//    .WithReference(gateway)
-//    .WaitFor(gateway);
+builder.AddDotnetProject("scanner-webapp", "../../Scanner/Aero.Scanner.WebApp/Aero.Scanner.WebApp.csproj")
+    .WithReference(gateway)
+    .WaitFor(gateway);
 
 builder.Build().Run();

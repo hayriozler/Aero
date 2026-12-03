@@ -7,13 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.Fids.Application.Signages;
 
 public sealed class PublicSignageReader(
-    IFidsDbContextFactory dbFactory, ITenantContext tenantContext, ITenantTimeZones timeZones, TimeProvider clock) : IPublicSignageReader
+    IFidsDbContextFactory dbFactory, ITenantStore tenantStore, ITenantTimeZones timeZones, TimeProvider clock) : IPublicSignageReader
 {
-    public async Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<ActiveSignageItem>> GetActiveAsync(string tenantId, CancellationToken ct)
     {
-        await using var db = await CreateDbAsync(ct);
+        await using var db = await CreateDbAsync(tenantId, ct);
         // The signage start and end dates are calendar dates at the tenant, not UTC dates.
-        var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantContext.TenantId));
+        var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantId));
         return await db.SignageImageSet.AsNoTracking()
             .Where(s => s.IsActive && (s.StartDate == null || s.StartDate <= today) && (s.EndDate == null || s.EndDate >= today))
             .OrderBy(s => s.DisplayOrder)
@@ -21,18 +21,16 @@ public sealed class PublicSignageReader(
             .ToListAsync(ct);
     }
 
-    public async Task<(byte[] Data, string ContentType)?> GetImageAsync(long id, CancellationToken ct)
+    public async Task<(byte[] Data, string ContentType)?> GetImageAsync(string tenantId, long id, CancellationToken ct)
     {
-        await using var db = await CreateDbAsync(ct);
+        await using var db = await CreateDbAsync(tenantId, ct);
         var image = await db.SignageImageSet.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
         return image is null ? null : (image.ImageData, image.ContentType);
     }
 
-    private async Task<IFidsDbContext> CreateDbAsync(CancellationToken ct)
+    private async Task<IFidsDbContext> CreateDbAsync(string tenantId, CancellationToken ct)
     {
-        var connectionString = await tenantContext.GetSettingValueAsync(TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
-            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantContext.TenantId}'.");
+        var connectionString = await tenantStore.GetRequiredSettingValueAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct);
         return dbFactory.Create(connectionString);
     }
 }
-

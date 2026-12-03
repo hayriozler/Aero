@@ -51,7 +51,7 @@ internal sealed class TenantHeaderMiddleware(RequestDelegate next, ILogger<Tenan
             return;
         }
 
-        using var tenantScope = logger.BeginScope(new Dictionary<string, object> { ["TenantId"] = tenant.Id });
+        using var tenantScope = logger.BeginTenantScope(tenant.Id);
         logger.LogDebug("{Method} {Path} runs for tenant {TenantId}", context.Request.Method, context.Request.Path, tenant.Id);
         await next(context);
     }

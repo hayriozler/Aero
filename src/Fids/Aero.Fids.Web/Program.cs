@@ -91,16 +91,11 @@ builder.Services.AddCors(options => options.AddPolicy(_publicBoardClientsCorsPol
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITenantTimeZones, TenantTimeZones>();
 builder.Services.AddSingleton<IFlightBoardStore, FlightBoardStore>();
-builder.Services.AddSingleton<IFieldMappingRegistry>(sp =>
-    new FieldMappingRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>()));
-builder.Services.AddSingleton<IStatusMappingRegistry>(sp =>
-    new StatusMappingRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>()));
-builder.Services.AddSingleton<IDisplayClientRegistry>(sp =>
-    new DisplayClientRegistry(sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>()));
-builder.Services.AddSingleton<IPublicSignageReader>(sp =>
-    new PublicSignageReader(
-        sp.GetRequiredService<IFidsDbContextFactory>(), sp.GetRequiredService<ITenantContext>(),
-        sp.GetRequiredService<ITenantTimeZones>(), sp.GetRequiredService<TimeProvider>()));
+// Singletons that serve every tenant: they get the tenant id per call and look it up in the tenant store.
+builder.Services.AddSingleton<IFieldMappingRegistry, FieldMappingRegistry>();
+builder.Services.AddSingleton<IStatusMappingRegistry, StatusMappingRegistry>();
+builder.Services.AddSingleton<IDisplayClientRegistry, DisplayClientRegistry>();
+builder.Services.AddSingleton<IPublicSignageReader, PublicSignageReader>();
 builder.Services.AddSingleton<IConnectedClientsRegistry, ConnectedClientsRegistry>();
 builder.Services.AddHostedService<FlightUpdatesConsumer>();
 
@@ -159,7 +154,12 @@ app.Use(async (ctx, next) =>
     {
         var tenant = await ctx.RequestServices.GetRequiredService<ITenantStore>().FindAsync(tenantId, ctx.RequestAborted);
         if (tenant is not null)
+        {
             await ctx.RequestServices.GetRequiredService<FidsTenantResolver>().ResolveAsync(tenant, ctx.RequestAborted);
+            using var tenantScope = app.Logger.BeginTenantScope(tenant.Id);
+            await next(ctx);
+            return;
+        }
     }
     await next(ctx);
 });

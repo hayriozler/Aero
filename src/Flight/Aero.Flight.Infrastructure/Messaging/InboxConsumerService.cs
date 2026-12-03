@@ -35,6 +35,7 @@ internal sealed class InboxConsumerService(
             return false;
         }
 
+        using var tenantScope = logger.BeginTenantScope(tenant.Id);
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
         var db = scope.ServiceProvider.GetRequiredService<AeroFlightDbContext>();

@@ -1,6 +1,7 @@
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Flights;
 using Aero.Shared.Application.Managers;
+using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +60,7 @@ public sealed class FlightBoardBootstrapper(
 
     private async Task<bool> LoadAsync(string tenantId, string flightType)
     {
+        using var tenantScope = logger.BeginTenantScope(tenantId);
         try
         {
             var session = await GetSessionAsync(tenantId);

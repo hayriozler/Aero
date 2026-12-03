@@ -39,6 +39,8 @@ public static class CookieAuthEndpoints
         if (tenant is null)
             return failure;
         await ctx.RequestServices.GetRequiredService<FidsTenantResolver>().ResolveAsync(tenant, ct);
+        using var tenantScope = ctx.RequestServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger(typeof(CookieAuthEndpoints)).BeginTenantScope(tenant.Id);
 
         var handler = ctx.RequestServices.GetRequiredService<ICommandHandler<LoginCommand, LoginResponse?>>();
         var result = await handler.HandleAsync(new LoginCommand(username, password), ct);

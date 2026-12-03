@@ -13,6 +13,7 @@ internal sealed class EagerBoardBootstrapper(
         var tenants = await tenantStore.GetActiveTenantsAsync(stoppingToken);
         foreach (var tenant in tenants)
         {
+            using var tenantScope = logger.BeginTenantScope(tenant.Id);
             foreach (var flightType in new[] { FlightTypes.Arrival, FlightTypes.Departure })
             {
                 try

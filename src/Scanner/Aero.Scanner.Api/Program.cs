@@ -86,6 +86,7 @@ var app = builder.Build();
 
 foreach (var tenant in await app.Services.GetRequiredService<ITenantStore>().GetActiveTenantsAsync())
 {
+    using var tenantScope = app.Logger.BeginTenantScope(tenant.Id);
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<ScannerTenantResolver>().ResolveAsync(tenant);
 

@@ -20,6 +20,7 @@ internal static class TenantQuartzRunner
             return;
         }
 
+        using var tenantScope = logger.BeginTenantScope(tenant.Id);
         try
         {
             logger.LogInformation("{Operation} running for tenant {TenantId}.", operation, tenant.Id);
