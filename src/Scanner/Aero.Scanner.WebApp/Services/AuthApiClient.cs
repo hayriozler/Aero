@@ -5,10 +5,10 @@ namespace Aero.Scanner.WebApp.Services;
 
 public sealed class AuthApiClient(HttpClient client)
 {
-    public async Task<LoginResponse?> LoginAsync(string username, string password, CancellationToken ct = default)
+    public async Task<LoginResponse?> LoginAsync(string tenantId, string username, string password, CancellationToken ct = default)
     {
-        var response = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(username, password), ct);
+        using var request = SessionPrincipalFactory.PostWithTenant("/api/auth/login", new LoginRequest(username, password), tenantId);
+        var response = await client.SendAsync(request, ct);
 
         if (!response.IsSuccessStatusCode) return null;
         var wrapped = await response.Content.ReadFromJsonAsync<ApiResponse<LoginResponse>>(ct);

@@ -48,13 +48,8 @@ builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<ClientTimeService>();
 builder.Services.AddMudServices();
 
-var scannerTenantId = builder.Configuration["Scanner:TenantId"] ?? "ayt";
-
-void ConfigureGatewayClient(HttpClient client)
-{
-    client.BaseAddress = new Uri("https+http://api-gateway");
-    client.DefaultRequestHeaders.Add("X-Tenant-Id", scannerTenantId);
-}
+// The airport (tenant) comes from the signed-in user: login, refresh and logout send it in X-Tenant-Id, every other call carries it in the token.
+static void ConfigureGatewayClient(HttpClient client) => client.BaseAddress = new Uri("https+http://api-gateway");
 
 // Bare client used internally for token refresh / logout — no AuthTokenHandler to avoid circular calls
 builder.Services.AddHttpClient("refresh", ConfigureGatewayClient);

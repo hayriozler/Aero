@@ -55,6 +55,26 @@
                 <input type="hidden" name="returnUrl" value="@ReturnUrl" />
                 <AntiforgeryToken />
 
+                <!-- Airport (tenant) -->
+                <div class="space-y-2">
+                    <label class="block font-headline text-[10px] font-bold text-on-surface-variant uppercase tracking-widest px-1">
+                        Airport Code
+                    </label>
+                    <div class="relative group">
+                        <div class="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary-container transition-colors">
+                            <span class="material-symbols-outlined text-lg">flight_takeoff</span>
+                        </div>
+                        <input name="tenantId"
+                               type="text"
+                               autocomplete="organization"
+                               autofocus
+                               required
+                               class="w-full bg-surface-container-highest border-none h-12 pl-12 pr-4 text-on-surface font-headline font-medium focus:ring-0 focus:bg-surface-bright transition-all placeholder:text-on-surface-variant/30 text-sm"
+                               placeholder="Airport code" />
+                        <div class="absolute bottom-0 left-0 h-[2px] w-0 bg-primary-container group-focus-within:w-full transition-all duration-300"></div>
+                    </div>
+                </div>
+
                 <!-- User Name -->
                 <div class="space-y-2">
                     <label class="block font-headline text-[10px] font-bold text-on-surface-variant uppercase tracking-widest px-1">
@@ -132,8 +152,8 @@
 
     private string? ErrorMessage => Error switch
     {
-        "invalid"  => "Invalid UserName or password.",
-        "missing"  => "Please enter your UserName and password.",
+        "invalid"  => "Invalid airport code, user name or password.",
+        "missing"  => "Please enter your airport code, user name and password.",
         "server"   => "Authentication service is unavailable. Please try again.",
         _          => null
     };

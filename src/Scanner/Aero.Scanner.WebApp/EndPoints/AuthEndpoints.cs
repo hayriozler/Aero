@@ -18,17 +18,18 @@ public static class AuthEndpoints
             IFormCollection form,
             AuthApiClient api) =>
         {
+            var tenantId = form["tenantId"].ToString().Trim();
             var username = form["username"].ToString().Trim();
             var password = form["password"].ToString();
             var returnUrl = SafeLocalUrl(form["returnUrl"].ToString());
 
-            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
                 return Results.LocalRedirect("/login?error=missing");
 
             LoginResponse? response;
             try
             {
-                response = await api.LoginAsync(username, password, ctx.RequestAborted);
+                response = await api.LoginAsync(tenantId, username, password, ctx.RequestAborted);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -38,7 +39,7 @@ public static class AuthEndpoints
             if (response is null)
                 return Results.LocalRedirect("/login?error=invalid");
 
-            await SessionPrincipalFactory.SignInAsync(ctx, response);
+            await SessionPrincipalFactory.SignInAsync(ctx, response, tenantId);
 
             return Results.LocalRedirect(returnUrl);
         }).AllowAnonymous();
@@ -47,14 +48,15 @@ public static class AuthEndpoints
         auth.MapPost("/signout", async (HttpContext ctx, IFormCollection form, IHttpClientFactory clientFactory) =>
         {
             var refreshToken = ctx.User.FindFirst(SessionPrincipalFactory.RefreshTokenClaim)?.Value;
-            if (!string.IsNullOrEmpty(refreshToken))
+            var tenantId = ctx.User.FindFirst(SessionPrincipalFactory.TenantClaim)?.Value;
+            if (!string.IsNullOrEmpty(refreshToken) && !string.IsNullOrEmpty(tenantId))
             {
                 try
                 {
                     // Use the dedicated refresh client (no AuthTokenHandler) to reach the logout endpoint
                     var client = clientFactory.CreateClient("refresh");
-                    await client.PostAsJsonAsync("/api/auth/logout",
-                        new LogoutRequest(refreshToken), ctx.RequestAborted);
+                    using var request = SessionPrincipalFactory.PostWithTenant("/api/auth/logout", new LogoutRequest(refreshToken), tenantId);
+                    await client.SendAsync(request, ctx.RequestAborted);
                 }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
                 {

@@ -11,8 +11,12 @@ internal static class SessionPrincipalFactory
 {
     internal const string JwtClaim = "jwt";
     internal const string RefreshTokenClaim = "refresh_token";
+    internal const string TenantClaim = "tenant";
 
-    internal static ClaimsPrincipal Create(LoginResponse response)
+    // The anonymous auth calls (login, refresh, logout) name the airport in this header; signed-in calls carry it in the token.
+    internal const string TenantHeader = "X-Tenant-Id";
+
+    internal static ClaimsPrincipal Create(LoginResponse response, string tenantId)
     {
         string Claim(string key) =>
             response.Claims is not null && response.Claims.TryGetValue(key, out var v) ? v : string.Empty;
@@ -24,6 +28,7 @@ internal static class SessionPrincipalFactory
         {
             new(ClaimTypes.Name, response.Username),
             new(ScannerClaimTypes.DisplayName, displayName),
+            new(TenantClaim, tenantId),
             new(JwtClaim, response.Token),
             new(RefreshTokenClaim, response.RefreshToken),
         };
@@ -41,13 +46,20 @@ internal static class SessionPrincipalFactory
         return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
     }
 
-    internal static Task SignInAsync(HttpContext ctx, LoginResponse response) =>
+    internal static Task SignInAsync(HttpContext ctx, LoginResponse response, string tenantId) =>
         ctx.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            Create(response),
+            Create(response, tenantId),
             new AuthenticationProperties
             {
                 IsPersistent = true,
                 ExpiresUtc = DateTimeOffset.UtcNow.AddDays(7),
             });
+
+    internal static HttpRequestMessage PostWithTenant<T>(string path, T body, string tenantId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        request.Headers.Add(TenantHeader, tenantId);
+        return request;
+    }
 }

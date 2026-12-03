@@ -26,10 +26,11 @@ public sealed class AuthTokenHandler(
         {
             var refreshToken = ctx!.Items["__refreshed_refresh_token"] as string
                             ?? ctx.User.FindFirst(SessionPrincipalFactory.RefreshTokenClaim)?.Value;
+            var tenantId = ctx.User.FindFirst(SessionPrincipalFactory.TenantClaim)?.Value;
 
-            if (!string.IsNullOrEmpty(refreshToken))
+            if (!string.IsNullOrEmpty(refreshToken) && !string.IsNullOrEmpty(tenantId))
             {
-                var refreshed = await TryRefreshAsync(ctx, refreshToken, cancellationToken);
+                var refreshed = await TryRefreshAsync(ctx, refreshToken, tenantId, cancellationToken);
                 if (refreshed is not null)
                     jwt = refreshed;
             }
@@ -55,13 +56,13 @@ public sealed class AuthTokenHandler(
     }
 
     private async Task<string?> TryRefreshAsync(
-        HttpContext ctx, string refreshToken, CancellationToken ct)
+        HttpContext ctx, string refreshToken, string tenantId, CancellationToken ct)
     {
         try
         {
             var client = clientFactory.CreateClient("refresh");
-            var response = await client.PostAsJsonAsync(
-                "/api/auth/refresh", new RefreshRequest(refreshToken), ct);
+            using var request = SessionPrincipalFactory.PostWithTenant("/api/auth/refresh", new RefreshRequest(refreshToken), tenantId);
+            var response = await client.SendAsync(request, ct);
 
             if (!response.IsSuccessStatusCode) return null;
 
@@ -71,7 +72,7 @@ public sealed class AuthTokenHandler(
             ctx.Items["__refreshed_jwt"]           = result.Token;
             ctx.Items["__refreshed_refresh_token"] = result.RefreshToken;
 
-            await TryUpdateCookieAsync(ctx, result);
+            await TryUpdateCookieAsync(ctx, result, tenantId);
 
             return result.Token;
         }
@@ -81,11 +82,11 @@ public sealed class AuthTokenHandler(
         }
     }
 
-    private static async Task TryUpdateCookieAsync(HttpContext ctx, LoginResponse result)
+    private static async Task TryUpdateCookieAsync(HttpContext ctx, LoginResponse result, string tenantId)
     {
         try
         {
-            await SessionPrincipalFactory.SignInAsync(ctx, result);
+            await SessionPrincipalFactory.SignInAsync(ctx, result, tenantId);
         }
         catch
         {
