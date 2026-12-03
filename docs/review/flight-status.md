@@ -1,96 +1,166 @@
-# Flight module re-check (status of docs/review/flight.md)
+# Flight module re-check (status of docs/review/flight.md), 2026-12-03
 
-> Update, 2026-12-02 (evening): **C4 is FIXED.** A new flight defaults to type `J` (scheduled passenger), a blank type keeps the current one, and the create requests no longer require it, so the seasonal job, creator job, inbound creates and the API all produce a valid foreign key. Tests in `tests/Aero.Flight.Tests`. Still open from C4: the seasonal job ends its run at the first failing candidate, and an unknown type code gives a 500. **C2 (role-permission save) is FIXED** in Shared. The AppHost now passes `Jwt__Key` to `flight-api` through a `flight-jwt-key` parameter.
+Re-checked 2026-12-03 against HEAD c68ec97. Static read only: nothing was built, run or tested, and the two new outbox test classes were read, not executed. I read the changes in `git log 0535272..HEAD` and `git diff 0535272..HEAD -- src/Flight src/Shared tests/Aero.Flight.Tests`, then checked every old finding against the current files. Items that can only be confirmed at runtime are marked [unconfirmed]. Abbreviations: `Api` = `src/Flight/Aero.Flight.Api`, `App` = `src/Flight/Aero.Flight.Application`, `Infra` = `src/Flight/Aero.Flight.Infrastructure`, `Web` = `src/Flight/Aero.Flight.Web`, `Mig` = `src/Flight/Aero.Flight.Migrations`, `Shared` = `src/Shared`, `Tests` = `tests/Aero.Flight.Tests`. The Low items had no IDs in `flight.md`. Here they are numbered L1-L10 in the order they appear there. `DOC` is the `src/Flight/CLAUDE.md` section.
 
-Re-checked 2026-12-02 against the current tree (HEAD 5022c1f plus uncommitted Shared edits). Static read only; nothing built or run. Paths are in the new layout (`src/Flight/...`, `src/Shared/...`). Abbreviations: `Api` = `src/Flight/Aero.Flight.Api`, `App` = `src/Flight/Aero.Flight.Application`, `Infra` = `src/Flight/Aero.Flight.Infrastructure`, `Web` = `src/Flight/Aero.Flight.Web`.
+Checked and found OK for tenancy:
+- The API sets the tenant before any DbContext is resolved: `Api/Infrastructure/Middleware/TenantResolutionMiddleware.cs:13-24` runs after `UseRouting` and before authentication (`Api/Program.cs:84-87`).
+- Every Quartz job resolves its DbContext in a new scope after `ITenantContext.Set` (`App/Scheduling/TenantQuartzRunner.cs:27-29`, `TenantJobRegistrar.cs:51-53`).
+- The RabbitMQ consumer does the same (`Infra/Messaging/InboxConsumerService.cs:39-41`).
+- Memory-cache keys include the tenant id (`App/Rules/RuleEngine.cs:55`, `App/Metadatas/Handlers/CachedReferenceQueryHandlers.cs:31`).
+- A token for tenant A on `/{tenantB}/api/...` is refused with 403 by the group filter (`Api/Infrastructure/TenantAuthorizationExtensions.cs:14-24`, applied to the whole group at `Api/Program.cs:89`).
+- Every Flight endpoint group requires authorization, either at group level or per route (all files under `Api/Endpoints`).
 
 ## Summary
 
-- FIXED: 4 (C1, C3, H9, M12)
-- CHANGED: 3 (H3, H10, Location-header low item)
-- STILL OPEN: everything else (C2, C4, H1, H2, H4-H8, M1-M11, M13-M15, and most Low items)
-- CANNOT TELL: 0 (H6 and part of M8/M11 stay [unconfirmed] at runtime)
-- NEW: 4
+- FIXED: 13 (C1, C2, C3, C4, H5, H6, H9, M12, L7, DOC, NEW-1, NEW-2, NEW-4)
+- CHANGED: 4 (H3, H10, L4, L6)
+- STILL OPEN: 27 (H1, H2, H4, H7, H8, M1-M11, M13-M15, L1, L2, L3, L5, L8, L9, L10, NEW-3)
+- CANNOT TELL: 0 (H6 is fixed in code, but its PostgreSQL test only runs when `AERO_TEST_POSTGRES` is set, so the result is [unconfirmed] at runtime)
+- NEW: 9 (N-1 to N-9)
 
-Top 3 to do: (1) C2 `SetRolePermissionsCommandHandler` still deletes every permission and re-adds none (`src/Shared/Aero.Shared.Application/Handlers/RolePermissions/SetRolePermissionsCommandHandler.cs:18-25`); (2) C4 flights created by the seasonal job, the creator job and inbound creates have no flight type and fail the FK; (3) H1/H5/H6/H7 event and rule-engine correctness (resource-count rules duplicate, delete publishes "updated", created events carry id 0, unknown inbox types block the inbox).
+Top 3 to do:
+1. N-1 together with H8. The runtime Flight DbContext lost `UseQuerySplittingBehavior(SplitQuery)`. The flight list (which already loads the whole table) and the delete handlers now run as single cartesian joins.
+2. H1 and H7, still open: rule-engine correctness and the inbox.
+   - H1: resource-count rules add duplicates on update, because update paths load only `Routings`.
+   - H7: an unknown inbox message type stays pending forever and eventually blocks the inbox.
+3. N-2 and N-3, both from the tenant-catalog move:
+   - N-2: an active tenant without an enabled FLIGHT interface gives a 500 on every API call and an endless requeue loop in the consumer.
+   - N-3: the migrations check `tenant.Id == "ayt"` while tenants are now created as `AYT`, so the FIDS client app is never seeded.
 
 ---
 
 ## Critical
 
-| ID | Status | Evidence |
-|---|---|---|
-| C1 | FIXED | `Api/Endpoints/Identities/UserEndpoints.cs:25,36,48,58,68,78,93,104` and `RoleEndpoints.cs:23,32,44,59,77,85,96,111,119` now use `RequireAuthorization(Permissions.UserManage / RoleManage)` on every route. `Program.cs:70-71` registers `PermissionPolicyProvider` and `PermissionAuthorizationHandler`. No endpoint test exists (see H10). |
-| C2 | STILL OPEN | `src/Shared/Aero.Shared.Application/Handlers/RolePermissions/SetRolePermissionsCommandHandler.cs:18-25`: rows removed, insert loop still commented out (lines 21-23). Unchanged. |
-| C3 | FIXED | `Web/Program.cs:49` now `https+http://flight-api`, matching `src/Aspire/Aero.AppHost/AppHost.cs:66` (`AddDotnetProject("flight-api", ...)`) and the `WithReference(flightApi)` at line 76. Runtime resolution [unconfirmed]. |
-| C4 | STILL OPEN | `src/Flight/Aero.Flight.Domain/Ops/OpsFlight.cs:13` default `""`; `Infra/Persistence/Configurations/Flights/FlightConfiguration.cs:20,41` required, length 1, FK to FlightType. `App/Scheduling/SeasonalFlightScheduleProcessorJob.cs:60-66,92-98` and `FlightCreatorJob.cs:44-45` never set it; `FlightCreationService.cs:55,95` sets it only if the input has one. Nothing changed. |
+| ID | Status | Category | Evidence |
+|---|---|---|---|
+| C1 | FIXED | Security | `Api/Endpoints/Identities/UserEndpoints.cs` has 8 routes and 8 `RequireAuthorization(Permissions...)` calls. `RoleEndpoints.cs` has 9 and 9. `Api/Program.cs:66-67` registers the permission policy provider and handler. No endpoint test exists yet (see H10). |
+| C2 | FIXED | Bug | `Shared/Aero.Shared.Application/Handlers/RolePermissions/SetRolePermissionsCommandHandler.cs:27-51` checks the codes against the Permission table, then removes and adds only the difference. Returns RoleNotFound or Protected (lines 21-25). |
+| C3 | FIXED | Bug | `Web/Program.cs:49` uses `https+http://flight-api`. Runtime resolution is [unconfirmed]. |
+| C4 | FIXED | Bug | The default is `J`: `src/Flight/Aero.Flight.Domain/Ops/OpsFlight.cs:14` and `Metadatas/FlightTypeCodes.cs:6`. A blank type keeps the current one (`OpsFlight.cs:123-128`). Tests are in `Tests/FlightTypeDefaultTests.cs`. Two parts are still open: the seasonal job has no per-candidate isolation (`App/Scheduling/SeasonalFlightScheduleProcessorJob.cs:54-69`, `86-101`), so the first failure ends the run; and an unknown type code fails the FK and returns 500 (see M5). |
 
 ## High
 
-| ID | Status | Evidence |
-|---|---|---|
-| H1 | STILL OPEN | `App/OpsFlights/Commands/FlightUpdateService.cs:31,67` still `Include(f => f.Routings)` only; `App/Rules/FlightRuleFieldCatalog.cs:156-175` `RequireCount` still compares to `OpsGates/OpsBelts/OpsCounters.Count`. |
-| H2 | STILL OPEN | `Web/Services/Identity/AdminModels.cs:3` `RoleDto(int Id, ...)`; `Web/Services/ApiClient.cs:48-71` still `int roleId`, sends `{ roleId }`; `Web/Pages/Admin/EditUserRolesDialog.razor:57,62` passes `role.Id`. |
-| H3 | CHANGED | The 15-minute constant is gone: `src/Shared/Aero.Shared.Infrastructure/Services/JwtTokenService.cs:17` uses `jwtOptions.ExpiryMinutes` (480 in `Api/appsettings.json:12`, default 480 in `JwtOptions.cs`). Web still discards the refresh token and rejects the cookie at expiry (`Web/Program.cs:36-45`), so users are signed out after 8 hours instead of 15 minutes. No refresh. Low impact now. |
-| H4 | STILL OPEN | `src/Aspire/Aero.ServiceDefaults/Extensions.cs:31` `AddStandardResilienceHandler()` with no `DisableForUnsafeHttpMethods()`. Only occurrence in the repo. |
-| H5 | STILL OPEN | `Infra/Persistence/Interceptors/FlightOutboxInterceptor.cs:76` flight entries are handled only for Added/Modified; a deleted flight's cascaded children go through the `Deleted` branches (lines 80-100) and emit `*.updated`. No `deleted` routing key. |
-| H6 | STILL OPEN [unconfirmed at runtime] | Ids use `UseSequence` (`ArrivalFlightConfiguration.cs:28`, `DepartureFlightConfiguration.cs:28`), so the value is only known after the insert; the payload is built in `SavingChangesAsync` (interceptor lines 55-60, 77-79). |
-| H7 | STILL OPEN | `App/Scheduling/InboxProcessorJob.cs:47-48` still `continue` for an unknown message type, leaving the row pending. |
-| H8 | STILL OPEN | `App/OpsFlights/Queries/GetFlightsQueryHandler.cs:57-62` still `ToListAsync` then pair, sort, page in memory; `App/Resources/GetGanttItemsQueryHandler.cs:32-62` still `ToListAsync` without a range filter. Only index is the unique `(AirlineCode, FlightNumber, FlightDate)` (`ArrivalFlightConfiguration.cs:30`, `DepartureFlightConfiguration.cs:30`). |
-| H9 | FIXED (key) with a follow-up | `Api/appsettings.json:9-13` no longer contains `Jwt:Key`; `Api/Program.cs:46` throws if it is absent. The old key is still in git history, so rotate it. See NEW-2 for the AppHost gap. |
-| H10 | CHANGED | `tests/Aero.Flight.Tests/OpsFlightTests.cs` now exists but has one test (OpsFlight is abstract base). No authorization matrix, no EF, no handler, no Web contract tests. `tests/Aero.Architecture.Tests` covers layering only. |
+| ID | Status | Category | Evidence |
+|---|---|---|---|
+| H1 | STILL OPEN | Bug | `App/OpsFlights/Commands/FlightUpdateService.cs:31,67` still loads only `Routings`. `App/Rules/FlightRuleFieldCatalog.cs:156-157,160-164` compares against `OpsCounters/OpsBelts/OpsGates.Count`. The comment at lines 52-54 says this is idempotent, which holds only when the collections are loaded. |
+| H2 | STILL OPEN | Bug | `Web/Services/Identity/AdminModels.cs:3` `RoleDto(int Id, ...)`. `Web/Services/ApiClient.cs:49-71` still sends an `int roleId`. `Web/Pages/Admin/EditUserRolesDialog.razor:57,62` passes `role.Id`. |
+| H3 | CHANGED (no change since 12-02) | Bug | `Shared/Aero.Shared.Infrastructure/Services/JwtTokenService.cs:17` uses `ExpiryMinutes`. Web still rejects the cookie when the API token expires and has no refresh (`Web/Program.cs:34-45`). |
+| H4 | STILL OPEN | Bug | `src/Aspire/Aero.ServiceDefaults/Extensions.cs:31` calls `AddStandardResilienceHandler()` without `DisableForUnsafeHttpMethods()`. |
+| H5 | FIXED | Bug | `Infra/Persistence/Interceptors/FlightOutboxInterceptor.cs:68-75` handles a `Deleted` flight. Lines 118-126 map it to `flight.{arrival,departure}.deleted` (`src/Flight/Aero.Flight.Contracts/Topology/RoutingKeys.cs:12-13`). FIDS handles these keys (`src/Fids/Aero.Fids.Web/BackgroundServices/FlightUpdatesConsumer.cs:73`). Tests: `Tests/FlightOutboxInterceptorTests.cs:113-165`. |
+| H6 | FIXED [unconfirmed at runtime] | Bug | Before the payload is built, `FlightOutboxInterceptor.cs:53,145-153` asks `SequenceKeyAllocator` (`Infra/Persistence/Interceptors/SequenceKeyAllocator.cs:15-36`) for real sequence values. In-memory tests (`Tests/FlightOutboxInterceptorTests.cs:47-89`) cover the id, the child FlightId, and several new flights in one save. The PostgreSQL test (`Tests/FlightOutboxPostgresTests.cs:38-66`) is skipped unless `AERO_TEST_POSTGRES` is set (lines 15-19). |
+| H7 | STILL OPEN | Bug | `App/Scheduling/InboxProcessorJob.cs:45-46` still does `continue` on an unknown message type, so the row stays pending and is claimed again on every run. |
+| H8 | STILL OPEN, now worse | Performance | `App/OpsFlights/Queries/GetFlightsQueryHandler.cs:57-62` materializes every match and pages in memory (lines 80-88). `App/Resources/GetGanttItemsQueryHandler.cs:32-62` loads everything with `ToListAsync` and filters the range afterwards (line 91). The only flight index is still `(AirlineCode, FlightNumber, FlightDate)` (`ArrivalFlightConfiguration.cs:30`). Since split query was removed (N-1), the three collection projections per flight (lines 23-26, 32-35) are joined in one query. |
+| H9 | FIXED | Security | `Api/appsettings.json` has no `Jwt:Key`. `Api/Program.cs:50` throws if it is missing. The AppHost passes `flight-jwt-key` (`src/Aspire/Aero.AppHost/AppHost.cs:13,68`). The old key is still in git history, so rotate it. |
+| H10 | CHANGED | Maintainability | `Tests` now has 5 test classes: validators, flight type default, outbox interceptor (5 in-memory tests), outbox on PostgreSQL (1, opt-in), and OpsFlight. There are still no authorization-matrix, handler, inbox or Web-contract tests. |
 
 ## Medium
 
-| ID | Status | Evidence |
-|---|---|---|
-| M1 | STILL OPEN | `App/OpsFlights/Resources/FlightResourceService.cs:48-49` and `Domain/Ops/Resources/ResourceBase.cs:22-26` `SetPlan` assigns both values; `RecordActual` the same. |
-| M2 | STILL OPEN | `App/OpsFlights/InboundProcessors/FlightInboundProcessor.cs:82-84` lookup by `r.Id == resourceId` without `FlightId`. |
-| M3 | STILL OPEN | `App/OpsFlights/Commands/UpdateFlightSteps.cs:62,64` `UpdateAircraft(..., null)` and `UpdateParkPosition(f.ParkPositionCode)` unchanged. |
-| M4 | STILL OPEN | `App/OpsFlights/Validators/ArrivalCreateRequestValidator.cs:16-20` still 10/20/20/10 versus column size 1 (`FlightConfiguration.cs:20`). |
-| M5 | STILL OPEN | `Api/Program.cs:76-77` only `RuleValidationExceptionMiddleware`; no `IExceptionHandler` or `AddProblemDetails` in Flight. |
-| M6 | STILL OPEN | `src/Shared/Aero.Shared.Application/Handlers/Audits/AuditQueryHandler.cs:16` `int.Parse(query.Id)`. |
-| M7 | STILL OPEN | `App/OpsFlights/Routings/RoutingCommands.cs:50-52,69-71,93-95` save, then `RefreshAsync`. |
-| M8 | STILL OPEN | `FlightCreationService.cs:44,84` use `input.Sta.Date`; `FlightInboundProcessor.cs:36,47` use `UtcDateTime.Date`. |
-| M9 | STILL OPEN | No concurrency token or `xmin` in Flight or Shared code (grep). |
-| M10 | STILL OPEN | `src/Shared/Aero.Shared.Infrastructure/Interceptors/AuditInterceptor.cs:89` second `SaveChangesAsync(CancellationToken.None)` in `SavedChanges`. |
-| M11 | STILL OPEN | `Infra/Messaging/RabbitMqMessageBus.cs:39` `requeue: true`, `:73` `mandatory: false`, `:12,19,49` channels with no confirms or QoS. |
-| M12 | FIXED | `App/Aero.Flight.Application.csproj:12-14` references only Shared.Application, Contracts, Domain. `IMessageBus` is in `App/Messaging/IMessageBus.cs:14`; no `AeroFlightDbContext` use in App (grep); `Infra/DependencyInjection.cs:46-47` maps `IFlightDbContext` and `IDataStoreContext`. `Shared.Infrastructure` references only Shared.Application and Domain. |
-| M13 | STILL OPEN | `Web/Services/Identity/AdminModels.cs`, `Web/Services/Flights/FlightModels.cs` are still hand copies. |
-| M14 | STILL OPEN | `Web/Services/ApiClientBase.cs:19,23` still reads `httpContextAccessor.HttpContext`. |
-| M15 | STILL OPEN | `App/OpsFlights/Queries/GetArrivalFlightDetailQueryHandler.cs:14` still `Include(x => x.Routings)` only. |
+| ID | Status | Category | Evidence |
+|---|---|---|---|
+| M1 | STILL OPEN | Bug | `App/OpsFlights/Resources/FlightResourceService.cs:47-48` passes both values, and `src/Flight/Aero.Flight.Domain/Ops/Resources/ResourceBase.cs:22-32` overwrites both, so a missing begin or end becomes null. |
+| M2 | STILL OPEN | Bug | `App/OpsFlights/InboundProcessors/FlightInboundProcessor.cs:82-84` looks a resource up by `r.Id == resourceId` without checking `FlightId`. |
+| M3 | STILL OPEN | Bug | `App/OpsFlights/Commands/UpdateFlightSteps.cs:63` `UpdateAircraft(..., null)` and `:65` `UpdateParkPosition(f.ParkPositionCode)`. |
+| M4 | STILL OPEN | Bug | `App/OpsFlights/Validators/ArrivalCreateRequestValidator.cs:16-20` allows FlightTypeCode 10, CallSign 20, AircraftCode 20, AircraftTypeCode 10. The columns are 1, 8, 10 and 5 (`Infra/Persistence/Configurations/Flights/FlightConfiguration.cs:19-26`). |
+| M5 | STILL OPEN | Best practice | `Api/Program.cs:81-87`: only `RuleValidationExceptionMiddleware`, with no `IExceptionHandler` or ProblemDetails. This also covers the unknown flight type FK error from C4 and the missing tenant setting from N-2. |
+| M6 | STILL OPEN | Bug | `Shared/Aero.Shared.Application/Handlers/Audits/AuditQueryHandler.cs:16` `int.Parse(query.Id)` throws for a role name. |
+| M7 | STILL OPEN | Bug | `App/OpsFlights/Routings/RoutingCommands.cs:52-53,70-71,94-95` saves, then calls `RefreshAsync`. |
+| M8 | STILL OPEN | Bug | `App/OpsFlights/Commands/FlightCreationService.cs:44,84` use `input.Sta.Date`/`Std.Date`. `FlightInboundProcessor.cs:35,46` use `UtcDateTime.Date`. |
+| M9 | STILL OPEN | Bug | There is no concurrency token in Flight or Shared code (a grep for `IsConcurrencyToken`, `IsRowVersion` and `xmin` finds nothing outside migrations). |
+| M10 | STILL OPEN | Bug | `Shared/Aero.Shared.Infrastructure/Interceptors/AuditInterceptor.cs:89` does a second `SaveChangesAsync(CancellationToken.None)` in `SavedChangesAsync`. |
+| M11 | STILL OPEN | Bug | `Infra/Messaging/RabbitMqMessageBus.cs:39` `requeue: true`, `:73` `mandatory: false`. Channels at `:12,18,49` have no confirms and no QoS. N-2 adds a new way to hit the requeue loop. |
+| M12 | FIXED | Maintainability | `App` references no Infrastructure, and `Infra/DependencyInjection.cs:48-49` maps the interfaces. Unchanged since 12-02. |
+| M13 | STILL OPEN | Maintainability | `Web/Services/Identity/AdminModels.cs` and `Web/Services/Flights/FlightModels.cs` are still hand-written copies of the API contracts. |
+| M14 | STILL OPEN | Bug | `Web/Services/ApiClientBase.cs:19,23` reads the tenant and token from `httpContextAccessor.HttpContext`. |
+| M15 | STILL OPEN | Bug | `App/OpsFlights/Queries/GetArrivalFlightDetailQueryHandler.cs:14` and `GetDepartureFlightDetailQueryHandler.cs:14` include only `Routings`. |
 
 ## Low
 
-| Item | Status | Evidence |
-|---|---|---|
-| Open redirect `/\host` | STILL OPEN | `Web/Endpoints/Auth/AuthEndpoints.cs:36` `['/', not '/', ..]` still accepts `/\`. |
-| SVG upload | STILL OPEN | `App/Metadatas/ImageUploadValidation.cs:9`. |
-| Login ignores `ExpirationDate` | STILL OPEN | `Shared/.../Logins/LoginCommandHandler.cs:19` checks `IsActive` only; refresh the same (`RefreshTokenCommandHandler.cs:21`). No lockout. |
-| `Location` header literal | CHANGED, mostly unchanged | `Api/Endpoints/Flights/FlightResourceEndpoints.cs:99` builds `$"{basePath}/{result.Id}"`; the prior literal `{flightId:long}` was not re-traced, and there is still no tenant prefix. |
-| `Expression.Constant(id)` | STILL OPEN | `App/Metadatas/Handlers/MetadataGetQueryHandler.cs:26`. |
-| Stale `AeroFlight.Migrations` name | STILL OPEN | `Infra/Persistence/AeroFlightDbContextFactory.cs:13`; `src/Fids/Aero.Fids.Infrastructure/Persistence/FidsDbContextFactory.cs:11`; `src/Shared/Aero.Shared.WebUtilities/DependencyInjections/TenantCatalogServiceCollectionExtensions.cs:26`. The runtime registration is correct (`Infra/DependencyInjection.cs:38` `Aero.Flight.Migrations`). |
-| `FrameworkMetadata` / `ProjectMetadata` | STILL OPEN | `Infra/Aero.Flight.Infrastructure.csproj:4,13-14` (paths still `AeroFlight.*`); `Domain` csproj `InternalsVisibleTo` still `AeroFlight.Infrastructure` (`Aero.Flight.Domain.csproj:4`). |
-| Misleading sequence names | NOT RE-VERIFIED | Arrival and departure belts use `FlightResourceSequence` (`ArrivalBeltConfiguration.cs:15`, `DepartureBeltConfiguration.cs:15`); routings differ (`DepartureRoutingConfiguration.cs:12`). Ids remain unique per table. |
-| `FlightCreatorJob` seeded enabled | STILL OPEN | `src/Flight/Aero.Flight.Migrations/Seeders/JobScheduleSeeder.cs:12`. |
-| `PostgresRetryStrategy` not on Flight context | STILL OPEN | Used only in `src/Scanner/Aero.Scanner.Api/Program.cs:37`; not in `Infra/DependencyInjection.cs:37-39`. |
+| ID | Item | Status | Category | Evidence |
+|---|---|---|---|---|
+| L1 | Open redirect `/\host` | STILL OPEN | Security | `Web/Endpoints/Auth/AuthEndpoints.cs:36` `['/', not '/', ..]` still accepts `/\`. |
+| L2 | SVG upload | STILL OPEN | Security | `App/Metadatas/ImageUploadValidation.cs:9` still allows `image/svg+xml`. |
+| L3 | Login ignores `ExpirationDate` | STILL OPEN | Security | `Shared/Aero.Shared.Application/Handlers/Logins/LoginCommandHandler.cs:20` checks only `IsActive`, and `RefreshTokenCommandHandler.cs:21` is the same. There is no lockout. |
+| L4 | `Location` header | CHANGED (no change since 12-02) | Bug | `Api/Endpoints/Flights/FlightResourceEndpoints.cs:99` uses `$"{basePath}/{result.Id}"`, where `basePath` is the route template (line 75). It has no tenant prefix. |
+| L5 | `Expression.Constant(id)` | STILL OPEN | Performance | `App/Metadatas/Handlers/MetadataGetQueryHandler.cs:26`. |
+| L6 | Stale `AeroFlight.Migrations` name | CHANGED | Maintainability | The tenant catalog now uses `Aero.Tenant.Migrations` (`Shared/Aero.Shared.WebUtilities/DependencyInjections/TenantCatalogServiceCollectionExtensions.cs:26`). The old name remains in `Infra/Persistence/AeroFlightDbContextFactory.cs:13`, which nothing references (dead code, delete it), and in `src/Fids/Aero.Fids.Infrastructure/Persistence/FidsDbContextFactory.cs:11`. |
+| L7 | `FrameworkMetadata` / `ProjectMetadata`, Domain `InternalsVisibleTo` | FIXED | Maintainability | `Infra/Aero.Flight.Infrastructure.csproj:1-20` has only PackageReference and ProjectReference. The Domain csproj no longer has `InternalsVisibleTo`. |
+| L8 | Misleading sequence names | STILL OPEN (verified) | Maintainability | `ArrivalFlightConfiguration.cs:28` asks for `ArrivalFlightSequence`, but the shared base property keeps the last setting. The new InitialCreate creates no such sequence (`Mig/Migrations/20261203113710_InitialCreate.cs:30-43`), and `ArrivalFlight` uses `DepartureFlightSequence` (line 2061, table at 2057). `ArrivalRouting` uses `DepartureRoutingSequence` (line 2446). Ids stay unique, and `SequenceKeyAllocator` reads the same metadata, so it stays consistent. |
+| L9 | `FlightCreatorJob` seeded enabled | STILL OPEN | Bug | `Mig/Seeders/JobScheduleSeeder.cs:12` seeds it for every tenant, and `TenantJobRegistrar` schedules every enabled row. |
+| L10 | `PostgresRetryStrategy` not on Flight | STILL OPEN | Best practice | It is used in Scanner and TextMessageParser, but not in `Infra/DependencyInjection.cs:32-46`. |
 
-## `src/Flight/CLAUDE.md`
+## Docs and earlier NEW items
 
-STILL OPEN and now worse: it still says .NET 10, `AeroFlight.*` names, `IEventDispatcher` (line 152), FluentAssertions as Apache 2.0 (line 126). The root `CLAUDE.md:38-42` already marks it as written for a previous layout, so the staleness is acknowledged but not fixed.
+| ID | Status | Category | Evidence |
+|---|---|---|---|
+| DOC | FIXED | Docs | `src/Flight/CLAUDE.md` was rewritten in 7268067. It now says .NET 11, uses `Aero.Flight.*` names, describes the outbox/inbox, the `J` default and `flight-jwt-key`, and no longer mentions FluentAssertions or `IEventDispatcher`. See N-7 for what is still stale around it. |
+| NEW-1 | FIXED | Security | It depended on C2, which is fixed. |
+| NEW-2 | FIXED | Security | `src/Aspire/Aero.AppHost/AppHost.cs:13,68` passes `Jwt__Key` from `flight-jwt-key`. |
+| NEW-3 | STILL OPEN | Security | `Shared/Aero.Shared.Application/Handlers/Logins/LoginSession.cs:28-32` still merges provider claims with no reserved-name filter. Flight registers no provider, so Flight is not exposed today. |
+| NEW-4 | FIXED | Maintainability | The dead `ProjectMetadata` items are gone from the Infrastructure csproj (see L7). |
 
 ---
 
-## New problems
+## New findings
 
-### NEW-1 (Medium). Role/permission management lost its safety net while C2 is open
-With C1 fixed, `PUT /api/roles/{roleName}/permissions` now needs `RoleManage`, but still wipes the role (C2). Anyone with that permission can lock out every non-Admin role in one call. Same fix as C2.
+### N-1 (Medium, Performance). The runtime Flight context no longer uses split queries
+- **Evidence:** in the diff, `Infra/DependencyInjection.cs:39` changed from `UseNpgsql(..., npgsql => npgsql.MigrationsAssembly(...).UseQuerySplittingBehavior(SplitQuery))` to a plain `UseNpgsql(connectionString)`. Only the migrations runner still sets split query (`Mig/FlightMigrationsConfiguration.cs:16-19`). No query in Flight calls `AsSplitQuery()`.
+- **Affected queries,** which now run as one SQL statement with a row for every combination of child rows:
+  - The delete handlers include 7-8 collections each (`App/OpsFlights/Handlers/DeleteArrivalFlightCommandHandler.cs:16-24,32-41`, `DeleteDepartureFlightCommandHandler.cs:16-24,33-40`).
+  - The flight list projects gates, belts or counters, and park positions per row over the whole result (`GetFlightsQueryHandler.cs:19-35`, compounding H8).
+  - The rule load includes three collections plus a `ThenInclude` (`App/Rules/RuleEngine.cs:64-72`; cached per tenant, so less hot).
+- **Runtime:** EF also logs a multiple-collection-include warning [unconfirmed].
+- **Fix:** restore `.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)`. Better, put one `UseFlightNpgsql` extension in Infrastructure that both the API and the migrations runner call, so the two cannot drift again. Dropping `MigrationsAssembly` from the runtime context is harmless, because the API never migrates.
 
-### NEW-2 (Medium). AppHost does not give `flight-api` a JWT key
-`src/Aspire/Aero.AppHost/AppHost.cs:66-72` sets no `Jwt__Key` for `flight-api` (it does for `fids-service`, line 98). With the committed key removed, `Api/Program.cs:46` throws at startup unless the developer has a user secret (`Api/Aero.Flight.Api.csproj` has a `UserSecretsId`). Neither README nor AppHost explains this (no "jwt" match in `README.md`). Fix: add a `flight-jwt-key` parameter like `fids-jwt-key`, and document it. The same key must reach every project that validates Flight tokens.
+### N-2 (Medium, Bug). An active tenant without an enabled FLIGHT connection setting breaks the API and loops the consumer
+- **Where the setting comes from:** the connection string is now a catalog setting. `Shared/Aero.Shared.Infrastructure/Tenancy/TenantStore.cs:59-66` keeps only the settings of enabled interfaces, and `Infra/DependencyInjection.cs:37-38` calls `GetRequiredSettingValue`, which throws `InvalidOperationException` when the setting is missing (`Shared/Aero.Shared.Application/Tenancy/TenantContextExtensions.cs:9-10`).
+- **API:** `TenantResolutionMiddleware.cs:14` checks only `IsActive`, so such a tenant passes. Every request that touches the database, login included, then returns 500 (no exception mapping, M5).
+- **Consumer:**
+  1. `InboxConsumerService.cs:41` throws.
+  2. `RabbitMqMessageBus.cs:36-39` nacks with `requeue: true`.
+  3. The message comes back at once, forever.
+- **Quartz:** jobs only log a warning per tenant (`TenantJobRegistrar.cs:37-40`).
+- **Why this is new:** before the move every tenant row carried a connection string, so this case could not happen. A FIDS-only or Scanner-only tenant now triggers it.
+- **Fix:** treat a tenant without `FLIGHT.ConnectionString` as "not served here". Return 404 in the middleware, and return `false` (no requeue) in the consumer. Fixing M11 (no blind requeue) covers the consumer side as well.
 
-### NEW-3 (Low). `ILoginClaimsProvider` extras can override standard claims
-`src/Shared/Aero.Shared.Application/Handlers/Logins/LoginSession.cs:27-31` merges provider claims (last writer wins) and `JwtTokenService.cs:29-33` adds them to the token after `sub`, `tenant` and before roles, with no reserved-name filter. A provider that returns `role`, `tenant` or `sub` would silently change authorization. Flight and Fids register no provider, so nothing is exposed today. Fix: reject reserved claim types in `LoginSession`. The same dictionary is also copied unfiltered into `LoginResponse.Claims`, which Flight Web ignores.
+### N-3 (Medium, Bug). The FIDS client app is no longer seeded, because the tenant id is now upper case
+- **Evidence:**
+  - `Mig/Program.cs:93` runs `ClientAppSeeder` only when `tenant.Id == "ayt"` (case-sensitive).
+  - The tenant migrations now create the tenants as `"AYT"` and `"SAW"` (`src/Tenancy/Aero.Tenant.Migrations/Program.cs:43-44`, `Tenant.Create` keeps the id as given in `Shared/Aero.Shared.Domain/Tenancy/Tenant.cs:13-21`).
+  - Without the client app, FIDS logs "No 'Aero.Fids' ClientApp provisioned" and starts with an empty board (`src/Fids/Aero.Fids.Application/Flights/FlightBoardBootstrapper.cs:160`).
+- **Runtime:** [unconfirmed]. It depends on catalog contents: a catalog that still has an `ayt` row from before the reset would hide the problem.
+- **Fix:** do not hard-code a tenant here. Seed the client app for every tenant that has the FIDS interface. Failing that, compare with `StringComparison.OrdinalIgnoreCase`.
 
-### NEW-4 (Low). Stale `AeroFlight.*` project paths in Infrastructure csproj
-Part of the existing Low item, but now visible as dead text after the move: `Infra/Aero.Flight.Infrastructure.csproj:13-14` points to `..\AeroFlight.Contracts\...`, which no longer exists. The items are ignored by MSBuild, so the build still passes.
+### N-4 (Low, Best practice). `!` suppression and a side-effecting setting read in the flight list
+- **The `!`:** `GetFlightsQueryHandler.cs:83` reads `FLIGHT.HomeAirport` with `(await ...GetSettingValueAsync(...))!`. The setting can be missing: the catalog stores it as an optional row, and `TenantStore.cs:68-70` already falls back to `""` for `TenantInfo.HomeAirport`. A missing setting therefore sends null into the non-nullable origin/destination fields of `MergedFlightRow` (line 139). This breaks the "no `!` without an invariant" rule in `src/Flight/CLAUDE.md`.
+- **The side effect:** `Shared/Aero.Shared.Application/Tenancy/TenantContext.cs:13-21` re-reads the tenant from the store and overwrites `_tenant` in the middle of a request. If the tenant was removed from the catalog in between, `IsResolved` turns false.
+- **Fix:** `TenantInfo` already carries the decrypted settings, so use the synchronous `GetRequiredSettingValue` (or `TenantInfo.HomeAirport`) and drop the `!`. Make `GetSettingValueAsync` pure, or remove it.
+
+### N-5 (Low, Maintainability). `TenantInterfaceSettingConst` namespace does not match its folder
+- **Evidence:** `Shared/Aero.Shared.Contracts/Tenancy/TenantInterfaceSettingConst.cs:1` declares `namespace Aero.Shared.Domain` inside the Contracts project. The root `CLAUDE.md` naming rule requires folders, projects and namespaces to match. It is the reason Flight files now import `Aero.Shared.Domain` for a Contracts type (`Infra/DependencyInjection.cs:9`, `GetFlightsQueryHandler.cs:6`, `Mig/Program.cs:10`).
+- **Fix:** change it to `Aero.Shared.Contracts.Tenancy`.
+
+### N-6 (Low, Best practice). The new tenant log scope misses the error logs that most need it
+- **API:** `TenantResolutionMiddleware.cs:23-25` opens the scope around `next`. An unhandled endpoint exception unwinds out of the scope before the hosting layer logs it, so the 500 log has no tenant [unconfirmed].
+- **Consumer:** `InboxConsumerService.cs:38` opens the scope inside `PersistAsync`, but failures are logged by `RabbitMqMessageBus.cs:38`, outside it.
+- **Fix:** add an exception handler inside the tenant scope (this pairs with M5), and log the consumer failure inside `PersistAsync` or pass the tenant to the bus log. Another option is to tag the current `Activity` with the tenant id, which survives the unwinding.
+
+### N-7 (Low, Docs). Stale pointers around the rewritten Flight guide
+- **Root `CLAUDE.md`:** lines 40-42 still say `src/Flight/CLAUDE.md` holds "older guidance written for a previous layout". That is no longer true after 7268067.
+- **`src/Flight/.claude/agents/web-frontend.md`:** it is tracked in git, and lines 3-41 still use `AeroFlight.*` project paths, the `api` resource name and `src/AeroFlight.Web`. The skills under `src/Flight/.claude/skills/` were not read in detail.
+- **Fix:** update the root note to cover only `.claude/`, then refresh or delete those files.
+
+### N-8 (Low, Maintainability). Comment blocks against the module's own convention
+- **Rule:** `src/Flight/CLAUDE.md` says "No comment blocks", one short line at most.
+- **Multi-line comments still present in Flight code:**
+  - `App/Scheduling/InboxProcessorJob.cs:48-54` and `68-73`
+  - `App/Scheduling/TenantJobRegistrar.cs:65-66`
+  - `App/Rules/FlightRuleFieldCatalog.cs:52-54` and `145-154`. The first of these is also misleading: see H1.
+  - `App/Rules/RuleEngine.cs:43-48`
+  - `GetFlightsQueryHandler.cs:93-94` and `128-130`
+- These blocks are older than this round, but the guide was rewritten in this round and they now contradict it.
+- **Fix:** shorten each to one line, or move the reasoning into names or the commit message. In H1's case, fix the claim itself.
+
+### N-9 (Info, Bug). Tenants added after startup get no scheduled jobs
+- **Evidence:** jobs are registered only in `TenantJobRegistrar.StartAsync` (`App/Scheduling/TenantJobRegistrar.cs:26-44`). Nothing reacts to `ITenantStore.Invalidate()` or to a new catalog row. A tenant added through the tenant migrations while `flight-api` is running therefore has no outbox dispatch, no inbox processing and no seasonal generation until the API restarts. Its outbox rows pile up.
+- **Why only Info:** this is not a regression. With the catalog now provisioned by a separate process, though, it is easier to hit.
+- **Fix:** add a periodic reconcile job, or register jobs lazily per tenant.
