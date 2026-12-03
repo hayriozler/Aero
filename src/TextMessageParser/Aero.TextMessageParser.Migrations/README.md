@@ -1,6 +1,6 @@
 # Aero.TextMessageParser.Migrations
 
-EF Core migrations for `TextMessageParserDbContext` (schema `messages`: `TextMessages`, `MessageErrors`, `ElementErrors`). The history table is `messages.__EFMigrationsHistory`.
+EF Core migrations for `TextMessageParserDbContext` (schema `messages`: `TextMessages`, `MessageErrors`, `ElementErrors`). The history table is `messages.MigrationsHistory`.
 
 The project is a console application so that it can both generate migrations (`dotnet ef`) and apply them.
 
@@ -30,7 +30,7 @@ The same value can be set as `ConnectionStrings__textmessageparser` or with `dot
 `InitialCreate` creates all three tables. If they were created by hand, either apply the migration to an empty database, or mark it as applied without running it:
 
 ```
-INSERT INTO messages."__MigrationsHistory" ("MigrationId", "ProductVersion") VALUES ('20261127113015_InitialCreate', '11.0.0');
+INSERT INTO messages."MigrationsHistory" ("MigrationId", "ProductVersion") VALUES ('20261127113015_InitialCreate', '11.0.0');
 ```
 
 The history table must exist first (it is created when the tool connects to the database), and the existing columns must match the model: the owned header and footer are the columns `Header_Identifier`, `Header_SecondaryIdentifier`, `Header_ChangeOfStatus` and `Footer_EndIdentifier`.

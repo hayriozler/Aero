@@ -1,4 +1,5 @@
 using Aero.Shared.Domain;
+using Aero.Shared.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Infrastructure.Persistence;
@@ -20,13 +21,11 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options) :
             entity.HasKey(t => t.Id);
             entity.Property(t => t.Id).HasMaxLength(50).HasColumnType("citext");
             entity.Property(t => t.Name).IsRequired().HasMaxLength(200);
-            entity.Property(t => t.ConnectionStringProtected).HasMaxLength(400).IsRequired();
-            entity.Property(t => t.HomeAirportCode).HasMaxLength(4).IsRequired();
             entity.HasIndex(t => t.IsActive);
         });
         modelBuilder.Entity<ClientApp>(entity =>
         {
-            entity.ToTable("ClientApp");
+            entity.ToTable("ClientApps");
             entity.HasKey(t => new { t.Name, t.TenantId });
             entity.Property(t => t.Name).HasMaxLength(35);
             entity.Property(t => t.TenantId).HasMaxLength(50);
@@ -46,11 +45,11 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options) :
         modelBuilder.Entity<TenantInterfaceSetting>(entity =>
         {
             entity.ToTable("TenantInterfaceSetting");
-            entity.HasKey(s => s.Id);
+            entity.HasKey(s => new { s.TenantId, s.Key });
             entity.Property(s => s.TenantId).HasMaxLength(50).IsRequired();
             entity.Property(s => s.Key).HasMaxLength(100).IsRequired();
             entity.Property(s => s.Value).IsRequired();
-            entity.HasIndex(s => new { s.TenantId, s.Key }).IsUnique();
+            entity.Property(s => s.IsEncrypted).IsRequired();
             entity.HasOne<Tenant>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
 

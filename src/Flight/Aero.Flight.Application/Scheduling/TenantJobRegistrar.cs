@@ -1,6 +1,6 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Domain;
+using Aero.Shared.Contracts.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -14,7 +14,7 @@ internal sealed class TenantJobRegistrar(
     ILogger<TenantJobRegistrar> logger)
     : IHostedService
 {
-    private static readonly IReadOnlyDictionary<string, Type> _jobTypes = new Dictionary<string, Type>
+    private static readonly Dictionary<string, Type> _jobTypes = new()
     {
         [nameof(FlightCreatorJob)] = typeof(FlightCreatorJob),
         [nameof(OutboxDispatchJob)] = typeof(OutboxDispatchJob),
@@ -26,7 +26,7 @@ internal sealed class TenantJobRegistrar(
     public async Task StartAsync(CancellationToken ct)
     {
         var scheduler = await schedulerFactory.GetScheduler(ct);
-        var tenants = await tenantStore.GetActiveAsync(ct);
+        var tenants = await tenantStore.GetActiveTenantsAsync(ct);
 
         foreach (var tenant in tenants)
         {

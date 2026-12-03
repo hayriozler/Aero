@@ -1,14 +1,13 @@
-﻿using Aero.Flight.Migrations;
-using Aero.Flight.Migrations.Seeders;
-using Aero.Flight.Application.OpsFlights.Resources;
+﻿using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Infrastructure.Persistence;
+using Aero.Flight.Migrations;
+using Aero.Flight.Migrations.Seeders;
 using Aero.Shared.Application.Managers;
-using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Infrastructure.Persistence;
 using Aero.Shared.Application.Persistence;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -27,13 +26,12 @@ if (string.IsNullOrWhiteSpace(tenantConnectionString) || string.IsNullOrWhiteSpa
     return 1;
 }
 
-// The catalog database itself is migrated by Aero.Tenant.Migrations.
 builder.Services.AddTenant(tenantConnectionString, encryptionKey);
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped(sp =>
 {
     var options = new DbContextOptionsBuilder<AeroFlightDbContext>();
-    options.UseFlightNpgsql(sp.GetRequiredService<ITenantContext>().ConnectionString)
+    options.UseFlightNpgsql(sp.GetRequiredService<ITenantContext>().GetSetting(TenantInterfaceSettingConst.FlightConnectionStringKey))
         .AddInterceptors(new SeedAuditInterceptor());
     return new AeroFlightDbContext(options.Options);
 });
@@ -60,12 +58,8 @@ builder.Services.AddScoped<FlightSeeder>();
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
 
-var provisioner = host.Services.GetRequiredService<ITenantProvisioner>();
-await provisioner.UpsertAsync("ayt", "AYT AODB", AeroFlightConnectionStrings.ForTenant(tenantConnectionString, "ayt"), "AYT");
-await provisioner.UpsertAsync("saw", "SAW AODB", AeroFlightConnectionStrings.ForTenant(tenantConnectionString, "saw"), "SAW");
-
 var ct = CancellationToken.None;
-foreach (var tenant in await host.Services.GetRequiredService<ITenantStore>().GetActiveAsync(ct))
+foreach (var tenant in await host.Services.GetRequiredService<ITenantStore>().GetActiveTenantsAsync(ct))
 {
     await using var scope = host.Services.CreateAsyncScope();
     var services = scope.ServiceProvider;
@@ -74,7 +68,7 @@ foreach (var tenant in await host.Services.GetRequiredService<ITenantStore>().Ge
     var db = services.GetRequiredService<AeroFlightDbContext>();
     if (!db.Database.GetMigrations().Any())
     {
-        Console.Error.WriteLine("No migrations found. Run: dotnet ef migrations add InitialCreate --project Migrations/Aero.Flight.Migrations");
+        Console.Error.WriteLine("No migrations found. Run: dotnet ef migrations add InitialCreate --project src/Flight/Aero.Flight.Migrations --context AeroFlightDbContext");
         return 1;
     }
 

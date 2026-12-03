@@ -1,10 +1,8 @@
 # Aero.Scanner.Migrations
 
-EF Core migrations for `AeroScanDataContext` (Scanner.Api's database, connection string `aeroscan`). Schemas: `identity`, `audits`, `references`, `flights`, `bags`. The history table is `references.__MigrationsHistory`, the same place Scanner.Api expects it.
+EF Core migrations for `AeroScanDataContext`. Scanner is multi tenant: every tenant in the tenant catalog gets its own Scanner database, named `<tenantId>_scanner` and created on the same server as the catalog. Schemas: `identity`, `audits`, `references`, `flights`, `bags`. The history table is `references.__MigrationsHistory`, the same place Scanner.Api expects it.
 
-Scanner.Api does not create or migrate the schema itself. Run this project first; the AppHost does that (`scanner-migrations`, then `scanner-api`).
-
-The project is a console application so it can both generate migrations (`dotnet ef`) and apply them.
+For each active tenant this project stores the database's connection string (encrypted) as the interface setting `Scanner.ConnectionString` in the tenant catalog, creates the database if needed and applies the migrations. Scanner.Api reads that setting per request, so run this project after `Aero.Tenant.Migrations` (which creates the tenants) and before `Scanner.Api`. The AppHost does that.
 
 ## Add a migration
 
@@ -23,14 +21,18 @@ dotnet ef migrations has-pending-model-changes --project src/Scanner/Aero.Scanne
 
 ## Apply migrations
 
-The connection string is read from, in order of precedence, the command line, the user secrets and the environment variables.
+Needs `ConnectionStrings:tenant` and `Tenancy:EncryptionKey` (command line, user secrets or environment variables).
 
 ```
-dotnet run --project src/Scanner/Aero.Scanner.Migrations -- "--ConnectionStrings:aeroscan=Host=localhost;Database=aeroscan;Username=postgres;Password=<password>"
+dotnet run --project src/Scanner/Aero.Scanner.Migrations -- "--ConnectionStrings:tenant=Host=localhost;Database=tenant;Username=postgres;Password=<password>" --Tenancy:EncryptionKey=<base64>
 ```
 
-The same value can be set as `ConnectionStrings__aeroscan`. Running it again is safe: it reports that the database is up to date.
+Running it again is safe: it reports that each database is up to date.
 
 ## Seeding
 
-Roles, permissions, companies and reference data are seeded by Scanner.Api on every start (`DataSeedService`). Initial users are created only when `Seed:InitialPassword` is configured, and dummy flights only in the Development environment.
+Roles, permissions, companies and reference data are seeded by Scanner.Api on every start, for every active tenant (`DataSeedService`). Initial users are created only when `Seed:InitialPassword` is configured, and dummy flights only in the Development environment.
+
+## Tenant selection
+
+Signed-in calls carry the `tenant` claim of the access token. Login and refresh name the tenant in the `X-Tenant-Id` header; Scanner.WebApp sends `Scanner:TenantId` (default `ayt`).

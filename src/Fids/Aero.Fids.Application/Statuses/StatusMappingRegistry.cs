@@ -1,6 +1,6 @@
 using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Managers;
-using Aero.Shared.Domain;
+using Aero.Shared.Contracts.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Concurrent;
 
@@ -28,8 +28,8 @@ public sealed class StatusMappingRegistry(IFidsDbContextFactory dbFactory, IInte
 
     private async Task<StatusMapper> LoadAsync(string tenantId, CancellationToken ct)
     {
-        var connectionString = await interfaceSettings.FindAsync(tenantId, InterfaceSettingKeys.FidsConnectionString, ct)
-            ?? throw new InvalidOperationException($"No '{InterfaceSettingKeys.FidsConnectionString}' configured for tenant '{tenantId}'.");
+        var connectionString = await interfaceSettings.FindAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
+            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantId}'.");
         await using var db = dbFactory.Create(connectionString);
         var mappings = await db.StatusMappingSet.AsNoTracking().ToListAsync(ct);
         return StatusMapper.Build(mappings);

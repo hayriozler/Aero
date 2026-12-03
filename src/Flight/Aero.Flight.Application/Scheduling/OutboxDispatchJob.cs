@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
 using System.Text;
-using Aero.Shared.Domain;
+using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Flight.Application.Scheduling;
 

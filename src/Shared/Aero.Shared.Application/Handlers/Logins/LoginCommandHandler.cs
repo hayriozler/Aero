@@ -9,6 +9,7 @@ namespace Aero.Shared.Application.Handlers.Logins;
 public sealed class LoginCommandHandler(
     IDataStoreContext db,
     IPasswordHasherService passwordHasher,
+    IRefreshTokenRevoker revoker,
     LoginSession session) : ICommandHandler<LoginCommand, LoginResponse?>
 {
     public async Task<LoginResponse?> HandleAsync(LoginCommand command, CancellationToken ct)
@@ -23,9 +24,7 @@ public sealed class LoginCommandHandler(
 
         user.RecordLogin();
 
-        await db.RefreshTokenSet
-            .Where(t => t.UserId == user.Id && t.RevokedAt == null)
-            .ExecuteUpdateAsync(t => t.SetProperty(x => x.RevokedAt, DateTime.UtcNow), ct);
+        await revoker.RevokeAllAsync(user.Id, ct);
 
         return await session.IssueAsync(user, ct);
     }

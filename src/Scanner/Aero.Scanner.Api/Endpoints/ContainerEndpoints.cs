@@ -1,3 +1,4 @@
+using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Persistence;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Contracts.Consts;
@@ -58,12 +59,14 @@ public static class ContainerEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<ContainerDto>>, BadRequest<string>>> GetByFlight(
-        int flightId, AeroScanDataContext db, CancellationToken ct)
+        int flightId, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
     {
         if (flightId <= 0)
             return TypedResults.BadRequest("flightId is required.");
 
+        // A handling agent only gets containers of its own flights; another company's flight yields an empty list.
         var containers = await db.ContainerSet
+            .OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet)
             .AsNoTracking()
             .Where(c => c.FlightId == flightId)
             .OrderBy(c => c.ContainerCode)
@@ -74,16 +77,17 @@ public static class ContainerEndpoints
     }
 
     private static async Task<Results<Ok<ContainerDto>, NotFound>> GetById(
-        int id, AeroScanDataContext db, CancellationToken ct)
+        int id, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
     {
-        var c = await db.ContainerSet.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var c = await db.ContainerSet.OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         return c is null ? TypedResults.NotFound() : TypedResults.Ok(ToDto(c));
     }
 
     private static async Task<Results<Created<ContainerDto>, BadRequest<string>, NotFound>> Create(
         CreateContainerRequest request, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
     {
-        var flightExists = await db.DepartureFlightSet.AnyAsync(f => f.Id == request.FlightId, ct);
+        // The flight must be one the caller may reach, otherwise it is reported as not found.
+        var flightExists = await db.DepartureFlightSet.OwnedBy(ctx.GetCompanyScope()).AnyAsync(f => f.Id == request.FlightId, ct);
         if (!flightExists)
             return TypedResults.NotFound();
 
@@ -105,7 +109,7 @@ public static class ContainerEndpoints
     private static async Task<Results<Ok<ContainerDto>, BadRequest<string>, NotFound>> Update(
         int id, UpdateContainerRequest request, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
     {
-        var container = await db.ContainerSet.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var container = await db.ContainerSet.OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (container is null) return TypedResults.NotFound();
 
         var username = ctx.User.FindFirst("unique_name")?.Value ?? "system";
@@ -122,9 +126,9 @@ public static class ContainerEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        int id, AeroScanDataContext db, CancellationToken ct)
+        int id, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
     {
-        var container = await db.ContainerSet.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var container = await db.ContainerSet.OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (container is null) return TypedResults.NotFound();
 
         db.ContainerSet.Remove(container);

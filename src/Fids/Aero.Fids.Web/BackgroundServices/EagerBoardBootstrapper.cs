@@ -1,6 +1,6 @@
-using Aero.Shared.Domain;
 using Aero.Fids.Application.Flights;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Domain;
 
 
 namespace Aero.Fids.Web.BackgroundServices;
@@ -10,7 +10,7 @@ internal sealed class EagerBoardBootstrapper(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var tenants = await tenantStore.GetActiveAsync(stoppingToken);
+        var tenants = await tenantStore.GetActiveTenantsAsync(stoppingToken);
         foreach (var tenant in tenants)
         {
             foreach (var flightType in new[] { FlightTypes.Arrival, FlightTypes.Departure })

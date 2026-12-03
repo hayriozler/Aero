@@ -2,6 +2,7 @@ using Aero.Shared.Application.Commands.Logins;
 using Aero.Shared.Application.Handlers.Logins;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Services;
 using Microsoft.Extensions.Options;
@@ -79,7 +80,9 @@ public class ClientTokenTests
     private sealed class FakeTenant : ITenantContext
     {
         public string TenantId => ClientTokenTests.TenantId;
-        public string ConnectionString => string.Empty;
+        public IReadOnlyList<TenantInterfaceInfo> Interfaces => [];
+        public string? FindSetting(string key) => null;
+        public string GetSetting(string key) => string.Empty;
         public string HomeAirportCode => "IST";
         public bool IsResolved => true;
         public void Set(TenantInfo tenant) { }

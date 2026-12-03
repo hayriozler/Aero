@@ -1,10 +1,9 @@
 ﻿using Aero.Shared.Application.Managers;
-using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Infrastructure.Tenancy;
-using Aero.Shared.Infrastructure.Persistence;
-using Aero.Shared.Application.Persistence;
-using Aero.Shared.Infrastructure.Services;
 using Aero.Shared.Application.Services;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,13 +21,15 @@ public static class TenantCatalogServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IStringProtector>(new ConnectionStringProtectorService(key));
+        // A factory (it also resolves a scoped TenantDbContext): the singleton catalog services create short-lived contexts.
         services.AddDbContextFactory<TenantDbContext>(options =>
-            options.UseNpgsql(tenantConnectionString, npgsql => npgsql.MigrationsAssembly("AeroFlight.Migrations")));
+            options.UseNpgsql(tenantConnectionString, npgsql => npgsql.MigrationsAssembly("Aero.Tenant.Migrations")));
+
         services.AddSingleton<ITenantStore, TenantStore>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<IClientAppManager, ClientAppManager>();
         services.AddSingleton<IInterfaceSettingsManager, InterfaceSettingsManager>();
-
+        services.AddScoped<ITenantContext, TenantContext>();
         return services;
     }
 }

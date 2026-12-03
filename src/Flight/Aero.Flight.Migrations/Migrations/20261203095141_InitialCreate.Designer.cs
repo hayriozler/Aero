@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Flight.Migrations.Migrations;
 
 [DbContext(typeof(AeroFlightDbContext))]
-[Migration("20261130140759_AddIdentityAudits")]
-partial class _20261130140759_AddIdentityAudits
+[Migration("20261203095141_InitialCreate")]
+partial class _20261203095141_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -2537,6 +2537,36 @@ partial class _20261130140759_AddIdentityAudits
                 b.ToTable("Timezone", "metadata");
             });
 
+        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValueSql("nextval('\"FlightResourceSequence\"')");
+
+                NpgsqlPropertyBuilderExtensions.UseSequence(id, "FlightResourceSequence");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<long>("FlightId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("MessageType")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable((string)null);
+
+                b.UseTpcMappingStrategy();
+            });
+
         modelBuilder.Entity("Aero.Flight.Domain.Ops.OpsFlight", b =>
             {
                 var id = b.Property<long>("Id")
@@ -2657,36 +2687,6 @@ partial class _20261130140759_AddIdentityAudits
                 b.HasIndex("ParkPositionCode");
 
                 b.HasIndex("TerminalCode");
-
-                b.ToTable((string)null);
-
-                b.UseTpcMappingStrategy();
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint")
-                    .HasDefaultValueSql("nextval('\"FlightResourceSequence\"')");
-
-                NpgsqlPropertyBuilderExtensions.UseSequence(id, "FlightResourceSequence");
-
-                b.Property<string>("Content")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<long>("FlightId")
-                    .HasColumnType("bigint");
-
-                b.Property<string>("MessageType")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("ReceivedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
 
                 b.ToTable((string)null);
 
@@ -3896,6 +3896,20 @@ partial class _20261130140759_AddIdentityAudits
                 b.ToTable("DepartureDelay", "ops");
             });
 
+        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsArrivalMovementMessage", b =>
+            {
+                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
+
+                b.ToTable("ArrivalMovementMessage", "ops");
+            });
+
+        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsDepartureMovementMessage", b =>
+            {
+                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
+
+                b.ToTable("DepartureMovementMessage", "ops");
+            });
+
         modelBuilder.Entity("Aero.Flight.Domain.Ops.ArrivalFlight", b =>
             {
                 b.HasBaseType("Aero.Flight.Domain.Ops.OpsFlight");
@@ -3965,20 +3979,6 @@ partial class _20261130140759_AddIdentityAudits
                     .IsUnique();
 
                 b.ToTable("DepartureFlight", "ops");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsArrivalMovementMessage", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
-
-                b.ToTable("ArrivalMovementMessage", "ops");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsDepartureMovementMessage", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
-
-                b.ToTable("DepartureMovementMessage", "ops");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Ops.Passengers.OpsArrivalPassenger", b =>

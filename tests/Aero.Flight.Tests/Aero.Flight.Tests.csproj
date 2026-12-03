@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -17,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Application\Aero.Flight.Application.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Domain\Aero.Flight.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Flight\Aero.Flight.Infrastructure\Aero.Flight.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -72,8 +72,8 @@ dotnet test tests/Aero.TextMessageParser.Api.Tests
 
 ## Known issues
 
-- Scanner now uses the Shared identity model (users, roles, permissions, tokens) plus a Scanner-owned
-  `ScannerUserProfile` for the company link. Its schema is created by `Aero.Scanner.Migrations`, which must run
+- Scanner is multi tenant: each tenant has its own `<tenantId>_scanner` database, found through the tenant catalog. It uses the Shared identity model (users, roles, permissions, tokens) plus a Scanner-owned
+  `ScannerUserProfile` for the company link. Schemas are created by `Aero.Scanner.Migrations`, which must run
   before `Scanner.Api`; the AppHost does this.
 - `Aero.Scanner.Mobile` (MAUI) is not built by CI.
 - Open review findings are listed in `docs/review/REVIEW-REPORT.md`.

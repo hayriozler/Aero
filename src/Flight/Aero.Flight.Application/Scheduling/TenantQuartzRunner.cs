@@ -1,6 +1,6 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Domain;
+using Aero.Shared.Contracts.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

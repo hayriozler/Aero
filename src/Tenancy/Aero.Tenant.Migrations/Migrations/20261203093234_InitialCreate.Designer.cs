@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Tenant.Migrations.Migrations;
 
 [DbContext(typeof(TenantDbContext))]
-[Migration("20261127112943_InitialCreate")]
-partial class _20261127112943_InitialCreate
+[Migration("20261203093234_InitialCreate")]
+partial class _20261203093234_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -51,27 +51,17 @@ partial class _20261127112943_InitialCreate
 
                 b.HasIndex("TenantId");
 
-                b.ToTable("ClientApp");
+                b.ToTable("ClientApps");
             });
 
-        modelBuilder.Entity("Aero.Shared.Domain.Tenant", b =>
+        modelBuilder.Entity("Aero.Shared.Domain.Tenancy.Tenant", b =>
             {
                 b.Property<string>("Id")
                     .HasMaxLength(50)
                     .HasColumnType("citext");
 
-                b.Property<string>("ConnectionStringProtected")
-                    .IsRequired()
-                    .HasMaxLength(400)
-                    .HasColumnType("character varying(400)");
-
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("HomeAirportCode")
-                    .IsRequired()
-                    .HasMaxLength(4)
-                    .HasColumnType("character varying(4)");
 
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean");
@@ -91,7 +81,7 @@ partial class _20261127112943_InitialCreate
                 b.ToTable("Tenant");
             });
 
-        modelBuilder.Entity("Aero.Shared.Domain.TenantInterface", b =>
+        modelBuilder.Entity("Aero.Shared.Domain.Tenancy.TenantInterface", b =>
             {
                 b.Property<string>("TenantId")
                     .HasMaxLength(50)
@@ -115,57 +105,55 @@ partial class _20261127112943_InitialCreate
                 b.ToTable("TenantInterface");
             });
 
-        modelBuilder.Entity("Aero.Shared.Domain.TenantInterfaceSetting", b =>
+        modelBuilder.Entity("Aero.Shared.Domain.Tenancy.TenantInterfaceSetting", b =>
             {
-                var id = b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+                b.Property<string>("TenantId")
+                    .HasMaxLength(50)
+                    .HasColumnType("citext");
 
                 b.Property<string>("Key")
-                    .IsRequired()
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
 
-                b.Property<string>("TenantId")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("citext");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsEncrypted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Value")
                     .IsRequired()
                     .HasColumnType("text");
 
-                b.HasKey("Id");
-
-                b.HasIndex("TenantId", "Key")
-                    .IsUnique();
+                b.HasKey("TenantId", "Key");
 
                 b.ToTable("TenantInterfaceSetting");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.ClientApp", b =>
             {
-                b.HasOne("Aero.Shared.Domain.Tenant", null)
+                b.HasOne("Aero.Shared.Domain.Tenancy.Tenant", null)
                     .WithMany()
                     .HasForeignKey("TenantId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Aero.Shared.Domain.TenantInterface", b =>
+        modelBuilder.Entity("Aero.Shared.Domain.Tenancy.TenantInterface", b =>
             {
-                b.HasOne("Aero.Shared.Domain.Tenant", null)
+                b.HasOne("Aero.Shared.Domain.Tenancy.Tenant", null)
                     .WithMany()
                     .HasForeignKey("TenantId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Aero.Shared.Domain.TenantInterfaceSetting", b =>
+        modelBuilder.Entity("Aero.Shared.Domain.Tenancy.TenantInterfaceSetting", b =>
             {
-                b.HasOne("Aero.Shared.Domain.Tenant", null)
+                b.HasOne("Aero.Shared.Domain.Tenancy.Tenant", null)
                     .WithMany()
                     .HasForeignKey("TenantId")
                     .OnDelete(DeleteBehavior.Cascade)

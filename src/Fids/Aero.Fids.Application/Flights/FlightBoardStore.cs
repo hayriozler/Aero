@@ -20,6 +20,8 @@ public interface IFlightBoardStore
     /// </summary>
     bool ApplyIfAbsent(string tenantId, FidsFlight entry);
 
+    bool Remove(string tenantId, string flightType, long flightId, out FidsFlight? removed);
+
     bool TryGetExisting(string tenantId, string flightType, long flightId, out FidsFlight? existing);
     IReadOnlyList<FidsFlight> GetBoard(string tenantId, string flightType);
     IReadOnlyList<FidsFlight> GetAll(string tenantId);
@@ -85,6 +87,16 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
 
         var board = _byTenant.GetOrAdd(tenantId, _ => new());
         return board.TryAdd((entry.FlightType, entry.FlightId), candidate);
+    }
+
+    public bool Remove(string tenantId, string flightType, long flightId, out FidsFlight? removed)
+    {
+        removed = null;
+        if (!_byTenant.TryGetValue(tenantId, out var board) || !board.TryRemove((flightType, flightId), out var entry))
+            return false;
+
+        removed = entry.Flight;
+        return true;
     }
 
     public bool TryGetExisting(string tenantId, string flightType, long flightId, out FidsFlight? existing)

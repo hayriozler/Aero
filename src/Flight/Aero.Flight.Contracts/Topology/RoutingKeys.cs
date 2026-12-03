@@ -9,6 +9,8 @@ public static class RoutingKeys
         public const string FlightDepartureCreated = "flight.departure.created";
         public const string FlightArrivalUpdated = "flight.arrival.updated";
         public const string FlightDepartureUpdated = "flight.departure.updated";
+        public const string FlightArrivalDeleted = "flight.arrival.deleted";
+        public const string FlightDepartureDeleted = "flight.departure.deleted";
         public const string FlightGateAssigned = "flight.gate.assigned";
         public const string FlightBeltAssigned = "flight.belt.assigned";
         public const string FlightCounterAssigned = "flight.counter.assigned";

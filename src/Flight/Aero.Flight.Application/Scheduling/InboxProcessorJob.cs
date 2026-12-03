@@ -1,10 +1,10 @@
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
 using Aero.Flight.Application.Interfaces;
+using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Flight.Application.Scheduling;
 

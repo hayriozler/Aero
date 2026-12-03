@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Users;
 
-public sealed class FidsUserService(IFidsDbContext db, IPasswordHasherService passwordHasher) : IFidsUserService
+public sealed class FidsUserService(IFidsDbContext db, IPasswordHasherService passwordHasher, IRefreshTokenRevoker revoker) : IFidsUserService
 {
     public async Task<IReadOnlyList<FidsUserResponse>> ListAsync(CancellationToken ct) =>
         [.. (await db.UserSet.AsNoTracking().Include(u => u.Roles).OrderBy(u => u.Username).ToListAsync(ct)).Select(ToResponse)];
@@ -45,12 +45,14 @@ public sealed class FidsUserService(IFidsDbContext db, IPasswordHasherService pa
 
         var roles = ValidateRoles(request.Roles);
 
+        var revokeTokens = !request.IsActive;
         if (!string.IsNullOrWhiteSpace(request.NewPassword))
         {
             if (request.NewPassword.Length < 6)
                 throw new FidsValidationException("Password must be at least 6 characters.");
 
             existing.UpdatePassword(passwordHasher.Hash(request.NewPassword));
+            revokeTokens = true;
         }
 
         await EnsureRolesExistAsync(roles, ct);
@@ -63,6 +65,9 @@ public sealed class FidsUserService(IFidsDbContext db, IPasswordHasherService pa
             existing.Activate();
         else
             existing.Deactivate();
+
+        if (revokeTokens)
+            await revoker.RevokeAllAsync(existing.Id, ct);
 
         await db.SaveChangesAsync(ct);
 

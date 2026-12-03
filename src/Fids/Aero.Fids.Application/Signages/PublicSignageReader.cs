@@ -1,8 +1,8 @@
 using Aero.Fids.Domain.Signages;
 using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Managers;
-using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Fids.Application.Signages;
 
@@ -30,8 +30,8 @@ public sealed class PublicSignageReader(
 
     private async Task<IFidsDbContext> CreateDbAsync(string tenantId, CancellationToken ct)
     {
-        var connectionString = await interfaceSettings.FindAsync(tenantId, InterfaceSettingKeys.FidsConnectionString, ct)
-            ?? throw new InvalidOperationException($"No '{InterfaceSettingKeys.FidsConnectionString}' configured for tenant '{tenantId}'.");
+        var connectionString = await interfaceSettings.FindAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
+            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantId}'.");
         return dbFactory.Create(connectionString);
     }
 }

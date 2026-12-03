@@ -1,13 +1,12 @@
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace Aero.Tenant.Migrations.Migrations;
 
 /// <inheritdoc />
-public partial class _20261127112943_InitialCreate : Migration
+public partial class _20261203093234_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -21,8 +20,6 @@ public partial class _20261127112943_InitialCreate : Migration
             {
                 Id = table.Column<string>(type: "citext", maxLength: 50, nullable: false),
                 Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                ConnectionStringProtected = table.Column<string>(type: "character varying(400)", maxLength: 400, nullable: false),
-                HomeAirportCode = table.Column<string>(type: "character varying(4)", maxLength: 4, nullable: false),
                 IsActive = table.Column<bool>(type: "boolean", nullable: false),
                 CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
@@ -33,7 +30,7 @@ public partial class _20261127112943_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "ClientApp",
+            name: "ClientApps",
             columns: table => new
             {
                 Name = table.Column<string>(type: "character varying(35)", maxLength: 35, nullable: false),
@@ -44,9 +41,9 @@ public partial class _20261127112943_InitialCreate : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_ClientApp", x => new { x.Name, x.TenantId });
+                table.PrimaryKey("PK_ClientApps", x => new { x.Name, x.TenantId });
                 table.ForeignKey(
-                    name: "FK_ClientApp_Tenant_TenantId",
+                    name: "FK_ClientApps_Tenant_TenantId",
                     column: x => x.TenantId,
                     principalTable: "Tenant",
                     principalColumn: "Id",
@@ -78,15 +75,16 @@ public partial class _20261127112943_InitialCreate : Migration
             name: "TenantInterfaceSetting",
             columns: table => new
             {
-                Id = table.Column<int>(type: "integer", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 TenantId = table.Column<string>(type: "citext", maxLength: 50, nullable: false),
                 Key = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                Value = table.Column<string>(type: "text", nullable: false)
+                Value = table.Column<string>(type: "text", nullable: false),
+                IsEncrypted = table.Column<bool>(type: "boolean", nullable: false),
+                CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_TenantInterfaceSetting", x => x.Id);
+                table.PrimaryKey("PK_TenantInterfaceSetting", x => new { x.TenantId, x.Key });
                 table.ForeignKey(
                     name: "FK_TenantInterfaceSetting_Tenant_TenantId",
                     column: x => x.TenantId,
@@ -96,27 +94,21 @@ public partial class _20261127112943_InitialCreate : Migration
             });
 
         migrationBuilder.CreateIndex(
-            name: "IX_ClientApp_TenantId",
-            table: "ClientApp",
+            name: "IX_ClientApps_TenantId",
+            table: "ClientApps",
             column: "TenantId");
 
         migrationBuilder.CreateIndex(
             name: "IX_Tenant_IsActive",
             table: "Tenant",
             column: "IsActive");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_TenantInterfaceSetting_TenantId_Key",
-            table: "TenantInterfaceSetting",
-            columns: new[] { "TenantId", "Key" },
-            unique: true);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropTable(
-            name: "ClientApp");
+            name: "ClientApps");
 
         migrationBuilder.DropTable(
             name: "TenantInterface");

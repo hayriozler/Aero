@@ -18,7 +18,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace Aero.Flight.Infrastructure.Persistence.Interceptors;
 
 
-public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAccessor, TimeProvider clock)
+public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAccessor, TimeProvider clock, ISequenceKeyAllocator keyAllocator)
     : SaveChangesInterceptor
 {
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web)
@@ -50,6 +50,8 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
 
     private async Task EmitAsync(DbContext context, bool allowDbFallback, CancellationToken ct)
     {
+        await AssignKeysAsync(context, ct);
+
         var now = clock.GetUtcNow();
         var groups = new Dictionary<(Type FlightType, long FlightId), FlightEventGroup>();
 
@@ -63,11 +65,12 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
 
         foreach (var entry in context.ChangeTracker.Entries())
         {
-            if (entry.Entity is ArrivalFlight or DepartureFlight && entry.State is EntityState.Added or EntityState.Modified)
+            if (entry.Entity is ArrivalFlight or DepartureFlight && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             {
                 var flight = (OpsFlight)entry.Entity;
                 var group = GroupFor(flight.GetType(), flight.Id);
                 group.IsNew = entry.State == EntityState.Added;
+                group.IsDeleted = entry.State == EntityState.Deleted;
                 group.Changes = entry.State == EntityState.Modified ? BuildChanges(entry) : [];
                 group.Snapshot = BuildSnapshot(entry, flight);
             }
@@ -112,15 +115,17 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 continue;
 
             var isArrival = flightType == typeof(ArrivalFlight);
-            var routingKey = (isArrival, group.IsNew) switch
+            var routingKey = (isArrival, group.IsNew, group.IsDeleted) switch
             {
-                (true, true) => RoutingKeys.Outbound.FlightArrivalCreated,
-                (true, false) => RoutingKeys.Outbound.FlightArrivalUpdated,
-                (false, true) => RoutingKeys.Outbound.FlightDepartureCreated,
-                (false, false) => RoutingKeys.Outbound.FlightDepartureUpdated,
+                (true, _, true) => RoutingKeys.Outbound.FlightArrivalDeleted,
+                (false, _, true) => RoutingKeys.Outbound.FlightDepartureDeleted,
+                (true, true, _) => RoutingKeys.Outbound.FlightArrivalCreated,
+                (true, false, _) => RoutingKeys.Outbound.FlightArrivalUpdated,
+                (false, true, _) => RoutingKeys.Outbound.FlightDepartureCreated,
+                (false, false, _) => RoutingKeys.Outbound.FlightDepartureUpdated,
             };
 
-            if (allowDbFallback)
+            if (allowDbFallback && !group.IsDeleted)
                 await PopulateCurrentResourcesAsync(context, flightType, flightId, isArrival, group, ct);
 
             var flightJson = JsonSerializer.SerializeToElement(group.Snapshot, _jsonOptions);
@@ -135,6 +140,16 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             context.Add(OutboxMessage.Create(ExchangeNames.Flights, routingKey, payload.GetType().Name,
                 JsonSerializer.Serialize(payload, payload.GetType(), _jsonOptions), now));
         }
+    }
+
+    private async Task AssignKeysAsync(DbContext context, CancellationToken ct)
+    {
+        var added = context.ChangeTracker.Entries()
+            .Where(e => e.State == EntityState.Added
+                && e.Entity is OpsFlight or ResourceBase or OpsFlightParkPosition or OpsRouting or OpsPassenger)
+            .ToList();
+        if (added.Count > 0)
+            await keyAllocator.AssignAsync(context, added, ct);
     }
 
     private static async Task PopulateCurrentResourcesAsync(
@@ -364,6 +379,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
     private sealed class FlightEventGroup
     {
         public bool IsNew;
+        public bool IsDeleted;
         public Dictionary<string, object?>? Snapshot;
         public Dictionary<string, ChangedField>? Changes;
         public IReadOnlyList<ResourceChanged>? GatesResources;

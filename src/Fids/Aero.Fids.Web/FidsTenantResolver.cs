@@ -1,6 +1,6 @@
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Domain;
+using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Fids.Web;
 
@@ -12,6 +12,6 @@ public sealed class FidsTenantResolver(ITenantContext tenantContext, IInterfaceS
     public async Task ResolveAsync(TenantInfo tenant, CancellationToken ct)
     {
         tenantContext.Set(tenant);
-        FidsConnectionString = await interfaceSettings.FindAsync(tenant.Id, InterfaceSettingKeys.FidsConnectionString, ct);
+        FidsConnectionString = await interfaceSettings.FindAsync(tenant.Id, TenantInterfaceSettingConst.FidsConnectionStringKey, ct);
     }
 }

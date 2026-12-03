@@ -1,9 +1,9 @@
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Application.Persistence;
 using Aero.Shared.Application.Managers;
-using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Concurrent;
+using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Fids.Application.DisplayClients;
 
@@ -32,8 +32,8 @@ public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, IInte
 
     private async Task<IReadOnlyList<DisplayClient>> LoadAsync(string tenantId, CancellationToken ct)
     {
-        var connectionString = await interfaceSettings.FindAsync(tenantId, InterfaceSettingKeys.FidsConnectionString, ct)
-            ?? throw new InvalidOperationException($"No '{InterfaceSettingKeys.FidsConnectionString}' configured for tenant '{tenantId}'.");
+        var connectionString = await interfaceSettings.FindAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct)
+            ?? throw new InvalidOperationException($"No '{TenantInterfaceSettingConst.FidsConnectionStringKey}' configured for tenant '{tenantId}'.");
         await using var db = dbFactory.Create(connectionString);
         return await db.DisplayClientSet.AsNoTracking().Where(c => c.IsActive).ToListAsync(ct);
     }

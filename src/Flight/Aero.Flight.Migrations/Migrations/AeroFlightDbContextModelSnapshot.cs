@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130140759_AddIdentityAudits";
+    public override string LastMigrationId => "20261203095141_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2539,6 +2539,36 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Timezone", "metadata");
             });
 
+        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValueSql("nextval('\"FlightResourceSequence\"')");
+
+                NpgsqlPropertyBuilderExtensions.UseSequence(id, "FlightResourceSequence");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<long>("FlightId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("MessageType")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable((string)null);
+
+                b.UseTpcMappingStrategy();
+            });
+
         modelBuilder.Entity("Aero.Flight.Domain.Ops.OpsFlight", b =>
             {
                 var id = b.Property<long>("Id")
@@ -2659,36 +2689,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ParkPositionCode");
 
                 b.HasIndex("TerminalCode");
-
-                b.ToTable((string)null);
-
-                b.UseTpcMappingStrategy();
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint")
-                    .HasDefaultValueSql("nextval('\"FlightResourceSequence\"')");
-
-                NpgsqlPropertyBuilderExtensions.UseSequence(id, "FlightResourceSequence");
-
-                b.Property<string>("Content")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<long>("FlightId")
-                    .HasColumnType("bigint");
-
-                b.Property<string>("MessageType")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("ReceivedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
 
                 b.ToTable((string)null);
 
@@ -3898,6 +3898,20 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DepartureDelay", "ops");
             });
 
+        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsArrivalMovementMessage", b =>
+            {
+                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
+
+                b.ToTable("ArrivalMovementMessage", "ops");
+            });
+
+        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsDepartureMovementMessage", b =>
+            {
+                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
+
+                b.ToTable("DepartureMovementMessage", "ops");
+            });
+
         modelBuilder.Entity("Aero.Flight.Domain.Ops.ArrivalFlight", b =>
             {
                 b.HasBaseType("Aero.Flight.Domain.Ops.OpsFlight");
@@ -3967,20 +3981,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("DepartureFlight", "ops");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsArrivalMovementMessage", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
-
-                b.ToTable("ArrivalMovementMessage", "ops");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.OpsDepartureMovementMessage", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage");
-
-                b.ToTable("DepartureMovementMessage", "ops");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Ops.Passengers.OpsArrivalPassenger", b =>

@@ -29,6 +29,7 @@ public static class AuthServiceCollectionExtensions
         services.TryAddScoped<IPasswordHasherService, PasswordHasherService>();
         services.TryAddScoped<IJwtTokenService, JwtTokenService>();
         services.TryAddScoped<IAeroConfigManager, AeroConfigManager>();
+        services.TryAddScoped<IRefreshTokenRevoker, RefreshTokenRevoker>();
         services.TryAddScoped<LoginSession>();
         services.TryAddScoped<ICommandHandler<LoginCommand, LoginResponse?>, LoginCommandHandler>();
         services.TryAddScoped<ICommandHandler<RefreshTokenCommand, LoginResponse?>, RefreshTokenCommandHandler>();

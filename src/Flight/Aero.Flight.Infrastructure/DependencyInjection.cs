@@ -10,6 +10,7 @@ using Aero.Shared.Infrastructure.Interceptors;
 using Aero.Shared.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Flight.Infrastructure;
 
@@ -22,6 +23,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<AuditInterceptor>();
         services.AddScoped<MetadataOutboxInterceptor>();
+        services.AddSingleton<ISequenceKeyAllocator, SequenceKeyAllocator>();
         services.AddScoped<FlightOutboxInterceptor>();
 
         // Connection comes from the tenant resolved for the current scope (middleware or background loop).
@@ -34,7 +36,7 @@ public static class DependencyInjection
             var flightOutbox = sp.GetRequiredService<FlightOutboxInterceptor>();
             var tenant = sp.GetRequiredService<ITenantContext>();
 
-            options.UseNpgsql(tenant.ConnectionString,
+            options.UseNpgsql(tenant.GetSetting(TenantInterfaceSettingConst.FlightConnectionStringKey),
                 npgsql => npgsql.MigrationsAssembly("Aero.Flight.Migrations")
                     .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
                 .AddInterceptors(audit, outbox, flightOutbox);

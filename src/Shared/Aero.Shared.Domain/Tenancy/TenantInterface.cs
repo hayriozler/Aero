@@ -1,4 +1,4 @@
-namespace Aero.Shared.Domain;
+namespace Aero.Shared.Domain.Tenancy;
 
 public sealed class TenantInterface
 {
@@ -7,7 +7,6 @@ public sealed class TenantInterface
     public bool IsEnabled { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? UpdatedAt { get; private set; }
-
     private TenantInterface() { }
 
     public static TenantInterface Create(string tenantId, string interfaceCode, bool isEnabled, DateTimeOffset now)
@@ -17,6 +16,7 @@ public sealed class TenantInterface
             InterfaceCode = interfaceCode,
             IsEnabled = isEnabled,
             CreatedAt = now,
+            UpdatedAt = now
         };
 
     public void SetEnabled(bool isEnabled, DateTimeOffset now)

@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
       <PrivateAssets>all</PrivateAssets>
@@ -15,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Api\Aero.Scanner.Api.csproj" />
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Domain\Aero.Scanner.Domain.csproj" />
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
   </ItemGroup>

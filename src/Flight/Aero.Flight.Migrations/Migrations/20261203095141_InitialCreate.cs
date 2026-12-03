@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Flight.Migrations.Migrations;
 
 /// <inheritdoc />
-public partial class _20261130133933_InitialCreate : Migration
+public partial class _20261203095141_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -874,6 +874,24 @@ public partial class _20261130133933_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "PermissionAudit",
+            schema: "audits",
+            columns: table => new
+            {
+                Id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                PrimaryKey = table.Column<string>(type: "jsonb", nullable: false),
+                Action = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                Snapshot = table.Column<string>(type: "jsonb", nullable: false),
+                Timestamp = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                CreatedBy = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_PermissionAudit", x => x.Id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "Region",
             schema: "metadata",
             columns: table => new
@@ -936,6 +954,24 @@ public partial class _20261130133933_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_Role", x => x.Name);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "RoleAudit",
+            schema: "audits",
+            columns: table => new
+            {
+                Id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                PrimaryKey = table.Column<string>(type: "jsonb", nullable: false),
+                Action = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                Snapshot = table.Column<string>(type: "jsonb", nullable: false),
+                Timestamp = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                CreatedBy = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_RoleAudit", x => x.Id);
             });
 
         migrationBuilder.CreateTable(
@@ -1174,6 +1210,42 @@ public partial class _20261130133933_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_User", x => x.Id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "UserAudit",
+            schema: "audits",
+            columns: table => new
+            {
+                Id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                PrimaryKey = table.Column<string>(type: "jsonb", nullable: false),
+                Action = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                Snapshot = table.Column<string>(type: "jsonb", nullable: false),
+                Timestamp = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                CreatedBy = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_UserAudit", x => x.Id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "UserRoleAudit",
+            schema: "audits",
+            columns: table => new
+            {
+                Id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                PrimaryKey = table.Column<string>(type: "jsonb", nullable: false),
+                Action = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                Snapshot = table.Column<string>(type: "jsonb", nullable: false),
+                Timestamp = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                CreatedBy = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_UserRoleAudit", x => x.Id);
             });
 
         migrationBuilder.CreateTable(
@@ -3362,6 +3434,12 @@ public partial class _20261130133933_InitialCreate : Migration
             columns: new[] { "Action", "Timestamp" });
 
         migrationBuilder.CreateIndex(
+            name: "IX_PermissionAudit_Action_Timestamp",
+            schema: "audits",
+            table: "PermissionAudit",
+            columns: new[] { "Action", "Timestamp" });
+
+        migrationBuilder.CreateIndex(
             name: "IX_RefreshTokenSet_UserId",
             table: "RefreshTokenSet",
             column: "UserId");
@@ -3370,6 +3448,12 @@ public partial class _20261130133933_InitialCreate : Migration
             name: "IX_RemarkAudit_Action_Timestamp",
             schema: "audits",
             table: "RemarkAudit",
+            columns: new[] { "Action", "Timestamp" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_RoleAudit_Action_Timestamp",
+            schema: "audits",
+            table: "RoleAudit",
             columns: new[] { "Action", "Timestamp" });
 
         migrationBuilder.CreateIndex(
@@ -3466,10 +3550,22 @@ public partial class _20261130133933_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "IX_UserAudit_Action_Timestamp",
+            schema: "audits",
+            table: "UserAudit",
+            columns: new[] { "Action", "Timestamp" });
+
+        migrationBuilder.CreateIndex(
             name: "IX_UserRole_RoleName",
             schema: "identity",
             table: "UserRole",
             column: "RoleName");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_UserRoleAudit_Action_Timestamp",
+            schema: "audits",
+            table: "UserRoleAudit",
+            columns: new[] { "Action", "Timestamp" });
     }
 
     /// <inheritdoc />
@@ -3724,6 +3820,10 @@ public partial class _20261130133933_InitialCreate : Migration
             schema: "audits");
 
         migrationBuilder.DropTable(
+            name: "PermissionAudit",
+            schema: "audits");
+
+        migrationBuilder.DropTable(
             name: "RefreshTokenSet");
 
         migrationBuilder.DropTable(
@@ -3732,6 +3832,10 @@ public partial class _20261130133933_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "RemarkAudit",
+            schema: "audits");
+
+        migrationBuilder.DropTable(
+            name: "RoleAudit",
             schema: "audits");
 
         migrationBuilder.DropTable(
@@ -3799,8 +3903,16 @@ public partial class _20261130133933_InitialCreate : Migration
             schema: "ops");
 
         migrationBuilder.DropTable(
+            name: "UserAudit",
+            schema: "audits");
+
+        migrationBuilder.DropTable(
             name: "UserRole",
             schema: "identity");
+
+        migrationBuilder.DropTable(
+            name: "UserRoleAudit",
+            schema: "audits");
 
         migrationBuilder.DropTable(
             name: "ArrivalBeltStatus",

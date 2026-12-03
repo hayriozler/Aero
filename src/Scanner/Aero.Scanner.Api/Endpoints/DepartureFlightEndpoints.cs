@@ -114,17 +114,16 @@ public static class DepartureFlightEndpoints
         string? flightIataDate = null,
         CancellationToken ct = default)
     {
-        var userCompanyCode = httpContext.GetCompanyCode();
-        var isHandlingAgent = httpContext.IsHandlingAgent();
+        var scope = httpContext.GetCompanyScope();
 
         var fromUtc = (from ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-3))).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var toUtc = (to   ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3))).ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
 
         var query = db.DepartureFlightSet
+            .OwnedBy(scope)
             .Where(f => f.ScheduledDateTime >= fromUtc && f.ScheduledDateTime <= toUtc);
 
         if (!includeAll) query = query.Where(f => _activeDepartureStatuses.Contains(f.FlightStatus));
-        if (isHandlingAgent) query = query.Where(f => f.HandlingCompanyCode == userCompanyCode);
         if (!string.IsNullOrWhiteSpace(airlineCode)) query = query.Where(f => f.AirlineCode == airlineCode.ToUpperInvariant());
         if (!string.IsNullOrEmpty(flightIataDate)) query = query.Where(f => f.FlightIataDate == flightIataDate);
 
@@ -142,16 +141,13 @@ public static class DepartureFlightEndpoints
         HttpContext httpContext,
         CancellationToken ct)
     {
-        var userCompanyCode = httpContext.GetCompanyCode();
-        var isHandlingAgent = httpContext.IsHandlingAgent();
-
         var row = await db.DepartureFlightSet
+            .OwnedBy(httpContext.GetCompanyScope())
             .Where(f => f.Id == id)
             .WithDepartureJoins(db)
             .FirstOrDefaultAsync(ct);
 
         if (row is null) return TypedResults.NotFound();
-        if (isHandlingAgent && row.CompanyCode != userCompanyCode) return TypedResults.NotFound();
 
         return TypedResults.Ok(row.ToDto());
     }

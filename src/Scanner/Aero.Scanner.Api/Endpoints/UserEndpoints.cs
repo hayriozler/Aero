@@ -192,7 +192,8 @@ public static class UserEndpoints
     }
 
     // Soft delete: the user can no longer log in and every refresh token is revoked.
-    private static async Task<IResult> Deactivate(int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    private static async Task<IResult> Deactivate(
+        int id, HttpContext ctx, AeroScanDataContext db, IRefreshTokenRevoker revoker, CancellationToken ct)
     {
         if (!await IsVisibleAsync(id, ctx, db, ct))
             return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
@@ -202,8 +203,8 @@ public static class UserEndpoints
             return ApiResult.Conflict(ctx, "USER_PROTECTED", "The default admin user cannot be deactivated.");
 
         user.Deactivate();
+        await revoker.RevokeAllAsync(id, ct);
         await db.SaveChangesAsync(ct);
-        await RevokeRefreshTokensAsync(db, id, ct);
 
         return ApiResult.NoContent(ctx);
     }
@@ -214,6 +215,7 @@ public static class UserEndpoints
         HttpContext ctx,
         AeroScanDataContext db,
         IPasswordHasherService hasher,
+        IRefreshTokenRevoker revoker,
         CancellationToken ct)
     {
         if (!await IsVisibleAsync(id, ctx, db, ct))
@@ -223,16 +225,11 @@ public static class UserEndpoints
         var result = user.UpdatePassword(hasher.Hash(request.NewPassword));
         if (result.IsFailure)
             return ApiResult.BadRequest(ctx, "PASSWORD_INVALID", result.Error!);
+        await revoker.RevokeAllAsync(id, ct);
         await db.SaveChangesAsync(ct);
-        await RevokeRefreshTokensAsync(db, id, ct);
 
         return ApiResult.NoContent(ctx);
     }
-
-    private static Task<int> RevokeRefreshTokensAsync(AeroScanDataContext db, int userId, CancellationToken ct) =>
-        db.RefreshTokenSet
-            .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(t => t.SetProperty(x => x.RevokedAt, DateTime.UtcNow), ct);
 
     private static async Task<string?> ValidateRolesAsync(
         IEnumerable<string> roleNames, bool callerIsAirport, AeroScanDataContext db, CancellationToken ct)

@@ -27,7 +27,10 @@ public static class CompanyEndpoints
             .Produces<CompanyDto>()
             .ProducesProblem(404);
 
+        // Reads are scoped to the caller's own company inside the handlers. Writes change another
+        // company's record (name, type), so they are for the airport operator only.
         group.MapPost("/", Create)
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .WithName("CreateCompany")
             .AddEndpointFilter<EndPointValidationFilter<CreateCompanyRequest>>()
             .Produces<CompanyDto>(201)
@@ -35,6 +38,7 @@ public static class CompanyEndpoints
             .ProducesProblem(409);
 
         group.MapPut("/{code}", Update)
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .WithName("UpdateCompany")
             .AddEndpointFilter<EndPointValidationFilter<UpdateCompanyRequest>>()
             .Produces<CompanyDto>()
@@ -42,6 +46,7 @@ public static class CompanyEndpoints
             .ProducesProblem(404);
 
         group.MapDelete("/{code}", Deactivate)
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .WithName("DeactivateCompany")
             .Produces(204)
             .ProducesProblem(404);

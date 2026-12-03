@@ -1,3 +1,4 @@
+using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Persistence;
 using Aero.Scanner.Domain.Aggregates.Bags;
 using Aero.Scanner.Contracts.Dtos;
@@ -59,10 +60,13 @@ public static class DepartureBagEndpoints
     private static async Task<Results<Ok<DepartureBagDto>, NotFound>> GetBagByTag(
         string tagNumber,
         AeroScanDataContext db,
+        HttpContext ctx,
         CancellationToken ct)
     {
+        // Another company's tag number is reported as not found, like an unknown one.
         var bag = await db.DepartureBagSet
-
+            .OwnedBy(ctx.GetCompanyScope())
+            .Include(b => b.FlightPassenger).ThenInclude(p => p.Flight)
             .FirstOrDefaultAsync(b => b.TagNumber == tagNumber, ct);
 
         return bag is null ? TypedResults.NotFound() : TypedResults.Ok(bag.ToDto());
@@ -71,13 +75,16 @@ public static class DepartureBagEndpoints
     private static async Task<Ok<IReadOnlyList<DepartureBagDto>>> GetBagsForFlight(
         int flightId,
         AeroScanDataContext db,
+        HttpContext ctx,
         CancellationToken ct)
     {
         //var bags = await db.DepartureBagSet
         //    .Where(b => b.FlightId == flightId)
         //    .ToListAsync(ct);
 
+        // A handling agent gets bags of its own flights only; another company's flight yields an empty list.
         var bags = await db.DepartureFlightPassengerSet
+            .OwnedBy(ctx.GetCompanyScope())
             .Where(b => b.FlightId == flightId)
             .Join(db.DepartureBagSet, fp => fp.Id, b => b.FlightPassengerId, (fp, b) =>
             new DepartureBagDto(b.Id, b.FlightPassengerId, b.TagNumber, b.FlightPassenger.Flight.AirlineCode,

@@ -48,8 +48,13 @@ builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<ClientTimeService>();
 builder.Services.AddMudServices();
 
-static void ConfigureGatewayClient(HttpClient client) =>
+var scannerTenantId = builder.Configuration["Scanner:TenantId"] ?? "ayt";
+
+void ConfigureGatewayClient(HttpClient client)
+{
     client.BaseAddress = new Uri("https+http://api-gateway");
+    client.DefaultRequestHeaders.Add("X-Tenant-Id", scannerTenantId);
+}
 
 // Bare client used internally for token refresh / logout — no AuthTokenHandler to avoid circular calls
 builder.Services.AddHttpClient("refresh", ConfigureGatewayClient);

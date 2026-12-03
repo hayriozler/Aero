@@ -146,6 +146,35 @@ public class FlightBoardStoreTests
     }
 
     [Fact]
+    public void Remove_takes_the_flight_off_the_board_and_returns_it()
+    {
+        var (store, _) = Create();
+        store.Apply(Tenant, Flights.Make(1));
+        store.Apply(Tenant, Flights.Make(2));
+        store.Apply(Tenant, Flights.Make(1, FlightTypes.Departure));
+
+        Assert.True(store.Remove(Tenant, FlightTypes.Arrival, 1, out var removed));
+
+        Assert.Equal(1, removed!.FlightId);
+        Assert.Equal(FlightTypes.Arrival, removed.FlightType);
+        Assert.False(store.TryGetExisting(Tenant, FlightTypes.Arrival, 1, out _));
+        Assert.True(store.TryGetExisting(Tenant, FlightTypes.Departure, 1, out _));
+        Assert.Equal(2, store.GetAll(Tenant).Count);
+    }
+
+    [Fact]
+    public void Remove_of_an_unknown_flight_or_tenant_returns_false()
+    {
+        var (store, _) = Create();
+        store.Apply(Tenant, Flights.Make(1));
+
+        Assert.False(store.Remove(Tenant, FlightTypes.Arrival, 99, out var missing));
+        Assert.Null(missing);
+        Assert.False(store.Remove("OTHER", FlightTypes.Arrival, 1, out _));
+        Assert.Single(store.GetAll(Tenant));
+    }
+
+    [Fact]
     public void Today_is_the_date_in_the_tenant_time_zone_not_in_UTC()
     {
         var instant = new DateTimeOffset(2026, 12, 1, 21, 30, 0, TimeSpan.Zero);

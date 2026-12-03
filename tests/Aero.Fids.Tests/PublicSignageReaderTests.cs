@@ -44,7 +44,7 @@ public class PublicSignageReaderTests
     private sealed class FakeSettings : IInterfaceSettingsManager
     {
         public Task<string?> FindAsync(string tenantId, string key, CancellationToken ct = default) => Task.FromResult<string?>("conn");
-        public Task SetAsync(string tenantId, string key, string value, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetAsync(string tenantId, string key, string value, bool isEncrypted = true, CancellationToken ct = default) => Task.CompletedTask;
         public void Invalidate() { }
     }
 }

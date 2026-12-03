@@ -106,6 +106,7 @@ public static class AuthEndpoints
         ChangePasswordRequest request,
         IDataStoreContext db,
         IPasswordHasherService passwordHasherService,
+        IRefreshTokenRevoker revoker,
         HttpContext httpContext,
         CancellationToken ct)
     {
@@ -124,6 +125,7 @@ public static class AuthEndpoints
         var result = user.UpdatePassword(passwordHasherService.Hash(request.NewPassword));
         if (result.IsFailure) return TypedResults.BadRequest(result.Error!);
 
+        await revoker.RevokeAllAsync(userId, ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }

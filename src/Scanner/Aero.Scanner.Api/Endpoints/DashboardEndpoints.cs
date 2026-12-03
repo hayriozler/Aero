@@ -1,3 +1,4 @@
+using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Persistence;
 using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Contracts.Consts;
@@ -31,11 +32,16 @@ public static class DashboardEndpoints
 
     private static async Task<Ok<DashboardSummaryDto>> GetSummary(
         AeroScanDataContext db,
+        HttpContext ctx,
         CancellationToken ct)
     {
         var today = DateTime.UtcNow.Date;
 
+        // Handling agents (ramp supervisors) see counts and flights of their own company only.
+        var scope = ctx.GetCompanyScope();
+
         var activeFlights = await db.DepartureFlightSet
+            .OwnedBy(scope)
             .CountAsync(f => _activeStatuses.Contains(f.FlightStatus), ct);
         var bagsScannedToday = 0;
         //var bagsScannedToday = await db.DepartureBagSet
@@ -47,9 +53,11 @@ public static class DashboardEndpoints
         //        && _activeStatuses.Contains(b..FlightStatus), ct);
 
         var reconErrors = await db.DepartureBagSet
+            .OwnedBy(scope)
             .CountAsync(b => b.DepartureBaggageStatus == DepartureBaggageStatus.Unknown, ct);
 
         var flights = await db.DepartureFlightSet
+            .OwnedBy(scope)
             .Where(f => _activeStatuses.Contains(f.FlightStatus))
             .OrderBy(f => f.ScheduledDateTime)
             .Take(10)
@@ -108,6 +116,7 @@ public static class DashboardEndpoints
         }).ToList();
 
         var throughput = await db.DepartureBagSet
+            .OwnedBy(scope)
             .CountAsync(b => b.UpdatedAt >= DateTime.UtcNow.AddMinutes(-1), ct);
 
         return TypedResults.Ok(new DashboardSummaryDto(

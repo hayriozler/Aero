@@ -68,6 +68,13 @@ internal sealed class FlightUpdatesConsumer(
             return;
         }
 
+        if (ea.RoutingKey == RoutingKeys.Outbound.FlightArrivalDeleted || ea.RoutingKey == RoutingKeys.Outbound.FlightDepartureDeleted)
+        {
+            if (store.Remove(tenantId, entry.FlightType, entry.FlightId, out var removed) && removed is not null)
+                await publisher.PublishRemovedAsync(tenantId, [removed], ct);
+            return;
+        }
+
         store.TryGetExisting(tenantId, entry.FlightType, entry.FlightId, out var previous);
 
         // The same filter as the initial load: a flight that does not belong on a board (an earlier day, say) is
