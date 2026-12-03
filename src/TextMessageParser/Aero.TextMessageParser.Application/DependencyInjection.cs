@@ -2,12 +2,11 @@ using Aero.TextMessageParser.Application.Dtos;
 using Aero.TextMessageParser.Application.Parsers.Messages;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
+using Aero.TextMessageParser.Application.Persistence;
 using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Elements;
 using Aero.TextMessageParser.Domain.Elements.Validators;
-using Aero.TextMessageParser.Application.Persistence;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aero.TextMessageParser.Application;
 
@@ -58,10 +57,10 @@ public static class DependencyInjection
         services.AddSingleton<IReadOnlyDictionary<string, IMessageHandler>>(sp =>
             new Dictionary<string, IMessageHandler>
             {
-                [Consts.BSM]              = sp.GetRequiredService<BsmParser>(),
+                [Consts.BSM] = sp.GetRequiredService<BsmParser>(),
                 [Consts.BSM + Consts.CHG] = sp.GetRequiredService<BsmChgParser>(),
                 [Consts.BSM + Consts.DEL] = sp.GetRequiredService<BsmDelParser>(),
-                [Consts.BUM]              = sp.GetRequiredService<BumParser>(),
+                [Consts.BUM] = sp.GetRequiredService<BumParser>(),
                 [Consts.BCM + Consts.FOM] = sp.GetRequiredService<BcmFomParser>(),
                 [Consts.BCM + Consts.FCM] = sp.GetRequiredService<BcmFcmParser>(),
                 [Consts.BCM + Consts.DBM] = sp.GetRequiredService<BcmDbmParser>(),

@@ -1,10 +1,10 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Contracts.Rules;
 using Aero.Flight.Domain.Rules;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Aero.Flight.Application.Rules;
 

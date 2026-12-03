@@ -1,8 +1,8 @@
 using Aero.Scanner.Api.Persistence;
-using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
+using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +57,7 @@ public static class AirlineClassMapEndpoints
     {
         var exists = await db.AirlineClassMapSet.AnyAsync(
             m => m.AirlineCode == request.AirlineCode.ToUpperInvariant().Trim()
-              && m.SourceClass  == request.SourceClass, ct);
+              && m.SourceClass == request.SourceClass, ct);
 
         if (exists)
             return TypedResults.Conflict("A mapping for this airline code and source class already exists.");
@@ -77,7 +77,7 @@ public static class AirlineClassMapEndpoints
     {
         var map = await db.AirlineClassMapSet.FirstOrDefaultAsync(
             m => m.AirlineCode == airlineCode.ToUpperInvariant()
-              && m.SourceClass  == sourceClass, ct);
+              && m.SourceClass == sourceClass, ct);
 
         if (map is null) return TypedResults.NotFound();
 
@@ -93,7 +93,7 @@ public static class AirlineClassMapEndpoints
     {
         var map = await db.AirlineClassMapSet.FirstOrDefaultAsync(
             m => m.AirlineCode == airlineCode.ToUpperInvariant()
-              && m.SourceClass  == sourceClass, ct);
+              && m.SourceClass == sourceClass, ct);
 
         if (map is null) return TypedResults.NotFound();
 

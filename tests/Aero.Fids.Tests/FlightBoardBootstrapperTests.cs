@@ -8,13 +8,12 @@ using Aero.Shared.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
-using System.Net.Http.Json;
 
 namespace Aero.Fids.Tests;
 
 public class FlightBoardBootstrapperTests
 {
-    private const string Tenant = "LTBA";
+    private const string _tenantId = "LTBA";
     private static readonly DateTimeOffset _now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
 
     private sealed class Fixture
@@ -41,20 +40,20 @@ public class FlightBoardBootstrapperTests
         var f = new Fixture();
         f.Api.FailLogins = true;
 
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
         Assert.Equal(1, f.Api.Logins);
-        Assert.Empty(f.Store.GetAll(Tenant));
+        Assert.Empty(f.Store.GetAll(_tenantId));
 
         // Inside the cooldown a screen connection does not hammer the API.
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
         Assert.Equal(1, f.Api.Logins);
 
         f.Api.FailLogins = false;
         f.Clock.Advance(TimeSpan.FromSeconds(11));
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
 
         Assert.Equal(2, f.Api.Logins);
-        Assert.Equal([100L], f.Store.GetAll(Tenant).Select(x => x.FlightId));
+        Assert.Equal([100L], f.Store.GetAll(_tenantId).Select(x => x.FlightId));
     }
 
     [Fact]
@@ -62,24 +61,24 @@ public class FlightBoardBootstrapperTests
     {
         var f = new Fixture();
         f.Api.FailFlights = true;
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
-        Assert.Empty(f.Store.GetAll(Tenant));
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
+        Assert.Empty(f.Store.GetAll(_tenantId));
 
         f.Api.FailFlights = false;
         f.Clock.Advance(TimeSpan.FromSeconds(11));
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
 
         Assert.Equal(1, f.Api.Logins);
-        Assert.Single(f.Store.GetAll(Tenant));
+        Assert.Single(f.Store.GetAll(_tenantId));
     }
 
     [Fact]
     public async Task A_missing_client_app_is_not_cached_forever()
     {
         var f = new Fixture(secret: null);
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
         Assert.Equal(0, f.Api.Logins);
-        Assert.Empty(f.Store.GetAll(Tenant));
+        Assert.Empty(f.Store.GetAll(_tenantId));
     }
 
     [Fact]
@@ -87,9 +86,9 @@ public class FlightBoardBootstrapperTests
     {
         var f = new Fixture();
 
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Departure, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Departure, default);
 
         Assert.Equal(1, f.Api.Logins); // one session per tenant, shared by both flight types
         Assert.Equal(2, f.Api.FlightRequests); // one load per flight type
@@ -100,7 +99,7 @@ public class FlightBoardBootstrapperTests
     {
         var f = new Fixture();
 
-        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default)));
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default)));
 
         Assert.Equal(1, f.Api.Logins);
         Assert.Equal(1, f.Api.FlightRequests);
@@ -111,11 +110,11 @@ public class FlightBoardBootstrapperTests
     {
         var f = new Fixture();
         var live = Flights.Make(100, resources: [new FidsResource(ResourceKinds.Gate, "A1", InternalResourceStatuses.Open, "OPN")]);
-        f.Store.Apply(Tenant, live);
+        f.Store.Apply(_tenantId, live);
 
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
 
-        Assert.True(f.Store.TryGetExisting(Tenant, FlightTypes.Arrival, 100, out var existing));
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 100, out var existing));
         Assert.Equal(InternalResourceStatuses.Open, existing!.Resources.Single().Status);
         Assert.Equal("OPN", existing.Resources.Single().ExternalStatus);
     }
@@ -127,12 +126,12 @@ public class FlightBoardBootstrapperTests
         f.Api.TimeZone = "Europe/Istanbul";
         f.Clock.Advance(TimeSpan.FromHours(9.5)); // 21:30 UTC on 2 Dec = 00:30 on 3 Dec in Istanbul
 
-        await f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
 
         var url = Assert.Single(f.Api.FlightUrls);
         Assert.Contains("fromDate=2026-12-03", url);
         Assert.DoesNotContain("statuses=", url);
-        Assert.Equal("Europe/Istanbul", f.Zones.Get(Tenant));
+        Assert.Equal("Europe/Istanbul", f.Zones.Get(_tenantId));
     }
 
     [Fact]
@@ -142,18 +141,18 @@ public class FlightBoardBootstrapperTests
         f.Api.Gate = new TaskCompletionSource();
         using var cts = new CancellationTokenSource();
 
-        var first = f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, cts.Token);
+        var first = f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, cts.Token);
         await Task.Delay(50);
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
 
-        var second = f.Bootstrapper.EnsureBootstrappedAsync(Tenant, FlightTypes.Arrival, default);
+        var second = f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
         f.Api.Gate.SetResult();
         await second;
 
         Assert.Equal(1, f.Api.Logins);
         Assert.Equal(1, f.Api.FlightRequests);
-        Assert.Single(f.Store.GetAll(Tenant));
+        Assert.Single(f.Store.GetAll(_tenantId));
     }
 
     private sealed class FakeFlightApi : HttpMessageHandler

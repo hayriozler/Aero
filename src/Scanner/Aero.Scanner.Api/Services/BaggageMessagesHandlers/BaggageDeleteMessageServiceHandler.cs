@@ -1,7 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
-using Aero.Scanner.Contracts.Requests.TextMessages;
-using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
+﻿using Aero.Scanner.Contracts.Requests.TextMessages;
 
 namespace Aero.Scanner.Api.Services.BaggageMessagesHandlers;
 

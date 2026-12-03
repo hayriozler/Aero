@@ -1,6 +1,6 @@
 using Aero.TextMessageParser.Application.Parsers.Messages;
-using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Application.Persistence;
+using Aero.TextMessageParser.Domain;
 
 namespace Aero.TextMessageParser.Application.Services;
 

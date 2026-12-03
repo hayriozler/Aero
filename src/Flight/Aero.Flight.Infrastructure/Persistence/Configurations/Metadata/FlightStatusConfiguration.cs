@@ -7,7 +7,7 @@ namespace Aero.Flight.Infrastructure.Persistence.Configurations.Metadata;
 internal sealed class FlightStatusConfiguration : IEntityTypeConfiguration<FlightStatus>
 {
     public void Configure(EntityTypeBuilder<FlightStatus> builder)
-    {        
+    {
         builder.ToTable("FlightStatus", "metadata");
         builder.HasKey(f => f.Code);
         builder.Property(f => f.Code).IsRequired().HasMaxLength(5).HasColumnType("citext");

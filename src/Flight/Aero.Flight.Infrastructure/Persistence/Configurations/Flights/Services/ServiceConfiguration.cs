@@ -9,7 +9,7 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<OpsService
     public void Configure(EntityTypeBuilder<OpsService> builder)
     {
         builder.HasKey(s => s.Id);
-        builder.Property(s=>s.Id).UseSequence("FlightResourceSequence");
+        builder.Property(s => s.Id).UseSequence("FlightResourceSequence");
         builder.Property(s => s.FlightId).IsRequired();
         builder.Property(s => s.ServiceCode).IsRequired().HasMaxLength(10);
         builder.Property(s => s.AmountPlan).HasPrecision(18, 4);

@@ -12,6 +12,6 @@ internal sealed class RegionConfiguration : IEntityTypeConfiguration<Region>
         builder.HasKey(s => s.Code);
         builder.Property(s => s.Code).IsRequired().HasMaxLength(10).HasColumnType("citext");
         builder.Property(s => s.Description).HasMaxLength(200);
-    
+
     }
 }

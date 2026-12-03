@@ -17,13 +17,13 @@ public sealed class ArrivalFlightPassenger : Entity, IFlightPassenger
         string? seat
         ) => new()
         {
-            FlightId       = flightId,
-            PassengerName  = passengerName,
+            FlightId = flightId,
+            PassengerName = passengerName,
             SecurityNumber = securityNumber,
             SequenceNumber = sequenceNumber,
-            Destination  = destination,
+            Destination = destination,
             IsTransfer = isTransfer,
-            Seat           = seat,
+            Seat = seat,
 
 
         };

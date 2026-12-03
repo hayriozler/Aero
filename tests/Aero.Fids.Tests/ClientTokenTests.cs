@@ -16,13 +16,13 @@ namespace Aero.Fids.Tests;
 /// </summary>
 public class ClientTokenTests
 {
-    private const string TenantId = "LTBA";
-    private const string Secret = "s3cret";
+    private const string _tenantId = "LTBA";
+    private const string _secret = "s3cret";
 
     [Fact]
     public async Task Valid_Fids_credentials_give_a_token_with_the_FidsService_role_and_the_tenant()
     {
-        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, Secret), default);
+        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, _secret), default);
 
         Assert.NotNull(response);
         var token = new JwtSecurityTokenHandler().ReadJwtToken(response.Token);
@@ -30,7 +30,7 @@ public class ClientTokenTests
         Assert.Equal("test-issuer", token.Issuer);
         Assert.Contains("test-audience", token.Audiences);
         Assert.Equal(ClientAppRoles.FidsClientId, token.Claims.First(c => c.Type == JwtRegisteredClaimNames.UniqueName).Value);
-        Assert.Equal(TenantId, token.Claims.First(c => c.Type == "tenant").Value);
+        Assert.Equal(_tenantId, token.Claims.First(c => c.Type == "tenant").Value);
         Assert.Equal(ClientAppRoles.FidsClientId, token.Claims.First(c => c.Type == "client_id").Value);
         Assert.Equal([ClientAppRoles.FidsServiceRole], token.Claims.Where(c => c.Type == "role").Select(c => c.Value));
         Assert.Equal("Europe/Istanbul", response.TimeZone);
@@ -47,7 +47,7 @@ public class ClientTokenTests
     [Fact]
     public async Task A_verified_client_without_a_role_mapping_gets_a_token_with_no_roles()
     {
-        var response = await CreateHandler(knownClient: "Other.App").HandleAsync(new ClientTokenCommand("Other.App", Secret), default);
+        var response = await CreateHandler(knownClient: "Other.App").HandleAsync(new ClientTokenCommand("Other.App", _secret), default);
 
         Assert.NotNull(response);
         var token = new JwtSecurityTokenHandler().ReadJwtToken(response.Token);
@@ -71,15 +71,15 @@ public class ClientTokenTests
     private sealed class FakeClientApps(string knownClient) : IClientAppManager
     {
         public Task<bool> VerifyAsync(string tenantId, string clientId, string clientSecret, CancellationToken ct) =>
-            Task.FromResult(tenantId == TenantId && clientId == knownClient && clientSecret == Secret);
+            Task.FromResult(tenantId == _tenantId && clientId == knownClient && clientSecret == _secret);
 
         public Task<string?> GetSecretAsync(string tenantId, string clientId, CancellationToken ct) =>
-            Task.FromResult<string?>(clientId == knownClient ? Secret : null);
+            Task.FromResult(clientId == knownClient ? _secret : null);
     }
 
     private sealed class FakeTenant : ITenantContext
     {
-        public string TenantId => ClientTokenTests.TenantId;
+        public string TenantId => ClientTokenTests._tenantId;
         public IReadOnlyList<TenantInterfaceInfo> Interfaces => [];
         public string? GetSettingValue(string key) => null;
         public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);

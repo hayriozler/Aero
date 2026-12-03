@@ -1,13 +1,13 @@
 using Aero.Flight.Application.Interfaces;
-using Aero.Flight.Contracts.Topology;
 using Aero.Flight.Application.Messaging;
+using Aero.Flight.Contracts.Topology;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
 using System.Text;
-using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Flight.Application.Scheduling;
 

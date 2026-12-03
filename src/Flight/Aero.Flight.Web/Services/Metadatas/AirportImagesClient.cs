@@ -1,5 +1,4 @@
 using Aero.Flight.Contracts.Responses.Metadatas;
-using Aero.Flight.Web.Services;
 using System.Net;
 using System.Net.Http.Headers;
 

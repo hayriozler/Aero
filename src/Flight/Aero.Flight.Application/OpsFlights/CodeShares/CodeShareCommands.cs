@@ -1,9 +1,9 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Contracts.Responses.Flights;
 using Aero.Flight.Domain.Ops.Resources;
 using Aero.Shared.Application;
 using Microsoft.EntityFrameworkCore;
-using Aero.Flight.Contracts.Requests.Flights;
-using Aero.Flight.Contracts.Responses.Flights;
 
 namespace Aero.Flight.Application.OpsFlights.CodeShares;
 

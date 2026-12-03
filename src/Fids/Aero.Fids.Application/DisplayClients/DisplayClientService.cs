@@ -1,9 +1,8 @@
+using Aero.Fids.Application.Persistence;
 using Aero.Fids.Contracts.Requests;
 using Aero.Fids.Contracts.Responses;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
-using Aero.Fids.Application.Persistence;
-using Aero.Shared.Application;
 using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 

@@ -81,7 +81,7 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
     public void SetOperationsDateTime(DateTime scheduledDeparture, DateTime? estimatedDateTime)
     {
         ScheduledDateTime = scheduledDeparture;
-        FlightIataDate =  scheduledDeparture.ToString("ddMMM").ToUpperInvariant();
+        FlightIataDate = scheduledDeparture.ToString("ddMMM").ToUpperInvariant();
         EstimatedDateTime = estimatedDateTime;
     }
     public void SetParkingPosition(string parkingPosition) => ParkingPosition = parkingPosition;

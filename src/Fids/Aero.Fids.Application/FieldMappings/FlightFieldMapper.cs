@@ -47,7 +47,7 @@ public sealed class FlightFieldMapper
     public bool IsResourceShown(string kind, string? flightType, string? externalStatus)
     {
         var target = StatusTargetFor(kind);
-        (string Operator, string Value) rule = default;
+        (string Operator, string Value) rule;
         if (flightType is null || !_rules.TryGetValue((target, flightType), out rule))
             _rules.TryGetValue((target, null), out rule);
         return rule == default || FieldMappingRuleOperators.Matches(rule.Operator, rule.Value, externalStatus);

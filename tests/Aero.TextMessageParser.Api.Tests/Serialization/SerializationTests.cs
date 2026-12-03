@@ -1,12 +1,12 @@
-using Aero.TextMessageParser.Application.Dtos;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Application.Dtos;
 using System.Text.Json;
 
 namespace Aero.TextMessageParser.Api.Tests.Serialization;
 
 public class SerializationTests
 {
-    private readonly static JsonSerializerOptions _jsonSerializerOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions _jsonSerializerOptions = new(JsonSerializerDefaults.Web);
     private static readonly List<OnwardFlightDto> _onwards =
         [new("LH", "401", "13NOV", "MUC", 'Y'), new("EW", "9021", "14NOV", "BER", 'C')];
 

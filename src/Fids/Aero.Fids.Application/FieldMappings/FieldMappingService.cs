@@ -1,7 +1,6 @@
+using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Flights;
-using Aero.Fids.Application.Persistence;
-using Aero.Shared.Application;
 using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 

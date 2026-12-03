@@ -1,8 +1,9 @@
 using Aero.Scanner.Api.Extensions;
+using Aero.Scanner.Api.Mapping;
 using Aero.Scanner.Api.Persistence;
-using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
+using Aero.Scanner.Domain.Enums;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,10 +91,10 @@ public static class DashboardEndpoints
         var flightRows = flights.Select(f =>
         {
             var expected = f.Recon?.ExpectedBagCount ?? 0;
-            var loaded = f.Recon?.LoadedBagCount   ?? 0;
-            var missing = f.Recon?.MissingBagCount  ?? 0;
-            var offloaded = f.Recon?.OffloadedCount   ?? 0;
-            var rush = f.Recon?.RushBagCount     ?? 0;
+            var loaded = f.Recon?.LoadedBagCount ?? 0;
+            var missing = f.Recon?.MissingBagCount ?? 0;
+            var offloaded = f.Recon?.OffloadedCount ?? 0;
+            var rush = f.Recon?.RushBagCount ?? 0;
             var pct = expected > 0 ? (int)Math.Round(loaded * 100.0 / expected) : 0;
 
             return new FlightReconciliationRowDto(
@@ -103,7 +104,7 @@ public static class DashboardEndpoints
                 Gate: f.Gate,
                 CheckIn: f.CheckIn,
                 Terminal: f.Terminal,
-                FlightStatus: f.FlightStatus,
+                FlightStatus: f.FlightStatus.ToContract(),
                 ExpectedBagCount: expected,
                 LoadedBagCount: loaded,
                 MissingBagCount: missing,

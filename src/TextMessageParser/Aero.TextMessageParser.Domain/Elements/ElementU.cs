@@ -18,7 +18,7 @@ public class ElementU(IElementValidator validator) : Element(Consts.U)
         if (!validationResult.IsValid) return new(this, validationResult);
         var result = new ElementU(validator);
         var parsedText = elementDetail.ParsedText;
-        result.StowageDeviceId             = parsedText.Length > 1 ? parsedText[1].ToString() : string.Empty;
+        result.StowageDeviceId = parsedText.Length > 1 ? parsedText[1].ToString() : string.Empty;
         result.AircraftCompartmentLocation = parsedText.Length > 2 ? parsedText[2].ToString() : string.Empty;
         result.TypeOfBaggageInContainer = parsedText.Length > 3 ? parsedText[3].ToString() : string.Empty;
         result.ClassOfTravel = parsedText.Length > 4 ? parsedText[4].Span[0] : default;
@@ -27,7 +27,7 @@ public class ElementU(IElementValidator validator) : Element(Consts.U)
         if (parsedText.Length > 7)
         {
             int al = GetAirlineLen(parsedText[7].Span[2]);
-            result.AirlineCode  = parsedText[7][..al].ToString();
+            result.AirlineCode = parsedText[7][..al].ToString();
             result.FlightNumber = parsedText[7][al..].ToString();
         }
         result.ConnectionDepartureDate = parsedText.Length > 8 ? parsedText[8].ToString() : string.Empty;

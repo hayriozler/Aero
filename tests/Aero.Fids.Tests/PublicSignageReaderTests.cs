@@ -13,7 +13,7 @@ namespace Aero.Fids.Tests;
 
 public class PublicSignageReaderTests
 {
-    private const string Tenant = "LTBA";
+    private const string _tenantId = "LTBA";
 
     [Fact]
     public async Task Signage_that_starts_today_is_active_by_the_tenant_local_date_near_midnight()
@@ -29,10 +29,10 @@ public class PublicSignageReaderTests
         // 21:30 UTC on 1 Dec is 00:30 on 2 Dec in Istanbul.
         var clock = new FakeClock(new DateTimeOffset(2026, 12, 1, 21, 30, 0, TimeSpan.Zero));
         var zones = new TenantTimeZones();
-        zones.Set(Tenant, "Europe/Istanbul");
+        zones.Set(_tenantId, "Europe/Istanbul");
         var reader = new PublicSignageReader(factory, new FakeTenantStore(), zones, clock);
 
-        var active = await reader.GetActiveAsync(Tenant, default);
+        var active = await reader.GetActiveAsync(_tenantId, default);
 
         Assert.Equal(["starts-dec-2"], active.Select(a => a.Name));
     }
@@ -44,7 +44,7 @@ public class PublicSignageReaderTests
         var factory = new InMemoryFactory();
         var registry = new StatusMappingRegistry(factory, new FakeTenantStore());
 
-        await registry.GetMapperAsync(Tenant, default);
+        await registry.GetMapperAsync(_tenantId, default);
 
         Assert.Equal([InMemoryFactory.ConnectionString], factory.RequestedConnectionStrings);
     }
@@ -76,12 +76,12 @@ public class PublicSignageReaderTests
 
     private sealed class FakeTenantStore : ITenantStore
     {
-        private static readonly TenantInfo _tenant = new(Tenant, "Istanbul", "IST", true,
+        private static readonly TenantInfo _tenant = new(_tenantId, "Istanbul", "IST", true,
             [new TenantInterfaceInfo(TenantInterfaceSettingConst.FidsInterfaceCodeKey,
                 [new TenantInterfaceSettingInfo(TenantInterfaceSettingConst.FidsConnectionStringKey, InMemoryFactory.ConnectionString)])]);
 
         public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) =>
-            Task.FromResult(string.Equals(tenantId, Tenant, StringComparison.OrdinalIgnoreCase) ? _tenant : null);
+            Task.FromResult(string.Equals(tenantId, _tenantId, StringComparison.OrdinalIgnoreCase) ? _tenant : null);
 
         public Task<IReadOnlyList<TenantInfo>> GetActiveTenantsAsync(CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<TenantInfo>>([_tenant]);

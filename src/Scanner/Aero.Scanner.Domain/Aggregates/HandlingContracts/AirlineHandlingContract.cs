@@ -35,12 +35,12 @@ public sealed class AirlineHandlingContract : AuditableEntity<int>
 
         return new AirlineHandlingContract
         {
-            AirlineCode       = airlineCode.ToUpperInvariant().Trim(),
+            AirlineCode = airlineCode.ToUpperInvariant().Trim(),
             HandlingCompanyCode = handlingCompanyCode,
-            ValidFrom         = validFrom,
-            ValidTo           = validTo,
-            IsActive          = true,
-            Notes             = notes?.Trim()
+            ValidFrom = validFrom,
+            ValidTo = validTo,
+            IsActive = true,
+            Notes = notes?.Trim()
         };
     }
 
@@ -55,12 +55,12 @@ public sealed class AirlineHandlingContract : AuditableEntity<int>
         if (validTo <= validFrom)
             throw new ArgumentException("ValidTo must be after ValidFrom.");
 
-        AirlineCode       = airlineCode.ToUpperInvariant().Trim();
+        AirlineCode = airlineCode.ToUpperInvariant().Trim();
         HandlingCompanyCode = handlingCompanyCode;
-        ValidFrom         = validFrom;
-        ValidTo           = validTo;
-        Notes             = notes?.Trim();
-        UpdatedAt         = DateTime.UtcNow;
+        ValidFrom = validFrom;
+        ValidTo = validTo;
+        Notes = notes?.Trim();
+        UpdatedAt = DateTime.UtcNow;
     }
 
     public void SetFlightNumbers(IEnumerable<string> flightNumbers)

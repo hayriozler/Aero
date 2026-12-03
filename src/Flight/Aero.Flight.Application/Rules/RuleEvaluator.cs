@@ -1,6 +1,6 @@
-using System.Globalization;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
+using System.Globalization;
 
 namespace Aero.Flight.Application.Rules;
 

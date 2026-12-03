@@ -5,7 +5,7 @@ namespace Aero.Flight.Tests;
 
 public class FlightTypeDefaultTests
 {
-    private static readonly DateTimeOffset Time = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _time = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public void The_default_type_is_scheduled_passenger()
@@ -16,7 +16,7 @@ public class FlightTypeDefaultTests
     [Fact]
     public void A_new_arrival_without_a_type_is_a_scheduled_passenger_flight()
     {
-        var flight = ArrivalFlight.Create("TK", "TK100", Time, "LHR");
+        var flight = ArrivalFlight.Create("TK", "TK100", _time, "LHR");
 
         Assert.Equal(FlightTypeCodes.ScheduledPassenger, flight.FlightTypeCode);
     }
@@ -24,7 +24,7 @@ public class FlightTypeDefaultTests
     [Fact]
     public void A_new_departure_without_a_type_is_a_scheduled_passenger_flight()
     {
-        var flight = DepartureFlight.Create("TK", "TK101", Time, "LHR");
+        var flight = DepartureFlight.Create("TK", "TK101", _time, "LHR");
 
         Assert.Equal(FlightTypeCodes.ScheduledPassenger, flight.FlightTypeCode);
     }
@@ -32,7 +32,7 @@ public class FlightTypeDefaultTests
     [Fact]
     public void A_type_given_by_the_requester_replaces_the_default()
     {
-        var flight = DepartureFlight.Create("TK", "TK101", Time, "LHR");
+        var flight = DepartureFlight.Create("TK", "TK101", _time, "LHR");
 
         flight.UpdateFlightTypeCode("C");
 
@@ -45,7 +45,7 @@ public class FlightTypeDefaultTests
     [InlineData("   ")]
     public void A_blank_type_keeps_the_current_one(string? blank)
     {
-        var flight = ArrivalFlight.Create("TK", "TK100", Time, "LHR");
+        var flight = ArrivalFlight.Create("TK", "TK100", _time, "LHR");
 
         flight.UpdateFlightTypeCode(blank);
         Assert.Equal(FlightTypeCodes.ScheduledPassenger, flight.FlightTypeCode);
@@ -58,7 +58,7 @@ public class FlightTypeDefaultTests
     [Fact]
     public void The_type_is_trimmed()
     {
-        var flight = ArrivalFlight.Create("TK", "TK100", Time, "LHR");
+        var flight = ArrivalFlight.Create("TK", "TK100", _time, "LHR");
 
         flight.UpdateFlightTypeCode(" G ");
 

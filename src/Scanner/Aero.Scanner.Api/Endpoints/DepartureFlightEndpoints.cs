@@ -1,10 +1,11 @@
 using Aero.Scanner.Api.Extensions;
+using Aero.Scanner.Api.Mapping;
 using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Contracts.Consts;
+using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
 using Aero.Scanner.Domain.Enums;
-using Aero.Scanner.Contracts.Consts;
-using Aero.Scanner.Contracts.Dtos;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -80,7 +81,7 @@ public static class DepartureFlightEndpoints
         FlightIataDate: row.FlightIataDate,
         Destination: row.Destination,
         OperationDateTime: row.OperationDateTime,
-        Status: row.FlightStatus,
+        Status: row.FlightStatus.ToContract(),
         Terminal: row.Terminal,
         IntDom: row.IntDom,
         Chute: row.Chute,
@@ -90,20 +91,20 @@ public static class DepartureFlightEndpoints
         GateStatus: row.GateStatus,
         HandlingCompanyCode: row.CompanyCode,
         HandlingCompanyName: row.CompanyName,
-        ExpectedBagCount: row.Recon?.ExpectedBagCount            ?? 0,
-        LoadedBagCount: row.Recon?.LoadedBagCount              ?? 0,
-        OffloadedCount: row.Recon?.OffloadedCount              ?? 0,
-        ToBeOffloadedCount: row.Recon?.ToBeOffloadedCount          ?? 0,
-        WaitingToLoadBagCount: row.Recon?.WaitingToLoadBagCount       ?? 0,
-        MissingBagCount: row.Recon?.MissingBagCount             ?? 0,
-        ReconciledBagCount: row.Recon?.ReconciledBagCount          ?? 0,
-        ForceLoadedBagCount: row.Recon?.ForceLoadedBagCount         ?? 0,
-        OnwardBagCount: row.Recon?.OnwardBagCount              ?? 0,
-        TransferLoadedBagCount: row.Recon?.TransferLoadedBagCount      ?? 0,
-        TransferMissingBagCount: row.Recon?.TransferMissingBagCount     ?? 0,
+        ExpectedBagCount: row.Recon?.ExpectedBagCount ?? 0,
+        LoadedBagCount: row.Recon?.LoadedBagCount ?? 0,
+        OffloadedCount: row.Recon?.OffloadedCount ?? 0,
+        ToBeOffloadedCount: row.Recon?.ToBeOffloadedCount ?? 0,
+        WaitingToLoadBagCount: row.Recon?.WaitingToLoadBagCount ?? 0,
+        MissingBagCount: row.Recon?.MissingBagCount ?? 0,
+        ReconciledBagCount: row.Recon?.ReconciledBagCount ?? 0,
+        ForceLoadedBagCount: row.Recon?.ForceLoadedBagCount ?? 0,
+        OnwardBagCount: row.Recon?.OnwardBagCount ?? 0,
+        TransferLoadedBagCount: row.Recon?.TransferLoadedBagCount ?? 0,
+        TransferMissingBagCount: row.Recon?.TransferMissingBagCount ?? 0,
         NotBoardedPassengerBagCount: row.Recon?.NotBoardedPassengerBagCount ?? 0,
-        RushBagCount: row.Recon?.RushBagCount                ?? 0,
-        PriorityBagCount: row.Recon?.PriorityBagCount            ?? 0);
+        RushBagCount: row.Recon?.RushBagCount ?? 0,
+        PriorityBagCount: row.Recon?.PriorityBagCount ?? 0);
     private static async Task<Ok<IReadOnlyList<DepartureFlightDto>>> ListDepartureFlights(
         AeroScanDataContext db,
         HttpContext httpContext,
@@ -117,7 +118,7 @@ public static class DepartureFlightEndpoints
         var scope = httpContext.GetCompanyScope();
 
         var fromUtc = (from ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-3))).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var toUtc = (to   ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3))).ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+        var toUtc = (to ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3))).ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
 
         var query = db.DepartureFlightSet
             .OwnedBy(scope)

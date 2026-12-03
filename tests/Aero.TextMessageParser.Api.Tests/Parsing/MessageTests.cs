@@ -1,9 +1,9 @@
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Dtos;
 using Aero.TextMessageParser.Application.Parsers.Messages;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Domain.Elements;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
@@ -176,7 +176,7 @@ public class MessageTests
         const string Why = "In a BSM, F is Conditional so OutboundFlightElementValidator skips all checks, then OutboundFlightElement.Parse indexes ParsedText[1].Span[2] / ParsedText[2] / [3] and throws. Expected: ProcessMessage returns null and an error row is recorded.";
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        Aero.TextMessageParser.Application.Dtos.DepartureBagDto? dto = null;
+        DepartureBagDto? dto = null;
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, fLine, N1, P)), db));
         Check.True(ex is null, $"'{fLine}' threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is null, $"'{fLine}' produced a DTO. {Why}");
@@ -267,7 +267,7 @@ public class MessageTests
         const string Why = "SplitSpanMessage resolves each line with elementSequences.First(...) which throws InvalidOperationException for an identifier that is not in the message's sequence list, so the UNKNOWN_ELEMENT_FOUND branch in ValidateMessage is unreachable.";
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        Aero.TextMessageParser.Application.Dtos.DepartureBagDto? dto = null;
+        DepartureBagDto? dto = null;
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, unknownLine, N1, P)), db));
         Check.True(ex is null, $"'{unknownLine}' threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is null, "A message with an unknown element must not produce a DTO.");

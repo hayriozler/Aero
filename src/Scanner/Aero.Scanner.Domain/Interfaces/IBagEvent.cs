@@ -2,11 +2,11 @@
 
 public interface IBagEvent
 {
-    public long BagId { get; }
-    public long? MessageId { get; }
-    public int? DeviceId { get; }
-    public string? UserName { get; }
-    public string EventId { get; }
-    public string? Description { get; }
-    public DateTime EventTime { get; }
+    long BagId { get; }
+    long? MessageId { get; }
+    int? DeviceId { get; }
+    string? UserName { get; }
+    string EventId { get; }
+    string? Description { get; }
+    DateTime EventTime { get; }
 }

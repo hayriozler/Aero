@@ -1,12 +1,11 @@
-using System.Text.Json;
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Domain.Audit.Ops;
 using Aero.Flight.Domain.Audit.Ops.Resources;
-using Aero.Flight.Domain.Common;
-using Microsoft.EntityFrameworkCore;
 using Aero.Shared.Application;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace Aero.Flight.Application.OpsFlights.Queries;
 

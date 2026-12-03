@@ -1,8 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Aero.Scanner.Contracts.Requests.TextMessages;
 using Aero.Scanner.Domain.Interfaces;
-using Aero.Scanner.Contracts.Requests.TextMessages;
-using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
 
 namespace Aero.Scanner.Api.Services.BaggageMessagesHandlers;
 
@@ -150,6 +147,8 @@ public sealed class BaggageBsmMessageServiceHandler(ILogger<BaggageBsmMessageSer
     //    //}
     //}
 
+    // Used by the BSM handling above, which is commented out until it is implemented.
+#pragma warning disable IDE0051
     private static IQueryable<IFlightPassenger> ApplyPassengerFilter(
         IQueryable<IFlightPassenger> query,
         TextMessageDepartureBagRequest dto)
@@ -162,6 +161,7 @@ public sealed class BaggageBsmMessageServiceHandler(ILogger<BaggageBsmMessageSer
 
         return query.Where(p => p.PassengerName == dto.PassengerName && p.Destination == dto.Destination);
     }
+#pragma warning restore IDE0051
 
     //private static async Task<BaggageClass> ResolveBaggageClassAsync(
     //    TextMessageParserDbContext dbContext,

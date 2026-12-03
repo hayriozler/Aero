@@ -1,8 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Aero.Flight.Application.Interfaces;
+﻿using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
 using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Application;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.SeasonalFlightSchedules.Handlers;
 

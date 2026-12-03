@@ -13,8 +13,8 @@ public class ElementG(IElementValidator validator) : Element(Consts.G)
         var parsedText = elementDetail.ParsedText;
 
         result.EarliestDeliveryDateTime = parsedText.Length > 1 ? parsedText[1].ToString() : string.Empty;
-        result.LatestDeliveryDateTime   = parsedText.Length > 2 ? parsedText[2].ToString() : string.Empty;
-        result.FreeText                 = parsedText.Length > 3 ? parsedText[3].ToString() : string.Empty;
+        result.LatestDeliveryDateTime = parsedText.Length > 2 ? parsedText[2].ToString() : string.Empty;
+        result.FreeText = parsedText.Length > 3 ? parsedText[3].ToString() : string.Empty;
         return new(result, validationResult);
     }
 }

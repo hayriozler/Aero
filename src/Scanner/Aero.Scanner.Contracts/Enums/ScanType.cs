@@ -1,4 +1,4 @@
-namespace Aero.Scanner.Domain.Enums;
+namespace Aero.Scanner.Contracts.Enums;
 
 public enum ScanType
 {

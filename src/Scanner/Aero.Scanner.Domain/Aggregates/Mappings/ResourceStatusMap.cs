@@ -10,7 +10,7 @@ public sealed class ResourceStatusMap
 
     public static ResourceStatusMap Create(string sourceResourceName, string sourceResourceStatus, string targetResourceStatus) => new()
     {
-        SourceResourceName   = sourceResourceName.Trim(),
+        SourceResourceName = sourceResourceName.Trim(),
         SourceResourceStatus = sourceResourceStatus.Trim(),
         TargetResourceStatus = targetResourceStatus.Trim(),
     };

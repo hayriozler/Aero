@@ -1,6 +1,6 @@
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Processing;
@@ -18,7 +18,7 @@ public class ParsedMessageTests
         Check.True(parsed is not null, "A BSM result must be mapped.");
         Check.Equal("LH", parsed!.AirlineCode, "Airline code.");
         Check.Equal("400", parsed.FlightNumber, "Flight number.");
-        Check.SequenceEqual(new[] { "0220123456" }, parsed.BagTags.Select(t => t.BagTag), "Bag tags.");
+        Check.SequenceEqual(["0220123456"], parsed.BagTags.Select(t => t.BagTag), "Bag tags.");
         Check.Equal("JOHN DOE", parsed.PassengerName, "Passenger name.");
         Check.True(!parsed.IsConsumed, "A new parsed message is not consumed.");
     }

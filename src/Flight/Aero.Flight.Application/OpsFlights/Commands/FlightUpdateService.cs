@@ -1,14 +1,13 @@
 using Aero.Flight.Application.Interfaces;
-using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.OpsFlights.InboundProcessors;
 using Aero.Flight.Application.OpsFlights.Queries;
 using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
-using Aero.Flight.Contracts.Requests.Flights;
 
 namespace Aero.Flight.Application.OpsFlights.Commands;
 

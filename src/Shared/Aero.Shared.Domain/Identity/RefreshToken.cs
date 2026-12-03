@@ -18,7 +18,7 @@ public sealed class RefreshToken : Entity<long>
 
     public static RefreshToken Create(int userId, string tokenHash, DateTime expiresAt) => new()
     {
-        UserId    = userId,
+        UserId = userId,
         TokenHash = tokenHash,
         ExpiresAt = expiresAt,
         CreatedAt = DateTime.UtcNow

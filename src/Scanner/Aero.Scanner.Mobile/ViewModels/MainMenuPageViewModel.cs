@@ -3,9 +3,9 @@ using Aero.Scanner.Mobile.Localization;
 
 namespace Aero.Scanner.Mobile.ViewModels;
 
-public sealed class MainMenuPageViewModel : BaseViewModel
+public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig config) : BaseViewModel
 {
-    private readonly AppConfig _config;
+    private readonly AppConfig _config = config;
 
     public IReadOnlyList<MenuItemViewModel> MenuItems => _mainVm.MenuItems;
 
@@ -37,14 +37,14 @@ public sealed class MainMenuPageViewModel : BaseViewModel
     public bool HasExitPasswordError => !string.IsNullOrEmpty(_exitPasswordError);
 
     // Translatable labels
-    public string AppTitle          => Strings.AppTitle;
-    public string ExitLabel         => Strings.ExitButton;
+    public string AppTitle => Strings.AppTitle;
+    public string ExitLabel => Strings.ExitButton;
     public string ExitPasswordTitle => Strings.ExitPasswordTitle;
-    public string ExitPasswordHint  => Strings.ExitPasswordHint;
-    public string ConfirmLabel      => Strings.ExitConfirm;
-    public string CancelLabel       => Strings.ExitCancel;
-    public string DeviceName        => _config.HhtName;
-    public string StatusText        => $"Gateway: {_config.GatewayUrl}";
+    public string ExitPasswordHint => Strings.ExitPasswordHint;
+    public string ConfirmLabel => Strings.ExitConfirm;
+    public string CancelLabel => Strings.ExitCancel;
+    public string DeviceName => _config.HhtName;
+    public string StatusText => $"Gateway: {_config.GatewayUrl}";
 
     public Command ShowExitOverlayCommand => new(() =>
     {
@@ -71,13 +71,7 @@ public sealed class MainMenuPageViewModel : BaseViewModel
         ExitPassword = string.Empty;
     });
 
-    private readonly MainMenuViewModel _mainVm;
-
-    public MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig config)
-    {
-        _mainVm = mainVm;
-        _config = config;
-    }
+    private readonly MainMenuViewModel _mainVm = mainVm;
 
     public void RefreshLabels()
     {

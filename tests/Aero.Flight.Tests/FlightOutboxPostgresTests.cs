@@ -21,7 +21,7 @@ public sealed class PostgresFactAttribute : FactAttribute
 
 public class FlightOutboxPostgresTests
 {
-    private static readonly DateTimeOffset Time = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _time = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
 
     private static AeroFlightDbContext CreateContext(string database)
     {
@@ -43,9 +43,9 @@ public class FlightOutboxPostgresTests
         await context.Database.EnsureCreatedAsync();
         try
         {
-            var first = ArrivalFlight.Create("TK", "TK100", Time, "LHR");
+            var first = ArrivalFlight.Create("TK", "TK100", _time, "LHR");
             first.AddGate("A1");
-            var second = ArrivalFlight.Create("TK", "TK101", Time, "LHR");
+            var second = ArrivalFlight.Create("TK", "TK101", _time, "LHR");
             context.AddRange(first, second);
             await context.SaveChangesAsync();
 

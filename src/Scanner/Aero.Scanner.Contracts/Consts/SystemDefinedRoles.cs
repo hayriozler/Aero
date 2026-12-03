@@ -1,4 +1,4 @@
-using Aero.Shared.Domain.Consts;
+using Aero.Shared.Contracts.Consts;
 
 namespace Aero.Scanner.Contracts.Consts;
 

@@ -1,10 +1,11 @@
 using Aero.Scanner.Api.Extensions;
+using Aero.Scanner.Api.Mapping;
 using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Contracts.Consts;
+using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
 using Aero.Scanner.Domain.Enums;
-using Aero.Scanner.Contracts.Consts;
-using Aero.Scanner.Contracts.Dtos;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -74,21 +75,21 @@ public static class ArrivalFlightEndpoints
         FlightIataDate: row.FlightIataDate,
         Destination: row.Destination,
         OperationDateTime: row.OperationDateTime,
-        Status: row.FlightStatus,
+        Status: row.FlightStatus.ToContract(),
         Carousel: row.Carousel,
         IntDom: row.IntDom,
         Terminal: row.Terminal,
         HandlingCompanyCode: row.CompanyCode,
         HandlingCompanyName: row.CompanyName,
-        ExpectedBagCount: row.Recon?.ExpectedBagCount            ?? 0,
-        UnloadedBagCount: row.Recon?.UnloadedBagCount            ?? 0,
+        ExpectedBagCount: row.Recon?.ExpectedBagCount ?? 0,
+        UnloadedBagCount: row.Recon?.UnloadedBagCount ?? 0,
         RemainingOnAircraftBagCount: row.Recon?.RemainingOnAircraftBagCount ?? 0,
-        ToBeltBagCount: row.Recon?.ToBeltBagCount              ?? 0,
-        DeliveredBagCount: row.Recon?.DeliveredBagCount           ?? 0,
-        TransferBagCount: row.Recon?.TransferBagCount            ?? 0,
-        MissingBagCount: row.Recon?.MissingBagCount             ?? 0,
-        UnknownBagCount: row.Recon?.UnknownBagCount             ?? 0,
-        RushBagCount: row.Recon?.RushBagCount                ?? 0);
+        ToBeltBagCount: row.Recon?.ToBeltBagCount ?? 0,
+        DeliveredBagCount: row.Recon?.DeliveredBagCount ?? 0,
+        TransferBagCount: row.Recon?.TransferBagCount ?? 0,
+        MissingBagCount: row.Recon?.MissingBagCount ?? 0,
+        UnknownBagCount: row.Recon?.UnknownBagCount ?? 0,
+        RushBagCount: row.Recon?.RushBagCount ?? 0);
 
     private static async Task<Ok<IReadOnlyList<ArrivalFlightDto>>> ListArrivalFlights(
         AeroScanDataContext db,
@@ -103,7 +104,7 @@ public static class ArrivalFlightEndpoints
         var scope = httpContext.GetCompanyScope();
 
         var fromUtc = (from ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-3))).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var toUtc = (to   ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3))).ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+        var toUtc = (to ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3))).ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
 
         var query = db.ArrivalFlightSet
             .OwnedBy(scope)

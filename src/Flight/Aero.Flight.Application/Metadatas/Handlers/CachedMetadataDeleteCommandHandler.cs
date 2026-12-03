@@ -1,7 +1,7 @@
 using Aero.Flight.Application.Metadatas.Commands;
 using Aero.Shared.Application;
-using Microsoft.Extensions.Caching.Memory;
 using Aero.Shared.Application.Tenancy;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Aero.Flight.Application.Metadatas.Handlers;
 

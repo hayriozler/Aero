@@ -1,4 +1,5 @@
 ﻿namespace Aero.Scanner.Domain.Interfaces;
+
 public interface IBag
 {
     int FlightPassengerId { get; }
@@ -9,7 +10,7 @@ public interface IBag
     string? UserName { get; }
     bool IsDeleted { get; }
     void SetDelete();
-   void AddEvent(IBagEvent bagEvent);
+    void AddEvent(IBagEvent bagEvent);
 
-   IReadOnlyList<IBagEvent> BagEvents { get; }
+    IReadOnlyList<IBagEvent> BagEvents { get; }
 }

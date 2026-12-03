@@ -1,12 +1,9 @@
 ﻿using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.Logins;
+using Aero.Shared.Application.Persistence;
+using Aero.Shared.Application.Services;
 using Aero.Shared.Contracts.Requests;
 using Aero.Shared.Contracts.Responses;
-using Aero.Shared.Domain.Identity;
-using Aero.Shared.Infrastructure.Persistence;
-using Aero.Shared.Application.Persistence;
-using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
 using Aero.Shared.WebUtilities.Validations;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;

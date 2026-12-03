@@ -1,5 +1,5 @@
-using Aero.Shared.WebUtilities;
 using Aero.Flight.Domain.Rules;
+using Aero.Shared.WebUtilities;
 
 namespace Aero.Flight.Api.Infrastructure.Middleware;
 

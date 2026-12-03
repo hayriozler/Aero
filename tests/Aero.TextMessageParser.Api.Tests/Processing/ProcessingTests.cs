@@ -1,6 +1,6 @@
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Parsers.Messages;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;

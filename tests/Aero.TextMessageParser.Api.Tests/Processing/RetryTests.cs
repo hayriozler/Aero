@@ -1,5 +1,5 @@
-using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;

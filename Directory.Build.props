@@ -1,13 +1,19 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-	<Features>runtime-async=on</Features>
-	<Nullable>enable</Nullable>
+    <Features>runtime-async=on</Features>
+    <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CA1873</NoWarn>
-    <NuGetAuditMode>direct</NuGetAuditMode>
-	<GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <!-- The IDE rules set to warning in .editorconfig also run in the build, so they fail it like any other warning. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- IDE0005 (unused usings) only runs in the build when documentation files are generated. CS1591 is the
+         "missing XML comment" warning that comes with it; public members are not required to have comments. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>
 </Project>

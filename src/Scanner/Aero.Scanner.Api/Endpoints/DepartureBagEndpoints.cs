@@ -1,7 +1,8 @@
 using Aero.Scanner.Api.Extensions;
+using Aero.Scanner.Api.Mapping;
 using Aero.Scanner.Api.Persistence;
-using Aero.Scanner.Domain.Aggregates.Bags;
 using Aero.Scanner.Contracts.Dtos;
+using Aero.Scanner.Domain.Aggregates.Bags;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,7 +91,7 @@ public static class DepartureBagEndpoints
             new DepartureBagDto(b.Id, b.FlightPassengerId, b.TagNumber, b.FlightPassenger.Flight.AirlineCode,
             b.FlightPassenger.Flight.FlightNumber, b.FlightPassenger.Flight.FlightIataDate, b.FlightPassenger.Destination,
             b.FlightPassenger.SecurityNumber, b.FlightPassenger.SequenceNumber, b.FlightPassenger.PassengerName,
-            b.DepartureBaggageStatus, b.CheckedWeight, b.Class, b.IsDeleted))
+            b.DepartureBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract(), b.IsDeleted))
             .ToListAsync(ct);
 
         return TypedResults.Ok<IReadOnlyList<DepartureBagDto>>(bags);
@@ -226,9 +227,9 @@ public static class DepartureBagEndpoints
         departureBag.FlightPassenger.Destination,
         departureBag.FlightPassenger.SecurityNumber, departureBag.FlightPassenger.SequenceNumber,
         departureBag.FlightPassenger.PassengerName,
-        departureBag.DepartureBaggageStatus,
+        departureBag.DepartureBaggageStatus.ToContract(),
         departureBag.CheckedWeight,
-        departureBag.Class,
+        departureBag.Class.ToContract(),
         departureBag.IsDeleted
         );
 }

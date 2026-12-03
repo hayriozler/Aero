@@ -1,5 +1,5 @@
 
-using Aero.Scanner.Domain.Enums;
+using Aero.Scanner.Contracts.Enums;
 
 namespace Aero.Scanner.Contracts.Dtos;
 

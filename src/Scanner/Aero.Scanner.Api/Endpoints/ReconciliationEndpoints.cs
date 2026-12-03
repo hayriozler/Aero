@@ -54,7 +54,7 @@ namespace Aero.Scanner.Api.Endpoints;
 //            return TypedResults.BadRequest(result.Error!);
 
 //        await db.SaveChangesAsync(ct);
-        
+
 
 //        return TypedResults.Ok(record.ToDto());
 //    }

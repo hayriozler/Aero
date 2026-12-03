@@ -43,6 +43,6 @@ public abstract class SeasonalFlightScheduleFlight : AuditBase<int>
         DirectionCode = directionCode;
         IsTransit = isTransit;
     }
-    public void UpdateAircraftType(string? aircraftTypeCode, string? acConfiguration = null) => AircraftTypeCode = aircraftTypeCode;
+    public void UpdateAircraftType(string? aircraftTypeCode) => AircraftTypeCode = aircraftTypeCode;
     public void UpdateComment(string? comment) => Comment = comment;
 }

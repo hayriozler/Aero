@@ -1,5 +1,5 @@
-using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Contracts.Requests;
+using Aero.Shared.Contracts.Responses;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 
@@ -69,7 +69,7 @@ public sealed class AuthTokenHandler(
             var result = (await response.Content.ReadFromJsonAsync<ApiResponse<LoginResponse>>(ct))?.Data;
             if (result is null) return null;
 
-            ctx.Items["__refreshed_jwt"]           = result.Token;
+            ctx.Items["__refreshed_jwt"] = result.Token;
             ctx.Items["__refreshed_refresh_token"] = result.RefreshToken;
 
             await TryUpdateCookieAsync(ctx, result, tenantId);

@@ -4,7 +4,6 @@
     <UserSecretsId>d57c355b-c212-4985-a380-24f818a212c5</UserSecretsId>
     <!-- RouteHandlerAnalyzer throws on generic minimal-API extension methods (dotnet/aspnetcore analyzer bug) -->
     <NoWarn>$(NoWarn);AD0001</NoWarn>
-	<GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>

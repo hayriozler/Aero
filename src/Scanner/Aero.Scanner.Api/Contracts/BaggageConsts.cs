@@ -2,9 +2,9 @@
 
 public class BaggageConsts
 {
-    public readonly static char FLIGHT_NUMBER_PAD_CHAR = '0';
-    public readonly static string LOCAL_SOURCE_INDICATOR = "LOCAL_SOURCE_INDICATOR";
-    public readonly static string AUTHORITY_LOAD_FLAG = "AUTHORITY_LOAD_FLAG";
+    public static readonly char FLIGHT_NUMBER_PAD_CHAR = '0';
+    public static readonly string LOCAL_SOURCE_INDICATOR = "LOCAL_SOURCE_INDICATOR";
+    public static readonly string AUTHORITY_LOAD_FLAG = "AUTHORITY_LOAD_FLAG";
     public static readonly string[] CHANGE_OF_STATUS = ["ACK", "NAK"];
     public static readonly string[] BAG_STATUS_CODE_ARRAY = ["NAL", "OFF", "UNS", "OND", "ONA"];
     public static readonly string[] AUTHORITY_LOAD_ARRAY = ["Y", "N"];

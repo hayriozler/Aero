@@ -8,7 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Aero.Scanner.Domain\Aero.Scanner.Domain.csproj" />
+    <!-- Contracts may depend on other contracts (FixedRole), never on Domain. -->
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Contracts\Aero.Shared.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

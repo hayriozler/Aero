@@ -152,7 +152,7 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AeroFlightDbContext).Assembly);
         // The user, role and permission audit tables are mapped in the shared project.
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Aero.Shared.Infrastructure.Persistence.Configuration.BaseAuditConfiguration<>).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Shared.Infrastructure.Persistence.Configuration.BaseAuditConfiguration<>).Assembly);
         base.OnModelCreating(modelBuilder);
     }
 }

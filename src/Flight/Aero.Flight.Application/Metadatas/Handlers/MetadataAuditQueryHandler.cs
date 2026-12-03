@@ -1,10 +1,10 @@
 using Aero.Flight.Application.Interfaces;
-using Microsoft.EntityFrameworkCore;
+using Aero.Flight.Application.Metadatas.Queries;
 using Aero.Shared.Application;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
-using Aero.Flight.Application.Metadatas.Queries;
 
 namespace Aero.Flight.Application.Metadatas.Handlers;
 

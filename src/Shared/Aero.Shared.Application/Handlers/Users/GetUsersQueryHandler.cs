@@ -1,6 +1,6 @@
-﻿using Aero.Shared.Application.Queries.Users;
+﻿using Aero.Shared.Application.Persistence;
+using Aero.Shared.Application.Queries.Users;
 using Aero.Shared.Contracts.Responses;
-using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Application.Handlers.Users;

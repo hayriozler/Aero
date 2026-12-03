@@ -10,7 +10,7 @@ public static class FieldMappingEndpoints
 {
     public static IEndpointRouteBuilder MapFieldMappingEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/field-mappings").RequireAuthorization(policy => policy.RequireRole(Aero.Fids.Domain.Identities.FidsRoles.Admin));
+        var group = app.MapGroup("/api/field-mappings").RequireAuthorization(policy => policy.RequireRole(Domain.Identities.FidsRoles.Admin));
 
         group.MapGet("/", async (IFieldMappingService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(ct)));

@@ -56,7 +56,7 @@ public sealed class ReconciliationRecord : AuditableEntity<int>
         if (Status == ReconciliationStatus.Closed)
             return Result.Failure("Reconciliation is already closed.");
 
-        Status   = ReconciliationStatus.Closed;
+        Status = ReconciliationStatus.Closed;
         ClosedAt = DateTime.UtcNow;
         ClosedBy = operatorId;
         return ResultFactory.Success();

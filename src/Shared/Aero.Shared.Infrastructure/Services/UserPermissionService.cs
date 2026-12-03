@@ -1,6 +1,5 @@
-using Aero.Shared.Application.Services;
-using Aero.Shared.Infrastructure.Persistence;
 using Aero.Shared.Application.Persistence;
+using Aero.Shared.Application.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Shared.Infrastructure.Services;

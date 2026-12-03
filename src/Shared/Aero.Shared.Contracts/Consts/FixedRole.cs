@@ -1,4 +1,4 @@
-﻿namespace Aero.Shared.Domain.Consts;
+﻿namespace Aero.Shared.Contracts.Consts;
 
 public static class FixedRole
 {

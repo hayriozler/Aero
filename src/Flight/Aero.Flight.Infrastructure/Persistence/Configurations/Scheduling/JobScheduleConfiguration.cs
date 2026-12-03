@@ -1,5 +1,5 @@
-using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Aero.Flight.Domain.Scheduling;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

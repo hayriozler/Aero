@@ -9,8 +9,8 @@ public enum DepartureFlightStatus
     Boarding = 5,
     FinalCall = 6,
     GateClosed = 7,
-    Departed = 8,    
-    Cancelled = 9    
+    Departed = 8,
+    Cancelled = 9
 }
 
 public enum ArrivalFlightStatus
@@ -19,7 +19,7 @@ public enum ArrivalFlightStatus
     Estimated = 1,
     Landed = 2,
     Arrived = 3,
-    Delayed = 4 ,
+    Delayed = 4,
     Cancelled = 5,
     Diverted = 6
 }

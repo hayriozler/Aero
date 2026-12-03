@@ -1,5 +1,5 @@
-using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Aero.Scanner.Domain.Audits;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 
 
 namespace Aero.Scanner.Api.Persistence.Configurations.Audit;

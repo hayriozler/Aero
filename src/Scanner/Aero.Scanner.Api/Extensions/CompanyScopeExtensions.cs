@@ -1,8 +1,8 @@
-using System.Linq.Expressions;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Domain.Aggregates.Bags;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Security;
+using System.Linq.Expressions;
 
 namespace Aero.Scanner.Api.Extensions;
 

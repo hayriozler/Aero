@@ -1,7 +1,7 @@
-using System.Text.Json;
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Contracts.Outbound;
 using Aero.Flight.Contracts.Topology;
+using System.Text.Json;
 
 namespace Aero.Flight.Application.Metadatas;
 

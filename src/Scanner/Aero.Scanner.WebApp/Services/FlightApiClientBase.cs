@@ -8,8 +8,8 @@ public abstract class FlightApiClientBase
     {
         var qs = HttpUtility.ParseQueryString(string.Empty);
         if (includeAll) qs["includeAll"] = "true";
-        if (from.HasValue) qs["from"]       = from.Value.ToString("yyyy-MM-dd");
-        if (to.HasValue) qs["to"]         = to.Value.ToString("yyyy-MM-dd");
+        if (from.HasValue) qs["from"] = from.Value.ToString("yyyy-MM-dd");
+        if (to.HasValue) qs["to"] = to.Value.ToString("yyyy-MM-dd");
         var query = qs.ToString();
         return string.IsNullOrEmpty(query) ? base_ : $"{base_}?{query}";
     }

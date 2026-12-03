@@ -1,6 +1,6 @@
 using Aero.Shared.Application.Commands.RolePermissions;
 using Aero.Shared.Application.Persistence;
-using Aero.Shared.Domain.Consts;
+using Aero.Shared.Contracts.Consts;
 using Aero.Shared.Domain.Enums;
 using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;

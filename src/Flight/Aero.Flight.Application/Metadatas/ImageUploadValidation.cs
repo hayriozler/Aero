@@ -4,10 +4,10 @@ public static class ImageUploadValidation
 {
     public const long MaxSizeBytes = 5 * 1024 * 1024;
 
-    private static readonly HashSet<string> _allowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"
-    };
+    private static readonly HashSet<string> _allowedContentTypes =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"
+    ];
 
     public static string? Validate(long sizeBytes, string contentType)
     {

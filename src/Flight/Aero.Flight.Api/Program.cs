@@ -1,5 +1,5 @@
-using Aero.Flight.Api.Endpoints.Identities;
 using Aero.Flight.Api.Endpoints.Flights;
+using Aero.Flight.Api.Endpoints.Identities;
 using Aero.Flight.Api.Endpoints.Metadatas;
 using Aero.Flight.Api.Endpoints.Resources;
 using Aero.Flight.Api.Endpoints.Rules;
@@ -7,8 +7,8 @@ using Aero.Flight.Api.Endpoints.SeasonalFlightSchedules;
 using Aero.Flight.Api.Infrastructure;
 using Aero.Flight.Api.Infrastructure.Middleware;
 using Aero.Flight.Application;
-using Aero.Flight.Infrastructure;
 using Aero.Flight.Application.Scheduling;
+using Aero.Flight.Infrastructure;
 using Aero.ServiceDefaults;
 using Aero.Shared.Application.Validators.Logins;
 using Aero.Shared.Domain;
@@ -68,7 +68,7 @@ builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler
 
 // FluentValidation
 builder.Services.AddValidatorsFromAssemblyContaining<LoginCommandValidator>();
-builder.Services.AddValidatorsFromAssembly(typeof(Aero.Flight.Application.DependencyInjectionService).Assembly, includeInternalTypes: true);
+builder.Services.AddValidatorsFromAssembly(typeof(DependencyInjectionService).Assembly, includeInternalTypes: true);
 
 // OpenAPI
 builder.Services.AddOpenApi();

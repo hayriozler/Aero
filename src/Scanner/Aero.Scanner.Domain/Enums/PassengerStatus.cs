@@ -2,9 +2,9 @@
 
 public enum PassengerStatus
 {
-   None,
-   CheckIn,
-   Boarded,
-   NoShow,
-   Deboarded
+    None,
+    CheckIn,
+    Boarded,
+    NoShow,
+    Deboarded
 }

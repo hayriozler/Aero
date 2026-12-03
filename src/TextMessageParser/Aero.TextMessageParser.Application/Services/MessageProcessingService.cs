@@ -15,7 +15,7 @@ public class MessageProcessingService(
     IOptions<MessageProcessingOptions> optionsAccessor) : BackgroundService
 {
     private readonly MessageProcessingOptions _options = optionsAccessor.Value;
-    private readonly Dictionary<string, DateTime> _nextRecoveryAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _nextRecoveryAt = [with(StringComparer.OrdinalIgnoreCase)];
     private string? _tenantSummary;
 
     private AsyncServiceScope CreateTenantScope(TenantInfo tenant)
@@ -212,7 +212,7 @@ public class MessageProcessingService(
         }
     }
 
-    private void LogTenantsWhenChanged(IReadOnlyList<TenantInfo> parserTenants, IReadOnlyList<TenantInfo> activeTenants)
+    private void LogTenantsWhenChanged(List<TenantInfo> parserTenants, IReadOnlyList<TenantInfo> activeTenants)
     {
         var processed = string.Join(", ", parserTenants.Select(t => t.Id).Order(StringComparer.OrdinalIgnoreCase));
         var skipped = string.Join(", ", activeTenants.Except(parserTenants).Select(t => t.Id).Order(StringComparer.OrdinalIgnoreCase));

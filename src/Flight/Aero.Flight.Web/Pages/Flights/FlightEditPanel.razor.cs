@@ -22,7 +22,7 @@ public partial class FlightEditPanel : IAsyncDisposable
 
     // overflow:hidden (not auto) — the inner MudTable does its own internal scrolling once
     // Height/FixedHeader are set on it, so this box itself must never grow a scrollbar of its own.
-    private static string _resourcesGridStyle =>
+    private static string ResourcesGridStyle =>
         $"height:{_resourcesGridDefaultHeightPx}px; min-height:{_resourcesGridMinHeightPx}px; overflow:hidden; display:flex; flex-direction:column;";
 
     // Full-width bar instead of the browser's tiny native resize-corner grip (easy to miss once a
@@ -69,7 +69,6 @@ public partial class FlightEditPanel : IAsyncDisposable
     private readonly DetailEditModel _model = new();
     private TimeZoneInfo _timeZoneManager = TimeZoneInfo.Utc;
     private string _dateFormat = DateTimeFormatter.DefaultDateFormat;
-    private string _timeFormat = DateTimeFormatter.DefaultTimeFormat;
 
     private bool _isArrival;
     private bool _loading = true;
@@ -131,7 +130,6 @@ public partial class FlightEditPanel : IAsyncDisposable
             var state = await AuthState;
             _timeZoneManager = TimeZoneManager.Resolve(state.User);
             _dateFormat = DateTimeFormatter.ResolveDateFormat(state.User);
-            _timeFormat = DateTimeFormatter.ResolveTimeFormat(state.User);
         }
 
         _isArrival = string.Equals(Direction, "arrival", StringComparison.OrdinalIgnoreCase);

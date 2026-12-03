@@ -1,8 +1,6 @@
-﻿using Microsoft.Extensions.Logging;
-using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace Aero.Shared.WebUtilities.Middlewares;
 

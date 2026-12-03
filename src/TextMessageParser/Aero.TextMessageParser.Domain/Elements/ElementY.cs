@@ -11,7 +11,7 @@ public class ElementY(IElementValidator validator) : Element(Consts.Y)
         var result = new ElementY(validator);
         var parsedText = elementDetail.ParsedText;
         result.FrequentTravellerId = parsedText.Length > 1 ? parsedText[1].ToString() : string.Empty;
-        result.TierId              = parsedText.Length > 2 ? parsedText[2].ToString() : string.Empty;
+        result.TierId = parsedText.Length > 2 ? parsedText[2].ToString() : string.Empty;
         return new(result, validationResult);
     }
 }

@@ -1,4 +1,3 @@
-using Aero.Shared.Domain;
 using Aero.Flight.Contracts.Outbound;
 using Aero.Flight.Contracts.Topology;
 using Aero.Flight.Domain.Common;
@@ -7,6 +6,7 @@ using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Passengers;
 using Aero.Flight.Domain.Ops.Resources;
 using Aero.Flight.Domain.Ops.Routing;
+using Aero.Shared.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;

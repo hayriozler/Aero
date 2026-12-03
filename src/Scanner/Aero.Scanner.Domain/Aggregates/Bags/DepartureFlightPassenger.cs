@@ -20,13 +20,13 @@ public sealed class DepartureFlightPassenger : Entity, IFlightPassenger
         PassengerStatus passengerStatus = PassengerStatus.None
         ) => new()
         {
-            FlightId       = flightId,
-            PassengerName  = passengerName,
+            FlightId = flightId,
+            PassengerName = passengerName,
             SecurityNumber = securityNumber,
             SequenceNumber = sequenceNumber,
-            Destination    = destination,
+            Destination = destination,
             IsOnward = isTransfer,
-            Seat           = seat,
+            Seat = seat,
             PassengerStatus = passengerStatus
         };
 

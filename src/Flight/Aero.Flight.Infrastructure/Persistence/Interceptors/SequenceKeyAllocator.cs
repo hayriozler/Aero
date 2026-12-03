@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Aero.Flight.Infrastructure.Persistence.Interceptors;
 

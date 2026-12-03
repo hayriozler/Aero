@@ -1,10 +1,9 @@
-using Aero.Shared.WebUtilities;
-using Aero.Flight.Api.Infrastructure;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Contracts.Rules;
 using Aero.Flight.Domain.Identity;
-using FluentValidation;
 using Aero.Shared.Application;
+using Aero.Shared.WebUtilities;
+using FluentValidation;
 
 namespace Aero.Flight.Api.Endpoints.Rules;
 

@@ -1,5 +1,5 @@
-using FluentValidation;
 using Aero.Flight.Contracts.Requests.Flights;
+using FluentValidation;
 
 namespace Aero.Flight.Application.OpsFlights.Routings;
 

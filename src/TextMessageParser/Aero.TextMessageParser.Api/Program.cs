@@ -1,8 +1,7 @@
 using Aero.ServiceDefaults;
 using Aero.Shared.Domain;
-using Aero.Shared.WebUtilities.Middlewares;
 using Aero.Shared.WebUtilities.DependencyInjections;
-using Aero.TextMessageParser.Api.Endpoints;
+using Aero.Shared.WebUtilities.Middlewares;
 using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Application;
 using Aero.TextMessageParser.Application.Services;

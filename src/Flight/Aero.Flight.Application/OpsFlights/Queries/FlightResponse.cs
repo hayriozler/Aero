@@ -1,5 +1,5 @@
-using Aero.Flight.Domain.Ops;
 using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Ops;
 
 namespace Aero.Flight.Application.OpsFlights.Queries;
 

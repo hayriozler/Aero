@@ -3,6 +3,8 @@
 
   <ItemGroup>
 	<PackageReference Include="Microsoft.EntityFrameworkCore" />
+	<!-- SqlQueryRaw (TenantQuartzRunner); provider-neutral, so Application stays free of Npgsql. -->
+	<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
 	<PackageReference Include="FluentValidation" />
 	<PackageReference Include="Quartz.Extensions.Hosting" />
   </ItemGroup>

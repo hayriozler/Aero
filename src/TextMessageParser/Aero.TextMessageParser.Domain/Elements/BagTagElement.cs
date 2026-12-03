@@ -12,8 +12,8 @@ public class BagTagElement(IElementValidator validator) : Element(Consts.N)
         var result = new BagTagElement(validator);
         var parsedText = elementDetail.ParsedText;
         var tag = parsedText[1];
-        result.AirlinePrefix   = tag[..4].ToString();
-        result.TagSerial       = tag.Slice(4, 6).ToString();
+        result.AirlinePrefix = tag[..4].ToString();
+        result.TagSerial = tag.Slice(4, 6).ToString();
         result.ConsecutiveTags = tag.Slice(10, 3).ToString();
         return new(result, validationResult);
     }

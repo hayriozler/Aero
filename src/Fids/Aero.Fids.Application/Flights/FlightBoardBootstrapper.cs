@@ -3,12 +3,12 @@ using Aero.Fids.Domain.Flights;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 
 namespace Aero.Fids.Application.Flights;
 
@@ -23,7 +23,7 @@ public sealed class FlightBoardBootstrapper(
     ITenantTimeZones timeZones, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
     : IFlightBoardBootstrapper, IDisposable
 {
-    private const string _clientId = "Aero.Fids";
+    private const string _clientId = ClientAppIds.Fids;
     private static readonly TimeSpan _tokenRefreshMargin = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan _retryCooldown = TimeSpan.FromSeconds(10);
     private static readonly string[] _wantedFlightTypeCodes = ["J"];

@@ -1,11 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
+using Aero.Shared.Contracts.Tenancy;
 
 namespace Aero.Shared.Application.Handlers.Logins;
 
 /// <summary>Maps a client application (a row in ClientApp) to the role its client-credentials token carries.</summary>
 public static class ClientAppRoles
 {
-    public const string FidsClientId = "Aero.Fids";
+    public const string FidsClientId = ClientAppIds.Fids;
 
     // The role and its permissions are created by the Flight migrations (IdentitySeeder): flight.view only.
     public const string FidsServiceRole = "FidsService";

@@ -1,7 +1,7 @@
-using System.Text.Json;
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
-using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using System.Text.Json;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
@@ -15,7 +15,7 @@ public class ParseResultTests
         var result = new BsmParser(ElementMapFactory.Create()).Parse(TextMessages.From(SingleTagBsm()));
         Check.True(result.IsSuccess, "A well-formed BSM must parse.");
         Check.True(result.Errors.Count == 0, "A successful parse has no errors.");
-        Check.SequenceEqual(new[] { "0220123456" }, result.Value!.BagTags, "The bag tag of the single .N/ line.");
+        Check.SequenceEqual(["0220123456"], result.Value!.BagTags, "The bag tag of the single .N/ line.");
     }
 
     [Fact(DisplayName = "Parse: a message level problem (wrong END line) is reported as a message error with the END error code")]
@@ -46,7 +46,7 @@ public class ParseResultTests
         var change = new BsmChgParser(map).Parse(TextMessages.From(ChgText(V, F, N1, N2, ".O/EW9021/14NOV/BER/C", S, W, P))).Value;
         Check.True(create is not null && change is not null, "Both messages must parse.");
         Check.Equal(JsonSerializer.Serialize(create), JsonSerializer.Serialize(change), "BSM and BSM CHG DTOs must carry identical data for identical elements.");
-        Check.SequenceEqual(new[] { "0220123456", "0220123457" }, create!.BagTags, "Both bag tags.");
+        Check.SequenceEqual(["0220123456", "0220123457"], create!.BagTags, "Both bag tags.");
         Check.Equal("JOHN DOE", create.PassengerName, "Passenger name.");
         Check.True(create.Onwards.Count == 1 && create.Onwards[0].Destination == "BER", "Onward flight.");
     }
@@ -56,7 +56,7 @@ public class ParseResultTests
     {
         var dto = new BsmDelParser(ElementMapFactory.Create()).Parse(TextMessages.From(DelText(V, F, N1, N2))).Value;
         Check.True(dto is not null, "BSM DEL must parse.");
-        Check.SequenceEqual(new[] { "0220123456", "0220123457" }, dto!.BagTags, "Bag tags.");
+        Check.SequenceEqual(["0220123456", "0220123457"], dto!.BagTags, "Bag tags.");
         Check.Equal("LH", dto.AirlineCode, "Airline code.");
         Check.Equal("JFK", dto.Destination, "Destination.");
     }
@@ -69,7 +69,7 @@ public class ParseResultTests
     public void Bcm_variants_share_the_handler(string identifier, string expectedSubType)
     {
         var map = ElementMapFactory.Create();
-        Aero.TextMessageParser.Application.Parsers.Messages.MessageParser<Aero.TextMessageParser.Application.Dtos.BcmDto> handler = identifier switch
+        Application.Parsers.Messages.MessageParser<Application.Dtos.BcmDto> handler = identifier switch
         {
             "FOM" => new BcmFomParser(map),
             "FCM" => new BcmFcmParser(map),

@@ -1,5 +1,5 @@
-using Aero.Shared.Domain;
 using Aero.Flight.Infrastructure.Persistence;
+using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

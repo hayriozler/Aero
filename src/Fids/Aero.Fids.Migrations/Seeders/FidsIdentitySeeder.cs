@@ -1,8 +1,7 @@
 using Aero.Fids.Domain.Identities;
 using Aero.Fids.Infrastructure.Persistence;
-using Aero.Shared.Domain.Identity;
-using Aero.Shared.Infrastructure.Services;
 using Aero.Shared.Application.Services;
+using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

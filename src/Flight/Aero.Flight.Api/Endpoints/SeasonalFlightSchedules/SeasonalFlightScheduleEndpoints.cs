@@ -1,12 +1,10 @@
-using Aero.Shared.WebUtilities;
-using Aero.Flight.Api.Infrastructure;
-using Aero.Flight.Application.SeasonalFlightSchedules;
 using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
+using Aero.Flight.Application.SeasonalFlightSchedules.Queries;
 using Aero.Flight.Contracts.SeasonalFlightSchedules;
 using Aero.Flight.Domain.Identity;
-using FluentValidation;
-using Aero.Flight.Application.SeasonalFlightSchedules.Queries;
 using Aero.Shared.Application;
+using Aero.Shared.WebUtilities;
+using FluentValidation;
 
 namespace Aero.Flight.Api.Endpoints.SeasonalFlightSchedules;
 

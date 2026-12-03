@@ -1,4 +1,4 @@
-﻿using Aero.Shared.Domain;
+using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System.Linq.Expressions;
 using System.Text.Json;

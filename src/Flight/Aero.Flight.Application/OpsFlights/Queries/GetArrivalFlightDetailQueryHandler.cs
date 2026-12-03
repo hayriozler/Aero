@@ -1,8 +1,8 @@
 using Aero.Flight.Application.Interfaces;
-using Aero.Flight.Domain.Ops;
-using Microsoft.EntityFrameworkCore;
 using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Ops;
 using Aero.Shared.Application;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.OpsFlights.Queries;
 
@@ -21,7 +21,7 @@ public sealed class GetArrivalFlightDetailQueryHandler(IFlightDbContext db)
             f.Gates, f.GateStatusCode, f.Belts, f.BeltStatusCode, f.ParkPositionCode, f.CurrentParkPositionCode,
             f.IsGeneralAviation,
             f.CancellationDateTime, f.LoadInfo.PaxTotal,
-            f.DepartureFlightId, f.Sta, f.Eta, f.Ata, f.TouchDown, f.OnBlock,  f.FlightDate,
+            f.DepartureFlightId, f.Sta, f.Eta, f.Ata, f.TouchDown, f.OnBlock, f.FlightDate,
             f.OriginAirportCode, f.DivertAirportCode, f.RoutingSummary,
             null, f.DeboardingBegin, f.DeboardingEnd, f.CountryType,
             new FlightLoadInfoResponse(

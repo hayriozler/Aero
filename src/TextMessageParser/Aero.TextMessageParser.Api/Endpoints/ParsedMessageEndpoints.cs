@@ -1,7 +1,7 @@
-using Aero.TextMessageParser.Contracts.Responses;
-using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Application.Persistence;
+using Aero.TextMessageParser.Contracts.Responses;
+using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.TextMessageParser.Api.Endpoints;

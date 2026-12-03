@@ -1,5 +1,5 @@
-﻿using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
-using Aero.Flight.Application.Interfaces;
+﻿using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
 using Aero.Flight.Contracts.SeasonalFlightSchedules;
 using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Application;

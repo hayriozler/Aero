@@ -1,11 +1,11 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
-using Aero.Flight.Contracts.Requests.Flights;
 
 namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 

@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.WebUtilities\Aero.Shared.WebUtilities.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
+    <ProjectReference Include="..\Aero.Scanner.Domain\Aero.Scanner.Domain.csproj" />
   </ItemGroup>
 
 </Project>

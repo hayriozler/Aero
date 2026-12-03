@@ -12,16 +12,16 @@ public sealed class ContainerType : AuditableEntity
 
     public static ContainerType Create(string code, string description, bool isAllDestination, bool isTransfer) => new()
     {
-        Code             = code.ToUpperInvariant().Trim(),
-        Description      = description.Trim(),
+        Code = code.ToUpperInvariant().Trim(),
+        Description = description.Trim(),
         IsAllDestination = isAllDestination,
-        IsTransfer       = isTransfer,
+        IsTransfer = isTransfer,
     };
 
     public void Update(string description, bool isAllDestination, bool isTransfer)
     {
-        Description      = description.Trim();
+        Description = description.Trim();
         IsAllDestination = isAllDestination;
-        IsTransfer       = isTransfer;
+        IsTransfer = isTransfer;
     }
 }

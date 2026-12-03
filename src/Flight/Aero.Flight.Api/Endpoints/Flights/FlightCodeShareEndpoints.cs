@@ -1,11 +1,11 @@
-using Aero.Shared.WebUtilities;
 using Aero.Flight.Application.OpsFlights.CodeShares;
-using Aero.Flight.Domain.Identity;
-using Aero.Flight.Domain.Ops.Resources;
-using FluentValidation;
 using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Domain.Ops.Resources;
 using Aero.Shared.Application;
+using Aero.Shared.WebUtilities;
+using FluentValidation;
 
 namespace Aero.Flight.Api.Endpoints.Flights;
 

@@ -1,6 +1,6 @@
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Extensions;
 using Aero.TextMessageParser.Infrastructure.Persistence;
@@ -147,7 +147,7 @@ public class EnvelopeTests
         var raw = SampleMessages.Build("BSM", null, newLine, SampleMessages.V, SampleMessages.F, SampleMessages.N1, SampleMessages.P);
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
-        Aero.TextMessageParser.Application.Dtos.DepartureBagDto? dto = null;
+        Application.Dtos.DepartureBagDto? dto = null;
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(raw), db));
         Check.True(ex is null, $"Threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is not null, "Result was null. " + Why);

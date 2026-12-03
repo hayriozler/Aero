@@ -234,7 +234,7 @@ else
                 </MudTabPanel>
 
                 <MudTabPanel Text="Resources">
-                    <div id="@_resourcesGridElementId" style="@_resourcesGridStyle">
+                    <div id="@_resourcesGridElementId" style="@ResourcesGridStyle">
                         <MudTabs Elevation="0" Rounded="true">
                             <MudTabPanel Text="Gates">
                                 <FlightResourceTable RouteBase="@GateResourceRoute" Label="Gate" MetadataRoute="@MetadataCatalog.RouteOf("gates")" StatusMetadataRoute="@GateStatusMetadataRoute" ResourceKind="@(_isArrival ? "arrivalgate" : "departuregate")" ReadOnly="@IsLocked" />

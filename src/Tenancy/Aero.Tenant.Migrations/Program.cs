@@ -4,6 +4,7 @@ using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Persistence;
 using Aero.Shared.Infrastructure.Tenancy;
 using Aero.Shared.WebUtilities.DependencyInjections;
+using Aero.Tenant.Migrations.Seeder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +23,7 @@ if (string.IsNullOrWhiteSpace(tenantConnectionString) || string.IsNullOrWhiteSpa
     return 1;
 }
 builder.Services.AddTenant(tenantConnectionString, encryptionKey);
+builder.Services.AddSingleton<ClientAppSeeder>();
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
@@ -40,9 +42,17 @@ else
 await db.Database.MigrateAsync();
 var provisioner = host.Services.GetRequiredService<ITenantProvisioner>();
 
-// Connection strings are passed as plain text and flagged IsEncrypted: the provisioner encrypts them when it stores them.
-await UpsertAirportAsync("AYT", "AYT AIRPORT");
-await UpsertAirportAsync("SAW", "SAW AIRPORT");
+var clientAppSeeder = host.Services.GetRequiredService<ClientAppSeeder>();
+(string Id, string Name)[] airports = [("AYT", "AYT AIRPORT"), ("SAW", "SAW AIRPORT")];
+foreach (var (tenantId, name) in airports)
+{
+    // Connection strings are passed as plain text and flagged IsEncrypted: the provisioner encrypts them when it stores them.
+    await UpsertAirportAsync(tenantId, name);
+
+    // One client application per service. A client app references its tenant, so it is created after the upsert.
+    foreach (var clientId in ClientAppIds.All)
+        await clientAppSeeder.SeedAsync(tenantId, clientId, CancellationToken.None);
+}
 
 logger.LogInformation("Done.");
 return 0;

@@ -1,9 +1,9 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.Metadatas.Queries;
 using Aero.Shared.Application;
+using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
-using Aero.Flight.Application.Metadatas.Queries;
-using Aero.Shared.Application.Tenancy;
 
 namespace Aero.Flight.Application.Metadatas.Handlers;
 

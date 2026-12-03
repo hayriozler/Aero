@@ -9,9 +9,9 @@ public sealed class FidsDbContextFactory : IFidsDbContextFactory
     {
         var builder = new DbContextOptionsBuilder<FidsDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly("AeroFlight.Migrations"));
-        #if DEBUG
-            builder.EnableSensitiveDataLogging().EnableDetailedErrors();
-        #endif
+#if DEBUG
+        builder.EnableSensitiveDataLogging().EnableDetailedErrors();
+#endif
         return new FidsDbContext(builder.Options);
     }
 

@@ -1,5 +1,5 @@
-﻿using Aero.Flight.Application.OpsFlights.Resources;
-using Aero.Flight.Application.Interfaces;
+﻿using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Infrastructure.Persistence;
 using Aero.Flight.Migrations;
@@ -46,7 +46,6 @@ builder.Services.AddSingleton<PasswordHasherService>();
 builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.Section));
 
 builder.Services.AddScoped<IdentitySeeder>();
-builder.Services.AddScoped<ClientAppSeeder>();
 builder.Services.AddScoped<ResourceSeeder>();
 builder.Services.AddScoped<JobScheduleSeeder>();
 builder.Services.AddScoped<AeroConfigSeeder>();
@@ -90,8 +89,6 @@ foreach (var tenant in tenants)
     await db.Database.MigrateAsync(ct);
 
     await services.GetRequiredService<IdentitySeeder>().SeedAsync(ct);
-    if (string.Equals(tenant.Id, "AYT", StringComparison.OrdinalIgnoreCase))
-        await services.GetRequiredService<ClientAppSeeder>().SeedAsync(ct);
     await services.GetRequiredService<ResourceSeeder>().SeedAsync(ct);
     await services.GetRequiredService<JobScheduleSeeder>().SeedAsync(ct);
     await services.GetRequiredService<AeroConfigSeeder>().SeedAsync(ct);

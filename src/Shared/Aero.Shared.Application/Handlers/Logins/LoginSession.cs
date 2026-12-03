@@ -1,10 +1,10 @@
 using Aero.Shared.Application.Managers;
+using Aero.Shared.Application.Persistence;
+using Aero.Shared.Application.Services;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity;
-using Aero.Shared.Application.Persistence;
-using Aero.Shared.Application.Services;
 using Microsoft.Extensions.Options;
 
 namespace Aero.Shared.Application.Handlers.Logins;

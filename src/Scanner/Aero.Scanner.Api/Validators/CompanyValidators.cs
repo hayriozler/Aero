@@ -1,5 +1,5 @@
-using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Contracts.Requests;
+using Aero.Scanner.Domain.Enums;
 using FluentValidation;
 
 namespace Aero.Scanner.Api.Validators;

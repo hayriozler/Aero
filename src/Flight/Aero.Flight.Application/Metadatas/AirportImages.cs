@@ -1,8 +1,8 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Contracts.Responses.Metadatas;
 using Aero.Flight.Domain.Metadatas;
-using Microsoft.EntityFrameworkCore;
 using Aero.Shared.Application;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.Metadatas;
 

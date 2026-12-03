@@ -10,8 +10,8 @@ public sealed class UserSettingsService
 {
     public static readonly int[] RefreshOptions = [5, 10, 20, 30, 60];
 
-    public int  RefreshIntervalSeconds { get; private set; } = 30;
-    public bool AutoRefreshEnabled     { get; private set; } = true;
+    public int RefreshIntervalSeconds { get; private set; } = 30;
+    public bool AutoRefreshEnabled { get; private set; } = true;
 
     public event Action? OnSettingsChanged;
 

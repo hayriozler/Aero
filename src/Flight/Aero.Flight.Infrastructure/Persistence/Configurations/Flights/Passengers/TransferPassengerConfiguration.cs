@@ -1,7 +1,6 @@
-using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops.Passengers;
-using Aero.Flight.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,7 +13,7 @@ internal sealed class TransferPassengerConfiguration : IEntityTypeConfiguration<
         builder.ToTable("TransferPassenger", "ops");
         builder.HasKey(t => t.Id);
         builder.Property(t => t.Id).UseSequence("FlightResourceSequence");
-    
+
 
         builder.Property(t => t.ArrFlightNumber).IsRequired().HasMaxLength(10);
         builder.Property(t => t.DepFlightNumber).IsRequired().HasMaxLength(10);

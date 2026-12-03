@@ -1,10 +1,10 @@
+using Aero.Fids.Application.Persistence;
 using Aero.Fids.Contracts.Requests;
 using Aero.Fids.Contracts.Responses;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Identities;
-using Aero.Fids.Application.Persistence;
-using Aero.Shared.Domain.Identity;
 using Aero.Shared.Application.Services;
+using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Users;

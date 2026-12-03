@@ -14,7 +14,7 @@ public sealed class DepartureBagApiClient(HttpClient client)
         }
         catch
         {
-            return [];  
+            return [];
         }
     }
 }

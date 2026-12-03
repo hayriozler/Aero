@@ -1,6 +1,6 @@
-﻿using Aero.Shared.Domain;
+﻿using Aero.Shared.Application.Persistence;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Application.Persistence;
+using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 

@@ -1,4 +1,3 @@
-using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 

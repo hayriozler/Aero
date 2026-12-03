@@ -1,9 +1,7 @@
-using Aero.Shared.Infrastructure.Extensions;
-using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Aero.Flight.Domain.Audit.MetaData;
 using Aero.Flight.Domain.Metadatas;
-using Aero.Flight.Infrastructure;
-using Aero.Flight.Infrastructure.Persistence.Configurations;
+using Aero.Shared.Infrastructure.Extensions;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

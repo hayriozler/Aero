@@ -16,7 +16,7 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public DbSet<ElementError> ElementErrors => Set<ElementError>();
     public DbSet<ParsedMessage> ParsedMessages => Set<ParsedMessage>();
 
-    private const string ClaimSql = @"
+    private const string _claimSql = @"
         UPDATE ""messages"".""TextMessages""
         SET ""Status"" = '" + TextMessageStatusStore.Processing + @"', ""ProcessingStartedAt"" = {0}, ""AttemptCount"" = ""AttemptCount"" + 1
         WHERE ""Id"" IN (
@@ -29,7 +29,7 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
         RETURNING ""Id"" AS ""Value""";
 
     public Task<List<long>> ClaimPendingAsync(DateTime startedAtUtc, int batchSize, CancellationToken cancellationToken) =>
-        Database.SqlQueryRaw<long>(ClaimSql, startedAtUtc, batchSize).ToListAsync(cancellationToken);
+        Database.SqlQueryRaw<long>(_claimSql, startedAtUtc, batchSize).ToListAsync(cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

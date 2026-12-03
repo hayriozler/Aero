@@ -1,7 +1,7 @@
 using Aero.Flight.Domain.Scheduling;
+using Aero.Flight.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Aero.Flight.Infrastructure.Persistence;
 
 namespace Aero.Flight.Migrations.Seeders;
 

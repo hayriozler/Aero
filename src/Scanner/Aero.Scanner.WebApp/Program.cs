@@ -112,14 +112,14 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
 
     if (!ctx.Response.HasStarted)
     {
-        ctx.Response.StatusCode  = StatusCodes.Status500InternalServerError;
+        ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
         ctx.Response.ContentType = "application/problem+json";
         try
         {
             await ctx.Response.WriteAsJsonAsync(new ProblemDetails
             {
-                Status   = StatusCodes.Status500InternalServerError,
-                Title    = "An unexpected error occurred.",
+                Status = StatusCodes.Status500InternalServerError,
+                Title = "An unexpected error occurred.",
                 Instance = ctx.Request.Path
             });
         }
@@ -141,8 +141,8 @@ var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("tr") };
 app.UseRequestLocalization(new RequestLocalizationOptions
 {
     DefaultRequestCulture = new RequestCulture("en"),
-    SupportedCultures     = supportedCultures,
-    SupportedUICultures   = supportedCultures,
+    SupportedCultures = supportedCultures,
+    SupportedUICultures = supportedCultures,
     RequestCultureProviders = [new CookieRequestCultureProvider()]
 });
 

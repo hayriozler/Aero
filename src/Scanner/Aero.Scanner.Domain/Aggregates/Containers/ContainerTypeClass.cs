@@ -13,8 +13,8 @@ public sealed class ContainerTypeClass : AuditableEntity
     public static ContainerTypeClass Create(string typeCode, string classCode, string? description = null) => new()
     {
         TypeCode = typeCode.ToUpperInvariant().Trim(),
-        ClassCode         = classCode.ToUpperInvariant().Trim(),
-        Description       = description?.Trim(),
+        ClassCode = classCode.ToUpperInvariant().Trim(),
+        Description = description?.Trim(),
     };
     public void Update(string description) => Description = description.Trim();
 }

@@ -3,8 +3,8 @@ using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
-using Microsoft.EntityFrameworkCore;
 using Aero.Shared.Application;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.OpsFlights.Commands;
 

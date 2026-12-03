@@ -16,13 +16,13 @@ public class BaggageSourceElement(IElementValidator validator) : Element(Consts.
         var result = new BaggageSourceElement(validator);
         var parsedText = elementDetail.ParsedText;
         var f1 = parsedText.Length > 1 ? parsedText[1] : default;
-        result.DataDictionaryVersion  = f1[..1].Span[0];
+        result.DataDictionaryVersion = f1[..1].Span[0];
         result.BaggageSourceIndicator = f1.Slice(1, 1).Span[0];
-        result.AirportCode            = f1.Slice(2, 3).ToString();
+        result.AirportCode = f1.Slice(2, 3).ToString();
         result.PartNumber = parsedText.Length > 2 ? parsedText[2].ToString() : string.Empty;
         result.MessageRefNumber = parsedText.Length > 3 ? parsedText[3].ToString() : string.Empty;
         result.AckRequest = parsedText.Length > 4 ? FirstCharOrNull(parsedText[4]) : null;
-        result.EncryptionKey   = parsedText.Length > 5 ? parsedText[5].ToString() : string.Empty;
+        result.EncryptionKey = parsedText.Length > 5 ? parsedText[5].ToString() : string.Empty;
         return new(result, v);
     }
 }

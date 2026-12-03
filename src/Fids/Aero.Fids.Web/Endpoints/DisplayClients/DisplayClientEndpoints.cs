@@ -1,6 +1,6 @@
-using Aero.Fids.Domain;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Contracts.Requests;
+using Aero.Fids.Domain;
 
 namespace Aero.Fids.Web.Endpoints.DisplayClients;
 
@@ -8,7 +8,7 @@ public static class DisplayClientEndpoints
 {
     public static IEndpointRouteBuilder MapDisplayClientEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/display-clients").RequireAuthorization(policy => policy.RequireRole(Aero.Fids.Domain.Identities.FidsRoles.Admin));
+        var group = app.MapGroup("/api/display-clients").RequireAuthorization(policy => policy.RequireRole(Domain.Identities.FidsRoles.Admin));
 
         group.MapGet("/", async (IDisplayClientService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(ct)));

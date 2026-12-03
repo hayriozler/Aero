@@ -9,8 +9,8 @@ namespace Aero.Architecture.Tests;
 /// </summary>
 public class LayeringTests
 {
-    private static readonly string Root = FindRepositoryRoot();
-    private static readonly Dictionary<string, string> ProjectPaths = FindProjects();
+    private static readonly string _root = FindRepositoryRoot();
+    private static readonly Dictionary<string, string> _projectPaths = FindProjects();
 
     [Fact]
     public void Application_projects_never_depend_on_Infrastructure()
@@ -29,7 +29,7 @@ public class LayeringTests
         foreach (var infra in Projects("Infrastructure"))
         {
             var app = infra.Replace(".Infrastructure", ".Application");
-            if (!ProjectPaths.ContainsKey(app)) continue;
+            if (!_projectPaths.ContainsKey(app)) continue;
             Assert.Contains(app, Closure(infra));
         }
     }
@@ -59,7 +59,7 @@ public class LayeringTests
     private static bool IsInfrastructure(string name) => name.EndsWith(".Infrastructure");
 
     private static IEnumerable<string> Projects(string layer) =>
-        ProjectPaths.Keys.Where(n => n.EndsWith("." + layer, StringComparison.Ordinal));
+        _projectPaths.Keys.Where(n => n.EndsWith("." + layer, StringComparison.Ordinal));
 
     private static string Describe(List<string> violations) =>
         "Layering violations:" + Environment.NewLine + string.Join(Environment.NewLine, violations);
@@ -79,7 +79,7 @@ public class LayeringTests
 
     private static IEnumerable<string> DirectReferences(string project)
     {
-        if (!ProjectPaths.TryGetValue(project, out var path)) yield break;
+        if (!_projectPaths.TryGetValue(project, out var path)) yield break;
         var document = XDocument.Load(path);
         foreach (var include in document.Descendants("ProjectReference").Select(e => (string?)e.Attribute("Include")))
         {
@@ -90,7 +90,7 @@ public class LayeringTests
     }
 
     private static Dictionary<string, string> FindProjects() =>
-        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
+        Directory.EnumerateFiles(Path.Combine(_root, "src"), "*.csproj", SearchOption.AllDirectories)
             .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .ToDictionary(p => Path.GetFileNameWithoutExtension(p), p => p);
 

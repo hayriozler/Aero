@@ -10,7 +10,7 @@ public sealed class Remark : AuditBase<string>
     private Remark(string code, string description)
     {
         SetId(code);
-        Description  =description;
+        Description = description;
     }
 
     public static Remark Create(string code, string description) => new(code, description);

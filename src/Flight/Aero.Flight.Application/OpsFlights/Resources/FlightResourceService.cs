@@ -1,8 +1,8 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Domain.Ops.Resources;
 using Microsoft.EntityFrameworkCore;
-using Aero.Flight.Contracts.Requests.Flights;
 
 namespace Aero.Flight.Application.OpsFlights.Resources;
 

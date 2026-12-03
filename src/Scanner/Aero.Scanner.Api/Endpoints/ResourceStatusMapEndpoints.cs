@@ -1,8 +1,8 @@
 using Aero.Scanner.Api.Persistence;
-using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
+using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +56,7 @@ public static class ResourceStatusMapEndpoints
         CreateResourceStatusMapRequest request, AeroScanDataContext db, CancellationToken ct)
     {
         var exists = await db.ResourceStatusMapSet.AnyAsync(
-            m => m.SourceResourceName   == request.SourceResourceName.Trim()
+            m => m.SourceResourceName == request.SourceResourceName.Trim()
               && m.SourceResourceStatus == request.SourceResourceStatus.Trim(), ct);
 
         if (exists)
@@ -80,7 +80,7 @@ public static class ResourceStatusMapEndpoints
         AeroScanDataContext db, CancellationToken ct)
     {
         var map = await db.ResourceStatusMapSet.FirstOrDefaultAsync(
-            m => m.SourceResourceName   == sourceName
+            m => m.SourceResourceName == sourceName
               && m.SourceResourceStatus == sourceStatus, ct);
 
         if (map is null) return TypedResults.NotFound();
@@ -95,7 +95,7 @@ public static class ResourceStatusMapEndpoints
         string sourceName, string sourceStatus, AeroScanDataContext db, CancellationToken ct)
     {
         var map = await db.ResourceStatusMapSet.FirstOrDefaultAsync(
-            m => m.SourceResourceName   == sourceName
+            m => m.SourceResourceName == sourceName
               && m.SourceResourceStatus == sourceStatus, ct);
 
         if (map is null) return TypedResults.NotFound();

@@ -1,7 +1,7 @@
-using Aero.Shared.Application.Managers;
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
+using Aero.Shared.Application.Managers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.OpsFlights.Resources;

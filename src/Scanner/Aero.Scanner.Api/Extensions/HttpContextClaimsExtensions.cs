@@ -1,4 +1,4 @@
-﻿using Aero.Scanner.Domain.Enums;
+using Aero.Scanner.Domain.Enums;
 
 namespace Aero.Scanner.Api.Extensions;
 

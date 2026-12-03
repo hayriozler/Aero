@@ -1,7 +1,7 @@
-using Aero.Shared.Infrastructure.Extensions;
 using Aero.Flight.Domain.Audit.Ops;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
+using Aero.Shared.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,7 +21,7 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
         builder.HasMany(f => f.CodeShares).WithOne().HasForeignKey(c => c.FlightId);
         builder.HasMany(f => f.Delays).WithOne().HasForeignKey(d => d.FlightId);
 
- 
+
 
         builder.HasAuditType<ArrivalFlight, ArrivalFlightAudit>();
 

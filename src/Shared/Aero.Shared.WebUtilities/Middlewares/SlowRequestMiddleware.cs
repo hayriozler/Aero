@@ -1,9 +1,7 @@
-﻿using Microsoft.Extensions.Logging;
-using Aero.Shared.Domain;
+﻿using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
-using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
 

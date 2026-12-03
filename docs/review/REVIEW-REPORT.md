@@ -1,10 +1,10 @@
 # Aero solution review: status on 2026-12-03
 
-This is the third run of the review. The earlier runs are kept as [REVIEW-REPORT-2026-11-30.md](REVIEW-REPORT-2026-11-30.md) and [REVIEW-REPORT-2026-12-02.md](REVIEW-REPORT-2026-12-02.md). The per-area status reports were rewritten in place; their 2026-12-02 versions are in git history.
+This is the third run of the review (the first was on 2026-11-30, the second on 2026-12-02). Earlier reports and diagnostics are in git history.
 
 ## How this was done
 
-- A clean full build of every project with the analyzer messages written to SARIF and converted to [diagnostics.csv](diagnostics.csv). The previous run is kept as [diagnostics-2026-12-02.csv](diagnostics-2026-12-02.csv).
+- A clean full build of every project with the analyzer messages written to SARIF and converted to [diagnostics.csv](diagnostics.csv).
 - All six test projects were run.
 - Five agents re-read the code at HEAD `c68ec97`, one per area. They marked each old finding FIXED, CHANGED, STILL OPEN or CANNOT TELL, and looked for new problems in the code changed since the last review (`0535272..c68ec97`: the TextMessageParser split, the tenant catalog, the migrations reset, tenancy in TextMessageParser, tenant log scopes, the FIDS tenant lookups). Nothing was run against a database, so runtime claims are marked [unconfirmed].
 - Each finding has a **severity** (Critical, High, Medium, Low, Info) and a **category** (Bug, Security, Best practice, Maintainability, Performance, Hygiene, Docs).
@@ -22,15 +22,18 @@ Counts overlap: some problems were found by more than one agent (for example the
 
 ---
 
-## Fixed after the agents' snapshot (2026-12-03, uncommitted at the time of writing)
+## Fixed after the agents' snapshot (2026-12-03)
 
-These were reported against `c68ec97` and fixed the same day. The status reports still list them as open.
+These were reported against `c68ec97` and fixed the same day. The status reports were written before the fixes; structure M3 and M7 are marked there, the others still read as open.
 
 | Problem | Reported as | Fix |
 |---|---|---|
 | **FIDS admin pages threw "No FIDS connection string is set for the current tenant".** `MainLayout` set the circuit's tenant after two awaits, so a page could inject the FIDS DbContext before the tenant was known. | FIDS H2 (circuit tenant race) | `Fids.Web/FidsTenantCircuitHandler.cs` sets the tenant in `OnCircuitOpenedAsync`, which Blazor calls before it creates any component, and again if the authentication state changes. It also refuses inactive tenants. The code in `MainLayout` is removed. ✔ builds; not run in a browser. |
-| **The FIDS client app was never seeded,** so FIDS could not get a token from the Flight API and its boards started empty. Tenants are now created as `AYT`, but the Flight migrations checked `tenant.Id == "ayt"`. | Flight N-3, structure N-2 | Case-insensitive comparison in `Flight.Migrations/Program.cs`. ✔ |
+| **The FIDS client app was never seeded,** so FIDS could not get a token from the Flight API and its boards started empty. Tenants are now created as `AYT`, but the Flight migrations checked `tenant.Id == "ayt"`, and only AYT ever got one. | Flight N-3, structure N-2 | Client apps are now created by the tenant migrations (`Aero.Tenant.Migrations/Seeder/ClientAppSeeder.cs`): `Aero.Flight`, `Aero.Scanner`, `Aero.Fids` and `Aero.TextMessageParser` for every airport (AYT and SAW), each with a random secret kept on later runs. The ids are in `Aero.Shared.Contracts/Tenancy/ClientAppIds.cs`. Only `Aero.Fids` has a role (`FidsService`); the others get a token without permissions until a role is added. ✔ builds, tests pass; not run against a database. |
 | **Scanner.Api sometimes failed in Development with a duplicate key on `IX_ArrivalFlights_RemoteSystemId`.** The dummy-flight seeding ran on every start, and its ids (`ARR0003KL`) repeat between runs. | Not reported (found in use) | `DataSeedFakerService` seeds only an empty database. ✔ builds, Scanner tests pass. |
+| **Scanner.Contracts referenced Scanner.Domain,** so the WebApp saw Domain types through it. | Structure M3 | Contracts has its own copies of the eight enums it exposes (`Aero.Scanner.Contracts/Enums`) and references only `Aero.Shared.Contracts`. Scanner.Api converts with `Mapping/EnumMappings.cs`; `EnumMappingsTests` fails if a pair drifts apart. Scanner.Api references Domain directly. Flight.Application uses `Microsoft.EntityFrameworkCore.Relational` instead of getting Npgsql through Shared.Application. ✔ builds, tests pass. |
+| **Code style was not enforced in the build.** | Structure M7 | `EnforceCodeStyleInBuild`, `AnalysisLevel=latest`, `GenerateDocumentationFile` (needed for the unused-`using` rule; CS1591 off) and `NuGetAuditMode=all` in `Directory.Build.props`. `.editorconfig` sets about 20 rules to warning: formatting, unused `using`s and members, modifier order, and naming (`_camelCase` private fields and constants, `I` interfaces). Generated migrations are excluded. `dotnet format` fixed about 400 files; the rest were fixed by hand. ✔ whole solution builds with 0 warnings. |
+| **`DELETE /api/handling-contracts/{id}` had a handler but no route,** so the WebApp's deactivate button failed. | Part of #13 (Scanner 22) | Mapped in `AirlineHandlingContractEndpoints.cs`. ✔ builds. |
 | **Scanner WebApp sent one fixed tenant (`Scanner:TenantId`, default `ayt`) for every user.** | Scanner N-6 | The login page asks for the airport code. Login, refresh and logout send it in `X-Tenant-Id`, it is kept in the sign-in cookie, and the fixed setting is removed. Signed-in calls carry the tenant in the token. ✔ builds, Scanner tests pass; not run in a browser. |
 
 ---
@@ -39,9 +42,9 @@ These were reported against `c68ec97` and fixed the same day. The status reports
 
 | | 2026-12-02 | 2026-12-03 |
 |---|---|---|
-| Projects that build | all (0 errors, 0 warnings) | all 40 (0 errors, 0 warnings) ✔ |
+| Projects that build | all (0 errors, 0 warnings) | all 40 (0 errors, 0 warnings), with code style enforced since M7 ✔ |
 | Compiler and analyzer messages | 97 info | 126 info ✔ |
-| Tests | 6 projects, all pass | 6 projects, all pass: Architecture 6, Fids 63, Flight 18 + 1 skipped, Gateway 12, Scanner 36, TextMessageParser 240 ✔ |
+| Tests | 6 projects, all pass | 6 projects, all pass: Architecture 6, Fids 63, Flight 18 + 1 skipped, Gateway 12, Scanner 44 (8 new enum checks), TextMessageParser 240 ✔ |
 
 The 126 info messages: `CA1861` 86 (constant arrays passed as arguments; most are in the regenerated migrations), `CA1862` 17 (case-insensitive string comparison), `CA1822` 12 (could be static), `CA2026` 4, `CA1869` 2, `SYSLIB1045` 2, and one each of `ASP0027`, `CA1068` and `CA1859`. The increase comes from the five regenerated `InitialCreate` migrations. None blocks anything.
 
@@ -59,6 +62,7 @@ The skipped Flight test is the PostgreSQL outbox test; it runs only when `AERO_T
 - **FIDS:** the singleton registries and the signage reader look the tenant up by id instead of using a root `ITenantContext` that was never set.
 - **Logging:** every service puts per-tenant work in a `Tenant {TenantId}` log scope, and the consoles print scopes.
 - **Build and CI:** .NET 11 Docker images, CI builds every project, dead Flight csproj entries removed, stale docs refreshed. The AppHost starts every service again.
+- **Telemetry:** every service traces its SQL commands with Npgsql OpenTelemetry (tenant databases only; the catalog opts out) and the AppHost Postgres logs statements slower than 200 ms.
 
 ---
 
@@ -78,7 +82,7 @@ The skipped Flight test is the PostgreSQL outbox test; it runs only when `AERO_T
 | 10 | **`textmessageparser-migrations` waits for the tenant migrations to start, not to finish,** so it can run before any tenant exists and migrate nothing. ✔ | Medium, Bug | `Aero.AppHost/AppHost.cs:41` | Scanner N-4 |
 | 11 | **Existing development databases will not match the reset migrations.** The history table names and the database names changed, and nothing says that the `aeroflight-postgres-data` volume must be dropped. The tenant catalog also uses a different history table at design time than at runtime. [unconfirmed] | Medium, Docs/Bug | README, `Aero.Tenant.Migrations` | Structure N-3, N-4 |
 | 12 | **Access tokens stay valid for up to 8 hours** after a password change, reset or deactivation (Flight and FIDS). | Medium, Security | Shared token service | Security N15 |
-| 13 | **The WebApp calls routes that do not exist** (`/api/bags`, `DELETE /api/hht/{id}`, `DELETE /api/handling-contracts/{id}`), airport admins get a 403 on handling contracts, and the client turns these errors into empty lists. | Medium, Bug | `Scanner.WebApp` API clients | Scanner 22, N-3 |
+| 13 | **The WebApp calls routes that do not exist** (`/api/bags`, `DELETE /api/hht/{id}`; `DELETE /api/handling-contracts/{id}` is now mapped), airport admins get a 403 on handling contracts, and the client turns these errors into empty lists. | Medium, Bug | `Scanner.WebApp` API clients | Scanner 22, N-3 |
 | 14 | **Two TextMessageParser "reproduction, skipped" tests lost their `Skip` and now pass with empty bodies.** ✔ | Medium, Best practice | `TextMessageParser.Api.Tests/Processing/ProcessingTests.cs:14-18,64-68` | Scanner N-2 |
 
 ## 4. Still open, grouped by kind
@@ -97,7 +101,7 @@ Full detail, with file and line for each, is in the status reports.
 
 **Best practice and maintainability**
 - Application projects still use EF Core directly; the architecture tests only check project references.
-- `Directory.Build.props` settings are still repeated per project, and style analysis is not enforced.
+- `Directory.Build.props` settings are still repeated per project (style analysis is now enforced, see M7 above).
 - The TextMessageParser migrations README gives an `INSERT` with the wrong migration id and table name, and describes the old single-database setup. `src/Flight/.claude` and the notes in `docs/*.md` still use `AeroFlight.*` paths.
 - Tests: most source-guard tests check text, not behaviour; login, permissions and flight create/update have little coverage.
 
@@ -108,6 +112,7 @@ Full detail, with file and line for each, is in the status reports.
 
 **Information**
 - 126 analyzer messages at info level (section 1). The largest group, `CA1861`, is in generated migration code and can be ignored there.
+- Structure NEW-5 (`ILoginClaimsProvider` takes the Domain `User`) is a note, not a problem: no action needed.
 
 ---
 

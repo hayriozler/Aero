@@ -30,7 +30,7 @@ public abstract class MessageParser<TResult>(
     private int[]? _singleOnlyIndices;
     private Dictionary<int, int> SeqIndexByKey => _seqIndexByKey ??= BuildSequenceIndexByKey();
     private Dictionary<int, Element> ElementByKey => _elementByKey ??= BuildElementByKey();
-    private int[] MandatoryIndices => _mandatoryIndices  ??= BuildMandatoryIndices();
+    private int[] MandatoryIndices => _mandatoryIndices ??= BuildMandatoryIndices();
     private int[] SingleOnlyIndices => _singleOnlyIndices ??= BuildSingleOnlyIndices();
 
     private static int ElementKey(ReadOnlySpan<char> id) => id.Length < 3 ? -1 : (id[0] * 65536) + (id[1] * 256) + id[2];

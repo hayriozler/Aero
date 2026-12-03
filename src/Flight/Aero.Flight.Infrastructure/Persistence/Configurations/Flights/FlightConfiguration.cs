@@ -1,6 +1,6 @@
-using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

@@ -1,9 +1,9 @@
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Persistence;
-using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
+using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;

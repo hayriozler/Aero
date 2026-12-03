@@ -1,6 +1,6 @@
 using Aero.Flight.Domain.Metadatas;
-using System.Linq.Expressions;
 using Aero.Shared.Contracts.Responses;
+using System.Linq.Expressions;
 
 namespace Aero.Flight.Application.Metadatas;
 

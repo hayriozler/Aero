@@ -1,8 +1,8 @@
-﻿using Aero.Scanner.Api.Services.BaggageMessageResolvers;
+﻿using Aero.Scanner.Api.Services;
+using Aero.Scanner.Api.Services.BaggageMessageResolvers;
 using Aero.Scanner.Api.Services.BaggageMessagesHandlers;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Requests.TextMessages;
-using Aero.Scanner.Api.Services;
 using Aero.Scanner.Domain.Enums;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.RolePermissions;

@@ -32,8 +32,8 @@ public class MainActivity : MauiAppCompatActivity
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
             Window?.InsetsController?.Hide(
-                global::Android.Views.WindowInsets.Type.StatusBars() |
-                global::Android.Views.WindowInsets.Type.NavigationBars());
+                WindowInsets.Type.StatusBars() |
+                WindowInsets.Type.NavigationBars());
         }
         else
         {

@@ -1,4 +1,3 @@
-using Aero.Shared.Domain;
 using Aero.Flight.Contracts;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;

@@ -14,9 +14,9 @@ public class OnwardFlightElement(IElementValidator validator) : Element(Consts.O
         var result = new OnwardFlightElement(validator);
         var parsedText = elementDetail.ParsedText;
         int airlineLen = GetAirlineLen(elementDetail.ParsedText[1].Span[2]);
-        result.AirlineCode  = elementDetail.ParsedText[1][..airlineLen].ToString();
+        result.AirlineCode = elementDetail.ParsedText[1][..airlineLen].ToString();
         result.FlightNumber = elementDetail.ParsedText[1][airlineLen..].ToString();
-        result.FlightDate  = elementDetail.ParsedText[2].ToString();
+        result.FlightDate = elementDetail.ParsedText[2].ToString();
         result.Destination = elementDetail.ParsedText[3].ToString();
         result.Class = parsedText.Length > 4 ? FirstCharOrNull(parsedText[4]) : null;
         return new(result, validationResult);

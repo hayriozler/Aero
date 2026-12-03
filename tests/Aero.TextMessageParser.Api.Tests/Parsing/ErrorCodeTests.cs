@@ -1,6 +1,6 @@
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Elements.Validators;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;

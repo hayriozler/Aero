@@ -24,30 +24,30 @@ public sealed class HandheldTerminal : AuditableEntity<int>
 
         return new HandheldTerminal
         {
-            DeviceId     = deviceId.ToUpperInvariant().Trim(),
-            Name         = name.Trim(),
+            DeviceId = deviceId.ToUpperInvariant().Trim(),
+            Name = name.Trim(),
             SerialNumber = serialNumber?.Trim(),
-            Model        = model?.Trim()
+            Model = model?.Trim()
         };
     }
 
     public void Update(string name, string? serialNumber, string? model)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        Name         = name.Trim();
+        Name = name.Trim();
         SerialNumber = serialNumber?.Trim();
-        Model        = model?.Trim();
+        Model = model?.Trim();
     }
 
     public void AssignToCompany(string companyCode)
     {
         AssignedCompanyCode = companyCode;
-        AssignedAt        = DateTime.UtcNow;
+        AssignedAt = DateTime.UtcNow;
     }
 
     public void Unassign()
     {
         AssignedCompanyCode = null;
-        AssignedAt        = null;
+        AssignedAt = null;
     }
 }

@@ -19,7 +19,7 @@ public sealed class HandlingAssignmentService(AeroScanDataContext db)
 
         // Collect all non-empty codes the airline is known by
         var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(airlineCode))  codes.Add(airlineCode);
+        if (!string.IsNullOrWhiteSpace(airlineCode)) codes.Add(airlineCode);
         if (!string.IsNullOrWhiteSpace(airlineCode2)) codes.Add(airlineCode2);
         if (!string.IsNullOrWhiteSpace(airlineCode3)) codes.Add(airlineCode3);
 
@@ -30,7 +30,7 @@ public sealed class HandlingAssignmentService(AeroScanDataContext db)
             .Where(c => c.IsActive
                      && codes.Contains(c.AirlineCode)
                      && c.ValidFrom <= sch
-                     && c.ValidTo   >= sch)
+                     && c.ValidTo >= sch)
             .ToListAsync(ct);
 
         if (candidates.Count == 0) return null;

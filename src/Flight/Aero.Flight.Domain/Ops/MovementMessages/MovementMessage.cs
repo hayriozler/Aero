@@ -1,5 +1,4 @@
 using Aero.Flight.Domain.Common;
-using Aero.Shared.Domain;
 
 namespace Aero.Flight.Domain.Ops.MovementMessages;
 

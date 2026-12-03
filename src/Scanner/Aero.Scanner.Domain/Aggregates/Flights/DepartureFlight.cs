@@ -83,7 +83,7 @@ public sealed class DepartureFlight : Entity<int>, IFlight
     public void SetOperationsDateTime(DateTime scheduledDeparture, DateTime? estimatedDateTime)
     {
         ScheduledDateTime = scheduledDeparture;
-        FlightIataDate =  scheduledDeparture.ToString("ddMMM").ToUpperInvariant();
+        FlightIataDate = scheduledDeparture.ToString("ddMMM").ToUpperInvariant();
         EstimatedDateTime = estimatedDateTime;
     }
     public void SetParkingPosition(string parkingPosition) => ParkingPosition = parkingPosition;
@@ -95,13 +95,13 @@ public sealed class DepartureFlight : Entity<int>, IFlight
 
     public void SetGate(string gate, string status)
     {
-        Gate       = gate;
+        Gate = gate;
         GateStatus = status;
     }
 
     public void SetCheckin(string checkin, string status)
     {
-        CheckIn       = checkin;
+        CheckIn = checkin;
         CheckInStatus = status;
     }
 

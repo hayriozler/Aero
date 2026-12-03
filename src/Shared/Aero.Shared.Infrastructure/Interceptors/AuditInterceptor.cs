@@ -195,7 +195,7 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
     {
         var entry = context.Entry(entity);
         return entry.Metadata.FindPrimaryKey()?.Properties
-            .ToDictionary(p => p.Name, p => (object?)entry.CurrentValues[p])
+            .ToDictionary(p => p.Name, p => entry.CurrentValues[p])
             ?? [];
     }
 
@@ -248,7 +248,7 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
             EntityRef = entry.Entity;
 
             KeyValues = entry.Metadata.FindPrimaryKey()?.Properties
-                .ToDictionary(p => p.Name, p => (object?)entry.CurrentValues[p])
+                .ToDictionary(p => p.Name, p => entry.CurrentValues[p])
                 ?? [];
 
             OriginalValues = entry.OriginalValues.Properties

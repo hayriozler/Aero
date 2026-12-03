@@ -1,8 +1,7 @@
-using Aero.Shared.WebUtilities;
-using Aero.Flight.Api.Infrastructure;
 using Aero.Flight.Application.Resources;
 using Aero.Flight.Domain.Identity;
 using Aero.Shared.Application;
+using Aero.Shared.WebUtilities;
 
 namespace Aero.Flight.Api.Endpoints.Resources;
 

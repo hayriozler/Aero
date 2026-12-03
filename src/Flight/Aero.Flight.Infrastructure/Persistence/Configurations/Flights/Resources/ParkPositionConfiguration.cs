@@ -1,6 +1,6 @@
-using Aero.Shared.Infrastructure.Extensions;
 using Aero.Flight.Domain.Audit.Ops.Resources;
 using Aero.Flight.Domain.Ops.Resources;
+using Aero.Shared.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

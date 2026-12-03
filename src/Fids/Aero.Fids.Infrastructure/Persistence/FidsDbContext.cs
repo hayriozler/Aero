@@ -1,11 +1,10 @@
+using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Domain.Settings;
 using Aero.Fids.Domain.Signages;
 using Aero.Shared.Domain.Identity;
 using Aero.Shared.Infrastructure.Persistence;
-using Aero.Fids.Application.Persistence;
-using Aero.Shared.Application.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Infrastructure.Persistence;

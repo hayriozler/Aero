@@ -1,8 +1,8 @@
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Parsers.Messages;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Elements.Validators;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
@@ -107,7 +107,7 @@ public class SpecAlignmentTests
         var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(
             TextMessages.From(Build("BUM", null, NativeNewLine, V, N1)), db);
         Check.True(dto is null, "A BUM without .F must not parse.");
-        Check.True(db.MessageErrors.Local.Count!=0, "An error row is recorded.");
+        Check.True(db.MessageErrors.Local.Count != 0, "An error row is recorded.");
     }
 
     [Fact(DisplayName = "Spec 8.7.2: a BCM flight line without a destination is accepted (the destination is optional)")]
@@ -147,7 +147,7 @@ public class SpecAlignmentTests
     public void Bcm_is_stored_in_parsed_messages(string subType, string expectedType)
     {
         var map = ElementMapFactory.Create();
-        MessageParser<Aero.TextMessageParser.Application.Dtos.BcmDto> parser = subType switch
+        MessageParser<Application.Dtos.BcmDto> parser = subType switch
         {
             "FOM" => new BcmFomParser(map),
             "FCM" => new BcmFcmParser(map),

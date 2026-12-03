@@ -15,7 +15,7 @@ public static class CookieAuthEndpoints
 {
     public static IEndpointRouteBuilder MapCookieAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/login", (Delegate)Login).AllowAnonymous();
+        app.MapPost("/login", Login).AllowAnonymous();
         app.MapPost("/logout", (Delegate)Logout).AllowAnonymous();
         return app;
     }

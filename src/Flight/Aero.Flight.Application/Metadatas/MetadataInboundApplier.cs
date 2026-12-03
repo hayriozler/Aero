@@ -1,5 +1,5 @@
-using System.Text.Json;
 using Aero.Flight.Application.Interfaces;
+using System.Text.Json;
 
 namespace Aero.Flight.Application.Metadatas;
 

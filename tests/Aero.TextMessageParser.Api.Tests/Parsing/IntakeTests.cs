@@ -1,5 +1,5 @@
-using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
+using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;

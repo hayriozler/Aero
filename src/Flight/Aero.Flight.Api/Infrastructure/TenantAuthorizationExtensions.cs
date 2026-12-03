@@ -20,7 +20,7 @@ public static class TenantAuthorizationExtensions
 
                 if (!string.Equals(routeTenant, tokenTenant, StringComparison.OrdinalIgnoreCase))
                 {
-                    return Results.Json(new { error = "Tenant mismatch." },statusCode: StatusCodes.Status403Forbidden);
+                    return Results.Json(new { error = "Tenant mismatch." }, statusCode: StatusCodes.Status403Forbidden);
                 }
             }
             return await next(ctx);

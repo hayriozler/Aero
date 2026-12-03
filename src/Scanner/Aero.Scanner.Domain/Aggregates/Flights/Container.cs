@@ -21,11 +21,11 @@ public sealed class Container : Entity<int>
         string containerClassCode,
         string containerDestination) => new()
         {
-            FlightId             = flightId,
-            ContainerCode        = containerCode.ToUpperInvariant().Trim(),
-            ContainerTypeCode    = containerTypeCode.ToUpperInvariant().Trim(),
-            ContainerStatusCode  = containerStatusCode.ToUpperInvariant().Trim(),
-            ContainerClassCode   = containerClassCode.ToUpperInvariant().Trim(),
+            FlightId = flightId,
+            ContainerCode = containerCode.ToUpperInvariant().Trim(),
+            ContainerTypeCode = containerTypeCode.ToUpperInvariant().Trim(),
+            ContainerStatusCode = containerStatusCode.ToUpperInvariant().Trim(),
+            ContainerClassCode = containerClassCode.ToUpperInvariant().Trim(),
             ContainerDestination = containerDestination.ToUpperInvariant().Trim()
         };
 
@@ -36,10 +36,10 @@ public sealed class Container : Entity<int>
         string containerClassCode,
         string containerDestination)
     {
-        ContainerCode        = containerCode.ToUpperInvariant().Trim();
-        ContainerTypeCode    = containerTypeCode.ToUpperInvariant().Trim();
-        ContainerStatusCode  = containerStatusCode.ToUpperInvariant().Trim();
-        ContainerClassCode   = containerClassCode.ToUpperInvariant().Trim();
+        ContainerCode = containerCode.ToUpperInvariant().Trim();
+        ContainerTypeCode = containerTypeCode.ToUpperInvariant().Trim();
+        ContainerStatusCode = containerStatusCode.ToUpperInvariant().Trim();
+        ContainerClassCode = containerClassCode.ToUpperInvariant().Trim();
         ContainerDestination = containerDestination.ToUpperInvariant().Trim();
     }
 }

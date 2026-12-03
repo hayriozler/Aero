@@ -23,7 +23,7 @@ public sealed class Counter : AuditBase<string>
         string? description,
         int? capacity)
     {
-        TerminalCode =terminalCode;
+        TerminalCode = terminalCode;
         Description = description;
         Capacity = capacity;
     }

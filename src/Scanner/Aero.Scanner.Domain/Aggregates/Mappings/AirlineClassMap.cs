@@ -6,7 +6,7 @@ public sealed class AirlineClassMap : CompositeEntity
 {
     public string AirlineCode { get; private set; } = string.Empty;
     public char SourceClass { get; private set; }
-    public char TargetClass { get; private set; } 
+    public char TargetClass { get; private set; }
 
     private AirlineClassMap() { }
 

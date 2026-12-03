@@ -1,7 +1,7 @@
+using Aero.Shared.Domain.Identity;
 using Aero.Shared.Domain.Identity.Audits;
 using Aero.Shared.Infrastructure.Extensions;
 using Aero.Shared.Infrastructure.Persistence.Configuration;
-using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

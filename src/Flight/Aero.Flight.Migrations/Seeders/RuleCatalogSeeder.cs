@@ -1,8 +1,8 @@
+using Aero.Flight.Application.Rules;
 using Aero.Flight.Domain.Rules;
 using Aero.Flight.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Aero.Flight.Application.Rules;
 
 namespace Aero.Flight.Migrations.Seeders;
 

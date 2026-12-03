@@ -2,8 +2,8 @@ using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Contracts.Rules;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Rules;
-using Microsoft.EntityFrameworkCore;
 using Aero.Shared.Application;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.Rules;
 

@@ -1,10 +1,10 @@
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Persistence;
-using Aero.Scanner.Domain.Aggregates.Companies;
-using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
+using Aero.Scanner.Domain.Aggregates.Companies;
+using Aero.Scanner.Domain.Enums;
 using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;

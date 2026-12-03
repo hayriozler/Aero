@@ -1,5 +1,4 @@
-﻿using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Application.Services;
+﻿using Aero.Shared.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 

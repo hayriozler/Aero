@@ -13,8 +13,9 @@ public sealed class PostgresRetryStrategy(
     : NpgsqlRetryingExecutionStrategy(dependencies, maxRetryCount, maxRetryDelay, errorCodesToAdd: null)
 {
     // Connection and transaction errors — safe to retry
-    private static readonly HashSet<string> _transientCodes = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> _transientCodes =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "08000", // connection_exception
         "08001", // sqlclient_unable_to_establish_sqlconnection
         "08003", // connection_does_not_exist
@@ -29,11 +30,12 @@ public sealed class PostgresRetryStrategy(
         "40P01", // deadlock_detected
         "53300", // too_many_connections
         "53400", // configuration_limit_exceeded
-    };
+    ];
 
     // Data-integrity errors — never retry, surface immediately
-    private static readonly HashSet<string> _nonTransientCodes = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> _nonTransientCodes =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "23000", // integrity_constraint_violation
         "23001", // restrict_violation
         "23502", // not_null_violation
@@ -47,7 +49,7 @@ public sealed class PostgresRetryStrategy(
         "42703", // undefined_column
         "42P01", // undefined_table
         "42501", // insufficient_privilege
-    };
+    ];
 
     protected override bool ShouldRetryOn(Exception? exception)
     {
