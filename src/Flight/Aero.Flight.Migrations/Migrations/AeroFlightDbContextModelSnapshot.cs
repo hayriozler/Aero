@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203113710_InitialCreate";
+    public override string LastMigrationId => "20261204111457_AddAuditLookupIndexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -753,6 +753,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("PrimaryKey");
+
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("ArrivalFlightAudit", "audits");
@@ -789,6 +791,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("PrimaryKey");
+
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("DepartureFlightAudit", "audits");
@@ -819,6 +823,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("ResourceCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Snapshot")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -827,6 +835,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("FlightId");
 
                 b.HasIndex("Action", "Timestamp");
 
@@ -858,6 +868,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("ResourceCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Snapshot")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -866,6 +880,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("FlightId");
 
                 b.HasIndex("Action", "Timestamp");
 
@@ -897,6 +913,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("ResourceCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Snapshot")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -905,6 +925,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("FlightId");
 
                 b.HasIndex("Action", "Timestamp");
 
@@ -936,6 +958,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("ResourceCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Snapshot")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -944,6 +970,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("FlightId");
 
                 b.HasIndex("Action", "Timestamp");
 
@@ -975,6 +1003,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("ResourceCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Snapshot")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -983,6 +1015,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("FlightId");
 
                 b.HasIndex("Action", "Timestamp");
 
@@ -1014,6 +1048,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<string>("ResourceCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Snapshot")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -1022,6 +1060,8 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("FlightId");
 
                 b.HasIndex("Action", "Timestamp");
 
@@ -2887,10 +2927,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
-                b.Property<string>("LastCode")
-                    .HasMaxLength(10)
-                    .HasColumnType("character varying(10)");
-
                 b.Property<int>("Order")
                     .HasColumnType("integer");
 
@@ -2967,10 +3003,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasDefaultValue(false)
                     .HasColumnOrder(8);
-
-                b.Property<string>("LastCode")
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
 
                 b.Property<string>("PayerCompanyCode")
                     .HasMaxLength(10)

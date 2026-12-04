@@ -24,6 +24,11 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
   — departure only — `countersResources`) carry their own per-item `operation` (`inserted` / `updated` /
   `deleted`) instead of appearing in `changes`. Resources assigned in the *same* SaveChanges call as a
   flight's own creation are included too, tagged `inserted`.
+- An `updated` resource item also carries `changes`: the row's changed fields as `{ "old": ..., "new": ... }`,
+  so moving a counter without changing its code still says which times moved. When a resource change moves a
+  flight-level summary (`counters`, `counterStatusCode`, `counterBegin`, `counterEnd` and the gate and belt
+  equivalents), that field appears in the flight's own `changes` too. `old` is always the value saved by the
+  previous change, so consecutive events chain: one event's `new` is the next event's `old`.
 - `routingsResources`: the individual routing legs (`OpsArrivalRouting`/`OpsDepartureRouting` — `code`,
   `legNumber`, per-leg `sta`/`std`, etc.), not just the flattened `originAirportCode`/`routingSummary` on
   `flight`. `OpsRouting` isn't a `ResourceBase` subtype (different base, `FlightResourceBase`), so this is a
@@ -70,7 +75,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
     {
       "operation": "inserted",
       "resource": {
-        "id": 991200, "flightId": 481300, "code": "C7", "lastCode": null,
+        "id": 991200, "flightId": 481300, "code": "C7",
         "beginPlan": "2026-08-29T13:45:00Z", "endPlan": "2026-08-29T14:30:00Z",
         "beginActual": null, "endActual": null, "displayCode": "C7", "statusCode": "A"
       }
@@ -80,7 +85,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
     {
       "operation": "inserted",
       "resource": {
-        "id": 992100, "arrivalFlightId": 481300, "departureFlightId": null, "code": "P12", "lastCode": null,
+        "id": 992100, "arrivalFlightId": 481300, "departureFlightId": null, "code": "P12",
         "order": 1, "beginPlan": "2026-08-29T13:45:00Z", "endPlan": "2026-08-29T15:00:00Z",
         "beginActual": null, "endActual": null, "towCode": null, "towIndicator": null,
         "handlingAgentCode": null, "flightStatusCode": null
@@ -183,7 +188,7 @@ There is no separate `flight.status.changed` event (see Scope below) — a cance
     {
       "operation": "deleted",
       "resource": {
-        "id": 990101, "flightId": 481221, "code": "B3", "lastCode": null,
+        "id": 990101, "flightId": 481221, "code": "B3",
         "beginPlan": "2026-08-28T11:45:00Z", "endPlan": "2026-08-28T12:15:00Z",
         "beginActual": null, "endActual": null, "displayCode": "B3", "statusCode": "A"
       }
@@ -191,7 +196,7 @@ There is no separate `flight.status.changed` event (see Scope below) — a cance
     {
       "operation": "inserted",
       "resource": {
-        "id": 990102, "flightId": 481221, "code": "B8", "lastCode": null,
+        "id": 990102, "flightId": 481221, "code": "B8",
         "beginPlan": "2026-08-28T11:45:00Z", "endPlan": "2026-08-28T12:15:00Z",
         "beginActual": null, "endActual": null, "displayCode": "B8", "statusCode": "A"
       }
@@ -205,6 +210,44 @@ Note: `resource` carries every EF-tracked property of the resource entity generi
 common `ResourceBase` ones shared by all of them. `parkPositionsResources` items carry `OpsFlightParkPosition`'s
 own shape instead (`arrivalFlightId`/`departureFlightId`/`order`/`towCode`/etc. — see example 1), since it isn't
 a `ResourceBase` subtype.
+
+## 5) `flight.departure.updated` — counter moved on the Gantt, same counter code
+
+Only the counter row changed. The flight row itself did not, yet `changes` carries the moved summary times.
+
+```json
+{
+  "eventType": "flight.departure.updated",
+  "flightType": "Departure",
+  "flight": {
+    "id": 481230,
+    "counters": "C10",
+    "counterBegin": "2026-08-28T10:30:00Z",
+    "counterEnd": "2026-08-28T12:30:00Z"
+  },
+  "changes": {
+    "counterBegin": { "old": "2026-08-28T10:00:00Z", "new": "2026-08-28T10:30:00Z" },
+    "counterEnd": { "old": "2026-08-28T12:00:00Z", "new": "2026-08-28T12:30:00Z" }
+  },
+  "countersResources": [
+    {
+      "operation": "updated",
+      "resource": {
+        "id": 90211,
+        "flightId": 481230,
+        "code": "C10",
+        "beginPlan": "2026-08-28T10:30:00Z",
+        "endPlan": "2026-08-28T12:30:00Z",
+        "statusCode": "OPN"
+      },
+      "changes": {
+        "beginPlan": { "old": "2026-08-28T10:00:00Z", "new": "2026-08-28T10:30:00Z" },
+        "endPlan": { "old": "2026-08-28T12:00:00Z", "new": "2026-08-28T12:30:00Z" }
+      }
+    }
+  ]
+}
+```
 
 ## Open question
 

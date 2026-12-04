@@ -47,7 +47,7 @@ window.ganttTimeline = (function () {
 
         instances[elementId] = { timeline, groupDataSet, itemDataSet };
 
-        // Row/item heights are measured against whatever font is active at this point. The Barlow
+        // Row/item heights are measured against whatever font is active at this point. The Inter
         // webfont (Google Fonts) can still be loading here and swap in afterwards with different
         // metrics than the fallback — leaving item boxes taller than the row spacing computed
         // against the fallback font. Redraw once the real font is actually active to resync them.
@@ -109,8 +109,8 @@ window.ganttTimeline = (function () {
             const ghost = document.createElement('div');
             ghost.textContent = code;
             ghost.style.cssText = 'position:absolute; top:-1000px; left:-1000px; padding:2px 8px; ' +
-                'font:600 13px "Barlow Condensed",sans-serif; white-space:nowrap; border-radius:0; ' +
-                'background:var(--color-accent,#b57a2c); color:var(--color-accent-100,#fffaee);';
+                'font:600 12px "Inter",sans-serif; white-space:nowrap; border-radius:4px; ' +
+                'background:var(--color-accent,#1d6fe0); color:#ffffff;';
             document.body.appendChild(ghost);
             e.dataTransfer.setDragImage(ghost, 12, 12);
             setTimeout(() => ghost.remove(), 0);
@@ -237,6 +237,13 @@ window.ganttTimeline = (function () {
                 if (!itemData) return;
 
                 showContextMenu(e.clientX, e.clientY, [
+                    {
+                        label: 'Flight detail',
+                        onClick: () => {
+                            dotNetRef.invokeMethodAsync('OnOpenFlightDetailAsync', itemData.flightId, itemData.itemDirection)
+                                .catch((err) => console.warn('ganttTimeline: OnOpenFlightDetailAsync invoke failed.', err));
+                        },
+                    },
                     {
                         label: 'Copy',
                         onClick: () => {

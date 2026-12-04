@@ -5,7 +5,6 @@ public sealed record OpsParkPositionResponse(
     long? ArrivalFlightId,
     long? DepartureFlightId,
     string? Code,
-    string? LastCode,
     DateTimeOffset BeginPlan,
     DateTimeOffset EndPlan,
     DateTimeOffset? BeginActual,

@@ -1,0 +1,177 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JsRuntime
+
+@* The flight detail drawer shared by Movements and the Gantt: same docking, size and panel everywhere. *@
+<MudDrawer Open="@(Id is not null)" OpenChanged="OnOpenChangedAsync" Anchor="@_anchor"
+           Variant="DrawerVariant.Temporary" Elevation="4"
+           Width="@(_anchor == Anchor.Bottom ? "100%" : _width)"
+           Height="@(_anchor == Anchor.Bottom ? _height : "100%")"
+           Style="@(_anchor == Anchor.Bottom ? "max-height:95vh" : "max-width:95vw")">
+    <div class="@(_anchor == Anchor.Bottom ? "d-flex flex-column" : "d-flex")" style="height:100%; width:100%">
+        <div id="@_handleId"
+             style="@(_anchor == Anchor.Bottom
+                        ? "flex-shrink:0; width:100%; height:6px; cursor:ns-resize; background:var(--mud-palette-lines-default);"
+                        : "flex-shrink:0; width:6px; height:100%; cursor:ew-resize; background:var(--mud-palette-lines-default);")">
+        </div>
+        <div class="flex-grow-1 pa-4" style="overflow:auto; min-width:0; min-height:0">
+            <div class="d-flex justify-end mb-2">
+                <MudTooltip Text="@(_anchor == Anchor.Bottom ? "Dock to the right" : "Dock to the bottom")">
+                    <MudIconButton Icon="@(_anchor == Anchor.Bottom ? Icons.Material.Filled.VerticalSplit : Icons.Material.Filled.HorizontalSplit)"
+                                   Size="Size.Small" OnClick="ToggleAnchorAsync" />
+                </MudTooltip>
+            </div>
+            <FlightEditPanel Direction="@Direction" Id="@Id" OnClose="@(() => OnOpenChangedAsync(false))" OnDeleted="OnDeleted"
+                             OnLinkChanged="OnLinkChanged" OnNavigateToLinked="@(l => SelectAsync(l.Direction, l.Id))"
+                             HasPrevious="@HasPrevious" HasNext="@HasNext"
+                             OnPrevious="OnPrevious" OnNext="OnNext" />
+        </div>
+    </div>
+</MudDrawer>
+
+@code {
+    private const int _minWidthPx = 360;
+    private const int _minHeightPx = 240;
+    private const string _anchorStorageKey = "aeroflight.flightDetailPanel.anchor";
+    private const string _widthStorageKey = "aeroflight.flightDetailPanel.width";
+    private const string _heightStorageKey = "aeroflight.flightDetailPanel.height";
+
+    [Parameter]
+    public string? Direction { get; set; }
+
+    [Parameter]
+    public long? Id { get; set; }
+
+    [Parameter]
+    public EventCallback<(string? Direction, long? Id)> SelectionChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    [Parameter]
+    public EventCallback OnDeleted { get; set; }
+
+    [Parameter]
+    public EventCallback OnLinkChanged { get; set; }
+
+    [Parameter]
+    public bool HasPrevious { get; set; }
+
+    [Parameter]
+    public bool HasNext { get; set; }
+
+    [Parameter]
+    public EventCallback OnPrevious { get; set; }
+
+    [Parameter]
+    public EventCallback OnNext { get; set; }
+
+    private readonly string _handleId = $"flight-detail-resize-handle-{Guid.NewGuid():N}";
+    private Anchor _anchor = Anchor.End;
+    private string _width = "720px";
+    private string _height = "400px";
+    private Anchor? _handleAxisFor;
+    private DotNetObjectReference<FlightDetailDrawer>? _dotNetRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            try
+            {
+                var storedAnchor = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", _anchorStorageKey);
+                if (string.Equals(storedAnchor, "bottom", StringComparison.OrdinalIgnoreCase))
+                    _anchor = Anchor.Bottom;
+
+                var storedWidth = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", _widthStorageKey);
+                if (int.TryParse(storedWidth, out var width) && width >= _minWidthPx)
+                    _width = $"{width}px";
+
+                var storedHeight = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", _heightStorageKey);
+                if (int.TryParse(storedHeight, out var height) && height >= _minHeightPx)
+                    _height = $"{height}px";
+
+                StateHasChanged();
+            }
+            catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
+            {
+                return;
+            }
+        }
+
+        if (_handleAxisFor == _anchor)
+            return;
+
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("resizableDrawer.attach",
+                _handleId,
+                _anchor == Anchor.Bottom ? "height" : "width",
+                _anchor == Anchor.Bottom ? _minHeightPx : _minWidthPx,
+                null, _dotNetRef);
+            _handleAxisFor = _anchor;
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
+        {
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnDrawerResized(string axis, double sizePx)
+    {
+        var size = $"{(int)sizePx}px";
+        if (axis == "height")
+        {
+            _height = size;
+            await SafeSetLocalStorageAsync(_heightStorageKey, ((int)sizePx).ToString());
+        }
+        else
+        {
+            _width = size;
+            await SafeSetLocalStorageAsync(_widthStorageKey, ((int)sizePx).ToString());
+        }
+
+        StateHasChanged();
+    }
+
+    private Task SelectAsync(string? direction, long? id) => SelectionChanged.InvokeAsync((direction, id));
+
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        if (open)
+            return;
+
+        await SelectAsync(null, null);
+        await OnClosed.InvokeAsync();
+    }
+
+    private async Task ToggleAnchorAsync()
+    {
+        _anchor = _anchor == Anchor.Bottom ? Anchor.End : Anchor.Bottom;
+        await SafeSetLocalStorageAsync(_anchorStorageKey, _anchor == Anchor.Bottom ? "bottom" : "end");
+    }
+
+    private async Task SafeSetLocalStorageAsync(string key, string value)
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("localStorage.setItem", key, value);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("resizableDrawer.detach", _handleId);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
+        {
+        }
+
+        _dotNetRef?.Dispose();
+    }
+}

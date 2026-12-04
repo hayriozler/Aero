@@ -24,7 +24,7 @@ public sealed class ListParkPositionsQueryHandler(IFlightDbContext db) : IQueryH
     }
 
     internal static OpsParkPositionResponse ToResponse(OpsFlightParkPosition s) => new(
-        s.Id, s.ArrivalFlightId, s.DepartureFlightId, s.Code, s.LastCode,
+        s.Id, s.ArrivalFlightId, s.DepartureFlightId, s.Code,
         s.BeginPlan, s.EndPlan, s.BeginActual, s.EndActual, s.PayerCompanyCode);
 }
 

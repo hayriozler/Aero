@@ -20,8 +20,10 @@
 <div class="d-flex align-center mb-3" style="gap:16px; flex-wrap:wrap">
     <MudTextField T="string" @bind-Value="_search" Label="Search flight #" Placeholder="e.g. TK 1234"
                   MaxLength="FlightNumberFormat.MaxLength" OnBlur="@(() => _search = FlightNumberFormat.Normalize(_search))"
+                  Immediate="true" OnKeyDown="SearchOnEnterAsync"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:200px" />
     <MudTextField T="string" @bind-Value="_airlineCode" Label="Airline" Placeholder="e.g. TK"
+                  Immediate="true" OnKeyDown="SearchOnEnterAsync"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:160px" />
     <MudSelect T="string" SelectedValues="_selectedDirections" SelectedValuesChanged="@(values => _selectedDirections = NormalizeMultiSelection(_selectedDirections, values, _allOption))"
                MultiSelection="true" Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px">
@@ -238,31 +240,11 @@
 </div>
 </BlueprintCard>
 
-<MudDrawer Open="@(_selectedId is not null)" OpenChanged="OnDrawerOpenChanged" Anchor="@_detailAnchor"
-           Variant="DrawerVariant.Temporary" Elevation="4"
-           Width="@(_detailAnchor == Anchor.Bottom ? "100%" : _detailWidth)"
-           Height="@(_detailAnchor == Anchor.Bottom ? _detailHeight : "100%")"
-           Style="@(_detailAnchor == Anchor.Bottom ? "max-height:95vh" : "max-width:95vw")">
-    <div class="@(_detailAnchor == Anchor.Bottom ? "d-flex flex-column" : "d-flex")" style="height:100%; width:100%">
-        <div id="flight-detail-resize-handle"
-             style="@(_detailAnchor == Anchor.Bottom
-                        ? "flex-shrink:0; width:100%; height:6px; cursor:ns-resize; background:var(--mud-palette-lines-default);"
-                        : "flex-shrink:0; width:6px; height:100%; cursor:ew-resize; background:var(--mud-palette-lines-default);")">
-        </div>
-        <div class="flex-grow-1 pa-4" style="overflow:auto; min-width:0; min-height:0">
-            <div class="d-flex justify-end mb-2">
-                <MudTooltip Text="@(_detailAnchor == Anchor.Bottom ? "Dock to the right" : "Dock to the bottom")">
-                    <MudIconButton Icon="@(_detailAnchor == Anchor.Bottom ? Icons.Material.Filled.VerticalSplit : Icons.Material.Filled.HorizontalSplit)"
-                                   Size="Size.Small" OnClick="ToggleDetailAnchorAsync" />
-                </MudTooltip>
-            </div>
-            <FlightEditPanel Direction="@_selectedDirection" Id="@_selectedId" OnClose="@(() => OnDrawerOpenChanged(false))" OnDeleted="@(() => LoadAsync())"
-                             OnLinkChanged="@(() => LoadAsync())" OnNavigateToLinked="@(l => SelectFlight(l.Direction, l.Id))"
-                             HasPrevious="@HasPreviousFlight" HasNext="@HasNextFlight"
-                             OnPrevious="SelectPreviousFlight" OnNext="SelectNextFlight" />
-        </div>
-    </div>
-</MudDrawer>
+<FlightDetailDrawer Direction="@_selectedDirection" Id="@_selectedId"
+                    SelectionChanged="@(s => OnSelectionChanged(s.Direction, s.Id))"
+                    OnDeleted="@(() => LoadAsync())" OnLinkChanged="@(() => LoadAsync())"
+                    HasPrevious="@HasPreviousFlight" HasNext="@HasNextFlight"
+                    OnPrevious="SelectPreviousFlight" OnNext="SelectNextFlight" />
 
 @code {
     [CascadingParameter]
@@ -292,18 +274,8 @@
     private IReadOnlyDictionary<string, string> _statusColors = new Dictionary<string, string>();
     private string? _selectedDirection;
     private long? _selectedId;
-    private Anchor _detailAnchor = Anchor.End;
-    private string _detailWidth = "720px";
-    private string _detailHeight = "400px";
-    private Anchor? _resizeHandleAxisFor;
-    private DotNetObjectReference<MovementsTable>? _dotNetRef;
 
-    private const int _minDetailWidthPx = 360;
-    private const int _minDetailHeightPx = 240;
     private const string _allOption = "All";
-    private const string _detailAnchorStorageKey = "aeroflight.flightDetailPanel.anchor";
-    private const string _detailWidthStorageKey = "aeroflight.flightDetailPanel.width";
-    private const string _detailHeightStorageKey = "aeroflight.flightDetailPanel.height";
 
     private List<MetadataOption> _statusOptions = [new(_allOption, _allOption)];
 
@@ -338,88 +310,12 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-        {
-            _dotNetRef = DotNetObjectReference.Create(this);
-
-            try
-            {
-                await JsRuntime.InvokeVoidAsync("movementsGroupHeader.init", "movements-group-header-root");
-            }
-            catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
-            {
-            }
-
-            try
-            {
-                var storedAnchor = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", _detailAnchorStorageKey);
-                if (string.Equals(storedAnchor, "bottom", StringComparison.OrdinalIgnoreCase))
-                    _detailAnchor = Anchor.Bottom;
-
-                var storedWidth = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", _detailWidthStorageKey);
-                if (int.TryParse(storedWidth, out var width) && width >= _minDetailWidthPx)
-                    _detailWidth = $"{width}px";
-
-                var storedHeight = await JsRuntime.InvokeAsync<string?>("localStorage.getItem", _detailHeightStorageKey);
-                if (int.TryParse(storedHeight, out var height) && height >= _minDetailHeightPx)
-                    _detailHeight = $"{height}px";
-
-                StateHasChanged();
-            }
-            catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
-            {
-                // Static prerender pass (no live circuit yet) or the circuit dropped — the real
-                // interactive OnAfterRenderAsync(firstRender: true) call still follows.
-                return;
-            }
-        }
-
-        if (_resizeHandleAxisFor == _detailAnchor)
+        if (!firstRender)
             return;
 
         try
         {
-            await JsRuntime.InvokeVoidAsync("resizableDrawer.attach",
-                "flight-detail-resize-handle",
-                _detailAnchor == Anchor.Bottom ? "height" : "width",
-                _detailAnchor == Anchor.Bottom ? _minDetailHeightPx : _minDetailWidthPx,
-                null, _dotNetRef);
-            _resizeHandleAxisFor = _detailAnchor;
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
-        {
-        }
-    }
-
-    [JSInvokable]
-    public async Task OnDrawerResized(string axis, double sizePx)
-    {
-        var size = $"{(int)sizePx}px";
-        if (axis == "height")
-        {
-            _detailHeight = size;
-            await SafeSetLocalStorageAsync(_detailHeightStorageKey, ((int)sizePx).ToString());
-        }
-        else
-        {
-            _detailWidth = size;
-            await SafeSetLocalStorageAsync(_detailWidthStorageKey, ((int)sizePx).ToString());
-        }
-
-        StateHasChanged();
-    }
-
-    private async Task ToggleDetailAnchorAsync()
-    {
-        _detailAnchor = _detailAnchor == Anchor.Bottom ? Anchor.End : Anchor.Bottom;
-        await SafeSetLocalStorageAsync(_detailAnchorStorageKey, _detailAnchor == Anchor.Bottom ? "bottom" : "end");
-    }
-
-    private async Task SafeSetLocalStorageAsync(string key, string value)
-    {
-        try
-        {
-            await JsRuntime.InvokeVoidAsync("localStorage.setItem", key, value);
+            await JsRuntime.InvokeVoidAsync("movementsGroupHeader.init", "movements-group-header-root");
         }
         catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
         {
@@ -430,21 +326,11 @@
     {
         try
         {
-            await JsRuntime.InvokeVoidAsync("resizableDrawer.detach", "flight-detail-resize-handle");
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
-        {
-        }
-
-        try
-        {
             await JsRuntime.InvokeVoidAsync("movementsGroupHeader.dispose", "movements-group-header-root");
         }
         catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
         {
         }
-
-        _dotNetRef?.Dispose();
     }
 
     private async Task LoadFilterOptionsAsync()
@@ -519,13 +405,19 @@
         _selectedId = id;
     }
 
-    private void OnDrawerOpenChanged(bool open)
+    private async Task SearchOnEnterAsync(KeyboardEventArgs e)
     {
-        if (open)
+        if (e.Key is not ("Enter" or "NumpadEnter"))
             return;
 
-        _selectedDirection = null;
-        _selectedId = null;
+        _search = FlightNumberFormat.Normalize(_search);
+        await LoadAsync(resetPage: true);
+    }
+
+    private void OnSelectionChanged(string? direction, long? id)
+    {
+        _selectedDirection = direction;
+        _selectedId = id;
     }
 
     private void SelectRow(MergedFlightRow row)

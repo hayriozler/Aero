@@ -125,7 +125,11 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
                 log.PrimaryKey = JsonSerializer.Serialize(keyValues);
                 log.Snapshot = BuildSnapshot(p, context);
                 if (log is IFlightResourceAudit resourceAudit)
+                {
                     resourceAudit.FlightId = ResolveFlightId(p.EntityRef);
+                    resourceAudit.ResourceCode = p.EntityRef.GetType().GetProperty("Code")?.GetValue(p.EntityRef) as string;
+                    log.Snapshot = WithResourceIdentity(log.Snapshot, keyValues.GetValueOrDefault("Id"), resourceAudit.ResourceCode);
+                }
 
                 logs.Add(log);
             }
@@ -166,6 +170,21 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
             EntityState.Modified => BuildModifiedSnapshot(p),
             _ => "{}"
         };
+
+    // Resource audit rows always start with the resource Id and Code, also when only a time changed.
+    // When the code itself changed, "Code" keeps its { old, new } entry.
+    private static string WithResourceIdentity(string snapshot, object? resourceId, string? resourceCode)
+    {
+        var values = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(snapshot) ?? [];
+        var result = new Dictionary<string, object?>
+        {
+            ["Id"] = resourceId,
+            ["Code"] = values.TryGetValue("Code", out var codeEntry) ? codeEntry : resourceCode,
+        };
+        foreach (var (key, value) in values)
+            result.TryAdd(key, value);
+        return JsonSerializer.Serialize(result);
+    }
 
     private static string BuildModifiedSnapshot(PendingAudit p)
     {

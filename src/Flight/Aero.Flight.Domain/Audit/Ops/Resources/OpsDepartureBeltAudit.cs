@@ -5,4 +5,5 @@ namespace Aero.Flight.Domain.Audit.Ops.Resources;
 public sealed record OpsDepartureBeltAudit : AuditLogBase, IFlightResourceAudit
 {
     public long? FlightId { get; set; }
+    public string? ResourceCode { get; set; }
 }

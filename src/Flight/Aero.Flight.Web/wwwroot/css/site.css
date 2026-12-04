@@ -1,7 +1,7 @@
 @import url('open-iconic/font/css/open-iconic-bootstrap.min.css');
 
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 h1:focus {
@@ -9,7 +9,7 @@ h1:focus {
 }
 
 a, .btn-link {
-    color: #0071c1;
+    color: #1d5fc4;
 }
 
 .btn-primary {
@@ -169,9 +169,9 @@ a, .btn-link {
 }
 
 .login-field__control:focus-within {
-    border-color: #2563eb;
+    border-color: #1d6fe0;
     background: #fff;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+    box-shadow: 0 0 0 3px rgba(29, 111, 224, .15);
 }
 
 .login-field__icon {
@@ -183,7 +183,7 @@ a, .btn-link {
 }
 
 .login-field__control:focus-within .login-field__icon {
-    color: #2563eb;
+    color: #1d6fe0;
 }
 
 .login-field__input {
@@ -214,14 +214,14 @@ a, .btn-link {
     font-weight: 600;
     letter-spacing: .03em;
     color: #fff;
-    background: linear-gradient(135deg, #0f2745 0%, #091426 100%);
-    box-shadow: 0 10px 24px -8px rgba(9, 20, 38, .65);
+    background: #1d6fe0;
+    box-shadow: 0 10px 24px -8px rgba(29, 111, 224, .45);
     transition: transform .1s ease, box-shadow .15s ease, filter .15s ease;
 }
 
 .login-submit:hover {
     filter: brightness(1.12);
-    box-shadow: 0 14px 28px -8px rgba(9, 20, 38, .75);
+    box-shadow: 0 14px 28px -8px rgba(29, 111, 224, .55);
 }
 
 .login-submit:active {
@@ -244,31 +244,32 @@ a, .btn-link {
 .gantt-item-arrival,
 .gantt-item-departure,
 .gantt-item-turnaround {
-    border-radius: 0 !important;
-    box-shadow: 0 1px 2px rgba(36, 29, 19, .25) !important;
+    border-radius: 4px !important;
+    box-shadow: 0 1px 2px rgba(15, 35, 64, .2) !important;
     font-weight: 600 !important;
 }
 
 .gantt-item-arrival {
-    background-color: #b57a2c !important;
-    border-color: #8a5d1e !important;
-    color: #fffaee !important;
+    background-color: #1d6fe0 !important;
+    border-color: #1d5fc4 !important;
+    color: #ffffff !important;
 }
 
 .gantt-item-departure {
-    background-color: #bd8f45 !important;
-    border-color: #78604a !important;
-    color: #241d13 !important;
+    background-color: #0e9384 !important;
+    border-color: #0b7a6e !important;
+    color: #ffffff !important;
 }
 
 .gantt-item-turnaround {
-    background-color: #7f786f !important;
-    border-color: #46403a !important;
+    background-color: #64748b !important;
+    border-color: #475569 !important;
     color: #fff !important;
 }
 
 .gantt-timeline-container {
-    border-radius: 0;
+    border-radius: 10px;
+    background: #ffffff;
     overflow: hidden;
     transition: box-shadow .15s ease, outline-color .15s ease;
     outline: 2px solid transparent;
@@ -278,8 +279,8 @@ a, .btn-link {
 
 /* Applied by ganttTimeline.js while a flight from the unassigned pool is dragged over a valid drop target. */
 .gantt-timeline-container.gantt-drop-active {
-    outline-color: #b57a2c;
-    box-shadow: 0 0 0 4px rgba(181, 122, 44, .22);
+    outline-color: #1d6fe0;
+    box-shadow: 0 0 0 4px rgba(29, 111, 224, .18);
 }
 
 /* ── Unassigned-flights pool (drag source for the resource timeline) ─── */
@@ -298,11 +299,11 @@ a, .btn-link {
     gap: 2px;
     min-width: 108px;
     padding: 8px 12px;
-    border-radius: 0;
+    border-radius: 8px;
     border: 1px solid var(--color-divider);
     border-left: 4px solid transparent;
     background-color: var(--mud-palette-surface, #fff);
-    box-shadow: 0 1px 3px rgba(36, 29, 19, .12);
+    box-shadow: 0 1px 3px rgba(15, 35, 64, .12);
     cursor: grab;
     user-select: none;
     transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
@@ -310,7 +311,7 @@ a, .btn-link {
 
 .gantt-pool-chip:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 10px rgba(36, 29, 19, .18);
+    box-shadow: 0 4px 10px rgba(15, 35, 64, .18);
 }
 
 .gantt-pool-chip:active,
@@ -320,11 +321,11 @@ a, .btn-link {
 }
 
 .gantt-pool-chip--arrival {
-    border-left-color: #b57a2c;
+    border-left-color: #1d6fe0;
 }
 
 .gantt-pool-chip--departure {
-    border-left-color: #bd8f45;
+    border-left-color: #0e9384;
 }
 
 .gantt-pool-chip__code {
@@ -352,10 +353,10 @@ a, .btn-link {
     z-index: 3000;
     min-width: 140px;
     padding: 4px 0;
-    border-radius: 0;
+    border-radius: 10px;
     border: 1px solid var(--color-divider);
     background-color: var(--mud-palette-surface, #fff);
-    box-shadow: 0 4px 14px rgba(36, 29, 19, .25);
+    box-shadow: 0 4px 14px rgba(15, 35, 64, .25);
 }
 
 .gantt-context-menu__item {
@@ -366,7 +367,7 @@ a, .btn-link {
 }
 
 .gantt-context-menu__item:hover {
-    background-color: rgba(181, 122, 44, .12);
+    background-color: #eef4fd;
 }
 
 .gantt-context-menu__item--disabled {

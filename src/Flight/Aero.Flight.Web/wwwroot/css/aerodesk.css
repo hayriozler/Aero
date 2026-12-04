@@ -1,110 +1,304 @@
+/* Light operations palette with a navy side menu. Keep in step with Shared/AeroFlightTheme.cs. */
 :root {
-    --color-bg: #f8f4ea;
-    --color-surface: #f1e9d9;
-    --color-text: #241d13;
-    --color-accent: #b57a2c;
-    --color-accent-2: #bd8f45;
+    --color-bg: #f3f6fa;
+    --color-surface: #ffffff;
+    --color-surface-raised: #f7f9fc;
+    --color-text: #0f2340;
+    --color-text-muted: #5b6f8c;
+    --color-accent: #1d6fe0;
+    --color-accent-2: #0e9384;
+    --color-navy: #0f2a4a;
+    --color-navy-line: #1c3a60;
 
-    --color-accent-100: #fffaee;
-    --color-accent-200: #ffefc9;
-    --color-accent-300: #fbda97;
-    --color-accent-400: #eaba69;
-    --color-accent-500: #d29a43;
-    --color-accent-600: #b07a2b;
-    --color-accent-700: #8a5d1e;
-    --color-accent-800: #634116;
-    --color-accent-900: #412a0e;
+    --color-accent-100: #eef4fd;
+    --color-accent-200: #dce8fb;
+    --color-accent-300: #b5cff6;
+    --color-accent-400: #7fb0f5;
+    --color-accent-500: #1d6fe0;
+    --color-accent-600: #1d5fc4;
+    --color-accent-700: #164a99;
+    --color-accent-800: #11396f;
+    --color-accent-900: #0f2a4a;
 
-    --color-accent-2-100: #fff7f0;
-    --color-accent-2-200: #ffe8d6;
-    --color-accent-2-300: #f2d6bd;
-    --color-accent-2-400: #dbbb9e;
-    --color-accent-2-500: #bd9c7e;
-    --color-accent-2-600: #9b7d62;
-    --color-accent-2-700: #78604a;
-    --color-accent-2-800: #554435;
-    --color-accent-2-900: #382c22;
+    --color-accent-2-100: #e7f6f4;
+    --color-accent-2-200: #c5ebe6;
+    --color-accent-2-300: #8fd6cd;
+    --color-accent-2-400: #4bb8aa;
+    --color-accent-2-500: #0e9384;
+    --color-accent-2-600: #0b7a6e;
+    --color-accent-2-700: #095f56;
+    --color-accent-2-800: #07453f;
+    --color-accent-2-900: #052e2a;
 
-    --color-neutral-100: #f8f6f3;
-    --color-neutral-200: #ebe7e2;
-    --color-neutral-300: #d9d4cd;
-    --color-neutral-400: #bcb6ae;
-    --color-neutral-500: #9d968d;
-    --color-neutral-600: #7f786f;
-    --color-neutral-700: #625b53;
-    --color-neutral-800: #46403a;
-    --color-neutral-900: #2e2924;
+    --color-neutral-100: #f7f9fc;
+    --color-neutral-200: #eef2f8;
+    --color-neutral-300: #e3e9f2;
+    --color-neutral-400: #cfd9e7;
+    --color-neutral-500: #9aa9bf;
+    --color-neutral-600: #5b6f8c;
+    --color-neutral-700: #42566f;
+    --color-neutral-800: #263a55;
+    --color-neutral-900: #0f2340;
 
-    --color-alert: #b3321f;
-    --color-alert-100: #fdeee9;
-    --color-alert-200: #f8d2c8;
-    --color-alert-700: #8b2415;
-    --color-alert-900: #4e140c;
+    --color-alert: #dc2626;
+    --color-alert-100: #fdecec;
+    --color-alert-200: #f9d0d0;
+    --color-alert-700: #b42318;
+    --color-alert-900: #6b1410;
 
-    --color-divider: color-mix(in srgb, #1d1f20 16%, transparent);
+    --color-warning: #d97706;
+    --color-warning-bg: #fff8ef;
+    --color-warning-line: #f6d9ad;
+    --color-warning-text: #9a4f05;
+    --color-success: #16a34a;
+
+    --color-divider: #e3e9f2;
 }
 
+body {
+    background: var(--color-bg);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Cards: white, hairline border, rounded. */
 .blueprint {
     position: relative;
     border: 1px solid var(--color-divider);
-    border-radius: 0;
+    border-radius: 14px;
+    background: var(--color-surface);
 }
 
-.blueprint > .corner {
-    position: absolute;
-    width: 11px;
-    height: 11px;
-    color: color-mix(in srgb, var(--color-text) 55%, transparent);
+/* White app bar above the content; the navy drawer frames it on the left. */
+.mud-appbar {
+    border-bottom: 1px solid var(--color-divider);
+    box-shadow: none !important;
 }
 
-.blueprint > .corner::before,
-.blueprint > .corner::after {
-    content: "";
-    position: absolute;
-    background: currentColor;
+.mud-drawer {
+    box-shadow: none !important;
 }
 
-.blueprint > .corner::before {
-    left: 5px;
-    top: 0;
-    width: 1px;
+/* Only the main menu is navy; other drawers (the flight detail panel) keep the light page color. */
+.mud-drawer.aero-nav-drawer {
+    --mud-palette-drawer-background: #0f2a4a;
+    --mud-palette-drawer-text: #c9d6e8;
+    --mud-palette-drawer-icon: #8fa6c4;
+    background-color: #0f2a4a;
+    color: #c9d6e8;
+}
+
+.aero-drawer {
+    display: flex;
+    flex-direction: column;
     height: 100%;
 }
 
-.blueprint > .corner::after {
-    top: 5px;
-    left: 0;
+.aero-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--color-navy-line);
+}
+
+.aero-brand__logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--color-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    flex: 0 0 auto;
+}
+
+.aero-brand__name {
+    font-size: 19px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+}
+
+.aero-brand__tag {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: #8fa6c4;
+}
+
+.aero-drawer__section {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: #8fa6c4;
+    padding: 20px 28px 8px;
+}
+
+.aero-drawer__nav {
+    flex: 1 1 auto;
+    overflow-y: auto;
+}
+
+.aero-drawer__user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--color-navy-line);
+}
+
+.aero-drawer__avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #dbe7f8;
+    color: var(--color-navy);
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+
+/* Navigation on the navy drawer: white pill for the current page. */
+.aero-drawer .mud-nav-link {
+    border-radius: 8px;
+    margin: 2px 12px;
+    width: auto;
+    color: #c9d6e8;
+    font-size: 14px;
+}
+
+.aero-drawer .mud-nav-link:hover:not(.mud-nav-link-disabled) {
+    background-color: rgba(255, 255, 255, .08);
+    color: #fff;
+}
+
+.aero-drawer .mud-nav-link.active:not(.mud-nav-link-disabled) {
+    background-color: #fff;
+    color: var(--color-navy);
+    font-weight: 600;
+}
+
+.aero-drawer .mud-nav-link.active:not(.mud-nav-link-disabled) .mud-nav-link-icon {
+    color: var(--color-accent);
+}
+
+.aero-drawer .mud-nav-group > .mud-nav-link {
+    font-weight: 600;
+}
+
+/* Page building blocks used by the Ops Desk. */
+.aero-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 22px;
+    border-bottom: 1px solid #edf1f7;
+}
+
+.aero-card-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.aero-card-sub {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--color-text-muted);
+}
+
+.aero-kpi {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.aero-kpi__label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.aero-kpi__value {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.aero-kpi--warning {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning-line);
+}
+
+.aero-kpi--warning .aero-kpi__label,
+.aero-kpi--warning .aero-kpi__value {
+    color: var(--color-warning-text);
+}
+
+.aero-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: #e8eef6;
+    overflow: hidden;
+}
+
+.aero-bar > div {
+    height: 100%;
+    border-radius: 3px;
+}
+
+.aero-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.aero-pill--ok { background: #e7f6ee; color: #166534; }
+.aero-pill--info { background: #e8f0fc; color: #1d5fc4; }
+.aero-pill--warn { background: #fff1e0; color: #9a4f05; }
+.aero-pill--alert { background: #fdecec; color: #b42318; }
+.aero-pill--muted { background: #eef1f5; color: #42566f; }
+
+.aero-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     width: 100%;
-    height: 1px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: var(--color-warning-bg);
+    border: 1px solid var(--color-warning-line);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
-.blueprint > .corner.tl {
-    top: -6px;
-    left: -6px;
-}
-
-.blueprint > .corner.tr {
-    top: -6px;
-    right: -6px;
-}
-
-.blueprint > .corner.bl {
-    bottom: -6px;
-    left: -6px;
-}
-
-.blueprint > .corner.br {
-    bottom: -6px;
-    right: -6px;
+.aero-banner:hover {
+    border-color: #eab676;
 }
 
 .kicker {
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: "Inter", system-ui, sans-serif;
     font-weight: 600;
     text-transform: uppercase;
     font-size: 11px;
-    letter-spacing: 0.12em;
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
 }
 
 .tabular-nums {
@@ -149,4 +343,23 @@
 #flight-resources-grid .mud-tab-panel > .mud-table {
     flex: 1 1 auto;
     min-height: 0;
+}
+
+/* Ops Desk tabs: underline style on the page background. */
+.aero-tabs {
+    background: transparent !important;
+    border-bottom: 1px solid var(--color-divider);
+}
+
+.aero-tabs .mud-tab {
+    text-transform: none;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--color-text-muted);
+    min-width: 0;
+    padding: 12px 18px;
+}
+
+.aero-tabs .mud-tab.mud-tab-active {
+    color: var(--color-accent);
 }

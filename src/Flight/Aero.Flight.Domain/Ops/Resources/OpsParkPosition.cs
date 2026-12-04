@@ -7,7 +7,6 @@ public sealed class OpsFlightParkPosition : AuditBase<long>
     public long? ArrivalFlightId { get; private set; }
     public long? DepartureFlightId { get; private set; }
     public string? Code { get; private set; }
-    public string? LastCode { get; private set; }
     public int Order { get; private set; }
     public DateTimeOffset BeginPlan { get; private set; }
     public DateTimeOffset EndPlan { get; private set; }
@@ -41,11 +40,7 @@ public sealed class OpsFlightParkPosition : AuditBase<long>
     public static OpsFlightParkPosition CreateForTurnaround(long arrivalFlightId, long departureFlightId, DateTimeOffset beginPlan, DateTimeOffset endPlan, int order = 1)
         => new(arrivalFlightId, departureFlightId, beginPlan, endPlan, order);
 
-    public void AssignParkPosition(string? parkpositionCode, string? lastParkPositionCode = null)
-    {
-        LastCode = lastParkPositionCode ?? Code;
-        Code = parkpositionCode;
-    }
+    public void AssignParkPosition(string? parkpositionCode) => Code = parkpositionCode;
 
     public void UpdatePlan(DateTimeOffset beginPlan, DateTimeOffset endPlan)
     {

@@ -4,7 +4,6 @@ public sealed record FlightResourceResponse(
     long Id,
     long FlightId,
     string? Code,
-    string? LastCode,
     DateTimeOffset? BeginPlan,
     DateTimeOffset? EndPlan,
     DateTimeOffset? BeginActual,

@@ -2,36 +2,58 @@
 @implements IDisposable
 @inject NavigationManager Navigation
 
-<PageTitle>AeroFlight — AODB Tactical Hub</PageTitle>
+<PageTitle>AeroFlight — AODB Ops Control</PageTitle>
 
 <MudLayout>
-    <MudAppBar Elevation="1" Color="Color.Primary">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@(() => _drawerOpen = !_drawerOpen)" />
-        <MudText Typo="Typo.h6" Class="ml-2">
-            AeroFlight <span style="opacity:.7; font-weight:400">| AODB Tactical Hub</span>
-        </MudText>
-        <MudSpacer />        
-        <AuthorizeView>
-            <Authorized>
-                <MudMenu Icon="@Icons.Material.Filled.AccountCircle" Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                    <MudMenuItem Disabled="true">@context.User.Identity?.Name</MudMenuItem>
-                    <MudDivider />
-                    <MudMenuItem>
-                        <form method="post" action="/logout" style="margin:0">
-                            <button type="submit" style="all:unset; cursor:pointer; width:100%; display:block">Logout</button>
-                        </form>
-                    </MudMenuItem>
-                </MudMenu>
-            </Authorized>
-        </AuthorizeView>
+    <MudAppBar Elevation="0">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="Toggle menu"
+                       OnClick="@(() => _drawerOpen = !_drawerOpen)" />
+        @if (!_drawerOpen)
+        {
+            <MudIcon Icon="@Icons.Material.Filled.FlightTakeoff" Color="Color.Primary" Class="ml-2" />
+            <MudText Typo="Typo.h6" Class="ml-2">AeroFlight</MudText>
+        }
+        <MudSpacer />
+        <LiveClock />
     </MudAppBar>
 
-    <MudDrawer @bind-Open="_drawerOpen" Elevation="1" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Width="260px">
-        <NavMenu />
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="0" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Never" Width="260px" Class="aero-nav-drawer">
+        <div class="aero-drawer">
+            <div class="aero-brand">
+                <div class="aero-brand__logo">
+                    <MudIcon Icon="@Icons.Material.Filled.FlightTakeoff" Size="Size.Small" />
+                </div>
+                <div>
+                    <div class="aero-brand__name">AeroFlight</div>
+                    <div class="aero-brand__tag">AODB OPS CONTROL</div>
+                </div>
+            </div>
+            <div class="aero-drawer__section">WORKSPACE</div>
+            <div class="aero-drawer__nav">
+                <NavMenu />
+            </div>
+            <AuthorizeView>
+                <Authorized>
+                    <div class="aero-drawer__user">
+                        <div class="aero-drawer__avatar">@Initials(context.User.Identity?.Name)</div>
+                        <div style="flex:1 1 auto; min-width:0">
+                            <div style="font-size:13px; font-weight:600; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">@context.User.Identity?.Name</div>
+                            <div style="font-size:11px; color:#8fa6c4">@context.User.FindFirst(TenantClaimTypes.Tenant)?.Value</div>
+                        </div>
+                        <form method="post" action="/logout" style="margin:0">
+                            <MudTooltip Text="Sign out">
+                                <MudIconButton ButtonType="ButtonType.Submit" Icon="@Icons.Material.Filled.Logout" Size="Size.Small"
+                                               Style="color:#8fa6c4" aria-label="Sign out" />
+                            </MudTooltip>
+                        </form>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+        </div>
     </MudDrawer>
 
     <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.False" Class="pa-4">
+        <MudContainer MaxWidth="MaxWidth.False" Class="px-8 py-6">
             @Body
         </MudContainer>
     </MudMainContent>
@@ -52,10 +74,22 @@
         StateHasChanged();
     }
 
+    // The menu stays open on the Ops Desk and the other pages; flight detail and edit pages need the full width.
     private void ApplyDrawerStateForCurrentLocation()
     {
-        var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri);
-        _drawerOpen = relativePath.Length > 0 && !relativePath.StartsWith("flights", StringComparison.OrdinalIgnoreCase);
+        var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        var isOpsDesk = relativePath.Length == 0 || relativePath.Equals("flights/ops", StringComparison.OrdinalIgnoreCase);
+        _drawerOpen = isOpsDesk || !relativePath.StartsWith("flights", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Initials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "?";
+        var parts = name.Split([' ', '.', '_', '-'], StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length > 1
+            ? $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}"
+            : name[..Math.Min(2, name.Length)].ToUpperInvariant();
     }
 
     public void Dispose()

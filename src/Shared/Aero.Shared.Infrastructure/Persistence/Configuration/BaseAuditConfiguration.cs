@@ -21,5 +21,12 @@ public abstract class BaseAuditConfiguration<T> : IEntityTypeConfiguration<T>
         builder.Property(a => a.CreatedBy).HasMaxLength(100).IsRequired();
 
         builder.HasIndex(a => new { a.Action, a.Timestamp });
+
+        ConfigureAudit(builder);
+    }
+
+    // Extra mapping for one audit table, such as an index on the column its history is looked up by.
+    protected virtual void ConfigureAudit(EntityTypeBuilder<T> builder)
+    {
     }
 }

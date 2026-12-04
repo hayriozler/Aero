@@ -21,7 +21,6 @@ internal sealed class ParkPositionConfiguration : IEntityTypeConfiguration<OpsFl
         builder.Property(s => s.EndActual);
         builder.Property(s => s.Id).UseSequence("FlightResourceSequence");
         builder.Property(s => s.Code).HasMaxLength(10);
-        builder.Property(s => s.LastCode).HasMaxLength(10);
         builder.Property(s => s.TowCode).HasMaxLength(10);
         builder.Property(s => s.TowIndicator).HasMaxLength(5);
         builder.Property(s => s.HandlingAgentCode).HasMaxLength(10);

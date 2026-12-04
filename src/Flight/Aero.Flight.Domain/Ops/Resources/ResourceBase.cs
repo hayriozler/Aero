@@ -5,7 +5,6 @@ namespace Aero.Flight.Domain.Ops.Resources;
 public abstract class ResourceBase : FlightResourceBase
 {
     public string? Code { get; private set; }
-    public string? LastCode { get; private set; }
     public DateTimeOffset? BeginPlan { get; private set; }
     public DateTimeOffset? EndPlan { get; private set; }
     public DateTimeOffset? BeginActual { get; private set; }
@@ -33,11 +32,7 @@ public abstract class ResourceBase : FlightResourceBase
 
     public void UpdateStatus(string? statusCode) => StatusCode = statusCode;
 
-    public void UpdateCode(string? code, string? lastCode = null)
-    {
-        LastCode = lastCode ?? Code;
-        Code = code;
-    }
+    public void UpdateCode(string? code) => Code = code;
 
     public void UpdateDisplayCode(string? displayCode) => DisplayCode = displayCode;
 

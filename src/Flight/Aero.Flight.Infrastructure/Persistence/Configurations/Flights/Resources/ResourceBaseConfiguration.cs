@@ -21,7 +21,6 @@ internal sealed class ResourceBaseConfiguration : IEntityTypeConfiguration<Resou
         builder.Property(r => r.EndPlan).HasColumnOrder(5);
         builder.Property(r => r.BeginActual).HasColumnOrder(6);
         builder.Property(r => r.EndActual).HasColumnOrder(7);
-        builder.Property(r => r.LastCode).HasMaxLength(20);
         builder.Property(r => r.DisplayCode).HasMaxLength(10);
         builder.Property(r => r.PayerCompanyCode).HasMaxLength(10).HasColumnType("citext");
         builder.Property(r => r.IsComplimentary).HasColumnOrder(8).HasDefaultValue(false);

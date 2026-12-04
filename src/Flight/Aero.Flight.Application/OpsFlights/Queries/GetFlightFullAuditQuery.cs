@@ -54,6 +54,23 @@ public sealed class GetFlightFullAuditQueryHandler(IFlightDbContext db) : IQuery
         where TLog : AuditLogBase, IFlightResourceAudit
     {
         var logs = await db.Query<TLog>().Where(l => l.FlightId == flightId).ToListAsync(ct);
-        return [.. logs.Select(l => new AuditEntryResponse(l.Id, $"{label}: {l.Action}", l.CreatedBy, l.Timestamp, l.Snapshot))];
+        return [.. logs.Select(l => new AuditEntryResponse(l.Id, $"{ResourceLabel(label, l.ResourceCode, l.PrimaryKey)}: {l.Action}", l.CreatedBy, l.Timestamp, l.Snapshot))];
+    }
+
+    // Every action (added, modified, removed) names the resource: "Counter 103 (#3685)", or "Counter — (#3685)" without a code.
+    private static string ResourceLabel(string label, string? code, string primaryKeyJson) =>
+        $"{label} {(string.IsNullOrWhiteSpace(code) ? "—" : code)} (#{ResourceId(primaryKeyJson)?.ToString() ?? "—"})";
+
+    private static long? ResourceId(string primaryKeyJson)
+    {
+        try
+        {
+            using var key = JsonDocument.Parse(primaryKeyJson);
+            return key.RootElement.TryGetProperty("Id", out var id) && id.TryGetInt64(out var value) ? value : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

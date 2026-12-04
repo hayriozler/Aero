@@ -4,7 +4,7 @@ namespace Aero.Flight.Contracts.Outbound;
 
 public sealed record ChangedField(object? Old, object? New);
 
-public sealed record ResourceChanged(string Operation, JsonElement Resource);
+public sealed record ResourceChanged(string Operation, JsonElement Resource, IReadOnlyDictionary<string, ChangedField>? Changes = null);
 
 public abstract record FlightChanged(
     Guid EventId,

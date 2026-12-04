@@ -5,13 +5,13 @@
 .mud-data-grid .mud-table-row:hover > td,
 .mud-data-grid-row:hover,
 .mud-data-grid-row:hover > td {
-    background-color: var(--color-accent-100, #fffaee) !important;
+    background-color: var(--color-accent-100, #eef4fd) !important;
 }
 
 /* Fallback: target general MudBlazor table rows only when inside a mud-data-grid container */
 .mud-data-grid .mud-table-body .mud-table-row:hover,
 .mud-data-grid .mud-table-body .mud-table-row:hover > td {
-    background-color: var(--color-accent-100, #fffaee) !important;
+    background-color: var(--color-accent-100, #eef4fd) !important;
 }
 
 /* Blueprint restyle — hairline borders + tabular numerals on time/number-looking cells */
@@ -31,7 +31,7 @@
 
 .mud-data-grid .mud-table-head .mud-table-cell {
     border-bottom: 1px solid var(--color-divider);
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: "Inter", system-ui, sans-serif;
     font-weight: 600;
     text-transform: uppercase;
     font-size: 11px;
@@ -75,7 +75,7 @@
     display: none;
     align-items: center;
     justify-content: center;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: "Inter", system-ui, sans-serif;
     font-weight: 600;
     text-transform: uppercase;
     font-size: 11px;

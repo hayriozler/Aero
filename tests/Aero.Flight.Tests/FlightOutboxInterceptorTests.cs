@@ -1,6 +1,7 @@
 using Aero.Flight.Contracts.Topology;
 using Aero.Flight.Domain.Messaging;
 using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
 using Aero.Flight.Infrastructure.Persistence;
 using Aero.Flight.Infrastructure.Persistence.Interceptors;
 using Microsoft.AspNetCore.Http;
@@ -162,5 +163,54 @@ public class FlightOutboxInterceptorTests
         Assert.Equal("Departure", payload.RootElement.GetProperty("flightType").GetString());
         Assert.Equal(id, payload.RootElement.GetProperty("flight").GetProperty("id").GetInt64());
         Assert.DoesNotContain(Outbox(context), m => m.RoutingKey == RoutingKeys.Outbound.FlightDepartureUpdated);
+    }
+
+    [Fact]
+    public async Task Moving_a_counter_sends_old_and_new_times_and_the_next_move_starts_from_the_saved_state()
+    {
+        var database = nameof(Moving_a_counter_sends_old_and_new_times_and_the_next_move_starts_from_the_saved_state);
+        var begin = _time.AddHours(-3);
+        long flightId;
+        await using (var seed = CreateContext(database))
+        {
+            var flight = DepartureFlight.Create("TK", "TK400", _time, "LHR");
+            flight.AddCounter("C10").SetPlan(begin, begin.AddHours(2));
+            seed.Add(flight);
+            await seed.SaveChangesAsync();
+            flightId = flight.Id;
+        }
+
+        await using var context = CreateContext(database, 5000);
+        var counter = await context.Set<OpsCounter>().SingleAsync(c => c.FlightId == flightId);
+
+        counter.SetPlan(begin.AddMinutes(30), begin.AddHours(2).AddMinutes(30));
+        await context.SaveChangesAsync();
+        counter.SetPlan(begin.AddMinutes(45), begin.AddHours(2).AddMinutes(45));
+        await context.SaveChangesAsync();
+
+        var updates = Outbox(context).Where(m => m.RoutingKey == RoutingKeys.Outbound.FlightDepartureUpdated).ToList();
+        Assert.Equal(2, updates.Count);
+        AssertMove(updates[0], begin, begin.AddMinutes(30));
+        AssertMove(updates[1], begin.AddMinutes(30), begin.AddMinutes(45));
+
+        static void AssertMove(OutboxMessage message, DateTimeOffset oldBegin, DateTimeOffset newBegin)
+        {
+            using var payload = JsonDocument.Parse(message.Payload);
+            var root = payload.RootElement;
+
+            var row = root.GetProperty("countersResources")[0];
+            Assert.Equal("updated", row.GetProperty("operation").GetString());
+            Assert.Equal("C10", row.GetProperty("resource").GetProperty("code").GetString());
+            Assert.False(row.GetProperty("resource").TryGetProperty("lastCode", out _));
+            var rowChanges = row.GetProperty("changes");
+            Assert.Equal(oldBegin, rowChanges.GetProperty("beginPlan").GetProperty("old").GetDateTimeOffset());
+            Assert.Equal(newBegin, rowChanges.GetProperty("beginPlan").GetProperty("new").GetDateTimeOffset());
+            Assert.False(rowChanges.TryGetProperty("code", out _));
+
+            var flightBegin = root.GetProperty("changes").GetProperty("counterBegin");
+            Assert.Equal(oldBegin, flightBegin.GetProperty("old").GetDateTimeOffset());
+            Assert.Equal(newBegin, flightBegin.GetProperty("new").GetDateTimeOffset());
+            Assert.Equal(newBegin, root.GetProperty("flight").GetProperty("counterBegin").GetDateTimeOffset());
+        }
     }
 }

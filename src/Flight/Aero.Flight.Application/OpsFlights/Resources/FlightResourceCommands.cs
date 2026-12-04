@@ -27,7 +27,7 @@ public sealed class ListFlightResourcesQueryHandler<TResource>(IFlightDbContext 
     }
 
     internal static FlightResourceResponse ToResponse(TResource e) => new(
-       e.Id, e.FlightId, e.Code, e.LastCode, e.BeginPlan, e.EndPlan, e.BeginActual, e.EndActual,
+       e.Id, e.FlightId, e.Code, e.BeginPlan, e.EndPlan, e.BeginActual, e.EndActual,
         e.StatusCode, e.PayerCompanyCode, e.IsComplimentary, (e as OpsCounter)?.CheckinClassCode);
 }
 

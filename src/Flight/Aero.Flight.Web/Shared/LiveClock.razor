@@ -1,0 +1,36 @@
+@implements IDisposable
+
+<span class="d-flex align-center" style="gap:8px; font-size:13px; color:var(--color-neutral-700); font-variant-numeric:tabular-nums; white-space:nowrap">
+    <span style="width:8px; height:8px; border-radius:50%; background:var(--color-success)"></span>
+    @_utc UTC
+    <span style="color:var(--color-neutral-400)">·</span>
+    @_local LCL
+</span>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    private TimeZoneInfo _timeZone = TimeZoneInfo.Utc;
+    private Timer? _timer;
+    private string _utc = "--:--";
+    private string _local = "--:--";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null)
+            _timeZone = TimeZoneManager.Resolve((await AuthState).User);
+
+        Tick();
+        _timer = new Timer(_ => InvokeAsync(() => { Tick(); StateHasChanged(); }), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    private void Tick()
+    {
+        var now = DateTimeOffset.UtcNow;
+        _utc = now.ToString("HH:mm");
+        _local = TimeZoneManager.ToLocal(now, _timeZone).ToString("HH:mm");
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

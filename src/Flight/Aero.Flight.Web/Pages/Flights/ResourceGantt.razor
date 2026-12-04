@@ -68,6 +68,10 @@
 <div id="@ContainerId" class="gantt-timeline-container" style="height: 600px"></div>
 </BlueprintCard>
 
+<FlightDetailDrawer Direction="@_detailDirection" Id="@_detailId"
+                    SelectionChanged="@(sel => { _detailDirection = sel.Direction; _detailId = sel.Id; })"
+                    OnClosed="@(() => LoadAsync())" OnDeleted="@(() => LoadAsync())" OnLinkChanged="@(() => LoadAsync())" />
+
 @code {
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
@@ -123,6 +127,10 @@
             _dotNetRef = DotNetObjectReference.Create(this);
             await JsRuntime.InvokeVoidAsync("ganttTimeline.init", ContainerId, _groups, _items, BuildInitialWindowOptions());
             _initialized = true;
+
+            // The first load can finish while init is still running; it then skipped the update, so push what it loaded.
+            await JsRuntime.InvokeVoidAsync("ganttTimeline.updateGroups", ContainerId, _groups);
+            await JsRuntime.InvokeVoidAsync("ganttTimeline.updateItems", ContainerId, _items);
         }
         catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
         {
@@ -333,8 +341,18 @@
         {
             if (option.ApiType == "parkpositions")
             {
-                var route = $"/api/flights/{directionSegment}/{flightId}/parkpositions/{resourceId}";
-                await Flights.UpdateParkPositionAsync(route, new OpsParkPositionRequest(newResourceCode, beginPlan, endPlan));
+                var baseRoute = $"/api/flights/{directionSegment}/{flightId}/parkpositions";
+                var current = (await Flights.GetParkPositionsAsync(baseRoute)).FirstOrDefault(p => p.Id == resourceId);
+                if (current is null)
+                {
+                    Snackbar.Add("This stand allocation no longer exists. Reloading.", Severity.Warning);
+                    await LoadAsync();
+                    return false;
+                }
+
+                // A move changes only the stand and the plan; send the rest back so the full update keeps it.
+                await Flights.UpdateParkPositionAsync($"{baseRoute}/{resourceId}",
+                    new OpsParkPositionRequest(newResourceCode, beginPlan, endPlan, current.BeginActual, current.EndActual, current.PayerCompanyCode));
             }
             else
             {
@@ -345,8 +363,19 @@
                     return false;
                 }
 
-                var route = $"/api/flights/{directionSegment}/{flightId}/{segment}/{resourceId}";
-                await Flights.UpdateFlightResourceAsync(route, new FlightResourceRequest(newResourceCode, beginPlan, endPlan, null));
+                var baseRoute = $"/api/flights/{directionSegment}/{flightId}/{segment}";
+                var current = (await Flights.GetFlightResourcesAsync(baseRoute)).FirstOrDefault(r => r.Id == resourceId);
+                if (current is null)
+                {
+                    Snackbar.Add("This allocation no longer exists. Reloading.", Severity.Warning);
+                    await LoadAsync();
+                    return false;
+                }
+
+                // A move changes only the code and the plan; send the rest back so the full update keeps status, actuals and payer.
+                await Flights.UpdateFlightResourceAsync($"{baseRoute}/{resourceId}", new FlightResourceRequest(
+                    newResourceCode, beginPlan, endPlan, current.StatusCode, current.BeginActual, current.EndActual,
+                    current.PayerCompanyCode, current.IsComplimentary, current.CheckinClassCode));
             }
 
             Snackbar.Add($"Moved to {newResourceCode}.", Severity.Success);
@@ -367,6 +396,20 @@
 
     // Invoked from ganttTimeline.js's context menu Delete action. Reuses the same Delete endpoint
     // the grid tables (FlightResourceTable/FlightParkPositionTable) already use.
+    private string? _detailDirection;
+    private long? _detailId;
+
+    // Invoked from ganttTimeline.js's context menu "Flight detail": opens the same drawer as Movements.
+    [JSInvokable]
+    public Task OnOpenFlightDetailAsync(long flightId, string direction)
+    {
+        // A turnaround stand bar carries the arrival flight id.
+        _detailDirection = string.Equals(direction, "Departure", StringComparison.OrdinalIgnoreCase) ? "departure" : "arrival";
+        _detailId = flightId;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
     [JSInvokable]
     public async Task OnDeleteResourceAsync(long resourceId, long flightId, string direction)
     {
