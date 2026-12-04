@@ -16,6 +16,9 @@ appsettings.*.local.json
 # Node packages are restored with npm ci
 node_modules/
 
+# Built by Tailwind during the Scanner WebApp build
+src/Scanner/Aero.Scanner.WebApp/wwwroot/app.gen.css
+
 # Local leftovers
 *.bak
 scheduled_tasks.lock

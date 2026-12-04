@@ -17,7 +17,7 @@ public sealed class LoginCommandHandler(
         var username = command.Username?.Trim().ToLowerInvariant() ?? string.Empty;
         var user = await db.UserSet
             .Include(u => u.Roles)
-            .FirstOrDefaultAsync(u => u.Username.ToLower() == username && u.IsActive, ct);
+            .FirstOrDefaultAsync(u => u.Username == username && u.IsActive, ct);
 
         if (user is null || !passwordHasher.Verify(command.Password ?? string.Empty, user.PasswordHash))
             return null;

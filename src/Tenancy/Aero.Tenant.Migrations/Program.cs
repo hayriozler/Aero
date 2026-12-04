@@ -23,7 +23,7 @@ if (string.IsNullOrWhiteSpace(tenantConnectionString) || string.IsNullOrWhiteSpa
     return 1;
 }
 builder.Services.AddTenant(tenantConnectionString, encryptionKey);
-builder.Services.AddSingleton<ClientAppSeeder>();
+builder.Services.AddScoped<ClientAppSeeder>();
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
@@ -42,16 +42,23 @@ else
 await db.Database.MigrateAsync();
 var provisioner = host.Services.GetRequiredService<ITenantProvisioner>();
 
-var clientAppSeeder = host.Services.GetRequiredService<ClientAppSeeder>();
+// FIDS calls the Flight API as the Aero.Fids client app with this secret (the AppHost passes the same value to FIDS).
+// Other client apps (external systems) are inserted by hand with the hash of a secret generated for them.
+var fidsClientSecret = builder.Configuration["ClientApps:Fids:Secret"];
+if (string.IsNullOrWhiteSpace(fidsClientSecret))
+    logger.LogWarning("ClientApps:Fids:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.Fids);
+
+await using var seedScope = host.Services.CreateAsyncScope();
+var clientAppSeeder = seedScope.ServiceProvider.GetRequiredService<ClientAppSeeder>();
 (string Id, string Name)[] airports = [("AYT", "AYT AIRPORT"), ("SAW", "SAW AIRPORT")];
 foreach (var (tenantId, name) in airports)
 {
     // Connection strings are passed as plain text and flagged IsEncrypted: the provisioner encrypts them when it stores them.
     await UpsertAirportAsync(tenantId, name);
 
-    // One client application per service. A client app references its tenant, so it is created after the upsert.
-    foreach (var clientId in ClientAppIds.All)
-        await clientAppSeeder.SeedAsync(tenantId, clientId, CancellationToken.None);
+    // A client app references its tenant, so it is created after the upsert.
+    if (!string.IsNullOrWhiteSpace(fidsClientSecret))
+        await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.Fids, fidsClientSecret, CancellationToken.None);
 }
 
 logger.LogInformation("Done.");

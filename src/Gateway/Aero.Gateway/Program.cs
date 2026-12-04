@@ -58,7 +58,5 @@ app.UseRateLimiter();
 
 app.MapReverseProxy();
 
-app.Run();
+await app.RunAsync();
 
-// Lets tests start the gateway in memory.
-public partial class Program;

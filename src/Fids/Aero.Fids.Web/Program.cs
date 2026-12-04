@@ -116,6 +116,7 @@ builder.Services.AddSingleton(new FidsImageOptions(builder.Configuration["Fids:A
 builder.Services.AddHttpClient(FlightApiHttpClients.ClientName, client =>
     client.BaseAddress = new Uri("https+http://flight-api"));
 builder.Services.AddSingleton<IFlightApiHttpClients, FlightApiHttpClients>();
+builder.Services.AddSingleton(new FlightApiClientSettings(builder.Configuration["FlightApi:ClientSecret"]));
 builder.Services.AddSingleton<IFlightBoardBootstrapper, FlightBoardBootstrapper>();
 builder.Services.AddHostedService<EagerBoardBootstrapper>();
 builder.Services.AddSingleton<BoardPublisher>();

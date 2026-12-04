@@ -32,6 +32,8 @@ public static class TenantCatalogServiceCollectionExtensions
 
         services.AddSingleton<ITenantStore, TenantStore>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
+        // Client app secrets are stored as password hashes.
+        services.TryAddScoped<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<IClientAppManager, ClientAppManager>();
         services.AddScoped<ITenantContext, TenantContext>();
         return services;

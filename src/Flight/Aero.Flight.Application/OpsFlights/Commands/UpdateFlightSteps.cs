@@ -72,7 +72,7 @@ internal static class UpdateFlightSteps
     // deliberately unlinked two flights would have them silently re-linked by the next unrelated
     // edit (e.g. a schedule change).
     public static Task RelinkIfAircraftChangedAsync(string? previousAircraftCode, string? newAircraftCode,
-        CancellationToken ct, Func<CancellationToken, Task> relink)
+        Func<CancellationToken, Task> relink, CancellationToken ct)
         => string.Equals(previousAircraftCode, newAircraftCode, StringComparison.OrdinalIgnoreCase)
             ? Task.CompletedTask
             : relink(ct);

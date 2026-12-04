@@ -44,13 +44,27 @@ Scanner and TextMessageParser services, plus the gateway (`api-gateway`) and `sc
 
 The gateway only routes and rate limits; each service validates its own tokens. `/api/**` goes to `scanner-api`
 (`/api/textmessages` and `/api/parsedmessages` to `textmessageparser-api`), `/flight/**` to `flight-api` and
-`/fids/**` to `fids-service`, with the prefix removed. Calls to `textmessageparser-api` name their tenant in
-the `X-Tenant-Id` header; its background processor works through every active tenant that has a text parser
-database.
+`/fids/**` to `fids-service`, with the prefix removed. Callers of `textmessageparser-api` first get a client token
+from `POST /api/textparser-auth/client-token` (body `clientId` and `clientSecret` of one of the tenant's client apps,
+header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carries the tenant. Its background
+processor works through every active tenant that has a text parser database.
+
+Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
+password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only
+`Aero.Fids` (FIDS calling the Flight API), from the AppHost parameter `fids-client-secret`. For an external system,
+generate a secret, share it, and insert the row with the hash this prints:
+
+```powershell
+$secret = '<the generated secret>'
+$salt = [Security.Cryptography.RandomNumberGenerator]::GetBytes(16)
+$hash = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2($secret, $salt, 100000, 'SHA256', 32)
+"$([Convert]::ToBase64String($salt)).$([Convert]::ToBase64String($hash))"
+```
 
 The AppHost reads these parameters from its user secrets: `postgres-password`, `rabbitmq-password`,
 `seed-admin-password`, `seed-normal-password`, `seed-readonly-password`, `tenancy-encryption-key`
-(base64, 32 bytes), `fids-jwt-key` and `flight-jwt-key`. The two JWT keys must be at least 32 bytes long.
+(base64, 32 bytes), `fids-jwt-key`, `flight-jwt-key`, `textparser-jwt-key` and `fids-client-secret`. The JWT keys must be at
+least 32 bytes long.
 
 ## Database migrations
 

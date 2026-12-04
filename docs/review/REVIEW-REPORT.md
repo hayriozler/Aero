@@ -1,68 +1,56 @@
-# Aero solution review: status on 2026-12-03
+# Aero solution review: status on 2026-12-03 (fourth run)
 
-This is the third run of the review (the first was on 2026-11-30, the second on 2026-12-02). Earlier reports and diagnostics are in git history.
+This is the fourth run of the review (earlier runs: 2026-11-30, 2026-12-02 and earlier on 2026-12-03). The original 2026-11-30 reports and earlier diagnostics are in git history; only the current status reports are kept here.
 
 ## How this was done
 
 - A clean full build of every project with the analyzer messages written to SARIF and converted to [diagnostics.csv](diagnostics.csv).
 - All six test projects were run.
-- Five agents re-read the code at HEAD `c68ec97`, one per area. They marked each old finding FIXED, CHANGED, STILL OPEN or CANNOT TELL, and looked for new problems in the code changed since the last review (`0535272..c68ec97`: the TextMessageParser split, the tenant catalog, the migrations reset, tenancy in TextMessageParser, tenant log scopes, the FIDS tenant lookups). Nothing was run against a database, so runtime claims are marked [unconfirmed].
+- Five agents re-read the working tree: HEAD `c189252` plus the uncommitted work (TextMessageParser client tokens, hashed client secrets, the Scanner WebApp Tailwind build). One agent per area. They marked each finding of the previous status report FIXED, CHANGED, STILL OPEN or CANNOT TELL, and looked for new problems in the code changed since `c68ec97`. Nothing was run against a database, so runtime claims are marked [unconfirmed].
 - Each finding has a **severity** (Critical, High, Medium, Low, Info) and a **category** (Bug, Security, Best practice, Maintainability, Performance, Hygiene, Docs).
 - **✔** means I checked it in the code myself on 2026-12-03.
 
 | Status report | Area | Old findings | Fixed | Changed | Still open | Cannot tell | New |
 |---|---|---|---|---|---|---|---|
-| [structure-status.md](structure-status.md) | Structure, build, CI, docs | 32 | 17 | 4 | 11 | 0 | 11 |
-| [flight-status.md](flight-status.md) | Flight | 44 | 13 | 4 | 27 | 0 | 9 |
-| [fids-gateway-status.md](fids-gateway-status.md) | FIDS and Gateway | 36 | 13 | 9 | 13 | 1 | 10 |
-| [scanner-tmp-status.md](scanner-tmp-status.md) | Scanner and TextMessageParser | 45 (+13 compile causes) | 22 | 5 | 18 | 0 | 12 |
-| [shared-security-status.md](shared-security-status.md) | Shared, Aspire, tenancy, security | 37 | 10 | 7 | 19 | 1 | 9 |
+| [structure-status.md](structure-status.md) | Structure, build, CI, docs | 43 | 23 | 3 | 17 | 0 | 8 |
+| [flight-status.md](flight-status.md) | Flight | 53 | 14 | 4 | 35 | 0 | 6 |
+| [fids-gateway-status.md](fids-gateway-status.md) | FIDS and Gateway | 46 | 14 | 8 | 23 | 1 | 8 |
+| [scanner-tmp-status.md](scanner-tmp-status.md) | Scanner and TextMessageParser | 66 | 27 | 6 | 33 | 0 | 8 |
+| [shared-security-status.md](shared-security-status.md) | Shared, Aspire, tenancy, security | 46 | 10 | 7 | 28 | 1 | 6 |
 
-Counts overlap: some problems were found by more than one agent (for example the `ayt`/`AYT` seeding bug).
+Counts overlap: several problems were found by more than one agent (for example the PBKDF2 cost on the client-token endpoints, and the TextMessageParser migrations start order).
 
----
-
-## Fixed after the agents' snapshot (2026-12-03)
-
-These were reported against `c68ec97` and fixed the same day. The status reports were written before the fixes; structure M3 and M7 are marked there, the others still read as open.
-
-| Problem | Reported as | Fix |
-|---|---|---|
-| **FIDS admin pages threw "No FIDS connection string is set for the current tenant".** `MainLayout` set the circuit's tenant after two awaits, so a page could inject the FIDS DbContext before the tenant was known. | FIDS H2 (circuit tenant race) | `Fids.Web/FidsTenantCircuitHandler.cs` sets the tenant in `OnCircuitOpenedAsync`, which Blazor calls before it creates any component, and again if the authentication state changes. It also refuses inactive tenants. The code in `MainLayout` is removed. ✔ builds; not run in a browser. |
-| **The FIDS client app was never seeded,** so FIDS could not get a token from the Flight API and its boards started empty. Tenants are now created as `AYT`, but the Flight migrations checked `tenant.Id == "ayt"`, and only AYT ever got one. | Flight N-3, structure N-2 | Client apps are now created by the tenant migrations (`Aero.Tenant.Migrations/Seeder/ClientAppSeeder.cs`): `Aero.Flight`, `Aero.Scanner`, `Aero.Fids` and `Aero.TextMessageParser` for every airport (AYT and SAW), each with a random secret kept on later runs. The ids are in `Aero.Shared.Contracts/Tenancy/ClientAppIds.cs`. Only `Aero.Fids` has a role (`FidsService`); the others get a token without permissions until a role is added. ✔ builds, tests pass; not run against a database. |
-| **Scanner.Api sometimes failed in Development with a duplicate key on `IX_ArrivalFlights_RemoteSystemId`.** The dummy-flight seeding ran on every start, and its ids (`ARR0003KL`) repeat between runs. | Not reported (found in use) | `DataSeedFakerService` seeds only an empty database. ✔ builds, Scanner tests pass. |
-| **Scanner.Contracts referenced Scanner.Domain,** so the WebApp saw Domain types through it. | Structure M3 | Contracts has its own copies of the eight enums it exposes (`Aero.Scanner.Contracts/Enums`) and references only `Aero.Shared.Contracts`. Scanner.Api converts with `Mapping/EnumMappings.cs`; `EnumMappingsTests` fails if a pair drifts apart. Scanner.Api references Domain directly. Flight.Application uses `Microsoft.EntityFrameworkCore.Relational` instead of getting Npgsql through Shared.Application. ✔ builds, tests pass. |
-| **Code style was not enforced in the build.** | Structure M7 | `EnforceCodeStyleInBuild`, `AnalysisLevel=latest`, `GenerateDocumentationFile` (needed for the unused-`using` rule; CS1591 off) and `NuGetAuditMode=all` in `Directory.Build.props`. `.editorconfig` sets about 20 rules to warning: formatting, unused `using`s and members, modifier order, and naming (`_camelCase` private fields and constants, `I` interfaces). Generated migrations are excluded. `dotnet format` fixed about 400 files; the rest were fixed by hand. ✔ whole solution builds with 0 warnings. |
-| **`DELETE /api/handling-contracts/{id}` had a handler but no route,** so the WebApp's deactivate button failed. | Part of #13 (Scanner 22) | Mapped in `AirlineHandlingContractEndpoints.cs`. ✔ builds. |
-| **Scanner WebApp sent one fixed tenant (`Scanner:TenantId`, default `ayt`) for every user.** | Scanner N-6 | The login page asks for the airport code. Login, refresh and logout send it in `X-Tenant-Id`, it is kept in the sign-in cookie, and the fixed setting is removed. Signed-in calls carry the tenant in the token. ✔ builds, Scanner tests pass; not run in a browser. |
+[scanner-contract.md](scanner-contract.md) is not a review report: it describes the Scanner API contract for the WebApp.
 
 ---
 
 ## 1. Build, tests and diagnostics
 
-| | 2026-12-02 | 2026-12-03 |
+| | Previous run (2026-12-03) | This run |
 |---|---|---|
-| Projects that build | all (0 errors, 0 warnings) | all 40 (0 errors, 0 warnings), with code style enforced since M7 ✔ |
-| Compiler and analyzer messages | 97 info | 126 info ✔ |
-| Tests | 6 projects, all pass | 6 projects, all pass: Architecture 6, Fids 63, Flight 18 + 1 skipped, Gateway 12, Scanner 44 (8 new enum checks), TextMessageParser 240 ✔ |
+| Projects that build | all 40 (0 errors, 0 warnings) | all 40 (0 errors, 0 warnings), code style enforced ✔ |
+| Compiler and analyzer messages | 126 info | 39 info, plus 1 suppressed in source ✔ |
+| Tests | 6 projects, all pass | 6 projects, all pass: Architecture 6, Fids 63, Flight 18 + 1 skipped, Gateway 13, Scanner 44, TextMessageParser 245 ✔ |
 
-The 126 info messages: `CA1861` 86 (constant arrays passed as arguments; most are in the regenerated migrations), `CA1862` 17 (case-insensitive string comparison), `CA1822` 12 (could be static), `CA2026` 4, `CA1869` 2, `SYSLIB1045` 2, and one each of `ASP0027`, `CA1068` and `CA1859`. The increase comes from the five regenerated `InitialCreate` migrations. None blocks anything.
+The 39 info messages: `CA1862` 17 (case-insensitive string comparison), `CA1822` 12 (could be static), `CA2026` 4, `CA1869` 2, `SYSLIB1045` 2, and one each of `ASP0027` and `CA1068`. The 86 `CA1861` messages from the generated migrations are gone, because `.editorconfig` now marks migrations as generated code. The suppressed message is `IDE0051` on `BaggageBsmMessageServiceHandler.ApplyPassengerFilter`, kept on purpose with a `#pragma`.
 
 The skipped Flight test is the PostgreSQL outbox test; it runs only when `AERO_TEST_POSTGRES` is set.
 
 ---
 
-## 2. What changed since 2026-12-02
+## 2. What changed since the previous run
 
-- **Tenant catalog:** tenant connection strings and other settings live in the tenant catalog (`Tenant`, `TenantInterface`, `TenantInterfaceSetting`), encrypted with `Tenancy:EncryptionKey`. `TenantStore` caches the decrypted settings for 5 minutes. `IInterfaceSettingsManager` is gone.
-- **Migrations:** every service's migrations were reset to one `InitialCreate`. Each migrations program resolves its DbContext from DI in a scope per tenant and skips tenants without a connection string.
-- **TextMessageParser:** split into Domain, Contracts, Application, Infrastructure and Api. The API is multi-tenant (`X-Tenant-Id`, `ITenantEndpoints`), and the background processor works through every active tenant that has a text parser database.
-- **Scanner:** multi-tenant (tenant from the token, `X-Tenant-Id` for the anonymous auth calls). Cross-company access is now checked for flights, bags, containers and the dashboard (`CompanyScope`, `OwnedBy`), with tests that run the real filters.
-- **Flight:** new flights default to type `J`. Ids are assigned before events are built, so created events carry the right id, and deleted flights publish a deleted event.
-- **FIDS:** the singleton registries and the signage reader look the tenant up by id instead of using a root `ITenantContext` that was never set.
-- **Logging:** every service puts per-tenant work in a `Tenant {TenantId}` log scope, and the consoles print scopes.
-- **Build and CI:** .NET 11 Docker images, CI builds every project, dead Flight csproj entries removed, stale docs refreshed. The AppHost starts every service again.
-- **Telemetry:** every service traces its SQL commands with Npgsql OpenTelemetry (tenant databases only; the catalog opts out) and the AppHost Postgres logs statements slower than 200 ms.
+| Change | Closes | Notes |
+|---|---|---|
+| **TextMessageParser API requires a client token.** `POST /api/textparser-auth/client-token` (header `X-Tenant-Id`, body `clientId`/`clientSecret`) issues a token signed with the new AppHost parameter `textparser-jwt-key`. Every message endpoint requires it and takes the tenant from it; a header naming another tenant gets 403. The gateway routes the new path. | Structure N-1, Scanner 7 | All agents found tenant isolation sound: a token for tenant A cannot reach tenant B. ✔ 8 auth and tenant tests. |
+| **Client app secrets are PBKDF2 hashes,** checked like a password, and valid only between `BeginDateTime` and `EndDateTime`. `GetSecretAsync` is removed. The tenant migrations create only `Aero.Fids`, from the AppHost parameter `fids-client-secret`; FIDS reads the same value from `FlightApi:ClientSecret`. Secrets for external systems are generated and inserted by hand (README has the hashing snippet). | Flight N-3, structure N-2 | Rows created by the earlier seeder for `Aero.Flight`, `Aero.Scanner` and `Aero.TextMessageParser` still hold encrypted values on existing volumes and can never verify; delete them. |
+| **Code style enforced in the build** (M7) and **Scanner.Contracts has its own enums** (M3). | Structure M3, M7 | ✔ 0 warnings. |
+| **Scanner WebApp:** GUID `UserSecretsId`; `wwwroot/app.gen.css` no longer in git and generated by an MSBuild Tailwind target (runs `npm ci` when `node_modules` is missing). | Structure L7 | ✔ regenerated on a build from a missing file; building now needs Node (structure N-13). |
+| **FIDS circuit tenant** set in `FidsTenantCircuitHandler.OnCircuitOpenedAsync`. | FIDS H2 | Not run in a browser. |
+| **Scanner WebApp login asks for the airport code**; dummy flights seeded only into an empty database. | Scanner N-6 | |
+| **Npgsql tracing** for tenant databases and **Postgres slow-statement logging** in the AppHost. | | New side effects: polling shows up as constant traces (Flight N-14), and slow statements are logged with their parameters (Flight N-15, security N20). |
+
+**Correction:** the previous run listed `DELETE /api/handling-contracts/{id}` as fixed. Only the route was mapped: the handler saves without changing anything, because the entity has no deactivate method (Scanner N-13). ✔
 
 ---
 
@@ -70,57 +58,66 @@ The skipped Flight test is the PostgreSQL outbox test; it runs only when `AERO_T
 
 | # | Problem | Severity, category | Where | Report |
 |---|---|---|---|---|
-| 1 | **Scanner.Api does not start if any one active tenant has no `SCANNER.ConnectionString`, has the Scanner interface disabled, or has a database it cannot reach.** The startup seeding loop has no per-tenant error handling. ✔ | High, Bug | `Scanner.Api/Program.cs:87-103` | Scanner N-1 |
-| 2 | **`scanner-api` signs tokens with the development key committed in the repository.** The AppHost passes it no `Jwt__Key` and no seed password. Scanner is multi-tenant now, so anyone with the repository can make an Admin token for any tenant. ✔ | Medium, Security | `Aero.AppHost/AppHost.cs:102-107` | Security N3 |
-| 3 | **No login brute-force protection.** No service limits login attempts or locks accounts; the gateway's general limit is 300 requests a minute per address, and the services can be called directly. Unknown users skip password hashing, so response times reveal valid user names. | High, Security | Shared auth endpoints | Security H5 |
-| 4 | **Every service holds every tenant's credentials for every interface.** Each service decrypts and caches all of them, and they all use the PostgreSQL superuser from the catalog connection string. The anonymous TextMessageParser API holds the Flight, FIDS and Scanner credentials too. | Medium, Security | `TenantStore`, tenant provisioning | Security N8, M8 |
-| 5 | **The Flight API's DbContext no longer splits queries.** The flight list and the delete handlers (7-8 `Include`s) now run as one join per query, returning one row per combination of child rows. ✔ | Medium, Performance | `Flight.Infrastructure/DependencyInjection.cs:39` | Flight N-1, H8 |
-| 6 | **The FIDS board load runs once per process per tenant and flight type.** When the tenant-local date changes, the new "tomorrow" is never loaded, so flights that get no RabbitMQ update never appear. | Medium, Bug | `Fids.Application/Flights/FlightBoardBootstrapper.cs:33,45-56` | FIDS N-1 |
-| 7 | **FIDS drops flight updates on a transient error** (nack without requeue, no dead-letter queue), and the singleton registries reuse the first caller's cancellation token. | Medium, Bug | `FlightUpdatesConsumer`, the FIDS registries | FIDS M3, N-2 |
-| 8 | **Resource-count rules add duplicate resources on every update,** and an unknown inbox message type stays pending for ever and blocks the inbox. | High, Bug | Flight rule engine, inbox processor | Flight H1, H7 |
-| 9 | **A tenant without an enabled FLIGHT setting gets a 500 on every Flight API call, and the RabbitMQ consumer requeues its messages in an endless loop.** | Medium, Bug | Flight tenancy | Flight N-2 |
-| 10 | **`textmessageparser-migrations` waits for the tenant migrations to start, not to finish,** so it can run before any tenant exists and migrate nothing. ✔ | Medium, Bug | `Aero.AppHost/AppHost.cs:41` | Scanner N-4 |
-| 11 | **Existing development databases will not match the reset migrations.** The history table names and the database names changed, and nothing says that the `aeroflight-postgres-data` volume must be dropped. The tenant catalog also uses a different history table at design time than at runtime. [unconfirmed] | Medium, Docs/Bug | README, `Aero.Tenant.Migrations` | Structure N-3, N-4 |
-| 12 | **Access tokens stay valid for up to 8 hours** after a password change, reset or deactivation (Flight and FIDS). | Medium, Security | Shared token service | Security N15 |
-| 13 | **The WebApp calls routes that do not exist** (`/api/bags`, `DELETE /api/hht/{id}`; `DELETE /api/handling-contracts/{id}` is now mapped), airport admins get a 403 on handling contracts, and the client turns these errors into empty lists. | Medium, Bug | `Scanner.WebApp` API clients | Scanner 22, N-3 |
-| 14 | **Two TextMessageParser "reproduction, skipped" tests lost their `Skip` and now pass with empty bodies.** ✔ | Medium, Best practice | `TextMessageParser.Api.Tests/Processing/ProcessingTests.cs:14-18,64-68` | Scanner N-2 |
+| 1 | **Scanner.Api does not start if any one active tenant has no `SCANNER.ConnectionString` or an unreachable database.** The startup seeding loop has no per-tenant error handling. | High, Bug | `Scanner.Api/Program.cs:87-103` | Scanner N-1 |
+| 2 | **One failing tenant stops the Flight migrations,** and then `flight-api` and `fids-migrations` never start (they wait for completion). Same pattern as #1. | Medium, Bug | `Aero.Flight.Migrations/Program.cs:68-101` | Flight N-10 |
+| 3 | **`textmessageparser-migrations` waits for the tenant migrations to start, not to finish,** so it can run before any tenant exists. ✔ | Medium, Bug | `Aero.AppHost/AppHost.cs:48` | Structure N-12, Scanner N-4, security N11 |
+| 4 | **`scanner-api` signs tokens with the development key committed in the repository.** The AppHost passes it no `Jwt__Key` and no seed password, so anyone with the repository can make an Admin token for any tenant. ✔ | Medium, Security | `Aero.AppHost/AppHost.cs:111-116`, `Scanner.Api/appsettings.Development.json:9` | Structure H2, security N3 |
+| 5 | **No brute-force protection on login and client-token endpoints.** Only the gateway's general 300 requests a minute per address applies, and services can be called directly. Each client-token attempt now costs a PBKDF2 hash, and an unknown client id returns faster than a known one, so ids can be enumerated. | High, Security | Shared auth endpoints, `ClientAppManager` | Security H5, N18; Flight N-11; FIDS N-15; Scanner N-15 |
+| 6 | **Client apps are not tied to a service.** Flight and TextMessageParser check secrets against the same table, and any client app of the tenant gets a TextMessageParser token. The `Aero.Fids` secret, the same for every tenant, can therefore post and acknowledge TextMessageParser messages for every tenant. | Medium, Security | `ClientApp`, `ClientTokenHandler` | Security N17; Scanner N-16; FIDS N-14; Flight N-12 |
+| 7 | **`DELETE /api/handling-contracts/{id}` returns 204 and changes nothing** (see the correction above). ✔ | Medium, Bug | `AirlineHandlingContractEndpoints.cs:205-224` | Scanner N-13 |
+| 8 | **Every service holds every tenant's credentials for every interface,** all using the PostgreSQL superuser from the catalog connection string. | Medium, Security | `TenantStore`, tenant provisioning | Security N8, M8 |
+| 9 | **The Flight API's DbContext does not split queries,** and the flight list pages in memory. | Medium, Performance | `Flight.Infrastructure/DependencyInjection.cs` | Flight N-1, H8 |
+| 10 | **The FIDS board load runs once per process,** so the new "tomorrow" is never loaded after the date changes. | Medium, Bug | `FlightBoardBootstrapper.cs` | FIDS N-1 |
+| 11 | **FIDS drops flight updates on a transient error** (nack without requeue, no dead-letter queue), and the singleton registries reuse the first caller's cancellation token. | Medium, Bug | `FlightUpdatesConsumer`, FIDS registries | FIDS M3, N-2 |
+| 12 | **Resource-count rules add duplicate resources on every update,** and an unknown inbox message type stays pending for ever. | High, Bug | Flight rule engine, inbox processor | Flight H1, H7 |
+| 13 | **A tenant without an enabled FLIGHT setting gets a 500 on every Flight API call,** and its RabbitMQ messages are requeued for ever. | Medium, Bug | Flight tenancy | Flight N-2 |
+| 14 | **Existing development databases will not match the reset migrations,** nothing says to drop the `aeroflight-postgres-data` volume, and the tenant catalog uses a different history table at design time than at runtime. [unconfirmed] | Medium, Docs/Bug | README, `Aero.Tenant.Migrations` | Structure N-3, N-4 |
+| 15 | **Access tokens stay valid for up to 8 hours** after a password change or deactivation; client tokens stay valid after the client app's end date (60 minutes for TextMessageParser). | Medium, Security | Shared token service | Security N15; Scanner N-20 |
+| 16 | **The WebApp calls routes that do not exist** (`/api/bags`, `DELETE /api/hht/{id}`), airport admins get a 403 on handling contracts, and the client turns errors into empty lists. | Medium, Bug | `Scanner.WebApp` API clients | Scanner 22, N-3 |
 
 ## 4. Still open, grouped by kind
 
 Full detail, with file and line for each, is in the status reports.
 
 **Bugs (Low)**
-- TextMessageParser parser defects: a `.U` line with an empty field throws, `.W` field 4 is stored unchecked into a 10-character column, `.I` is parsed but never mapped (Scanner 4, 5, 14).
-- The Scanner message handlers (BSM, BCM, BUM, CHG, DEL) only log or throw `NotImplementedException`.
-- Company deactivate does nothing; user creation is two saves with no transaction.
-- FIDS: an unknown tenant on the token API gives a 500 and makes the board hub throw; a deactivated tenant's screens keep working from cache (FIDS N-3, N5, M8).
-- Flight: the seasonal job stops at its first failing candidate; an unknown flight type code gives a 500; the HTTP resilience handler retries POST, PUT and DELETE.
+- TextMessageParser parser defects: an empty `.U` field throws, `.W` field 4 overflows its 10-character column, `.F`/`.I` are handled wrongly (Scanner 4, 5, 14).
+- The Scanner message handlers (BSM, BCM, BUM, CHG, DEL) only log or throw `NotImplementedException`; company deactivate does nothing either.
+- Signing in again in the Scanner WebApp while signed in can mix two tenants in one session (Scanner N-14).
+- FIDS: only the circuit handler rejects inactive tenants; the middleware, `/login` and the board hub still accept them, and a rejected circuit shows the generic Blazor error (FIDS M8, N-3, N-11).
+- `npm ci` does not re-run when `package-lock.json` changes (structure N-14).
 
-**Security (Low)**
+**Security (Low and Info)**
+- `FlightApiClientSettings` is a record, so its `ToString()` prints the FIDS client secret; a missing secret is only noticed at the first login (FIDS N-12, N-13; security N21).
+- The dev Postgres slow-statement log includes parameter values, such as password and refresh-token hashes (Flight N-15, security N20).
+- TextMessageParser's JWT setup skips the shared option checks, for example the key length (security N19).
 - `ExtraClaims` has no deny-list for reserved claim types; the validation filter passes silently when no validator exists; FIDS logout has no antiforgery check.
 
-**Best practice and maintainability**
-- Application projects still use EF Core directly; the architecture tests only check project references.
-- `Directory.Build.props` settings are still repeated per project (style analysis is now enforced, see M7 above).
-- The TextMessageParser migrations README gives an `INSERT` with the wrong migration id and table name, and describes the old single-database setup. `src/Flight/.claude` and the notes in `docs/*.md` still use `AeroFlight.*` paths.
+**Build, docs and maintainability**
+- Building now needs Node.js and npm; README, CLAUDE.md and CI do not say so (structure N-13, Scanner N-18).
+- `NuGetAuditMode=all` with warnings as errors can break the build when an advisory is published (structure N-19).
+- Stray `<None Include>` items in `Aero.Scanner.Api.csproj` and `Aero.Shared.Infrastructure.csproj`; csproj files still tab-indented (structure N-15, N-18; FIDS N-18).
+- Every new TextMessageParser path must be added to the gateway, or Scanner's `/api/**` catch-all takes it (FIDS N-16).
+- The architecture tests do not stop Contracts from referencing Domain again (structure N-17).
+- Stale docs: Scanner migrations README (`Scanner:TenantId`), TextMessageParser migrations README, `src/Flight/.claude`, the `.http` file's client id (structure N-16, M11; Scanner N-17).
+- Npgsql tracing records the outbox and inbox polling as constant root traces (Flight N-14).
 - Tests: most source-guard tests check text, not behaviour; login, permissions and flight create/update have little coverage.
 
-**By design (your decisions, not counted as problems)**
-- The TextMessageParser endpoints are anonymous and only need `X-Tenant-Id`. The structure report lists this as N-1 (High) because that agent was not told about the decision. If the API is reachable through the gateway from outside, this is still worth revisiting.
+**By design (owner decisions, not counted as problems)**
 - The shared audit endpoint is open to all Scanner roles.
 - The old Flight JWT key in git history is not rotated.
+- Secrets for external client apps are generated and inserted by hand as PBKDF2 hashes.
 
 **Information**
-- 126 analyzer messages at info level (section 1). The largest group, `CA1861`, is in generated migration code and can be ignored there.
-- Structure NEW-5 (`ILoginClaimsProvider` takes the Domain `User`) is a note, not a problem: no action needed.
+- 39 analyzer messages at info level (section 1).
+- Structure NEW-5 (`ILoginClaimsProvider` takes the Domain `User`) and L8 (`.slnx` Ids, xunit 2.9.3) are notes; no action needed.
 
 ---
 
 ## 5. Suggested order
 
-1. **Startup and data correctness:** Scanner startup seeding (#1), the TextMessageParser migrations start order (#10), the volume note and history tables (#11), the tenant without a FLIGHT setting (#9).
-2. **Security:** the Scanner signing key in the AppHost (#2), login limiting and lockout (#3), token revocation (#12), least-privilege database users per service (#4).
-3. **FIDS reliability:** the daily board reload (#6), requeue or dead-letter for flight updates and per-call cancellation in the registries (#7).
-4. **Flight correctness and performance:** split queries (#5), resource-count rules and the inbox (#8).
-5. **Scanner WebApp routes** (#13), then the parser defects and message handlers.
-6. **Tests:** restore the skipped tests (#14), then cover login, permissions and flight create/update.
+1. **Startup:** per-tenant error handling in Scanner startup seeding and the Flight migrations (#1, #2), `WaitForCompletion` for the TextMessageParser migrations (#3), the volume note and history tables (#14), the tenant without a FLIGHT setting (#13).
+2. **Security:** the Scanner signing key in the AppHost (#4), rate limits on login and client-token endpoints (#5), tie client apps to a service (#6), token lifetime and revocation (#15), least-privilege database users (#8).
+3. **Quick fixes:** handling-contract deactivate (#7), the `FlightApiClientSettings` record, the stray csproj items, the Node prerequisite in README and CI.
+4. **FIDS reliability:** the daily board reload (#10), requeue or dead-letter for flight updates (#11).
+5. **Flight correctness and performance:** split queries (#9), resource-count rules and the inbox (#12).
+6. **Scanner WebApp routes** (#16), then the parser defects and message handlers.

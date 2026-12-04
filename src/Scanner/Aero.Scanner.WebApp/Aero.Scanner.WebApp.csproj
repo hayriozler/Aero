@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <LangVersion>13</LangVersion>
-    <UserSecretsId>aeroscan-webapp</UserSecretsId>
+    <UserSecretsId>e4a9c1d2-6b3f-4f7e-8a5d-2c9b0f1e7a43</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +21,37 @@
     <None Remove="node_modules\**" />
     <Content Remove="node_modules\**" />
   </ItemGroup>
+
+  <!-- wwwroot/app.gen.css is built by Tailwind from Styles/app.input.css and the classes used in the components.
+       It is not in git: the build restores the npm packages when node_modules is missing and regenerates the CSS
+       when a style, the Tailwind config or a component changed. Pass -p:SkipTailwindBuild=true to skip it. -->
+  <PropertyGroup>
+    <TailwindOutput>wwwroot\app.gen.css</TailwindOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <TailwindInput Include="Styles\**\*.css;tailwind.config.js;package.json;package-lock.json;Components\**\*.razor;Components\**\*.cs" />
+  </ItemGroup>
+
+  <Target Name="NpmInstall" BeforeTargets="TailwindBuild"
+          Condition="'$(SkipTailwindBuild)' != 'true' And !Exists('node_modules\.package-lock.json')">
+    <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <Target Name="TailwindBuild" BeforeTargets="BeforeBuild" Condition="'$(SkipTailwindBuild)' != 'true'"
+          Inputs="@(TailwindInput)" Outputs="$(TailwindOutput)">
+    <!-- node with relative paths, not "npm run": npm's .cmd launcher breaks on the & in a path such as Z&M. -->
+    <Exec Command="node node_modules/tailwindcss/lib/cli.js -i Styles/app.input.css -o wwwroot/app.gen.css --minify"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <!-- On a clean checkout the CSS did not exist when wwwroot was scanned, so add it as a static web asset here. -->
+  <Target Name="IncludeTailwindOutput" AfterTargets="TailwindBuild" Condition="'$(SkipTailwindBuild)' != 'true'">
+    <ItemGroup>
+      <Content Remove="$(TailwindOutput)" />
+      <Content Include="$(TailwindOutput)" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />

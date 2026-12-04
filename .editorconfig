@@ -46,6 +46,10 @@ dotnet_diagnostic.IDE0290.severity = warning
 # Formatting
 dotnet_diagnostic.IDE0055.severity = warning
 
+# CA1862 suggests string.Equals(a, b, StringComparison) instead of ToLower()/ToUpper(). EF Core cannot translate
+# that overload to SQL, so in a query it fails at runtime; most of the code it flags is EF queries.
+dotnet_diagnostic.CA1862.severity = none
+
 # Naming
 dotnet_diagnostic.IDE1006.severity = warning
 

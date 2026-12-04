@@ -36,8 +36,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
         .WithName("GetUnconsumedParsedMessages")
         .WithSummary("Returns parsed messages that no consumer has acknowledged yet")
         .WithDescription("Ordered by id, at most 500 per call (default 100). Reading does not change the records; acknowledge them with POST /api/parsedmessages/consumed. Use afterId to page forward without acknowledging.")
-        .Produces<List<ParsedMessageResponse>>()
-        .AllowAnonymous();
+        .Produces<List<ParsedMessageResponse>>();
 
         group.MapPost("/consumed", async (
             ConsumedRequest request,
@@ -64,8 +63,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
         .WithSummary("Marks parsed messages as consumed")
         .WithDescription("Already consumed or unknown ids are ignored. The response tells how many records were changed.")
         .Produces<ConsumedResponse>()
-        .ProducesProblem(StatusCodes.Status400BadRequest)
-        .AllowAnonymous();
+        .ProducesProblem(StatusCodes.Status400BadRequest);
 
     }
 

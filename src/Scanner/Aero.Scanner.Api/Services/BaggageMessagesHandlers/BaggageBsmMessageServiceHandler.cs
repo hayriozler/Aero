@@ -1,5 +1,4 @@
 ﻿using Aero.Scanner.Contracts.Requests.TextMessages;
-using Aero.Scanner.Domain.Interfaces;
 
 namespace Aero.Scanner.Api.Services.BaggageMessagesHandlers;
 
@@ -148,20 +147,20 @@ public sealed class BaggageBsmMessageServiceHandler(ILogger<BaggageBsmMessageSer
     //}
 
     // Used by the BSM handling above, which is commented out until it is implemented.
-#pragma warning disable IDE0051
-    private static IQueryable<IFlightPassenger> ApplyPassengerFilter(
-        IQueryable<IFlightPassenger> query,
-        TextMessageDepartureBagRequest dto)
-    {
-        if (dto.PassengerSecurityNumber is not null)
-            return query.Where(p => p.SecurityNumber == dto.PassengerSecurityNumber);
+    //#pragma warning disable IDE0051
+    //    private static IQueryable<IFlightPassenger> ApplyPassengerFilter(
+    //        IQueryable<IFlightPassenger> query,
+    //        TextMessageDepartureBagRequest dto)
+    //    {
+    //        if (dto.PassengerSecurityNumber is not null)
+    //            return query.Where(p => p.SecurityNumber == dto.PassengerSecurityNumber);
 
-        if (dto.PassengerSequenceNumber is not null)
-            return query.Where(p => p.SequenceNumber == dto.PassengerSequenceNumber);
+    //        if (dto.PassengerSequenceNumber is not null)
+    //            return query.Where(p => p.SequenceNumber == dto.PassengerSequenceNumber);
 
-        return query.Where(p => p.PassengerName == dto.PassengerName && p.Destination == dto.Destination);
-    }
-#pragma warning restore IDE0051
+    //        return query.Where(p => p.PassengerName == dto.PassengerName && p.Destination == dto.Destination);
+    //    }
+    //#pragma warning restore IDE0051
 
     //private static async Task<BaggageClass> ResolveBaggageClassAsync(
     //    TextMessageParserDbContext dbContext,

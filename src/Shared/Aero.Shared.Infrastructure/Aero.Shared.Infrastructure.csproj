@@ -11,6 +11,7 @@
 		     IHttpContextAccessor (Interceptors/AuditInterceptor.cs) and the types in Authorization/.
 		     Everything that references this project then needs the ASP.NET Core runtime too. -->
 		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<None Include="Extensions\EntityTypeBuilderAuditExtensions.cs" />
 		<PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
 		<PackageReference Include="System.IdentityModel.Tokens.Jwt" />
 	</ItemGroup>

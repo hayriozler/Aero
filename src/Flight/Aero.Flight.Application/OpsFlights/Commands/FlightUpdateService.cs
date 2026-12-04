@@ -118,8 +118,8 @@ public sealed class FlightUpdateService(
         await resourceAutoClose.CloseAllIfCompletedAsync(flight, ct);
         await db.SaveChangesAsync(ct);
 
-        await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode, ct,
-            c => autoLinker.TryLinkArrivalAsync(flight, c));
+        await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode,
+            c => autoLinker.TryLinkArrivalAsync(flight, c), ct);
     }
 
     private async Task FinalizeDepartureAsync(DepartureFlight flight, string? previousAircraftCode, CancellationToken ct)
@@ -129,7 +129,7 @@ public sealed class FlightUpdateService(
         await resourceAutoClose.CloseAllIfCompletedAsync(flight, ct);
         await db.SaveChangesAsync(ct);
 
-        await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode, ct,
-            c => autoLinker.TryLinkDepartureAsync(flight, c));
+        await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode,
+            c => autoLinker.TryLinkDepartureAsync(flight, c), ct);
     }
 }

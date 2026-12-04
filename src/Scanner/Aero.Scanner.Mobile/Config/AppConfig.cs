@@ -8,14 +8,15 @@ public sealed record AppConfig(
     string ExitPassword,
     string Language)
 {
+    private static readonly JsonSerializerOptions _jsonSerializerOptions = new() { PropertyNameCaseInsensitive = true };
     public static AppConfig Load()
     {
         var asm = typeof(AppConfig).Assembly;
         using var stream = asm.GetManifestResourceStream("Aero.Scanner.Mobile.appsettings.json")
             ?? throw new InvalidOperationException("appsettings.json not found as embedded resource.");
-
+        JsonSerializerOptions _options = _jsonSerializerOptions;
         var config = JsonSerializer.Deserialize<AppConfig>(stream,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            _options)
             ?? throw new InvalidOperationException("appsettings.json could not be deserialized.");
 
         return config;

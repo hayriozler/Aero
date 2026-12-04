@@ -2,10 +2,8 @@ using Aero.Fids.Application;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Flights;
-using Aero.Shared.Application.Managers;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 
@@ -27,9 +25,8 @@ public class FlightBoardBootstrapperTests
         public Fixture(string? secret = "s3cret")
         {
             Store = new FlightBoardStore(Clock, Zones);
-            var services = new ServiceCollection().AddSingleton<IClientAppManager>(new FakeClientApps(secret)).BuildServiceProvider();
             Bootstrapper = new FlightBoardBootstrapper(
-                new FakeHttpClients(Api), services.GetRequiredService<IServiceScopeFactory>(), Store, new FakeStatusMappings(),
+                new FakeHttpClients(Api), new FlightApiClientSettings(secret), Store, new FakeStatusMappings(),
                 Zones, Clock, NullLogger<FlightBoardBootstrapper>.Instance);
         }
     }
@@ -201,13 +198,6 @@ public class FlightBoardBootstrapperTests
     private sealed class FakeHttpClients(HttpMessageHandler handler) : IFlightApiHttpClients
     {
         public HttpClient Create() => new(handler, disposeHandler: false) { BaseAddress = new Uri("http://flight-api") };
-    }
-
-    private sealed class FakeClientApps(string? secret) : IClientAppManager
-    {
-        public Task<bool> VerifyAsync(string tenantId, string clientId, string clientSecret, CancellationToken ct) => Task.FromResult(true);
-
-        public Task<string?> GetSecretAsync(string tenantId, string clientId, CancellationToken ct) => Task.FromResult(secret);
     }
 
     private sealed class FakeStatusMappings : IStatusMappingRegistry

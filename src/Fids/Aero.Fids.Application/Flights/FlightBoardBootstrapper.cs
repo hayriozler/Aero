@@ -1,11 +1,9 @@
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Flights;
-using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Domain;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
@@ -19,7 +17,7 @@ namespace Aero.Fids.Application.Flights;
 /// callers only stop waiting when their token is cancelled.
 /// </summary>
 public sealed class FlightBoardBootstrapper(
-    IFlightApiHttpClients httpFactory, IServiceScopeFactory scopes, IFlightBoardStore store, IStatusMappingRegistry statusMappings,
+    IFlightApiHttpClients httpFactory, FlightApiClientSettings clientSettings, IFlightBoardStore store, IStatusMappingRegistry statusMappings,
     ITenantTimeZones timeZones, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
     : IFlightBoardBootstrapper, IDisposable
 {
@@ -151,13 +149,10 @@ public sealed class FlightBoardBootstrapper(
         var ct = _lifetime.Token;
         try
         {
-            string? secret;
-            using (var scope = scopes.CreateScope())
-                secret = await scope.ServiceProvider.GetRequiredService<IClientAppManager>().GetSecretAsync(tenantId, _clientId, ct);
-
-            if (secret is null)
+            var secret = clientSettings.ClientSecret;
+            if (string.IsNullOrWhiteSpace(secret))
             {
-                logger.LogWarning("No '{ClientId}' ClientApp provisioned for tenant {TenantId}; board starts empty until RabbitMQ deltas arrive.", _clientId, tenantId);
+                logger.LogWarning("FlightApi:ClientSecret is not set, so the {ClientId} client cannot log in for tenant {TenantId}; board starts empty until RabbitMQ deltas arrive.", _clientId, tenantId);
                 return null;
             }
 

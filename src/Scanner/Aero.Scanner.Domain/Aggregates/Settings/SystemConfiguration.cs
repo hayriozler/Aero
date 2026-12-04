@@ -14,12 +14,10 @@ public sealed class SystemConfiguration : AuditableEntity
         Description = description
     };
 
-    public SystemConfiguration Update(string? value, string? description = null)
+    public void Update(string? value, string? description = null)
     {
-        var systemConfiguration = new SystemConfiguration();
         if (!string.IsNullOrEmpty(value))
-            systemConfiguration.Value = value;
-        systemConfiguration.Description = description;
-        return systemConfiguration;
+            Value = value;
+        Description = description;
     }
 }

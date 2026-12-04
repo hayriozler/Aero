@@ -11,6 +11,9 @@ var tenancyEncryptionKey = builder.AddParameter("tenancy-encryption-key", secret
 
 var fidsJwtKey = builder.AddParameter("fids-jwt-key", secret: true);
 var flightJwtKey = builder.AddParameter("flight-jwt-key", secret: true);
+var textParserJwtKey = builder.AddParameter("textparser-jwt-key", secret: true);
+// FIDS logs in to the Flight API as the Aero.Fids client app; the tenant migrations store the hash of this secret.
+var fidsClientSecret = builder.AddParameter("fids-client-secret", secret: true);
 
 var postgres = builder.AddPostgres("postgres", password: postgresPassword)
     .WithHostPort(5050)
@@ -29,6 +32,7 @@ var tenantMigrations = builder.AddDotnetProject(
         "tenant-migrations",
         "../../Tenancy/Aero.Tenant.Migrations/Aero.Tenant.Migrations.csproj")
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("ClientApps__Fids__Secret", fidsClientSecret)
     .WaitFor(postgres)
     .WithReference(tenantDb)
     .WaitFor(tenantDb);
@@ -48,6 +52,7 @@ var textMessageParserApi = builder.AddDotnetProject(
         "../../TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj")
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Jwt__Key", textParserJwtKey)
     .WaitFor(tenantDb)
     .WaitForCompletion(textMessageParserMigrations);
 
@@ -85,6 +90,7 @@ var fidsMigrations = builder.AddDotnetProject(
     .WaitForCompletion(flightMigrations);
 
 var fidsService = builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
+    .WithEnvironment("FlightApi__ClientSecret", fidsClientSecret)
     .WithReference(rabbitmq)
     .WithReference(tenantDb)
     .WithReference(flightApi)

@@ -17,7 +17,7 @@ public static class DependencyInjection
             var connectionString = fidsConnectionString(sp)
                 ?? throw new InvalidOperationException(
                     "No FIDS connection string is set for the current tenant, or the tenant was not resolved in this scope.");
-            return sp.GetRequiredService<FidsDbContextFactory>().Create(connectionString);
+            return FidsDbContextFactory.Create(connectionString);
         });
         services.AddScoped<IFidsDbContext>(sp => sp.GetRequiredService<FidsDbContext>());
         services.AddScoped<IDataStoreContext>(sp => sp.GetRequiredService<FidsDbContext>());

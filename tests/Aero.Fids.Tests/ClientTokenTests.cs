@@ -72,9 +72,6 @@ public class ClientTokenTests
     {
         public Task<bool> VerifyAsync(string tenantId, string clientId, string clientSecret, CancellationToken ct) =>
             Task.FromResult(tenantId == _tenantId && clientId == knownClient && clientSecret == _secret);
-
-        public Task<string?> GetSecretAsync(string tenantId, string clientId, CancellationToken ct) =>
-            Task.FromResult(clientId == knownClient ? _secret : null);
     }
 
     private sealed class FakeTenant : ITenantContext
@@ -83,7 +80,7 @@ public class ClientTokenTests
         public IReadOnlyList<TenantInterfaceInfo> Interfaces => [];
         public string? GetSettingValue(string key) => null;
         public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
-        public string HomeAirportCode => "IST";
+        public static string HomeAirportCode => "IST";
         public bool IsResolved => true;
         public void Set(TenantInfo tenant) { }
     }

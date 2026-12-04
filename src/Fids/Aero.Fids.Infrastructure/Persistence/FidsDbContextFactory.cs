@@ -5,7 +5,7 @@ namespace Aero.Fids.Infrastructure.Persistence;
 
 public sealed class FidsDbContextFactory : IFidsDbContextFactory
 {
-    public FidsDbContext Create(string connectionString)
+    public static FidsDbContext Create(string connectionString)
     {
         var builder = new DbContextOptionsBuilder<FidsDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly("AeroFlight.Migrations"));

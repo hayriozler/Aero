@@ -55,7 +55,6 @@ internal sealed class TextMessageEndpoints : ITenantEndpoints
         .WithDescription("Validates the envelope (3 character header, element lines, matching END line, at most 4000 characters), stores the raw text and returns its id. Parsing happens in the background.")
         .Produces<TextMessageAcceptedResponse>(StatusCodes.Status202Accepted)
         .ProducesProblem(StatusCodes.Status400BadRequest)
-        .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
-        .AllowAnonymous();
+        .ProducesProblem(StatusCodes.Status413PayloadTooLarge);
     }
 }
