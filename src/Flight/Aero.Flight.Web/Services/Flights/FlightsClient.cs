@@ -194,7 +194,7 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
         => GetListAsync<GanttItem>($"/api/resources/{Uri.EscapeDataString(type)}/timeline?fromDate={fromDate:yyyy-MM-dd}&toDate={toDate:yyyy-MM-dd}", ct);
 
     public Task<OpsOverview> GetOpsOverviewAsync(DateOnly date, CancellationToken ct = default)
-        => GetAsync($"/api/flights/ops-overview?date={date:yyyy-MM-dd}", new OpsOverview(0, 0, 0, [], [], []), ct);
+        => GetAsync($"/api/flights/ops-overview?date={date:yyyy-MM-dd}", new OpsOverview(0, 0, 0, [], [], [], []), ct);
 
     public Task<IReadOnlyList<UnassignedFlightItem>> GetUnassignedFlightsAsync(string type, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
         => GetListAsync<UnassignedFlightItem>($"/api/resources/{Uri.EscapeDataString(type)}/unassigned?fromDate={fromDate:yyyy-MM-dd}&toDate={toDate:yyyy-MM-dd}", ct);

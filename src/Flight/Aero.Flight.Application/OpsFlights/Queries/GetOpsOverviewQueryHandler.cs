@@ -19,7 +19,8 @@ public sealed class GetOpsOverviewQueryHandler(IFlightDbContext db) : IQueryHand
         var arrivals = await db.Query<ArrivalFlight>()
             .Where(a => a.FlightDate == date)
             .Select(a => new ArrivalRaw(
-                a.Sta,
+                a.Id, a.FlightNumber, a.Sta, a.Eta, a.OnBlock, a.Status,
+                a.Routings.Where(r => r.LegNumber == 0).Select(r => r.Code).FirstOrDefault() ?? "",
                 a.OpsGates.Where(g => g.Code != null).Select(g => g.Code!).ToList(),
                 a.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList()))
             .ToListAsync(ct);
@@ -66,10 +67,21 @@ public sealed class GetOpsOverviewQueryHandler(IFlightDbContext db) : IQueryHand
                 d.Std, d.Etd, d.Gates.FirstOrDefault(), d.Status))
             .ToList();
 
-        return new OpsOverview(arrivals.Count, departures.Count, unallocatedGates, movementTimes, resourceOccupancy, nextOffBlocks);
+        var nextOnBlocks = arrivals
+            .Where(a => a.OnBlock is null && a.Status != FlightStatusCodes.Cancelled)
+            .OrderBy(a => a.Eta ?? a.Sta)
+            .Take(6)
+            .Select(a => new OpsUpcomingArrival(
+                a.Id, FlightCodeFormatter.Format(a.FlightNumber, null), a.OriginAirportCode,
+                a.Sta, a.Eta, a.Gates.FirstOrDefault(), a.Status))
+            .ToList();
+
+        return new OpsOverview(arrivals.Count, departures.Count, unallocatedGates, movementTimes, resourceOccupancy, nextOffBlocks, nextOnBlocks);
     }
 
-    private sealed record ArrivalRaw(DateTimeOffset Sta, List<string> Gates, List<string> Belts);
+    private sealed record ArrivalRaw(
+        long Id, string FlightNumber, DateTimeOffset Sta, DateTimeOffset? Eta, DateTimeOffset? OnBlock, string Status,
+        string OriginAirportCode, List<string> Gates, List<string> Belts);
 
     private sealed record DepartureRaw(
         long Id, string FlightNumber, DateTimeOffset Std, DateTimeOffset? Etd, string Status,

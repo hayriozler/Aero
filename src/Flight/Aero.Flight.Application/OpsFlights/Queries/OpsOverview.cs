@@ -6,7 +6,8 @@ public sealed record OpsOverview(
     int UnallocatedGatesCount,
     IReadOnlyList<OpsMovementTime> MovementTimes,
     IReadOnlyList<OpsResourceOccupancy> ResourceOccupancy,
-    IReadOnlyList<OpsUpcomingDeparture> NextOffBlocks);
+    IReadOnlyList<OpsUpcomingDeparture> NextOffBlocks,
+    IReadOnlyList<OpsUpcomingArrival> NextOnBlocks);
 
 public sealed record OpsMovementTime(DateTimeOffset ScheduledTime, string Direction);
 
@@ -18,5 +19,14 @@ public sealed record OpsUpcomingDeparture(
     string DestinationAirportCode,
     DateTimeOffset Std,
     DateTimeOffset? Etd,
+    string? Gate,
+    string Status);
+
+public sealed record OpsUpcomingArrival(
+    long ArrivalFlightId,
+    string FlightCode,
+    string OriginAirportCode,
+    DateTimeOffset Sta,
+    DateTimeOffset? Eta,
     string? Gate,
     string Status);
