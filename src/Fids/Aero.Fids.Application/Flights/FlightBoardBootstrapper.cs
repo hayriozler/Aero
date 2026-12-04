@@ -1,8 +1,7 @@
+using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Flights;
 using Aero.Shared.Application.Tenancy;
-using Aero.Shared.Contracts.Responses;
-using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
@@ -17,19 +16,16 @@ namespace Aero.Fids.Application.Flights;
 /// callers only stop waiting when their token is cancelled.
 /// </summary>
 public sealed class FlightBoardBootstrapper(
-    IFlightApiHttpClients httpFactory, FlightApiClientSettings clientSettings, IFlightBoardStore store, IStatusMappingRegistry statusMappings,
-    ITenantTimeZones timeZones, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
+    IFlightApiHttpClients httpFactory, IFlightApiSessions sessions, IReferenceDataStore referenceData, IFlightBoardStore store,
+    IStatusMappingRegistry statusMappings, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
     : IFlightBoardBootstrapper, IDisposable
 {
-    private const string _clientId = ClientAppIds.Fids;
-    private static readonly TimeSpan _tokenRefreshMargin = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan _retryCooldown = TimeSpan.FromSeconds(10);
     private static readonly string[] _wantedFlightTypeCodes = ["J"];
     private const int _pageSize = 1000;
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ConcurrentDictionary<(string TenantId, string FlightType), Lazy<Task<bool>>> _bootstraps = new();
-    private readonly ConcurrentDictionary<string, Lazy<Task<TenantSession?>>> _sessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(string TenantId, string FlightType), DateTimeOffset> _failedAt = new();
 
     public async Task EnsureBootstrappedAsync(string tenantId, string flightType, CancellationToken ct)
@@ -61,11 +57,15 @@ public sealed class FlightBoardBootstrapper(
         using var tenantScope = logger.BeginTenantScope(tenantId);
         try
         {
-            var session = await GetSessionAsync(tenantId);
+            var session = await sessions.GetAsync(tenantId);
             if (session is null)
                 return false;
 
             var ct = _lifetime.Token;
+
+            // Names first, so loaded flights carry them. A failed reference load still lets the board load.
+            await referenceData.EnsureLoadedAsync(tenantId, ct);
+            var reference = referenceData.Get(tenantId);
             var today = TenantLocalTime.DateOf(clock.GetUtcNow(), session.TimeZone);
             var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
             var http = httpFactory.Create();
@@ -90,17 +90,17 @@ public sealed class FlightBoardBootstrapper(
                         "GET {Url} returned {StatusCode}. WWW-Authenticate: {WwwAuthenticate}. Body: {Body}",
                         url, (int)response.StatusCode, response.Headers.WwwAuthenticate, body);
                     if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                        _sessions.TryRemove(tenantId, out _);
+                        sessions.Invalidate(tenantId);
                     response.EnsureSuccessStatusCode();
                 }
 
-                var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<List<MergedFlightRow>>>(cancellationToken: ct);
+                var envelope = await response.Content.ReadFromJsonAsync<FlightApiEnvelope<List<MergedFlightRow>>>(cancellationToken: ct);
                 var rows = envelope?.Data ?? [];
                 foreach (var row in rows)
                 {
                     var flight = ToFidsFlight(row, flightType, session.TimeZone, statusMapper);
                     if (flight is not null)
-                        store.ApplyIfAbsent(tenantId, flight);
+                        store.ApplyIfAbsent(tenantId, reference.Enrich(flight));
                 }
                 count += rows.Count;
 
@@ -121,70 +121,6 @@ public sealed class FlightBoardBootstrapper(
         catch (OperationCanceledException)
         {
             return false;
-        }
-    }
-
-    private async Task<TenantSession?> GetSessionAsync(string tenantId)
-    {
-        while (true)
-        {
-            var lazy = _sessions.GetOrAdd(tenantId, static (id, self) => new Lazy<Task<TenantSession?>>(() => self.LoginAsync(id)), this);
-            var session = await lazy.Value;
-            if (session is null)
-            {
-                // A failed login is not cached either.
-                _sessions.TryRemove(new KeyValuePair<string, Lazy<Task<TenantSession?>>>(tenantId, lazy));
-                return null;
-            }
-
-            if (session.ExpiresAt - _tokenRefreshMargin > clock.GetUtcNow())
-                return session;
-
-            _sessions.TryRemove(new KeyValuePair<string, Lazy<Task<TenantSession?>>>(tenantId, lazy));
-        }
-    }
-
-    private async Task<TenantSession?> LoginAsync(string tenantId)
-    {
-        var ct = _lifetime.Token;
-        try
-        {
-            var secret = clientSettings.ClientSecret;
-            if (string.IsNullOrWhiteSpace(secret))
-            {
-                logger.LogWarning("FlightApi:ClientSecret is not set, so the {ClientId} client cannot log in for tenant {TenantId}; board starts empty until RabbitMQ deltas arrive.", _clientId, tenantId);
-                return null;
-            }
-
-            using var response = await httpFactory.Create().PostAsJsonAsync(
-                $"/{tenantId}/api/auth/client-token", new { ClientId = _clientId, ClientSecret = secret }, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                var body = await response.Content.ReadAsStringAsync(ct);
-                logger.LogError(
-                    "client-token request for tenant {TenantId} returned {StatusCode}. Body: {Body}",
-                    tenantId, (int)response.StatusCode, body);
-                response.EnsureSuccessStatusCode();
-            }
-
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<ClientTokenResponse>>(cancellationToken: ct);
-            if (envelope?.Data is not { } token)
-            {
-                logger.LogError("Client-token request for tenant {TenantId} returned no data.", tenantId);
-                return null;
-            }
-
-            timeZones.Set(tenantId, token.TimeZone);
-            return new TenantSession(token.Token, token.ExpiresAt, token.TimeZone);
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            logger.LogError(ex, "Failed to obtain a client-credentials token for tenant {TenantId}; board starts empty until RabbitMQ deltas arrive.", tenantId);
-            return null;
-        }
-        catch (OperationCanceledException)
-        {
-            return null;
         }
     }
 
@@ -231,9 +167,4 @@ public sealed class FlightBoardBootstrapper(
 
     private static string[] Split(string? value) => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private sealed record TenantSession(string Token, DateTimeOffset ExpiresAt, string TimeZone);
-
-    private sealed record ApiEnvelope<T>(T? Data, ApiPagination? Pagination);
-
-    private sealed record ApiPagination(int Page, int PageSize, int TotalCount, int TotalPages);
 }

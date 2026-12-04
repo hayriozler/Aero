@@ -1,5 +1,6 @@
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Shared.Domain;
@@ -12,8 +13,63 @@ namespace Aero.Fids.Web.Boards;
 /// List screens get a fresh snapshot, resource screens get an "unassigned" event for each code the flight held,
 /// and resource overview screens get a fresh overview snapshot. These are the same messages the live update path sends.
 /// </summary>
-internal sealed class BoardPublisher(IHubContext<BoardHub> hub, IFlightBoardStore store, IFieldMappingRegistry fieldMappings)
+internal sealed class BoardPublisher(
+    IHubContext<BoardHub> hub, IFlightBoardStore store, IFieldMappingRegistry fieldMappings, IReferenceDataStore referenceData,
+    ILogger<BoardPublisher> logger)
 {
+    /// <summary>
+    /// Puts the current reference names on every stored flight of the tenant and, when any changed, sends every
+    /// screen of the tenant a fresh snapshot.
+    /// </summary>
+    public async Task RefreshNamesAsync(string tenantId, CancellationToken ct)
+    {
+        var changed = store.Refresh(tenantId, referenceData.Get(tenantId).Enrich);
+        if (changed == 0)
+            return;
+
+        logger.LogInformation("Reference names changed on {Count} flights of tenant {TenantId}; sending fresh boards.", changed, tenantId);
+        await PublishAllAsync(tenantId, ct);
+    }
+
+    /// <summary>Sends every list, resource and resource overview screen of the tenant a fresh snapshot.</summary>
+    public async Task PublishAllAsync(string tenantId, CancellationToken ct)
+    {
+        var arrivals = store.GetBoard(tenantId, FlightTypes.Arrival);
+        var departures = store.GetBoard(tenantId, FlightTypes.Departure);
+        var all = store.GetAll(tenantId);
+
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.ArrivalFlightList)).SendAsync("boardSnapshot", arrivals, ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.DepartureFlightList)).SendAsync("boardSnapshot", departures, ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("boardSnapshot", all, ct);
+
+        var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
+        (string DisplayType, string Kind, IReadOnlyList<FidsFlight> Flights)[] boards =
+        [
+            (DisplayClientTypes.Gate, ResourceKinds.Gate, all),
+            (DisplayClientTypes.Spot, ResourceKinds.Spot, all),
+            (DisplayClientTypes.Counter, ResourceKinds.Counter, departures),
+            (DisplayClientTypes.ArrivalBelt, ResourceKinds.Belt, arrivals),
+            (DisplayClientTypes.DepartureBelt, ResourceKinds.Belt, departures),
+        ];
+
+        foreach (var (displayType, kind, flights) in boards)
+        {
+            bool isShown(string type, string? status) => mapper.IsResourceShown(kind, type, status);
+            var codes = flights.SelectMany(f => f.Resources)
+                .Where(r => string.Equals(r.Kind, kind, StringComparison.OrdinalIgnoreCase))
+                .Select(r => r.Code)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var code in codes)
+            {
+                await hub.Clients.Group(BoardGroups.NameForResource(tenantId, displayType, code))
+                    .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectForCode(kind, code, flights, isShown), ct);
+            }
+
+            await hub.Clients.Group(BoardGroups.NameForResourceOverview(tenantId, displayType))
+                .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectOverview(kind, flights, isShown), ct);
+        }
+    }
+
     public async Task PublishRemovedAsync(string tenantId, IReadOnlyCollection<FidsFlight> removed, CancellationToken ct)
     {
         if (removed.Count == 0)

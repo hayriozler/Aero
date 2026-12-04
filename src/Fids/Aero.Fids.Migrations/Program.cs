@@ -35,6 +35,7 @@ builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
 builder.Services.AddScoped<FidsIdentitySeeder>();
 builder.Services.AddScoped<FieldMappingSeeder>();
 builder.Services.AddScoped<StatusMappingSeeder>();
+builder.Services.AddScoped<DisplayClientSeeder>();
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
@@ -68,6 +69,7 @@ foreach (var tenant in tenants)
     await services.GetRequiredService<FidsIdentitySeeder>().SeedAsync(ct);
     await services.GetRequiredService<FieldMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<StatusMappingSeeder>().SeedAsync(ct);
+    await services.GetRequiredService<DisplayClientSeeder>().SeedAsync(ct);
     logger.LogInformation("Tenant {TenantId} done.", tenant.Id);
 }
 

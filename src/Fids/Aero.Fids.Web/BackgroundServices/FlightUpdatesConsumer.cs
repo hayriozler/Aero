@@ -1,6 +1,7 @@
 using Aero.Fids.Application;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
@@ -11,14 +12,13 @@ using Aero.Shared.Domain;
 using Microsoft.AspNetCore.SignalR;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
-using System.Text;
 using System.Text.Json;
 
 namespace Aero.Fids.Web.BackgroundServices;
 
 internal sealed class FlightUpdatesConsumer(
     IConnection connection, IFlightBoardStore store, IFieldMappingRegistry fieldMappings,
-    IStatusMappingRegistry statusMappings,
+    IStatusMappingRegistry statusMappings, IReferenceDataStore referenceData,
     IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -49,7 +49,7 @@ internal sealed class FlightUpdatesConsumer(
 
     private async Task ApplyAsync(BasicDeliverEventArgs ea, CancellationToken ct)
     {
-        var tenantId = ReadTenantHeader(ea.BasicProperties);
+        var tenantId = MessageTenant.Read(ea.BasicProperties);
         if (string.IsNullOrWhiteSpace(tenantId))
         {
             logger.LogWarning("Dropping flight update with no 'tenant' header; routing key {RoutingKey}.", ea.RoutingKey);
@@ -61,14 +61,18 @@ internal sealed class FlightUpdatesConsumer(
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
         timeZones.Set(tenantId, mapper.ReadTenantTimeZone(document.RootElement));
-        var entry = mapper.Map(document.RootElement, statusMapper);
-        if (entry is null)
+        var mapped = mapper.Map(document.RootElement, statusMapper);
+        if (mapped is null)
         {
             logger.LogWarning(
                 "Could not map flight update for tenant {TenantId} to a FidsFlight — check its field mapping; routing key {RoutingKey}.",
                 tenantId, ea.RoutingKey);
             return;
         }
+
+        // Without names a flight still shows, with codes; the refresh service fills them in once the data loads.
+        await referenceData.EnsureLoadedAsync(tenantId, ct);
+        var entry = referenceData.Get(tenantId).Enrich(mapped);
 
         if (ea.RoutingKey == RoutingKeys.Outbound.FlightArrivalDeleted || ea.RoutingKey == RoutingKeys.Outbound.FlightDepartureDeleted)
         {
@@ -144,20 +148,5 @@ internal sealed class FlightUpdatesConsumer(
         };
         var overview = ResourceDatasetProjector.ProjectOverview(kind, overviewFlights, IsShown);
         await hub.Clients.Group(BoardGroups.NameForResourceOverview(tenantId, displayType)).SendAsync("boardSnapshot", overview, ct);
-    }
-
-    private static string? ReadTenantHeader(IReadOnlyBasicProperties? properties)
-    {
-        if (properties?.Headers is { } headers && headers.TryGetValue(MessageHeaders.Tenant, out var raw))
-        {
-            return raw switch
-            {
-                byte[] bytes => Encoding.UTF8.GetString(bytes),
-                string text => text,
-                _ => raw?.ToString(),
-            };
-        }
-
-        return null;
     }
 }

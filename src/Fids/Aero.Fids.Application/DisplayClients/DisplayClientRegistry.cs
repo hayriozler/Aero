@@ -11,7 +11,13 @@ public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, ITena
 {
     private readonly ConcurrentDictionary<string, Task<IReadOnlyList<DisplayClient>>> _byTenant = new(StringComparer.OrdinalIgnoreCase);
 
-    public async Task<DisplayClient?> FindByNameAsync(string tenantId, string name, CancellationToken ct)
+    public async Task<DisplayClient?> FindByNameAsync(string tenantId, string name, CancellationToken ct) =>
+        (await GetActiveAsync(tenantId, ct)).FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    public async Task<int> GetBankSizeAsync(string tenantId, string bankName, CancellationToken ct) =>
+        (await GetActiveAsync(tenantId, ct)).Count(c => string.Equals(c.BankName, bankName, StringComparison.OrdinalIgnoreCase));
+
+    private async Task<IReadOnlyList<DisplayClient>> GetActiveAsync(string tenantId, CancellationToken ct)
     {
         var task = _byTenant.GetOrAdd(tenantId, id => LoadAsync(id, ct));
         IReadOnlyList<DisplayClient> clients;
@@ -25,7 +31,7 @@ public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, ITena
             throw;
         }
 
-        return clients.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+        return clients;
     }
 
     public void Invalidate(string tenantId) => _byTenant.TryRemove(tenantId, out _);

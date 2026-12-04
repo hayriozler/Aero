@@ -8,6 +8,9 @@ public static class TenantLocalTime
     public static string? FormatOrNull(DateTimeOffset? utc, string tenantTimeZoneId) =>
         utc is { } value ? Format(value, tenantTimeZoneId) : null;
 
+    public static int UtcOffsetMinutes(DateTimeOffset utc, string tenantTimeZoneId) =>
+        (int)Resolve(tenantTimeZoneId).GetUtcOffset(utc).TotalMinutes;
+
     /// <summary>The calendar date at the tenant, for an instant. An unknown time zone falls back to UTC.</summary>
     public static DateOnly DateOf(DateTimeOffset utc, string tenantTimeZoneId) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utc, Resolve(tenantTimeZoneId)).DateTime);

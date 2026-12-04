@@ -1,7 +1,9 @@
+using Aero.Fids.Application;
 using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Web.Endpoints.Boards;
@@ -11,7 +13,8 @@ namespace Aero.Fids.Web.Boards;
 
 public sealed class BoardHub(
     IConnectedClientsRegistry connectedClients, IDisplayClientRegistry displayClients,
-    IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings) : Hub
+    IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
+    IReferenceDataStore referenceData, ITenantTimeZones timeZones, TimeProvider clock) : Hub
 {
     public override async Task OnConnectedAsync()
     {
@@ -48,8 +51,19 @@ public sealed class BoardHub(
         connectedClients.Register(Context.ConnectionId, new ConnectedClientInfo(
             tenantId, name, display.Type, display.Location, display.BankName, display.BankPosition, DateTimeOffset.UtcNow));
 
+        await referenceData.EnsureLoadedAsync(tenantId, Context.ConnectionAborted);
         var snapshot = await BoardEndpoints.BuildBoardAsync(
             tenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, Context.ConnectionAborted);
+
+        // Sent after the board is built: building it fetches the tenant time zone on first use.
+        var bankSize = display.BankName is { } bank ? await displayClients.GetBankSizeAsync(tenantId, bank, Context.ConnectionAborted) : 1;
+        var reference = referenceData.Get(tenantId);
+        var terminalCode = reference.FindResource(display.Type, display.ResourceCode)?.TerminalCode;
+        var info = new DisplayInfo(
+            display.Name, display.Type, display.ResourceCode, display.Location, display.BankName, display.BankPosition, bankSize,
+            TenantLocalTime.UtcOffsetMinutes(clock.GetUtcNow(), timeZones.Get(tenantId)),
+            terminalCode, reference.FindTerminal(terminalCode)?.Description);
+        await Clients.Caller.SendAsync("displayInfo", info, Context.ConnectionAborted);
         await Clients.Caller.SendAsync("boardSnapshot", snapshot, Context.ConnectionAborted);
 
         await base.OnConnectedAsync();

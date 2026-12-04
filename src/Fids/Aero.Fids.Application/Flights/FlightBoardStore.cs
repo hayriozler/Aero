@@ -28,6 +28,14 @@ public interface IFlightBoardStore
 
     /// <summary>Removes entries that are past their grace window or on an earlier day, and returns them.</summary>
     IReadOnlyList<EvictedFlight> Evict();
+
+    IReadOnlyCollection<string> Tenants { get; }
+
+    /// <summary>
+    /// Replaces every stored flight of a tenant with <paramref name="update"/> applied to it, keeping when its status
+    /// last changed. Returns how many flights changed.
+    /// </summary>
+    int Refresh(string tenantId, Func<FidsFlight, FidsFlight> update);
 }
 
 public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZones) : IFlightBoardStore
@@ -111,6 +119,25 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         Filter(tenantId, e => string.Equals(e.Flight.FlightType, flightType, StringComparison.OrdinalIgnoreCase));
 
     public IReadOnlyList<FidsFlight> GetAll(string tenantId) => Filter(tenantId, static _ => true);
+
+    public IReadOnlyCollection<string> Tenants => [.. _byTenant.Keys];
+
+    public int Refresh(string tenantId, Func<FidsFlight, FidsFlight> update)
+    {
+        if (!_byTenant.TryGetValue(tenantId, out var board))
+            return 0;
+
+        var changed = 0;
+        foreach (var (key, entry) in board)
+        {
+            var updated = update(entry.Flight);
+            // TryUpdate leaves alone an entry that a live update replaced meanwhile.
+            if (!Equals(updated, entry.Flight) && board.TryUpdate(key, entry with { Flight = updated }, entry))
+                changed++;
+        }
+
+        return changed;
+    }
 
     public IReadOnlyList<EvictedFlight> Evict()
     {

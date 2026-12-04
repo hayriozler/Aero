@@ -55,16 +55,16 @@ internal static class ResourceDatasetProjector
     {
         ResourceKinds.Gate => new GateDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,
-            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status),
+            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName),
         ResourceKinds.Belt => new BeltDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,
-            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status),
+            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName),
         ResourceKinds.Counter => new CounterDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,
-            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, resource.DisplayCode),
+            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, resource.DisplayCode, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName),
         ResourceKinds.Spot => new SpotDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,
-            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status),
+            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown resource kind."),
     };
 }

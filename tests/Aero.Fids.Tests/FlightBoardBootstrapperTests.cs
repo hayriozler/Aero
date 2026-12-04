@@ -1,5 +1,6 @@
 using Aero.Fids.Application;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Flights;
 using Aero.Shared.Contracts.Responses;
@@ -20,14 +21,17 @@ public class FlightBoardBootstrapperTests
         public FakeFlightApi Api { get; } = new();
         public TenantTimeZones Zones { get; } = new();
         public FlightBoardStore Store { get; }
+        public ReferenceDataStore Reference { get; }
         public FlightBoardBootstrapper Bootstrapper { get; }
 
         public Fixture(string? secret = "s3cret")
         {
+            var http = new FakeHttpClients(Api);
+            var sessions = new FlightApiSessions(http, new FlightApiClientSettings(secret), Zones, Clock, NullLogger<FlightApiSessions>.Instance);
             Store = new FlightBoardStore(Clock, Zones);
+            Reference = new ReferenceDataStore(http, sessions, Clock, NullLogger<ReferenceDataStore>.Instance);
             Bootstrapper = new FlightBoardBootstrapper(
-                new FakeHttpClients(Api), new FlightApiClientSettings(secret), Store, new FakeStatusMappings(),
-                Zones, Clock, NullLogger<FlightBoardBootstrapper>.Instance);
+                http, sessions, Reference, Store, new FakeStatusMappings(), Clock, NullLogger<FlightBoardBootstrapper>.Instance);
         }
     }
 
@@ -76,6 +80,36 @@ public class FlightBoardBootstrapperTests
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
         Assert.Equal(0, f.Api.Logins);
         Assert.Empty(f.Store.GetAll(_tenantId));
+    }
+
+    [Fact]
+    public async Task Loaded_flights_carry_the_airport_country_and_airline_names_from_the_reference_data()
+    {
+        var f = new Fixture();
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Departure, default);
+
+        var flight = Assert.Single(f.Store.GetAll(_tenantId));
+        Assert.Equal("Ankara", flight.RouteAirportName);
+        Assert.Equal("Türkiye", flight.RouteCountryName);
+        Assert.Equal("Turkish Airlines", flight.AirlineName);
+        Assert.Equal(1, f.Api.Logins); // the reference load shares the board's session
+        Assert.Equal(9, f.Api.MetadataRequests); // loaded once per tenant, not per flight type
+    }
+
+    [Fact]
+    public async Task A_board_still_loads_with_codes_when_the_reference_data_cannot_be_read()
+    {
+        var f = new Fixture();
+        f.Api.FailMetadata = true;
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, default);
+
+        var flight = Assert.Single(f.Store.GetAll(_tenantId));
+        Assert.Equal("ESB", flight.RouteAirportCode);
+        Assert.Null(flight.RouteAirportName);
+        Assert.False(f.Reference.IsLoaded(_tenantId));
     }
 
     [Fact]
@@ -156,14 +190,17 @@ public class FlightBoardBootstrapperTests
     {
         private int _logins;
         private int _flightRequests;
+        private int _metadataRequests;
         private readonly List<string> _urls = [];
 
         public bool FailLogins { get; set; }
         public bool FailFlights { get; set; }
+        public bool FailMetadata { get; set; }
         public string TimeZone { get; set; } = "UTC";
         public TaskCompletionSource? Gate { get; set; }
         public int Logins => _logins;
         public int FlightRequests => _flightRequests;
+        public int MetadataRequests => _metadataRequests;
         public IReadOnlyList<string> FlightUrls { get { lock (_urls) return [.. _urls]; } }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -177,6 +214,22 @@ public class FlightBoardBootstrapperTests
 
                 var token = new ClientTokenResponse("token", _now.AddDays(1), TimeZone);
                 return Json(new { Data = token });
+            }
+
+            if (path.Contains("/api/metadata/", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref _metadataRequests);
+                if (FailMetadata)
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+                object[] data = path[(path.LastIndexOf('/') + 1)..] switch
+                {
+                    "airports" => [new { Code = "ESB", IataCode = "ESB", IcaoCode = "LTAC", Name = "Esenboga", DisplayName = "Ankara", CountryCode = "TR" }],
+                    "airlines" => [new { Code = "TK", IataCode = "TK", IcaoCode = "THY", Name = "TURKISH AIRLINES", DisplayName = "Turkish Airlines" }],
+                    "countries" => [new { Code = "TR", Name = "Türkiye" }],
+                    _ => [],
+                };
+                return Json(new { Data = data });
             }
 
             Interlocked.Increment(ref _flightRequests);

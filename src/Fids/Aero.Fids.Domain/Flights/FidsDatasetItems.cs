@@ -3,22 +3,22 @@ namespace Aero.Fids.Domain.Flights;
 public sealed record GateDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
-    string GateCode, string? GateStatus);
+    string GateCode, string? GateStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName);
 
 public sealed record CounterDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
-    string CounterCode, string? CounterStatus, string? CounterDisplayCode);
+    string CounterCode, string? CounterStatus, string? CounterDisplayCode, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName);
 
 public sealed record BeltDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
-    string BeltCode, string? BeltStatus);
+    string BeltCode, string? BeltStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName);
 
 public sealed record SpotDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
-    string SpotCode, string? SpotStatus);
+    string SpotCode, string? SpotStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName);
 
 public sealed record ResourceUnassigned(long FlightId, string Code);
 

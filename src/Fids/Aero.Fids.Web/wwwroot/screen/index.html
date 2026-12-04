@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FIDS screen</title>
+<link rel="stylesheet" href="/css/fids-screen.css" />
+</head>
+<body>
+  <!-- Opened by a display PC as /screen/?tenant=<tenant id>&name=<display client name>.
+       The server decides what this screen shows from its registered display client. -->
+  <div id="screen" class="screen">
+    <header class="screen-head">
+      <span class="screen-head__icon" id="headIcon" aria-hidden="true"></span>
+      <h1 class="screen-head__title" id="headTitle">Flight information</h1>
+      <span class="screen-head__code" id="headCode" hidden></span>
+    </header>
+    <div class="screen-sub">
+      <span id="clock">--:--:--</span>
+      <span id="date"></span>
+    </div>
+    <main class="screen-body" id="body"></main>
+    <footer class="screen-foot" id="foot"></footer>
+  </div>
+  <div class="screen-message" id="message" hidden></div>
+
+  <script src="/lib/signalr/signalr.min.js"></script>
+  <script src="/js/fids-client.js"></script>
+  <script src="/js/fids-screen.js"></script>
+</body>
+</html>

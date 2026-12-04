@@ -33,6 +33,7 @@ window.FidsClient = (function () {
         var onUpdate = options.onUpdate || function () {};
         var onError = options.onError || function () {};
         var onStateChange = options.onStateChange || function () {};
+        var onDisplayInfo = options.onDisplayInfo || function () {};
 
         var disconnectTimer = null;
 
@@ -158,6 +159,10 @@ window.FidsClient = (function () {
                 .build();
             currentConnection = connection;
 
+            connection.on('displayInfo', function (info) {
+                log('display info', info);
+                onDisplayInfo(info);
+            });
             connection.on('boardSnapshot', applySnapshot);
             connection.on('flightUpdated', applyDelta);
             RESOURCE_EVENTS.forEach(function (evt) { connection.on(evt, applyDelta); });

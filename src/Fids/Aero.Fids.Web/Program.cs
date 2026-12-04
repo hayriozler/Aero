@@ -3,6 +3,7 @@ using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Signages;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Application.Users;
@@ -117,10 +118,14 @@ builder.Services.AddHttpClient(FlightApiHttpClients.ClientName, client =>
     client.BaseAddress = new Uri("https+http://flight-api"));
 builder.Services.AddSingleton<IFlightApiHttpClients, FlightApiHttpClients>();
 builder.Services.AddSingleton(new FlightApiClientSettings(builder.Configuration["FlightApi:ClientSecret"]));
+builder.Services.AddSingleton<IFlightApiSessions, FlightApiSessions>();
+builder.Services.AddSingleton<IReferenceDataStore, ReferenceDataStore>();
 builder.Services.AddSingleton<IFlightBoardBootstrapper, FlightBoardBootstrapper>();
 builder.Services.AddHostedService<EagerBoardBootstrapper>();
 builder.Services.AddSingleton<BoardPublisher>();
 builder.Services.AddHostedService<FlightBoardEvictionService>();
+builder.Services.AddHostedService<MetadataUpdatesConsumer>();
+builder.Services.AddHostedService<ReferenceDataRefreshService>();
 
 builder.AddRabbitMQClient("rabbitmq");
 

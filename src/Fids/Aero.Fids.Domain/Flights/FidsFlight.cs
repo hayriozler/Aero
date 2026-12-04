@@ -12,4 +12,7 @@ public sealed record FidsFlight(
     string? EstimatedTimeLocal,
     string? TerminalCode,
     string RouteAirportCode,
-    IReadOnlyList<FidsResource> Resources);
+    IReadOnlyList<FidsResource> Resources,
+    string? RouteAirportName = null,
+    string? RouteCountryName = null,
+    string? AirlineName = null);
