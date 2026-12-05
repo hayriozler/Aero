@@ -4,7 +4,9 @@
 @using Aero.Shared.Application.Tenancy
 @using Aero.Fids.Domain
 @using Aero.Fids.Domain.Boards
+@using Aero.Fids.Application.ScreenDesigns
 @inject IDisplayClientService DisplayClientService
+@inject IScreenDesignService ScreenDesignService
 @inject ISnackbar Snackbar
 @inject IReferenceDataStore ReferenceData
 @inject ITenantContext Tenant
@@ -51,15 +53,24 @@
             <MudTextField T="string" @bind-Value="_location" Label="Location" MaxLength="200"
                           Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
 
-            <MudTextField T="string" @bind-Value="_bankName" Label="Bank" MaxLength="100"
-                          HelperText="A physical cluster of adjacent gates/counters/belts, e.g. 'Check-in Bank A' — leave blank if not part of one"
-                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
-
-            @if (!string.IsNullOrWhiteSpace(_bankName))
+            @if (!_isResourceType)
             {
-                <MudNumericField T="int?" @bind-Value="_bankPosition" Label="Position in bank" Min="1"
+                <MudNumericField T="int" @bind-Value="_screenCount" Label="Number of screens" Min="1" Max="20"
+                                 HelperText="@ScreenCountHelp"
                                  Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
             }
+
+            <MudSelect T="long" @bind-Value="_screenDesignId" Label="Screen design"
+                       HelperText="How the screen looks. Manage designs under Screen Designs."
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                <MudSelectItem T="long" Value="0L">@DefaultDesignLabel</MudSelectItem>
+                @foreach (var design in DesignChoices)
+                {
+                    <MudSelectItem T="long" Value="@design.Id">
+                        @design.Name@(design.PublishedVersionNumber is null ? " (not published: shows the default)" : "")
+                    </MudSelectItem>
+                }
+            </MudSelect>
 
             @if (Existing is not null)
             {
@@ -91,13 +102,28 @@
     private string _type = DisplayClientTypes.DepartureFlightList;
     private string _resourceCode = "";
     private string _location = "";
-    private string _bankName = "";
-    private int? _bankPosition;
+    private int _screenCount = 1;
     private bool _isActive = true;
     private bool _saving;
     private string? _error;
 
     private TenantReferenceData _reference = TenantReferenceData.Empty;
+
+    // 0 is "the tenant's default for the type".
+    private long _screenDesignId;
+    private IReadOnlyList<ScreenDesignResponse> _designs = [];
+
+    private IEnumerable<ScreenDesignResponse> DesignChoices =>
+        _designs.Where(d => string.Equals(d.ScreenType, _type, StringComparison.OrdinalIgnoreCase));
+
+    private string DefaultDesignLabel =>
+        DesignChoices.FirstOrDefault(d => d.IsDefault && d.PublishedVersionNumber is not null) is { } design
+            ? $"Default for {_type} ({design.Name})"
+            : $"Default for {_type} (Standard)";
+
+    private string ScreenCountHelp => _screenCount > 1
+        ? $"A bank: {_screenCount} screens show one long list side by side. Each opens this client with &screen=1 to &screen={_screenCount}."
+        : "1 for a single screen; more for a bank of screens showing one long list side by side.";
 
     private bool _isResourceType => DisplayClientTypes.ResourceTypes.Contains(_type, StringComparer.OrdinalIgnoreCase);
 
@@ -129,10 +155,12 @@
             _type = e.Type;
             _resourceCode = e.ResourceCode ?? "";
             _location = e.Location ?? "";
-            _bankName = e.BankName ?? "";
-            _bankPosition = e.BankPosition;
+            _screenCount = e.ScreenCount;
             _isActive = e.IsActive;
+            _screenDesignId = e.ScreenDesignId ?? 0;
         }
+
+        _designs = await ScreenDesignService.ListAsync(CancellationToken.None);
 
         await ReferenceData.EnsureLoadedAsync(Tenant.TenantId, CancellationToken.None);
         _reference = ReferenceData.Get(Tenant.TenantId);
@@ -148,15 +176,15 @@
         _error = null;
         try
         {
-            var bankName = string.IsNullOrWhiteSpace(_bankName) ? null : _bankName;
             var request = new DisplayClientRequest(
                 _name,
                 _type,
                 _isResourceType && !string.IsNullOrWhiteSpace(_resourceCode) ? _resourceCode : null,
                 string.IsNullOrWhiteSpace(_location) ? null : _location,
-                bankName,
-                bankName is null ? null : _bankPosition,
-                _isActive);
+                _isResourceType ? 1 : _screenCount,
+                _isActive,
+                // A design of another type does not apply once the type changes.
+                DesignChoices.Any(d => d.Id == _screenDesignId) ? _screenDesignId : null);
 
             if (Existing is null)
             {

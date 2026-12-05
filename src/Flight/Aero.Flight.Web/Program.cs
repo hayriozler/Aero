@@ -24,6 +24,8 @@ builder.Services.AddMemoryCache();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        // Its own name: cookies are shared by every port of a host, and Fids.Web signs in on localhost too.
+        options.Cookie.Name = "aero.flight.auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Strict;

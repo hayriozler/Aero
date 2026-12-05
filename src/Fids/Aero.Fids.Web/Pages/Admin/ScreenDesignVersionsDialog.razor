@@ -1,0 +1,249 @@
+@using Aero.Fids.Application.DisplayClients
+@using Aero.Fids.Application.ScreenDesigns
+@using Aero.Fids.Domain
+@using Aero.Fids.Web.ScreenDesigns
+@using Aero.Shared.Application.Tenancy
+@inject IScreenDesignService ScreenDesignService
+@inject IDisplayClientService DisplayClientService
+@inject ITenantContext Tenant
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+
+        <div class="d-flex align-center mb-3" style="gap:12px; flex-wrap:wrap">
+            <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelected" Accept=".zip">
+                <CustomContent Context="fileUpload">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" OnClick="@fileUpload.OpenFilePickerAsync" Disabled="_busy">
+                        @(_file?.Name ?? "Choose zip")
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudTextField T="string" @bind-Value="_note" Label="What changed" MaxLength="500" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:280px" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="UploadAsync" Disabled="@(_file is null || _busy)">Upload as new version</MudButton>
+        </div>
+
+        <MudTable T="ScreenDesignVersionResponse" Items="_versions" Dense="true" Hover="true" Elevation="0" Loading="_busy">
+            <HeaderContent>
+                <MudTh>Version</MudTh>
+                <MudTh>Created</MudTh>
+                <MudTh>Note</MudTh>
+                <MudTh>Files</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    v@(context.Number)
+                    @if (context.IsPublished)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Live</MudChip>
+                    }
+                </MudTd>
+                <MudTd>@context.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudTd>
+                <MudTd>@context.Note</MudTd>
+                <MudTd>@context.FileCount (@FormatSize(context.TotalBytes))</MudTd>
+                <MudTd Style="text-align:right; white-space:nowrap">
+                    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Visibility" OnClick="@(() => _preview = context)">Preview</MudButton>
+                    <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(context))" Disabled="_busy">Edit</MudButton>
+                    @if (!context.IsPublished)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Success" StartIcon="@Icons.Material.Filled.Publish" OnClick="@(() => PublishAsync(context))" Disabled="_busy">Publish</MudButton>
+                    }
+                    <MudTooltip Text="Download as zip">
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Download" Href="@($"/api/screen-designs/{Design.Id}/versions/{context.Id}/export")" Target="_blank" />
+                    </MudTooltip>
+                    @if (!context.IsPublished)
+                    {
+                        <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" Disabled="_busy" />
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+
+        @if (_preview is { } preview)
+        {
+            <MudDivider Class="my-3" />
+            <div class="d-flex align-center mb-2" style="gap:12px; flex-wrap:wrap">
+                <MudText Typo="Typo.subtitle1">Preview of v@(preview.Number)</MudText>
+                @if (_clients.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Warning">Add an active @Design.ScreenType display client to preview with live data.</MudText>
+                }
+                else
+                {
+                    <MudSelect T="string" @bind-Value="_previewClient" Label="As display client" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:320px">
+                        @foreach (var client in _clients)
+                        {
+                            <MudSelectItem T="string" Value="@client.Name">@client.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                <MudButton Size="Size.Small" Href="@PreviewUrl(preview)" Target="_blank" StartIcon="@Icons.Material.Filled.OpenInNew">Open full screen</MudButton>
+                @if (_previewClient is not null)
+                {
+                    <MudTooltip Text="What this display client shows now, as sample data for the design kit (?sample=)">
+                        <MudButton Size="Size.Small" Href="@($"/api/screen-designs/live-data/{Uri.EscapeDataString(_previewClient)}")" Target="_blank" StartIcon="@Icons.Material.Filled.DataObject">Download live data</MudButton>
+                    </MudTooltip>
+                }
+            </div>
+            @* sandbox: the page runs with an origin of its own, as it does on a screen. *@
+            <iframe src="@PreviewUrl(preview)" sandbox="allow-scripts" title="Screen design preview"
+                    style="width:100%; aspect-ratio:16/9; border:1px solid var(--mud-palette-lines-default); border-radius:4px; background:#000"></iframe>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public ScreenDesignResponse Design { get; set; } = null!;
+
+    private List<ScreenDesignVersionResponse> _versions = [];
+    private List<DisplayClientResponse> _clients = [];
+    private ScreenDesignVersionResponse? _preview;
+    private string? _previewClient;
+    private IBrowserFile? _file;
+    private string _note = "";
+    private bool _busy = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clients = [.. (await DisplayClientService.ListAsync(CancellationToken.None))
+            .Where(c => c.IsActive && string.Equals(c.Type, Design.ScreenType, StringComparison.OrdinalIgnoreCase))];
+        _previewClient = _clients.FirstOrDefault()?.Name;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        try
+        {
+            _versions = [.. await ScreenDesignService.ListVersionsAsync(Design.Id, CancellationToken.None)];
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // The version's page as a screen opens it; preview=1 keeps the SDK from moving it to the live version.
+    private string PreviewUrl(ScreenDesignVersionResponse version)
+    {
+        var url = ScreenDesignUrls.ForVersion(Tenant.TenantId, Design.Id, version.Id, version.EntryFile) +
+                  $"?tenant={Uri.EscapeDataString(Tenant.TenantId)}&preview=1";
+        var client = _clients.FirstOrDefault(c => c.Name == _previewClient);
+        return client is null
+            ? url
+            : url + $"&name={Uri.EscapeDataString(client.Name)}" + (client.ScreenCount > 1 ? "&screen=1" : "");
+    }
+
+    private void OnFileSelected(IBrowserFile file) => _file = file;
+
+    private async Task UploadAsync()
+    {
+        if (_file is null)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await using var zip = _file.OpenReadStream(ScreenDesignPackage.MaxUploadBytes);
+            var version = await ScreenDesignService.UploadVersionAsync(Design.Id, zip, _note, CancellationToken.None);
+            Snackbar.Add($"Version {version.Number} uploaded. Preview it, then publish it to show it on screens.", Severity.Success);
+            _file = null;
+            _note = "";
+            await LoadAsync();
+            _preview = _versions.FirstOrDefault(v => v.Id == version.Id);
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (IOException ex)
+        {
+            _error = $"The upload failed: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // The editor saves its changes as a new version, which is then shown in the preview.
+    private async Task EditAsync(ScreenDesignVersionResponse version)
+    {
+        var parameters = new DialogParameters<ScreenDesignEditorDialog>
+        {
+            { d => d.Design, Design },
+            { d => d.Version, version },
+        };
+        var options = new DialogOptions { FullScreen = true, CloseButton = true, BackdropClick = false };
+        var dialog = await DialogService.ShowAsync<ScreenDesignEditorDialog>($"Edit {Design.Name} v{version.Number}", parameters, options);
+        var result = await dialog.Result;
+        if (result is not { Canceled: false, Data: long savedId })
+            return;
+
+        await LoadAsync();
+        _preview = _versions.FirstOrDefault(v => v.Id == savedId);
+    }
+
+    private async Task PublishAsync(ScreenDesignVersionResponse version)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Publish", $"Show version {version.Number} of '{Design.Name}' on every screen that uses this design now?", yesText: "Publish", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await ScreenDesignService.PublishAsync(Design.Id, version.Id, CancellationToken.None);
+            Snackbar.Add($"Version {version.Number} is live. Connected screens switch to it now.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task DeleteAsync(ScreenDesignVersionResponse version)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync("Delete Version", $"Delete version {version.Number}?", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await ScreenDesignService.DeleteVersionAsync(Design.Id, version.Id, CancellationToken.None);
+            if (_preview?.Id == version.Id)
+                _preview = null;
+            await LoadAsync();
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string FormatSize(long bytes) =>
+        bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024):0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(true));
+}

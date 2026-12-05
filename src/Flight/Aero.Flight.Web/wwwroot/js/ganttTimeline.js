@@ -245,6 +245,20 @@ window.ganttTimeline = (function () {
                         },
                     },
                     {
+                        label: 'Open',
+                        onClick: () => {
+                            dotNetRef.invokeMethodAsync('OnOpenResourceAsync', itemData.id, itemData.flightId, itemData.itemDirection)
+                                .catch((err) => console.warn('ganttTimeline: OnOpenResourceAsync invoke failed.', err));
+                        },
+                    },
+                    {
+                        label: 'Close',
+                        onClick: () => {
+                            dotNetRef.invokeMethodAsync('OnCloseResourceAsync', itemData.id, itemData.flightId, itemData.itemDirection)
+                                .catch((err) => console.warn('ganttTimeline: OnCloseResourceAsync invoke failed.', err));
+                        },
+                    },
+                    {
                         label: 'Copy',
                         onClick: () => {
                             const start = itemData.start instanceof Date ? itemData.start : new Date(itemData.start);

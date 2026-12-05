@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Aero.Shared.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 internal static class TenantMigrationsConfiguration
@@ -10,7 +11,8 @@ internal static class TenantMigrationsConfiguration
 
     public static DbContextOptionsBuilder UseTenantNpgsql(this DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql
-            .MigrationsAssembly(typeof(TenantMigrationsConfiguration).Assembly.GetName().Name));
+            .MigrationsAssembly(typeof(TenantMigrationsConfiguration).Assembly.GetName().Name)
+            .MigrationsHistoryTable(TenantDbContext.MigrationHistoryTable));
 }
 
 

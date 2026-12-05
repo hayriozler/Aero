@@ -17,4 +17,9 @@ public static class TenantInterfaceSettingConst
 
     public const string FlightHomeAirportKey = "FLIGHT.HomeAirport";
     public const string TextParserHomeAirportKey = "TEXTPARSER.HomeAirport";
+
+    // The tenant's time zone (an IANA id from the tenant catalog's Timezone table), for each system that shows local
+    // time. Each system's migrations copy it into its own settings: Flight's Display.TimeZone, FIDS's Display.TimeZone.
+    public const string FlightTimeZoneKey = "FLIGHT.TimeZone";
+    public const string FidsTimeZoneKey = "FIDS.TimeZone";
 }

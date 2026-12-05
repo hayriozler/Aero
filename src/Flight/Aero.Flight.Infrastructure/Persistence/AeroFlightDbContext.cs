@@ -91,7 +91,6 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
     public DbSet<AircraftSizeCategory> AircraftSizeCategorySet => Set<AircraftSizeCategory>();
     public DbSet<Remark> RemarkSet => Set<Remark>();
     public DbSet<AircraftNoiseCategory> AircraftNoiseCategorySet => Set<AircraftNoiseCategory>();
-    public DbSet<Timezone> TimezoneSet => Set<Timezone>();
     // Metadata audit logs
     public DbSet<AircraftAudit> AircraftAuditSet => Set<AircraftAudit>();
     public DbSet<AircraftSizeCategoryAudit> AircraftSizeCategoryAuditSet => Set<AircraftSizeCategoryAudit>();

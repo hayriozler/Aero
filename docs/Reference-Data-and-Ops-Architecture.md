@@ -91,7 +91,7 @@ Reference Data is a **generic engine**, not per-entity hand-written code. Adding
 | Flavor | Registered via | Endpoints | Example entities |
 |---|---|---|---|
 | **CRUD** | `AddReferenceCrud<TEntity, TRequest, TResponse, TMap, TLog>()` | GET list, GET one, GET audit, POST, PUT, DELETE | `Country`, `Airport`, `Airline`, `Gate`, `Aircraft` |
-| **Lookup (read-only)** | `AddCachedReferenceLookup<TEntity, TResponse, TReader>()` | GET list, GET one only | `CountryType`, `GateType`, `Region`, `ServiceType`, `Timezone`, `FlightStatus` |
+| **Lookup (read-only)** | `AddCachedReferenceLookup<TEntity, TResponse, TReader>()` | GET list, GET one only | `CountryType`, `GateType`, `Region`, `ServiceType`, `FlightStatus` (time zones are not here: they are in the tenant catalog, served at the same `/api/metadata/timezones` route) |
 
 A Lookup entity has no `Create`/`Update` domain methods and no audit log type — it's pure seed data (`AeroFlight.Migrations/Seeds/*.csv`), viewed but never edited through the API (some are still editable via the generic dialog if the Web catalog marks them so — see §2.6 — but most are seed-only).
 

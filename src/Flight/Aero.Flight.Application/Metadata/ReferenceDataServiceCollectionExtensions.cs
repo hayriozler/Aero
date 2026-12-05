@@ -56,7 +56,6 @@ public static class MetadataDataServiceCollectionExtensions
         services.AddCachedMetadataLookup<ParkPositionType, ParkPositionTypeResponse, ParkPositionTypeReader>();
         services.AddCachedMetadataLookup<Region, RegionResponse, RegionReader>();
         services.AddCachedMetadataLookup<AircraftNoiseCategory, AircraftNoiseCategoryResponse, AircraftNoiseCategoryReader>();
-        services.AddCachedMetadataLookup<Timezone, TimezoneResponse, TimezoneReader>();
 
         services.AddScoped<IInboundMessageProcessor, MetadataDataInboundProcessor>();
 

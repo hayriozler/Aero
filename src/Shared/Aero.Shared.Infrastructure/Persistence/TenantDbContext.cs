@@ -6,10 +6,14 @@ namespace Aero.Shared.Infrastructure.Persistence;
 
 public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options) : DbContext(options)
 {
+    // EF's migration history table; every system names it so instead of __EFMigrationsHistory.
+    public const string MigrationHistoryTable = "MigrationHistory";
+
     public DbSet<Tenant> TenantSet => Set<Tenant>();
     public DbSet<ClientApp> ClientAppSet => Set<ClientApp>();
     public DbSet<TenantInterface> TenantInterfaceSet => Set<TenantInterface>();
     public DbSet<TenantInterfaceSetting> TenantInterfaceSettingSet => Set<TenantInterfaceSetting>();
+    public DbSet<Timezone> TimezoneSet => Set<Timezone>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,6 +55,14 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options) :
             entity.Property(s => s.Value).IsRequired();
             entity.Property(s => s.IsEncrypted).IsRequired();
             entity.HasOne<Tenant>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // The time zones to choose from, for a tenant (its *.TimeZone settings) and for Flight's airports.
+        modelBuilder.Entity<Timezone>(entity =>
+        {
+            entity.ToTable("Timezone");
+            entity.HasKey(t => t.Code);
+            entity.Property(t => t.Code).HasMaxLength(50).HasColumnType("citext");
+            entity.Property(t => t.Description).IsRequired().HasMaxLength(100);
         });
 
         base.OnModelCreating(modelBuilder);

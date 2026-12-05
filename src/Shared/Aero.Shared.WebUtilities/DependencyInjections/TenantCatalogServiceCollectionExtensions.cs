@@ -26,12 +26,14 @@ public static class TenantCatalogServiceCollectionExtensions
         services.AddDbContextFactory<TenantDbContext>(options =>
             options.UseNpgsql(tenantConnectionString, npgsql => npgsql
                 .MigrationsAssembly("Aero.Tenant.Migrations")
+                .MigrationsHistoryTable(TenantDbContext.MigrationHistoryTable)
                 .ConfigureDataSource(dataSource => dataSource.ConfigureTracing(tracing => tracing
                     .ConfigureCommandFilter(_ => false)
                     .ConfigureBatchFilter(_ => false)))));
 
         services.AddSingleton<ITenantStore, TenantStore>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
+        services.AddSingleton<ITimezoneCatalog, TimezoneCatalog>();
         // Client app secrets are stored as password hashes.
         services.TryAddScoped<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<IClientAppManager, ClientAppManager>();

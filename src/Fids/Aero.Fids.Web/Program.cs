@@ -4,6 +4,7 @@ using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.ReferenceData;
+using Aero.Fids.Application.ScreenDesigns;
 using Aero.Fids.Application.Signages;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Application.Users;
@@ -18,8 +19,10 @@ using Aero.Fids.Web.Endpoints.DisplayClients;
 using Aero.Fids.Web.Endpoints.FieldMappings;
 using Aero.Fids.Web.Endpoints.Identities;
 using Aero.Fids.Web.Endpoints.Images;
+using Aero.Fids.Web.Endpoints.ScreenDesigns;
 using Aero.Fids.Web.Endpoints.Signage;
 using Aero.Fids.Web.Endpoints.StatusMappings;
+using Aero.Fids.Web.ScreenDesigns;
 using Aero.ServiceDefaults;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.WebUtilities.DependencyInjections;
@@ -37,13 +40,17 @@ builder.AddServiceDefaults();
 
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
-builder.Services.AddSignalR();
+// Screens get only what they show: empty fields are not sent.
+builder.Services.AddSignalR().AddJsonProtocol(options =>
+    options.PayloadSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
 builder.Services.AddMudServices();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        // Its own name: cookies are shared by every port of a host, and Flight.Web signs in on localhost too.
+        options.Cookie.Name = "aero.fids.auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Strict;
@@ -92,12 +99,18 @@ builder.Services.AddCors(options => options.AddPolicy(_publicBoardClientsCorsPol
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITenantTimeZones, TenantTimeZones>();
+builder.Services.AddSingleton<ITenantTimeZoneLoader, TenantTimeZoneLoader>();
 builder.Services.AddSingleton<IFlightBoardStore, FlightBoardStore>();
 // Singletons that serve every tenant: they get the tenant id per call and look it up in the tenant store.
 builder.Services.AddSingleton<IFieldMappingRegistry, FieldMappingRegistry>();
 builder.Services.AddSingleton<IStatusMappingRegistry, StatusMappingRegistry>();
 builder.Services.AddSingleton<IDisplayClientRegistry, DisplayClientRegistry>();
 builder.Services.AddSingleton<IPublicSignageReader, PublicSignageReader>();
+builder.Services.AddSingleton<IBaseScreenDesigns>(new FileBaseScreenDesigns(Path.Combine(AppContext.BaseDirectory, "BaseScreenDesigns")));
+builder.Services.AddSingleton(sp => new ScreenDesignKit(
+    Path.Combine(AppContext.BaseDirectory, "ScreenDesignKit"), sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
+builder.Services.AddSingleton<IScreenDesignResolver, ScreenDesignResolver>();
+builder.Services.AddSingleton<IScreenDesignNotifier, ScreenDesignNotifier>();
 builder.Services.AddSingleton<IConnectedClientsRegistry, ConnectedClientsRegistry>();
 builder.Services.AddHostedService<FlightUpdatesConsumer>();
 
@@ -106,6 +119,7 @@ builder.Services.AddScoped<IFidsUserService, FidsUserService>();
 builder.Services.AddScoped<IFieldMappingService, FieldMappingService>();
 builder.Services.AddScoped<IStatusMappingService, StatusMappingService>();
 builder.Services.AddScoped<ISignageService, SignageService>();
+builder.Services.AddScoped<IScreenDesignService, ScreenDesignService>();
 
 builder.Services.AddSingleton(new FidsImageOptions(builder.Configuration["Fids:AirlineImagesPath"]));
 
@@ -184,6 +198,7 @@ app.MapFieldMappingEndpoints();
 app.MapStatusMappingEndpoints();
 app.MapConnectedClientsEndpoints();
 app.MapSignageEndpoints();
+app.MapScreenDesignEndpoints();
 app.MapAirlineImageEndpoints();
 app.MapBlazorHub();
 app.MapFallbackToPage("/_Host");

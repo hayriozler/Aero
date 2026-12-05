@@ -1,4 +1,9 @@
+// FIDS SDK v1. Screen designs load it from /sdk/v1/fids-client.js; v1 keeps its API, so a tenant's design does
+// not break when the server is updated.
 window.FidsClient = (function () {
+    // Screen designs are served from here. A page under it was opened by the server for its display client, so it
+    // follows the client to another design or version when an admin changes it.
+    var DESIGN_PATH_PREFIX = '/screen-designs/';
     var DEFAULT_DISCONNECT_ALERT_MS = 2 * 60 * 1000;
     var RECONNECT_RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
     var overlayEl = null;
@@ -28,12 +33,62 @@ window.FidsClient = (function () {
         var baseUrl = (options.baseUrl || '').replace(/\/$/, '');
         var tenant = options.tenant;
         var name = options.name;
+        var screen = options.screen;
         var debug = options.debug !== false;
+        var logMessages = options.logMessages === true;
         var disconnectAlertMs = options.disconnectAlertMs || DEFAULT_DISCONNECT_ALERT_MS;
         var onUpdate = options.onUpdate || function () {};
         var onError = options.onError || function () {};
         var onStateChange = options.onStateChange || function () {};
         var onDisplayInfo = options.onDisplayInfo || function () {};
+        var onBankSlot = options.onBankSlot || function () {};
+        // Set followDesign: false to stay on this page whatever design the server assigns. An admin preview
+        // (&preview=1) shows a version that is not live, so it stays too.
+        var followDesigns = options.followDesign !== false && !/[?&]preview=1(&|$)/.test(window.location.search);
+
+        // Opens the design the server assigned, keeping this page's query (tenant, name, screen and the rest).
+        // Only pages the server serves as a design follow: a page hosted elsewhere stays where it is.
+        function followDesign(designUrl) {
+            if (!followDesigns || window.location.pathname.indexOf(DESIGN_PATH_PREFIX) !== 0) return;
+            if (designUrl === window.location.pathname) return;
+            log('screen design changed — opening ' + designUrl);
+            window.location.replace(designUrl + window.location.search);
+        }
+
+        // Sample mode (options.sample or ?sample=<url of a JSON file>): no hub; the page gets the file's displayInfo,
+        // bankSlot and items once, as if the server had sent them. For developing a design away from the server.
+        var sampleUrl = options.sample || new URLSearchParams(window.location.search).get('sample');
+        if (sampleUrl) return runSample(sampleUrl);
+
+        function runSample(url) {
+            log('sample mode — reading ' + url);
+            var ready = fetch(url, { credentials: 'omit' })
+                .then(function (res) {
+                    if (!res.ok) throw new Error('Sample data "' + url + '" could not be read (HTTP ' + res.status + ').');
+                    return res.json();
+                })
+                .then(function (sample) {
+                    var info = sample.displayInfo || {};
+                    delete info.designUrl;
+                    onDisplayInfo(info);
+                    if (sample.bankSlot) onBankSlot(sample.bankSlot);
+                    onStateChange('connected');
+                    onUpdate((sample.items || []).slice().sort(function (a, b) {
+                        return new Date(a.scheduledTime) - new Date(b.scheduledTime);
+                    }));
+                })
+                .catch(function (err) {
+                    logError('sample mode failed', err);
+                    onError(err);
+                });
+            return {
+                ready: ready,
+                stop: function () { return Promise.resolve(); },
+                getState: function () { return 'Sample'; },
+                isDisconnectAlertVisible: function () { return false; },
+                triggerDisconnectAlertNow: function () {}
+            };
+        }
 
         var disconnectTimer = null;
 
@@ -65,6 +120,11 @@ window.FidsClient = (function () {
             var args = Array.prototype.slice.call(arguments);
             args.unshift('[FidsClient ' + new Date().toISOString() + ']');
             console.log.apply(console, args);
+        }
+
+        function logReceived(target, payload) {
+            var size = Array.isArray(payload) ? ' (' + payload.length + ' item(s))' : '';
+            console.log('%c[FIDS ← ' + target + '] ' + new Date().toLocaleTimeString() + size, 'color:#1d6fe0;font-weight:600', payload);
         }
 
         function logError(message, err) {
@@ -129,7 +189,8 @@ window.FidsClient = (function () {
             notify('delta:' + key);
         }
 
-        var hubUrl = baseUrl + '/hubs/board?tenant=' + encodeURIComponent(tenant) + '&name=' + encodeURIComponent(name);
+        var hubUrl = baseUrl + '/hubs/board?tenant=' + encodeURIComponent(tenant) + '&name=' + encodeURIComponent(name) +
+            (screen ? '&screen=' + encodeURIComponent(screen) : '');
 
         var stopped = false;
         var currentConnection = null;
@@ -153,20 +214,43 @@ window.FidsClient = (function () {
 
             log('building hub connection', hubUrl);
             var connection = new signalR.HubConnectionBuilder()
-                .withUrl(hubUrl)
+                // No cookies: a screen design runs sandboxed in an origin of its own, and screens never sign in.
+                .withUrl(hubUrl, { withCredentials: false })
                 .withAutomaticReconnect()
                 .configureLogging(debug ? signalR.LogLevel.Information : signalR.LogLevel.Warning)
                 .build();
             currentConnection = connection;
 
-            connection.on('displayInfo', function (info) {
+            // Every message the server sends, logged as it arrives (logMessages) before it is applied.
+            function on(target, handler) {
+                connection.on(target, function (payload) {
+                    if (logMessages) logReceived(target, payload);
+                    handler(payload);
+                });
+            }
+
+            on('displayInfo', function (info) {
                 log('display info', info);
+                // The design may have changed while this screen was offline.
+                if (info && info.designUrl) followDesign(info.designUrl);
                 onDisplayInfo(info);
             });
-            connection.on('boardSnapshot', applySnapshot);
-            connection.on('flightUpdated', applyDelta);
-            RESOURCE_EVENTS.forEach(function (evt) { connection.on(evt, applyDelta); });
-            connection.on('boardError', function (message) {
+            on('bankSlot', function (slot) {
+                log('bank slot', slot);
+                onBankSlot(slot);
+            });
+            on('boardSnapshot', applySnapshot);
+            on('flightUpdated', applyDelta);
+            RESOURCE_EVENTS.forEach(function (evt) { on(evt, applyDelta); });
+            // An admin published a design, changed a default or moved a display client to another design.
+            on('designChanged', function () {
+                fetch(baseUrl + '/api/screens/resolve?tenant=' + encodeURIComponent(tenant) + '&name=' + encodeURIComponent(name),
+                    { credentials: 'omit' })
+                    .then(function (res) { return res.ok ? res.json() : null; })
+                    .then(function (design) { if (design && design.url) followDesign(design.url); })
+                    .catch(function (err) { logError('could not look up the screen design', err); });
+            });
+            on('boardError', function (message) {
                 logError('server rejected this board connection', message);
                 onError(new Error(message));
             });
@@ -233,5 +317,66 @@ window.FidsClient = (function () {
         };
     }
 
-    return { connect: connect };
+    // What the screen URL says: /screen/?tenant=..&name=..&screen=..&rows=..&debug=1&log=0&sample=..
+    function params() {
+        var query = new URLSearchParams(window.location.search);
+        var rows = Number(query.get('rows'));
+        return {
+            tenant: query.get('tenant'),
+            name: query.get('name'),
+            screen: query.get('screen'),
+            rows: rows > 0 ? rows : null,
+            debug: query.get('debug') === '1',
+            logMessages: query.get('log') !== '0',
+            sample: query.get('sample'),
+            preview: query.get('preview') === '1'
+        };
+    }
+
+    // The airport's wall clock, from the displayInfo the server sends. A screen PC may be set to any time zone, so a
+    // design never uses its own. Returns time(date) "HH:mm:ss", date(date) "Friday 5 December 2026" and
+    // format(date, options) for any other Intl.DateTimeFormat options; date defaults to now.
+    function clock(info, locale) {
+        locale = locale || 'en-GB';
+        var zone = info && info.timeZone;
+        var shift = 0;
+        try {
+            if (!zone) throw new RangeError('no time zone');
+            new Intl.DateTimeFormat(locale, { timeZone: zone });
+        } catch (err) {
+            // A browser that does not know the zone: shift by the offset the server worked out and show it as UTC.
+            shift = ((info && info.utcOffsetMinutes) || 0) * 60000;
+            zone = 'UTC';
+        }
+
+        function format(date, formatOptions) {
+            var opts = Object.assign({ timeZone: zone }, formatOptions);
+            return new Intl.DateTimeFormat(locale, opts).format(new Date((date || new Date()).getTime() + shift));
+        }
+
+        return {
+            timeZone: zone,
+            format: format,
+            time: function (date) { return format(date, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }); },
+            date: function (date) { return format(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+        };
+    }
+
+    // The part of a list one screen shows. A single screen shows the first rowsPerScreen items. In a bank
+    // (info.bankName set) the screens show one continuous list, screen 2 starting where screen 1 ends; the server's
+    // bankSlot says which part this screen shows among the screens that are connected, so the first flights stay
+    // visible when a screen is off. Returns { items, slot, position, size, label }.
+    function bankSlice(items, info, bankSlot, rowsPerScreen) {
+        var list = items || [];
+        var inBank = !!(info && info.bankName);
+        var position = inBank ? Math.max(1, info.bankPosition || 1) : 1;
+        var size = inBank ? info.bankSize : 1;
+        var slot = inBank && bankSlot ? bankSlot.slot : position;
+        var start = (slot - 1) * rowsPerScreen;
+        var label = inBank ? 'Screen ' + position + ' of ' + size : '';
+        if (inBank && slot !== position) label += ' · showing part ' + slot + ' (' + (bankSlot ? bankSlot.live : 1) + ' online)';
+        return { items: list.slice(start, start + rowsPerScreen), slot: slot, position: position, size: size, label: label };
+    }
+
+    return { version: '1', connect: connect, params: params, clock: clock, bankSlice: bankSlice };
 })();

@@ -1,7 +1,9 @@
 using Aero.Flight.Contracts.Requests.Metadatas;
 using Aero.Flight.Contracts.Responses.Metadatas;
 using Aero.Flight.Domain.Metadatas;
-using Aero.Shared.Contracts.Responses;
+using Aero.Flight.Domain.Identity;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.WebUtilities;
 
 namespace Aero.Flight.Api.Endpoints.Metadatas;
 
@@ -41,7 +43,16 @@ public static class MetadataEndpointRegistration
         app.MapMetadataLookupEndpoints<ParkPositionType, ParkPositionTypeResponse>("/api/metadata/parkpositiontypes", "Metadata: Park Position Types");
         app.MapMetadataLookupEndpoints<Region, RegionResponse>("/api/metadata/regions", "Metadata: Regions");
         app.MapMetadataLookupEndpoints<AircraftNoiseCategory, AircraftNoiseCategoryResponse>("/api/metadata/aircraftnoisecategories", "Metadata: Aircraft Noise Categories");
-        app.MapMetadataLookupEndpoints<Timezone, TimezoneResponse>("/api/metadata/timezones", "Metadata: Time Zones");
+        // The time zones are in the tenant catalog, shared by every tenant; same routes and shape as the other lookups.
+        var timezones = app.MapGroup("/api/metadata/timezones").WithTags("Metadata: Time Zones");
+        timezones.MapGet("/", async (ITimezoneCatalog catalog, HttpContext ctx, CancellationToken ct) =>
+            ApiResult.Ok(ctx, await catalog.ListAsync(ct)))
+            .RequireAuthorization(FlightPermissions.MetadataView);
+        timezones.MapGet("/{id}", async (string id, ITimezoneCatalog catalog, HttpContext ctx, CancellationToken ct) =>
+            (await catalog.ListAsync(ct)).FirstOrDefault(t => string.Equals(t.Code, id, StringComparison.OrdinalIgnoreCase)) is { } zone
+                ? ApiResult.Ok(ctx, zone)
+                : ApiResult.NotFound(ctx, "Metadata_NOT_FOUND", $"Metadata: Time Zones '{id}' not found."))
+            .RequireAuthorization(FlightPermissions.MetadataView);
 
         return app;
     }

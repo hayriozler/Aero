@@ -1,0 +1,28 @@
+{
+  "displayInfo": {
+    "name": "ARR-HALL-1", "type": "ArrivalFlightList", "location": "Arrival hall",
+    "bankSize": 1, "timeZone": "Europe/Amsterdam", "utcOffsetMinutes": 60
+  },
+  "items": [
+    {
+      "flightId": 2001, "flightType": "Arrival", "designators": [ { "airlineCode": "KL", "flightNumber": "1002" } ],
+      "status": "LANDED", "scheduledTime": "2026-12-05T07:05:00+00:00", "scheduledTimeLocal": "08:05",
+      "estimatedTime": "2026-12-05T06:58:00+00:00", "estimatedTimeLocal": "07:58",
+      "terminalCode": "T1", "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
+      "airlineName": "KLM", "resources": [ { "kind": "Belt", "code": "12", "status": "OPEN" }, { "kind": "Gate", "code": "D5" } ]
+    },
+    {
+      "flightId": 2002, "flightType": "Arrival", "designators": [ { "airlineCode": "TK", "flightNumber": "1951" } ],
+      "status": "SCHEDULED", "scheduledTime": "2026-12-05T07:50:00+00:00", "scheduledTimeLocal": "08:50",
+      "estimatedTime": "2026-12-05T08:20:00+00:00", "estimatedTimeLocal": "09:20",
+      "terminalCode": "T1", "routeAirportCode": "IST", "routeAirportName": "Istanbul", "routeCountryName": "Turkey",
+      "airlineName": "Turkish Airlines", "resources": [ { "kind": "Belt", "code": "14" } ]
+    },
+    {
+      "flightId": 2003, "flightType": "Arrival", "designators": [ { "airlineCode": "IB", "flightNumber": "3712" } ],
+      "status": "DIVERTED", "scheduledTime": "2026-12-05T08:30:00+00:00", "scheduledTimeLocal": "09:30",
+      "terminalCode": "T2", "routeAirportCode": "MAD", "routeAirportName": "Madrid", "routeCountryName": "Spain",
+      "airlineName": "Iberia", "resources": []
+    }
+  ]
+}

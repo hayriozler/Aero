@@ -91,7 +91,6 @@ public interface IFlightDbContext : IDataStoreContext
     DbSet<AircraftSizeCategory> AircraftSizeCategorySet { get; }
     DbSet<Remark> RemarkSet { get; }
     DbSet<AircraftNoiseCategory> AircraftNoiseCategorySet { get; }
-    DbSet<Timezone> TimezoneSet { get; }
     DbSet<AircraftAudit> AircraftAuditSet { get; }
     DbSet<AircraftSizeCategoryAudit> AircraftSizeCategoryAuditSet { get; }
     DbSet<AircraftTypeAudit> AircraftTypeAuditSet { get; }

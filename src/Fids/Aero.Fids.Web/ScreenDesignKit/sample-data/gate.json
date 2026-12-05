@@ -1,0 +1,21 @@
+{
+  "displayInfo": {
+    "name": "GATE-D5", "type": "Gate", "resourceCode": "D5", "location": "Pier D",
+    "bankSize": 1, "timeZone": "Europe/Amsterdam", "utcOffsetMinutes": 60, "terminalCode": "T1", "terminalName": "Terminal 1"
+  },
+  "items": [
+    {
+      "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001" } ],
+      "status": "BOARDING", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
+      "gateCode": "D5", "gateStatus": "OPEN",
+      "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom", "airlineName": "KLM"
+    },
+    {
+      "flightId": 1006, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1365" } ],
+      "status": "SCHEDULED", "scheduledTime": "2026-12-05T08:45:00+00:00", "scheduledTimeLocal": "09:45",
+      "estimatedTime": "2026-12-05T09:00:00+00:00", "estimatedTimeLocal": "10:00",
+      "gateCode": "D5",
+      "routeAirportCode": "OSL", "routeAirportName": "Oslo", "routeCountryName": "Norway", "airlineName": "KLM"
+    }
+  ]
+}

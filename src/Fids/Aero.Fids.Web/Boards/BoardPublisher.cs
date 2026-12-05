@@ -38,9 +38,9 @@ internal sealed class BoardPublisher(
         var departures = store.GetBoard(tenantId, FlightTypes.Departure);
         var all = store.GetAll(tenantId);
 
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.ArrivalFlightList)).SendAsync("boardSnapshot", arrivals, ct);
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.DepartureFlightList)).SendAsync("boardSnapshot", departures, ct);
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("boardSnapshot", all, ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.ArrivalFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(arrivals), ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.DepartureFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(departures), ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(all), ct);
 
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         (string DisplayType, string Kind, IReadOnlyList<FidsFlight> Flights)[] boards =
@@ -79,11 +79,11 @@ internal sealed class BoardPublisher(
         {
             var listType = flightType == FlightTypes.Arrival ? DisplayClientTypes.ArrivalFlightList : DisplayClientTypes.DepartureFlightList;
             await hub.Clients.Group(BoardGroups.NameForList(tenantId, listType))
-                .SendAsync("boardSnapshot", store.GetBoard(tenantId, flightType), ct);
+                .SendAsync("boardSnapshot", ScreenFlights.From(store.GetBoard(tenantId, flightType)), ct);
         }
 
         await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList))
-            .SendAsync("boardSnapshot", store.GetAll(tenantId), ct);
+            .SendAsync("boardSnapshot", ScreenFlights.From(store.GetAll(tenantId)), ct);
 
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         var overviews = new HashSet<(string Kind, string FlightType)>();

@@ -9,8 +9,15 @@ public sealed class ConnectedClientsRegistry : IConnectedClientsRegistry
 
     public void Register(string connectionId, ConnectedClientInfo info) => _byConnectionId[connectionId] = info;
 
-    public void Unregister(string connectionId) => _byConnectionId.TryRemove(connectionId, out _);
+    public ConnectedClientInfo? Unregister(string connectionId) => _byConnectionId.TryRemove(connectionId, out var info) ? info : null;
 
     public IReadOnlyList<ConnectedClientInfo> GetConnected(string tenantId) =>
         [.. _byConnectionId.Values.Where(c => string.Equals(c.TenantId, tenantId, StringComparison.OrdinalIgnoreCase))];
+
+    public IReadOnlyList<(string ConnectionId, int Position)> GetBankScreens(string tenantId, string bankName) =>
+        [.. _byConnectionId
+            .Where(e => e.Value.BankPosition is not null &&
+                string.Equals(e.Value.TenantId, tenantId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(e.Value.BankName, bankName, StringComparison.OrdinalIgnoreCase))
+            .Select(e => (e.Key, e.Value.BankPosition!.Value))];
 }

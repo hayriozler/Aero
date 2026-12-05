@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204111457_AddAuditLookupIndexes";
+    public override string LastMigrationId => "20261205111254_MoveTimezonesToTenantCatalog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1565,8 +1565,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CountryCode");
 
-                b.HasIndex("TimezoneCode");
-
                 b.ToTable("Airport", "metadata");
             });
 
@@ -2561,22 +2559,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Terminal", "metadata");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Metadatas.Timezone", b =>
-            {
-                b.Property<string>("Code")
-                    .HasMaxLength(50)
-                    .HasColumnType("citext");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.HasKey("Code");
-
-                b.ToTable("Timezone", "metadata");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Ops.MovementMessages.MovementMessage", b =>
@@ -4300,10 +4282,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Aero.Flight.Domain.Metadatas.Country", null)
                     .WithMany()
                     .HasForeignKey("CountryCode");
-
-                b.HasOne("Aero.Flight.Domain.Metadatas.Timezone", null)
-                    .WithMany()
-                    .HasForeignKey("TimezoneCode");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Metadatas.AirportImage", b =>

@@ -4,11 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>FIDS screen</title>
-<link rel="stylesheet" href="/css/fids-screen.css" />
+<link rel="stylesheet" href="fids-screen.css" />
 </head>
 <body>
-  <!-- Opened by a display PC as /screen/?tenant=<tenant id>&name=<display client name>.
-       The server decides what this screen shows from its registered display client. -->
+  <!-- The standard screen design. A display PC opens /screen/?tenant=<tenant id>&name=<display client name>,
+       plus &screen=<n> on each screen of a bank, and the server sends it to the design its display client uses.
+       Files of this design are linked relative to this page, so a copy of it keeps working as a tenant's own design;
+       the SignalR library and the FIDS SDK come from the server. -->
   <div id="screen" class="screen">
     <header class="screen-head">
       <span class="screen-head__icon" id="headIcon" aria-hidden="true"></span>
@@ -25,7 +27,7 @@
   <div class="screen-message" id="message" hidden></div>
 
   <script src="/lib/signalr/signalr.min.js"></script>
-  <script src="/js/fids-client.js"></script>
-  <script src="/js/fids-screen.js"></script>
+  <script src="/sdk/v1/fids-client.js"></script>
+  <script src="fids-screen.js"></script>
 </body>
 </html>

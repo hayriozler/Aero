@@ -24,11 +24,13 @@ if (string.IsNullOrWhiteSpace(tenantConnectionString) || string.IsNullOrWhiteSpa
 }
 builder.Services.AddTenant(tenantConnectionString, encryptionKey);
 builder.Services.AddScoped<ClientAppSeeder>();
+builder.Services.AddScoped<TimezoneSeeder>();
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
 
 var db = host.Services.GetRequiredService<TenantDbContext>();
+await MigrationHistoryUpgrade.RunAsync(db);
 
 var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
 if (pending.Count != 0)
@@ -42,6 +44,11 @@ else
 await db.Database.MigrateAsync();
 var provisioner = host.Services.GetRequiredService<ITenantProvisioner>();
 
+// The time zones a tenant (and Flight's airports) can be in. Before the tenants: their time zone must be in the list.
+await using (var timezoneScope = host.Services.CreateAsyncScope())
+    await timezoneScope.ServiceProvider.GetRequiredService<TimezoneSeeder>().SeedAsync(CancellationToken.None);
+var timezones = host.Services.GetRequiredService<ITimezoneCatalog>();
+
 // FIDS calls the Flight API as the Aero.Fids client app with this secret (the AppHost passes the same value to FIDS).
 // Other client apps (external systems) are inserted by hand with the hash of a secret generated for them.
 var fidsClientSecret = builder.Configuration["ClientApps:Fids:Secret"];
@@ -50,11 +57,12 @@ if (string.IsNullOrWhiteSpace(fidsClientSecret))
 
 await using var seedScope = host.Services.CreateAsyncScope();
 var clientAppSeeder = seedScope.ServiceProvider.GetRequiredService<ClientAppSeeder>();
-(string Id, string Name)[] airports = [("AYT", "AYT AIRPORT"), ("SAW", "SAW AIRPORT")];
-foreach (var (tenantId, name) in airports)
+// TimeZone: the IANA id of the airport's time zone, from the Timezone table.
+(string Id, string Name, string TimeZone)[] airports = [("AYT", "AYT AIRPORT", "Europe/Amsterdam"), ("SAW", "SAW AIRPORT", "Europe/Amsterdam")];
+foreach (var (tenantId, name, timeZone) in airports)
 {
     // Connection strings are passed as plain text and flagged IsEncrypted: the provisioner encrypts them when it stores them.
-    await UpsertAirportAsync(tenantId, name);
+    await UpsertAirportAsync(tenantId, name, timeZone);
 
     // A client app references its tenant, so it is created after the upsert.
     if (!string.IsNullOrWhiteSpace(fidsClientSecret))
@@ -64,9 +72,12 @@ foreach (var (tenantId, name) in airports)
 logger.LogInformation("Done.");
 return 0;
 
-async Task UpsertAirportAsync(string tenantId, string name)
+async Task UpsertAirportAsync(string tenantId, string name, string timeZone)
 {
     string Database(string suffix) => new NpgsqlConnectionStringBuilder(tenantConnectionString) { Database = $"{tenantId}_{suffix}" }.ConnectionString;
+
+    if (!await timezones.ExistsAsync(timeZone))
+        throw new InvalidOperationException($"Tenant {tenantId}: time zone '{timeZone}' is not in the Timezone table.");
 
     var interfaces = new List<TenantInterfaceInfo>
     {
@@ -74,6 +85,7 @@ async Task UpsertAirportAsync(string tenantId, string name)
         [
             new(TenantInterfaceSettingConst.FlightConnectionStringKey, Database(TenantInterfaceSettingConst.FlightConnectionStringSuffix), true),
             new(TenantInterfaceSettingConst.FlightHomeAirportKey, tenantId),
+            new(TenantInterfaceSettingConst.FlightTimeZoneKey, timeZone),
         ]),
         new(TenantInterfaceSettingConst.ScannerInterfaceCodeKey,
         [
@@ -82,6 +94,7 @@ async Task UpsertAirportAsync(string tenantId, string name)
         new(TenantInterfaceSettingConst.FidsInterfaceCodeKey,
         [
             new(TenantInterfaceSettingConst.FidsConnectionStringKey, Database(TenantInterfaceSettingConst.FidsConnectionStringSuffix), true),
+            new(TenantInterfaceSettingConst.FidsTimeZoneKey, timeZone),
         ]),
         new(TenantInterfaceSettingConst.TextParserInterfaceCodeKey,
         [

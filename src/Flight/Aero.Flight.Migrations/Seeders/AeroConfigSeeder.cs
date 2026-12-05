@@ -1,11 +1,12 @@
 using Aero.Flight.Infrastructure.Persistence;
+using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Aero.Flight.Migrations.Seeders;
 
-internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ILogger<AeroConfigSeeder> logger)
+internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantContext tenant, ILogger<AeroConfigSeeder> logger)
 {
     public async Task SeedAsync(CancellationToken ct)
     {
@@ -18,7 +19,8 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ILogger<A
 
         // Airport-level display settings — editable per tenant, unlike the Tenant catalog row
         // (which only platform admins can reach and also holds the DB connection string).
-        await EnsureAsync("Display.TimeZone", "Europe/Istanbul", "string", ct);
+        // Copied from the tenant catalog (FLIGHT.TimeZone) on every run; edit it there, not here.
+        await SyncTenantTimeZoneAsync(ct);
         await EnsureAsync("Display.DateFormat", "dd/MM/yyyy", "string", ct);
         await EnsureAsync("Display.TimeFormat", "HH:mm", "string", ct);
         // Plan/Actual columns in the flight detail Resources grids (Gates/Belts/Counters/Park
@@ -66,6 +68,29 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ILogger<A
         await EnsureAsync("FlightStatus.Color.Default", "Success", "color", ct);
     }
 
+    private async Task SyncTenantTimeZoneAsync(CancellationToken ct)
+    {
+        const string name = "Display.TimeZone";
+        var timeZone = tenant.GetSettingValue(TenantInterfaceSettingConst.FlightTimeZoneKey);
+        if (string.IsNullOrWhiteSpace(timeZone))
+        {
+            LogNoTenantTimeZone(logger, tenant.TenantId, TenantInterfaceSettingConst.FlightTimeZoneKey);
+            await EnsureAsync(name, "UTC", "string", ct);
+            return;
+        }
+
+        var current = await db.AeroConfigurationSet.FirstOrDefaultAsync(c => c.ConfigurationName == name, ct);
+        if (current is null)
+            db.AeroConfigurationSet.Add(AeroConfiguration.Create(name, timeZone, "string", isUpdateable: false));
+        else if (current.Value != timeZone)
+            current.UpdateValue(timeZone);
+        else
+            return;
+
+        await db.SaveChangesAsync(ct);
+        LogTimeZone(logger, timeZone);
+    }
+
     private async Task EnsureAsync(string configurationName, string value, string configType, CancellationToken ct)
     {
         var exists = await db.AeroConfigurationSet.AnyAsync(c => c.ConfigurationName == configurationName, ct);
@@ -78,4 +103,10 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ILogger<A
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Aero configuration '{ConfigurationName}' created.")]
     private static partial void LogCreated(ILogger logger, string configurationName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Aero configuration 'Display.TimeZone' set to the tenant's time zone {TimeZone}.")]
+    private static partial void LogTimeZone(ILogger logger, string timeZone);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Tenant {TenantId} has no {Key} setting; Display.TimeZone is left as it is, or UTC.")]
+    private static partial void LogNoTenantTimeZone(ILogger logger, string tenantId, string key);
 }

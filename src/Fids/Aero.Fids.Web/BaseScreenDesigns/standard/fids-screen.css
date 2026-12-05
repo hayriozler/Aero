@@ -140,7 +140,7 @@ html, body {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    font-size: calc(var(--u) * 1.55);
+    font-size: var(--row-font, calc(var(--u) * 1.55));
 }
 
 .board th {
@@ -154,7 +154,7 @@ html, body {
 }
 
 .board td {
-    height: calc(var(--u) * 2.75);
+    height: var(--row-h, calc(var(--u) * 2.75));
     padding: 0 calc(var(--u) * 0.8);
     white-space: nowrap;
     overflow: hidden;
@@ -164,11 +164,11 @@ html, body {
 
 .board tbody tr:nth-child(even) td { background: var(--row-alt); }
 
-.board .c-time { width: 10%; }
-.board .c-place { width: 26%; font-weight: 500; }
-.board .c-flight { width: 14%; font-weight: 600; }
-.board .c-res { width: 18%; }
-.board .c-gate { width: 8%; }
+.board .c-time { width: 11%; }
+.board .c-place { width: 25%; font-weight: 500; }
+.board .c-flight { width: 15%; font-weight: 600; }
+.board .c-res { width: 16%; }
+.board .c-gate { width: 7%; }
 .board .c-remark { width: auto; }
 
 .board th.c-res, .board th.c-gate, .board td.c-res, .board td.c-gate { text-align: center; }

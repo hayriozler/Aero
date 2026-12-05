@@ -80,11 +80,11 @@
 
     private static readonly ResourceTypeOption[] _resourceTypes =
     [
-        new("Gate", "gates", [MetadataCatalog.RouteOf("gates")], "gate"),
-        new("Counter", "counters", [MetadataCatalog.RouteOf("counters")], "counter"),
-        new("Park Position", "parkpositions", [MetadataCatalog.RouteOf("parkpositions")], "parkposition"),
-        new("Arrival Belt", "arrival-belts", [MetadataCatalog.RouteOf("arrivalbelts")], "arrivalbelt"),
-        new("Departure Belt", "departure-belts", [MetadataCatalog.RouteOf("departurebelts")], "departurebelt"),
+        new("Gate", "gates", [MetadataCatalog.RouteOf("gates")], "gate", MetadataCatalog.RouteOf("gatestatuses")),
+        new("Counter", "counters", [MetadataCatalog.RouteOf("counters")], "counter", MetadataCatalog.RouteOf("counterstatuses")),
+        new("Park Position", "parkpositions", [MetadataCatalog.RouteOf("parkpositions")], "parkposition", null),
+        new("Arrival Belt", "arrival-belts", [MetadataCatalog.RouteOf("arrivalbelts")], "arrivalbelt", MetadataCatalog.RouteOf("arrivalbeltstatuses")),
+        new("Departure Belt", "departure-belts", [MetadataCatalog.RouteOf("departurebelts")], "departurebelt", MetadataCatalog.RouteOf("departurebeltstatuses")),
     ];
 
     private string _selectedType = _resourceTypes[0].ApiType;
@@ -410,6 +410,112 @@
         return Task.CompletedTask;
     }
 
+    // Invoked from ganttTimeline.js's context menu Open/Close: the same as picking the resource kind's open or close
+    // status in the grid, which also stamps the actual begin or end time to now. A stand has no status, only the time.
+    [JSInvokable]
+    public Task OnOpenResourceAsync(long resourceId, long flightId, string direction) => SetOpenStateAsync(resourceId, flightId, direction, open: true);
+
+    [JSInvokable]
+    public Task OnCloseResourceAsync(long resourceId, long flightId, string direction) => SetOpenStateAsync(resourceId, flightId, direction, open: false);
+
+    private readonly Dictionary<string, OpenCloseStatuses> _openCloseStatuses = [];
+
+    private async Task SetOpenStateAsync(long resourceId, long flightId, string direction, bool open)
+    {
+        var directionSegment = string.Equals(direction, "Arrival", StringComparison.OrdinalIgnoreCase) ? "arrivals" : "departures";
+        var option = CurrentOption;
+        var action = open ? "opened" : "closed";
+        var now = NowStamp();
+
+        try
+        {
+            if (option.ApiType == "parkpositions")
+            {
+                var baseRoute = $"/api/flights/{directionSegment}/{flightId}/parkpositions";
+                var current = (await Flights.GetParkPositionsAsync(baseRoute)).FirstOrDefault(p => p.Id == resourceId);
+                if (current is null)
+                {
+                    Snackbar.Add("This stand allocation no longer exists. Reloading.", Severity.Warning);
+                    await LoadAsync();
+                    return;
+                }
+
+                await Flights.UpdateParkPositionAsync($"{baseRoute}/{resourceId}", new OpsParkPositionRequest(
+                    current.Code, current.BeginPlan, current.EndPlan, open ? now : current.BeginActual, open ? current.EndActual : now,
+                    current.PayerCompanyCode));
+                Snackbar.Add($"Stand {current.Code} {action}.", Severity.Success);
+            }
+            else
+            {
+                var segment = ResolveResourceSegment(option.ApiType);
+                if (segment is null)
+                {
+                    Snackbar.Add($"Unknown resource type '{option.ApiType}'.", Severity.Error);
+                    return;
+                }
+
+                var baseRoute = $"/api/flights/{directionSegment}/{flightId}/{segment}";
+                var current = (await Flights.GetFlightResourcesAsync(baseRoute)).FirstOrDefault(r => r.Id == resourceId);
+                if (current is null)
+                {
+                    Snackbar.Add("This allocation no longer exists. Reloading.", Severity.Warning);
+                    await LoadAsync();
+                    return;
+                }
+
+                var statuses = await GetOpenCloseStatusesAsync(option);
+                var statusCode = (open ? statuses.OpenCode : statuses.CloseCode) ?? current.StatusCode;
+                await Flights.UpdateFlightResourceAsync($"{baseRoute}/{resourceId}", new FlightResourceRequest(
+                    current.Code, current.BeginPlan, current.EndPlan, statusCode,
+                    open ? now : current.BeginActual, open ? current.EndActual : now,
+                    current.PayerCompanyCode, current.IsComplimentary, current.CheckinClassCode));
+                Snackbar.Add($"{option.Label} {current.Code} {action}.", Severity.Success);
+            }
+
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Failed to set the resource {action}: {ex.Message}", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Could not reach the API while updating the resource.", Severity.Error);
+        }
+    }
+
+    // The status a resource kind uses for open and for closed, from its status list (IsOpenValue/IsCloseValue).
+    private async Task<OpenCloseStatuses> GetOpenCloseStatusesAsync(ResourceTypeOption option)
+    {
+        if (option.StatusRoute is not { } route)
+            return new OpenCloseStatuses(null, null);
+        if (_openCloseStatuses.TryGetValue(route, out var cached))
+            return cached;
+
+        string? openCode = null;
+        string? closeCode = null;
+        foreach (var row in await Metadata.GetAllAsync(route))
+        {
+            if (!row.TryGetValue("code", out var code) || code.ValueKind != System.Text.Json.JsonValueKind.String)
+                continue;
+            if (openCode is null && IsTrue(row, "isOpenValue"))
+                openCode = code.GetString();
+            if (closeCode is null && IsTrue(row, "isCloseValue"))
+                closeCode = code.GetString();
+        }
+
+        return _openCloseStatuses[route] = new OpenCloseStatuses(openCode, closeCode);
+    }
+
+    private static bool IsTrue(IReadOnlyDictionary<string, System.Text.Json.JsonElement> row, string name) =>
+        row.TryGetValue(name, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.True;
+
+    private DateTimeOffset NowStamp()
+    {
+        var nowLocal = TimeZoneManager.ToLocal(DateTimeOffset.UtcNow, _timeZoneManager);
+        return TimeZoneManager.ToUtcOffset(nowLocal.Date + nowLocal.TimeOfDay, _timeZoneManager);
+    }
+
     [JSInvokable]
     public async Task OnDeleteResourceAsync(long resourceId, long flightId, string direction)
     {
@@ -558,5 +664,7 @@
         _dotNetRef?.Dispose();
     }
 
-    private sealed record ResourceTypeOption(string Label, string ApiType, string[] MetadataRoutes, string DurationKind);
+    private sealed record ResourceTypeOption(string Label, string ApiType, string[] MetadataRoutes, string DurationKind, string? StatusRoute);
+
+    private sealed record OpenCloseStatuses(string? OpenCode, string? CloseCode);
 }

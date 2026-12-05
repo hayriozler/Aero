@@ -1,0 +1,15 @@
+{
+  "displayInfo": {
+    "name": "BELT-12", "type": "ArrivalBelt", "resourceCode": "12", "location": "Baggage hall",
+    "bankSize": 1, "timeZone": "Europe/Amsterdam", "utcOffsetMinutes": 60, "terminalCode": "T1", "terminalName": "Terminal 1"
+  },
+  "items": [
+    {
+      "flightId": 2001, "flightType": "Arrival", "designators": [ { "airlineCode": "KL", "flightNumber": "1002" } ],
+      "status": "LANDED", "scheduledTime": "2026-12-05T07:05:00+00:00", "scheduledTimeLocal": "08:05",
+      "estimatedTime": "2026-12-05T06:58:00+00:00", "estimatedTimeLocal": "07:58",
+      "beltCode": "12", "beltStatus": "OPEN",
+      "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom", "airlineName": "KLM"
+    }
+  ]
+}

@@ -4,17 +4,25 @@ using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.ReferenceData;
+using Aero.Fids.Application.ScreenDesigns;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Web.Endpoints.Boards;
+using Aero.Fids.Web.ScreenDesigns;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Aero.Fids.Web.Boards;
 
+/// <summary>Which part of a bank's list a screen shows: Slot of the connected screens Live, for screen Position.</summary>
+public sealed record BankSlot(int Position, int Slot, int Live);
+
 public sealed class BoardHub(
     IConnectedClientsRegistry connectedClients, IDisplayClientRegistry displayClients,
     IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
-    IReferenceDataStore referenceData, ITenantTimeZones timeZones, TimeProvider clock) : Hub
+    IReferenceDataStore referenceData, IFlightApiSessions flightApi, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
+    IScreenDesignResolver screenDesigns,
+    TimeProvider clock,
+    ILogger<BoardHub> logger) : Hub
 {
     public override async Task OnConnectedAsync()
     {
@@ -40,6 +48,22 @@ public sealed class BoardHub(
             return;
         }
 
+        // A bank is one display client shown on several screens; each screen says which one it is.
+        int? screen = null;
+        if (display.IsBank)
+        {
+            if (!int.TryParse(request?.Query["screen"].ToString(), out var position) || position < 1 || position > display.ScreenCount)
+            {
+                await Clients.Caller.SendAsync("boardError",
+                    $"'{name}' is a bank of {display.ScreenCount} screens: add &screen=1 to &screen={display.ScreenCount} to say which one this is.",
+                    Context.ConnectionAborted);
+                await base.OnConnectedAsync();
+                return;
+            }
+
+            screen = position;
+        }
+
         var isResource = DisplayClientTypes.ResourceTypes.Contains(display.Type, StringComparer.OrdinalIgnoreCase);
         var groupName = isResource
             ? display.ResourceCode is { } code
@@ -47,31 +71,69 @@ public sealed class BoardHub(
                 : BoardGroups.NameForResourceOverview(tenantId, display.Type)
             : BoardGroups.NameForList(tenantId, display.Type);
         await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
+        // Told when an admin changes which screen design the tenant's screens show.
+        await Groups.AddToGroupAsync(Context.ConnectionId, BoardGroups.NameForTenant(tenantId));
 
         connectedClients.Register(Context.ConnectionId, new ConnectedClientInfo(
-            tenantId, name, display.Type, display.Location, display.BankName, display.BankPosition, DateTimeOffset.UtcNow));
+            tenantId, name, display.Type, display.Location, display.IsBank ? display.Name : null, screen, DateTimeOffset.UtcNow));
 
-        await referenceData.EnsureLoadedAsync(tenantId, Context.ConnectionAborted);
+        // The screen's clock shows the airport's time, so the tenant time zone goes out first: from FIDS's own
+        // settings, else from the Flight login.
+        if (!timeZones.IsKnown(tenantId))
+            await timeZoneLoader.LoadAsync(tenantId, Context.ConnectionAborted);
+        if (!timeZones.IsKnown(tenantId))
+            await flightApi.GetAsync(tenantId);
+        if (!timeZones.IsKnown(tenantId))
+            logger.LogWarning("Time zone of tenant {TenantId} is not known yet; screen {Name} shows UTC until it reconnects.", tenantId, name);
+
+        var info = await DisplayInfoBuilder.BuildAsync(
+            tenantId, display, screen, await DesignUrlAsync(tenantId, display.Type, display.ScreenDesignId),
+            referenceData, timeZones, clock, Context.ConnectionAborted);
+        await Clients.Caller.SendAsync("displayInfo", info, Context.ConnectionAborted);
+        if (display.IsBank)
+            await PublishBankSlotsAsync(tenantId, display.Name);
+
         var snapshot = await BoardEndpoints.BuildBoardAsync(
             tenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, Context.ConnectionAborted);
-
-        // Sent after the board is built: building it fetches the tenant time zone on first use.
-        var bankSize = display.BankName is { } bank ? await displayClients.GetBankSizeAsync(tenantId, bank, Context.ConnectionAborted) : 1;
-        var reference = referenceData.Get(tenantId);
-        var terminalCode = reference.FindResource(display.Type, display.ResourceCode)?.TerminalCode;
-        var info = new DisplayInfo(
-            display.Name, display.Type, display.ResourceCode, display.Location, display.BankName, display.BankPosition, bankSize,
-            TenantLocalTime.UtcOffsetMinutes(clock.GetUtcNow(), timeZones.Get(tenantId)),
-            terminalCode, reference.FindTerminal(terminalCode)?.Description);
-        await Clients.Caller.SendAsync("displayInfo", info, Context.ConnectionAborted);
         await Clients.Caller.SendAsync("boardSnapshot", snapshot, Context.ConnectionAborted);
 
         await base.OnConnectedAsync();
     }
 
-    public override Task OnDisconnectedAsync(Exception? exception)
+    // A screen keeps showing what it has if the design cannot be looked up: the board matters more than its look.
+    private async Task<string?> DesignUrlAsync(string tenantId, string type, long? screenDesignId)
     {
-        connectedClients.Unregister(Context.ConnectionId);
-        return base.OnDisconnectedAsync(exception);
+        try
+        {
+            var design = await screenDesigns.ResolveAsync(tenantId, type, screenDesignId, Context.ConnectionAborted);
+            return design is null ? null : ScreenDesignUrls.For(tenantId, design);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not look up the screen design of tenant {TenantId} for a {Type} screen.", tenantId, type);
+            return null;
+        }
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        var left = connectedClients.Unregister(Context.ConnectionId);
+        if (left is { BankName: { } bank })
+            await PublishBankSlotsAsync(left.TenantId, bank);
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    // A bank shows one long list across its screens, in order. Only the connected screens count: if screen 1 of 3
+    // is down, screen 2 shows the first part of the list and screen 3 the second, so the earliest flights stay
+    // visible. Two connections claiming the same position show the same part.
+    private async Task PublishBankSlotsAsync(string tenantId, string bankName)
+    {
+        var screens = connectedClients.GetBankScreens(tenantId, bankName);
+        var positions = screens.Select(s => s.Position).Distinct().Order().ToList();
+        foreach (var (connectionId, position) in screens)
+        {
+            var slot = new BankSlot(position, positions.IndexOf(position) + 1, positions.Count);
+            await Clients.Client(connectionId).SendAsync("bankSlot", slot);
+        }
     }
 }

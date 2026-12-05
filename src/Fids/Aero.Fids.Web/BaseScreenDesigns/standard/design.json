@@ -1,0 +1,6 @@
+{
+  "name": "Standard",
+  "description": "The Aero standard design: departure and arrival lists, check-in counters and gates.",
+  "entryFile": "index.html",
+  "screenTypes": [ "DepartureFlightList", "ArrivalFlightList", "Counter", "Gate" ]
+}

@@ -1,0 +1,178 @@
+@using Aero.Fids.Application.ScreenDesigns
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.Boards
+@inject IScreenDesignService ScreenDesignService
+@inject IBaseScreenDesigns BaseDesigns
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+
+        <MudForm @ref="_form">
+            <MudTextField T="string" @bind-Value="_name" Label="Name" Required="true" RequiredError="Name is required" MaxLength="100"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
+
+            @if (Existing is null)
+            {
+                <MudSelect T="string" @bind-Value="_screenType" Label="Screen type" Required="true"
+                           HelperText="The data set the design draws: which display clients can use it"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                    @foreach (var type in DisplayClientTypes.All)
+                    {
+                        <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            <MudTextField T="string" @bind-Value="_description" Label="Description" MaxLength="500" Lines="2"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+
+            @if (Existing is null)
+            {
+                <MudRadioGroup T="bool" @bind-Value="_fromZip" Class="mb-2">
+                    <MudRadio T="bool" Value="false">Copy a base design</MudRadio>
+                    <MudRadio T="bool" Value="true">Upload a zip</MudRadio>
+                </MudRadioGroup>
+
+                @if (_fromZip)
+                {
+                    <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelected" Accept=".zip">
+                        <CustomContent Context="fileUpload">
+                            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" OnClick="@fileUpload.OpenFilePickerAsync">
+                                @(_file?.Name ?? "Choose zip")
+                            </MudButton>
+                        </CustomContent>
+                    </MudFileUpload>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">The zip needs an index.html at its top (or in its one folder).</MudText>
+                }
+                else
+                {
+                    var choices = BaseDesigns.All.Where(d => d.Supports(_screenType)).ToList();
+                    if (choices.Count == 0)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true">No base design shows @_screenType screens: upload a zip instead.</MudAlert>
+                    }
+                    else
+                    {
+                        <MudSelect T="string" @bind-Value="_baseKey" Label="Base design" Variant="Variant.Outlined" Margin="Margin.Dense">
+                            @foreach (var choice in choices)
+                            {
+                                <MudSelectItem T="string" Value="@choice.Key">@choice.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                }
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-3">
+                    This makes version 1. Screens do not show it until you publish it.
+                </MudText>
+            }
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="_saving">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Existing is null ? "Create" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public ScreenDesignResponse? Existing { get; set; }
+
+    private MudForm _form = null!;
+    private string _name = "";
+    private string _screenType = DisplayClientTypes.DepartureFlightList;
+    private string _description = "";
+    private bool _fromZip;
+    private string? _baseKey;
+    private IBrowserFile? _file;
+    private bool _saving;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        if (Existing is { } e)
+        {
+            _name = e.Name;
+            _screenType = e.ScreenType;
+            _description = e.Description ?? "";
+        }
+
+        _baseKey = BaseDesigns.All.FirstOrDefault()?.Key;
+    }
+
+    private void OnFileSelected(IBrowserFile file) => _file = file;
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+            return;
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            var description = string.IsNullOrWhiteSpace(_description) ? null : _description;
+            if (Existing is not null)
+            {
+                await ScreenDesignService.UpdateAsync(Existing.Id, _name, description, CancellationToken.None);
+                Snackbar.Add($"'{_name}' saved.", Severity.Success);
+            }
+            else if (_fromZip)
+            {
+                if (_file is null)
+                {
+                    _error = "Choose a zip to upload.";
+                    return;
+                }
+
+                await using var zip = _file.OpenReadStream(ScreenDesignPackage.MaxUploadBytes);
+                await ScreenDesignService.CreateFromZipAsync(_name, _screenType, description, zip, CancellationToken.None);
+                Snackbar.Add($"'{_name}' created. Publish version 1 to show it on screens.", Severity.Success);
+            }
+            else
+            {
+                var baseKey = _baseKey is { } key && BaseDesigns.Find(key)?.Supports(_screenType) == true
+                    ? key
+                    : BaseDesigns.ForScreenType(_screenType)?.Key;
+                if (baseKey is null)
+                {
+                    _error = $"No base design shows {_screenType} screens: upload a zip instead.";
+                    return;
+                }
+
+                await ScreenDesignService.CreateFromBaseAsync(_name, _screenType, description, baseKey, CancellationToken.None);
+                Snackbar.Add($"'{_name}' created. Publish version 1 to show it on screens.", Severity.Success);
+            }
+
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (IOException ex)
+        {
+            _error = $"The upload failed: {ex.Message}";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

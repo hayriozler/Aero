@@ -24,16 +24,16 @@ public static class BoardEndpoints
         {
             case DisplayClientTypes.DepartureFlightList:
                 await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Departure, ct);
-                return store.GetBoard(tenant, FlightTypes.Departure);
+                return ScreenFlights.From(store.GetBoard(tenant, FlightTypes.Departure));
 
             case DisplayClientTypes.ArrivalFlightList:
                 await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Arrival, ct);
-                return store.GetBoard(tenant, FlightTypes.Arrival);
+                return ScreenFlights.From(store.GetBoard(tenant, FlightTypes.Arrival));
 
             case DisplayClientTypes.FullFlightList:
                 await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Arrival, ct);
                 await bootstrapper.EnsureBootstrappedAsync(tenant, FlightTypes.Departure, ct);
-                return store.GetAll(tenant);
+                return ScreenFlights.From(store.GetAll(tenant));
 
             case DisplayClientTypes.Gate:
                 {

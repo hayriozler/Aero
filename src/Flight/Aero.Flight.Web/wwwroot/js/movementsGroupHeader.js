@@ -49,8 +49,11 @@ window.movementsGroupHeader = (function () {
         observedCells.forEach((cell) => observer.observe(cell));
         observer.observe(container);
         window.addEventListener('resize', run);
+        // The grid scrolls sideways inside its own container; the bars follow its columns.
+        const scroller = container.querySelector('.mud-table-container');
+        if (scroller) scroller.addEventListener('scroll', run, { passive: true });
 
-        instances[containerId] = { observer, run };
+        instances[containerId] = { observer, run, scroller };
         run();
     }
 
@@ -59,6 +62,7 @@ window.movementsGroupHeader = (function () {
         if (!instance) return;
         instance.observer.disconnect();
         window.removeEventListener('resize', instance.run);
+        if (instance.scroller) instance.scroller.removeEventListener('scroll', instance.run);
         delete instances[containerId];
     }
 

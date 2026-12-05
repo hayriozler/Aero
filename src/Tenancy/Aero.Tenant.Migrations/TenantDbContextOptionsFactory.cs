@@ -7,6 +7,6 @@ internal static class TenantDbContextOptionsFactory
         => new DbContextOptionsBuilder<TenantDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql
                 .MigrationsAssembly(typeof(TenantDesignTimeDbContextFactory).Assembly.GetName().Name)
-                .MigrationsHistoryTable("MigrationHistory"))
+                .MigrationsHistoryTable(TenantDbContext.MigrationHistoryTable))
             .Options;
 }

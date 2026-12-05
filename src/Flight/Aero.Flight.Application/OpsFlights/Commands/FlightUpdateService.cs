@@ -117,9 +117,7 @@ public sealed class FlightUpdateService(
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightUpdated, flight, ct);
         await resourceAutoClose.CloseAllIfCompletedAsync(flight, ct);
         await db.SaveChangesAsync(ct);
-
-        await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode,
-            c => autoLinker.TryLinkArrivalAsync(flight, c), ct);
+        await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode, c => autoLinker.TryLinkArrivalAsync(flight, c), ct);
     }
 
     private async Task FinalizeDepartureAsync(DepartureFlight flight, string? previousAircraftCode, CancellationToken ct)

@@ -16,7 +16,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203114722_InitialCreate";
+    public override string LastMigrationId => "20261205110427_ScreenDesigns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,13 +34,6 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<string>("BankName")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<int?>("BankPosition")
-                    .HasColumnType("integer");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -63,6 +56,14 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
 
+                b.Property<int>("ScreenCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1);
+
+                b.Property<long?>("ScreenDesignId")
+                    .HasColumnType("bigint");
+
                 b.Property<string>("Type")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -75,6 +76,8 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Name")
                     .IsUnique();
+
+                b.HasIndex("ScreenDesignId");
 
                 b.ToTable("DisplayClient");
             });
@@ -148,6 +151,130 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Dimension", "FlightType", "ExternalValue");
 
                 b.ToTable("StatusMapping");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<bool>("IsDefault")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<long?>("PublishedVersionId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ScreenType")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.HasIndex("ScreenType")
+                    .IsUnique()
+                    .HasFilter("\"IsDefault\"");
+
+                b.ToTable("ScreenDesign");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesignFile", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<byte[]>("Content")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Hash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(260)
+                    .HasColumnType("character varying(260)");
+
+                b.Property<long>("ScreenDesignVersionId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("Size")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScreenDesignVersionId", "Path")
+                    .IsUnique();
+
+                b.ToTable("ScreenDesignFile");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesignVersion", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("EntryFile")
+                    .IsRequired()
+                    .HasMaxLength(260)
+                    .HasColumnType("character varying(260)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("PublishedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("ScreenDesignId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScreenDesignId", "Number")
+                    .IsUnique();
+
+                b.ToTable("ScreenDesignVersion");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Settings.FidsSetting", b =>
@@ -421,6 +548,32 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserRoles");
             });
 
+        modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClient", b =>
+            {
+                b.HasOne("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", null)
+                    .WithMany()
+                    .HasForeignKey("ScreenDesignId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesignFile", b =>
+            {
+                b.HasOne("Aero.Fids.Domain.ScreenDesigns.ScreenDesignVersion", null)
+                    .WithMany("Files")
+                    .HasForeignKey("ScreenDesignVersionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesignVersion", b =>
+            {
+                b.HasOne("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", null)
+                    .WithMany("Versions")
+                    .HasForeignKey("ScreenDesignId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Aero.Shared.Domain.Identity.RefreshToken", b =>
             {
                 b.HasOne("Aero.Shared.Domain.Identity.User", "User")
@@ -449,6 +602,16 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Role");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", b =>
+            {
+                b.Navigation("Versions");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesignVersion", b =>
+            {
+                b.Navigation("Files");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.Role", b =>

@@ -67,6 +67,7 @@
     private string? ErrorMessage => Error switch
     {
         "1" => "Invalid tenant, username, or password.",
+        "expired" => "The sign-in form had expired. Please sign in again.",
         _ => null,
     };
 

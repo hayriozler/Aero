@@ -3,6 +3,7 @@ using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.Logins;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Responses;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,8 @@ public static class CookieAuthEndpoints
 {
     public static IEndpointRouteBuilder MapCookieAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/login", Login).AllowAnonymous();
+        // Login checks the antiforgery token itself, so an expired form goes back to the login page instead of a 400.
+        app.MapPost("/login", Login).AllowAnonymous().DisableAntiforgery();
         app.MapPost("/logout", (Delegate)Logout).AllowAnonymous();
         return app;
     }
@@ -26,10 +28,14 @@ public static class CookieAuthEndpoints
         [FromForm] string? password,
         [FromForm] string? returnUrl,
         HttpContext ctx,
+        IAntiforgery antiforgery,
         CancellationToken ct)
     {
-        var failure = Results.Redirect(
-            "/login?error=1" + (IsLocal(returnUrl) ? "&returnUrl=" + Uri.EscapeDataString(returnUrl!) : string.Empty));
+        var returnQuery = IsLocal(returnUrl) ? "&returnUrl=" + Uri.EscapeDataString(returnUrl!) : string.Empty;
+        if (!await antiforgery.IsRequestValidAsync(ctx))
+            return Results.Redirect("/login?error=expired" + returnQuery);
+
+        var failure = Results.Redirect("/login?error=1" + returnQuery);
 
         if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
             return failure;

@@ -1,0 +1,235 @@
+@using Aero.Fids.Application.ScreenDesigns
+@using Aero.Fids.Domain
+@using BlazorMonaco.Editor
+@inject IScreenDesignService ScreenDesignService
+@inject IDialogService DialogService
+
+@* Edits the text files of one version; the result is saved as the next version, which is not published yet. *@
+<style>
+    .screen-design-editor { height: 100%; }
+</style>
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _error = null)">@_error</MudAlert>
+        }
+
+        <div style="display:flex; gap:12px; height:calc(100vh - 180px)">
+            <div style="width:280px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--mud-palette-lines-default)">
+                <div style="flex:1; overflow:auto">
+                    <MudList T="string" Dense="true" SelectedValue="_current" SelectedValueChanged="OpenAsync">
+                        @foreach (var file in _files)
+                        {
+                            <MudListItem T="string" Value="file.Path" Disabled="@(!file.IsText || _busy)"
+                                         Icon="@(file.IsText ? Icons.Material.Outlined.Description : Icons.Material.Outlined.Image)">
+                                <span style="@(IsChanged(file.Path) ? "font-weight:600" : "")">@file.Path</span>
+                                @if (IsChanged(file.Path))
+                                {
+                                    <span title="Changed"> •</span>
+                                }
+                            </MudListItem>
+                        }
+                    </MudList>
+                </div>
+                <div class="d-flex align-center pa-2" style="gap:4px">
+                    <MudTextField T="string" @bind-Value="_newPath" Placeholder="New file, e.g. css/extra.css" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddFileAsync" Disabled="@(string.IsNullOrWhiteSpace(_newPath) || _busy)" />
+                </div>
+                <MudText Typo="Typo.caption" Class="px-2 pb-2">Images and fonts cannot be edited here: upload a zip for those.</MudText>
+            </div>
+
+            <div style="flex:1; min-width:0">
+                @if (_current is not null)
+                {
+                    <StandaloneCodeEditor @key="_current" @ref="_editor" Id="screen-design-editor" CssClass="screen-design-editor" ConstructionOptions="EditorOptions" />
+                }
+                else
+                {
+                    <MudText Class="pa-4" Color="Color.Secondary">Choose a file.</MudText>
+                }
+            </div>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteCurrentAsync" Disabled="@(_current is null || _busy)">Delete file</MudButton>
+        <MudSpacer />
+        <MudTextField T="string" @bind-Value="_note" Placeholder="What changed" MaxLength="500" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:320px" />
+        <MudButton OnClick="CancelAsync">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">Save as new version</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public ScreenDesignResponse Design { get; set; } = null!;
+
+    [Parameter]
+    public ScreenDesignVersionResponse Version { get; set; } = null!;
+
+    private List<ScreenDesignFileResponse> _files = [];
+    // The text of every file opened or added, and what it was in the version; a file without an original is new.
+    private readonly Dictionary<string, string> _texts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _originals = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _deleted = new(StringComparer.OrdinalIgnoreCase);
+    private StandaloneCodeEditor? _editor;
+    private string? _current;
+    private string? _newPath;
+    private string? _note;
+    private bool _busy = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _files = [.. await ScreenDesignService.ListFilesAsync(Design.Id, Version.Id, CancellationToken.None)];
+            _busy = false;
+            await OpenAsync(_files.FirstOrDefault(f => f.Path == Version.EntryFile)?.Path);
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private StandaloneEditorConstructionOptions EditorOptions(StandaloneCodeEditor editor) => new()
+    {
+        AutomaticLayout = true,
+        Theme = "vs-dark",
+        Language = LanguageOf(_current ?? ""),
+        Value = _current is null ? "" : _texts.GetValueOrDefault(_current, ""),
+    };
+
+    private static string LanguageOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".html" or ".htm" => "html",
+        ".css" => "css",
+        ".js" or ".mjs" => "javascript",
+        ".json" => "json",
+        ".md" => "markdown",
+        ".svg" => "xml",
+        _ => "plaintext",
+    };
+
+    private bool IsChanged(string path) =>
+        _texts.TryGetValue(path, out var text) && (!_originals.TryGetValue(path, out var original) || original != text);
+
+    private async Task OpenAsync(string? path)
+    {
+        if (path is null || path == _current || _busy)
+            return;
+
+        await KeepCurrentAsync();
+        try
+        {
+            if (!_texts.ContainsKey(path))
+            {
+                var text = await ScreenDesignService.ReadTextFileAsync(Design.Id, Version.Id, path, CancellationToken.None);
+                _texts[path] = text;
+                _originals[path] = text;
+            }
+
+            _current = path;
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    // The editor holds the text of the open file; it is read back before another file replaces it.
+    private async Task KeepCurrentAsync()
+    {
+        if (_editor is not null && _current is not null && _texts.ContainsKey(_current))
+            _texts[_current] = await _editor.GetValue();
+    }
+
+    private async Task AddFileAsync()
+    {
+        try
+        {
+            var path = ScreenDesignPackage.NormalizePath(_newPath ?? "");
+            if (!ScreenDesignPackage.IsText(path))
+                throw new FidsValidationException("Only text files (.html, .css, .js, .json, .svg, .md, .txt) can be added here.");
+            if (_files.Any(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase)))
+                throw new FidsValidationException($"'{path}' already exists.");
+
+            await KeepCurrentAsync();
+            _deleted.Remove(path);
+            _texts[path] = "";
+            _files.Add(new ScreenDesignFileResponse(path, "", 0, true));
+            _current = path;
+            _newPath = null;
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task DeleteCurrentAsync()
+    {
+        if (_current is not { } path)
+            return;
+
+        var confirmed = await DialogService.ShowMessageBoxAsync("Delete File", $"Leave '{path}' out of the new version?", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        _files.RemoveAll(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase));
+        _texts.Remove(path);
+        _originals.Remove(path);
+        // A file added in this editor was never in the version; removing it there changes nothing.
+        _deleted.Add(path);
+        _current = null;
+        _editor = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        await KeepCurrentAsync();
+        var changes = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in _texts.Keys.Where(IsChanged))
+            changes[path] = _texts[path];
+        foreach (var path in _deleted)
+            changes[path] = null;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var version = await ScreenDesignService.SaveVersionAsync(Design.Id, Version.Id, changes, _note, CancellationToken.None);
+            MudDialog.Close(DialogResult.Ok(version.Id));
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        await KeepCurrentAsync();
+        if (_deleted.Count > 0 || _texts.Keys.Any(IsChanged))
+        {
+            var discard = await DialogService.ShowMessageBoxAsync("Discard Changes", "Close the editor without saving your changes?", yesText: "Discard", cancelText: "Keep editing");
+            if (discard != true)
+                return;
+        }
+
+        MudDialog.Cancel();
+    }
+}

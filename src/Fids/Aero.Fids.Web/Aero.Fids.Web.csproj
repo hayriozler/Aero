@@ -5,10 +5,26 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="BlazorMonaco" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Aspire.RabbitMQ.Client" />
     <PackageReference Include="RabbitMQ.Client" />
+  </ItemGroup>
+
+  <!-- The designs that ship with FIDS, read at startup by FileBaseScreenDesigns. They are not under wwwroot: they are
+       served sandboxed from /screen-designs/base/, never as plain static files. -->
+  <ItemGroup>
+    <Content Remove="BaseScreenDesigns\**" />
+    <None Remove="BaseScreenDesigns\**" />
+    <Content Include="BaseScreenDesigns\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The README and sample data added to every downloaded design (ScreenDesignKit). -->
+  <ItemGroup>
+    <Content Remove="ScreenDesignKit\**" />
+    <None Remove="ScreenDesignKit\**" />
+    <Content Include="ScreenDesignKit\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

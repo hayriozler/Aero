@@ -19,10 +19,10 @@ internal sealed class AirportConfiguration : IEntityTypeConfiguration<Airport>
         builder.Property(a => a.Name).HasMaxLength(100);
         builder.Property(a => a.DisplayName).HasMaxLength(100);
         builder.Property(a => a.CountryCode).HasMaxLength(3).HasColumnType("citext");
+        // No foreign key: the Timezone table is in the tenant catalog.
         builder.Property(a => a.TimezoneCode).HasMaxLength(50).HasColumnType("citext");
 
         builder.HasOne<Country>().WithMany().HasForeignKey(a => a.CountryCode);
-        builder.HasOne<Timezone>().WithMany().HasForeignKey(a => a.TimezoneCode);
 
         AuditConfiguration.Apply<Airport, string>(builder);
         builder.HasAuditType<Airport, AirportAudit>();

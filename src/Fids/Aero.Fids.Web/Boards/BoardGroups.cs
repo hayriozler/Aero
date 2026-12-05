@@ -2,6 +2,10 @@ namespace Aero.Fids.Web.Boards;
 
 internal static class BoardGroups
 {
+    // Every screen of the tenant, whatever it shows.
+    public static string NameForTenant(string tenantId) =>
+        $"{tenantId.ToLowerInvariant()}:screens";
+
     public static string NameForList(string tenantId, string type) =>
         $"{tenantId.ToLowerInvariant()}:board:{type.ToLowerInvariant()}";
 

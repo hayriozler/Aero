@@ -58,8 +58,10 @@
 
 /* Arrival/Departure group banner sitting above the movements grid header — see
    movementsGroupHeader.js for the geometry sync (MudDataGrid has no native group-header row). */
+/* clip, not hidden: the banner bars cover columns scrolled out of the grid, and must not widen the page. */
 .movements-group-header-root {
     position: relative;
+    overflow-x: clip;
 }
 
 .movements-group-banner {

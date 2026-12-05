@@ -14,9 +14,6 @@ public sealed class DisplayClientRegistry(IFidsDbContextFactory dbFactory, ITena
     public async Task<DisplayClient?> FindByNameAsync(string tenantId, string name, CancellationToken ct) =>
         (await GetActiveAsync(tenantId, ct)).FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    public async Task<int> GetBankSizeAsync(string tenantId, string bankName, CancellationToken ct) =>
-        (await GetActiveAsync(tenantId, ct)).Count(c => string.Equals(c.BankName, bankName, StringComparison.OrdinalIgnoreCase));
-
     private async Task<IReadOnlyList<DisplayClient>> GetActiveAsync(string tenantId, CancellationToken ct)
     {
         var task = _byTenant.GetOrAdd(tenantId, id => LoadAsync(id, ct));

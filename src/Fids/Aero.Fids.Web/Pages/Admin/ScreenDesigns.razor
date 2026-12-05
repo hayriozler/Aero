@@ -1,0 +1,167 @@
+@page "/admin/screen-designs"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.ScreenDesigns
+@using Aero.Fids.Domain
+@inject IScreenDesignService ScreenDesignService
+@inject IBaseScreenDesigns BaseDesigns
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Screen Designs — Aero.Fids</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
+    <div>
+        <MudText Typo="Typo.h5">Screen Designs</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Your own HTML, CSS and JavaScript for each screen type. Screens show the published version; a display client
+            uses its own design, else the default for its type, else the standard design.
+        </MudText>
+    </div>
+    <div class="d-flex align-center" style="gap:8px">
+        <MudTooltip Text="Refresh">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
+        </MudTooltip>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateAsync">
+            New Design
+        </MudButton>
+    </div>
+</div>
+
+<MudDataGrid T="ScreenDesignResponse" Items="_designs" Loading="_loading" Dense="true" Hover="true" Bordered="false" Elevation="1">
+    <Columns>
+        <PropertyColumn Property="x => x.Name" Title="Name" />
+        <PropertyColumn Property="x => x.ScreenType" Title="Screen type" />
+        <TemplateColumn Title="Published" Sortable="false">
+            <CellTemplate>
+                @if (context.Item.PublishedVersionNumber is { } number)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">v@(number)</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Not published</MudChip>
+                }
+                <MudText Typo="Typo.caption" Color="Color.Secondary">of @context.Item.VersionCount</MudText>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Default for its type" Sortable="false">
+            <CellTemplate>
+                <MudSwitch T="bool" Value="context.Item.IsDefault" ValueChanged="@(v => SetDefaultAsync(context.Item, v))" Color="Color.Success" />
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property="x => x.DisplayClientCount" Title="Display clients" />
+        <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
+            <CellTemplate>
+                <MudTooltip Text="Versions: upload, preview, publish">
+                    <MudIconButton Icon="@Icons.Material.Filled.History" Size="Size.Small" OnClick="@(() => OpenVersionsAsync(context.Item))" />
+                </MudTooltip>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <NoRecordsContent>
+        <MudText Class="pa-4">No designs of your own yet: every screen shows the standard design.</MudText>
+    </NoRecordsContent>
+</MudDataGrid>
+
+<MudPaper Class="pa-4 mt-4" Elevation="1">
+    <MudText Typo="Typo.h6">Start your own design</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        Download a base design, change it in any editor and upload the folder as a zip with New Design. Pages load
+        <code>/lib/signalr/signalr.min.js</code> and the FIDS SDK <code>/sdk/v1/fids-client.js</code> from the server;
+        everything else is linked relative to the page. Allowed files: @string.Join(", ", ScreenDesignPackage.AllowedExtensions.Order()).
+    </MudText>
+    @foreach (var baseDesign in BaseDesigns.All)
+    {
+        <div class="d-flex align-center mb-2" style="gap:12px">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Href="@($"/api/screen-designs/base/{baseDesign.Key}/export")" Target="_blank">
+                @baseDesign.Name
+            </MudButton>
+            <MudText Typo="Typo.body2">@baseDesign.Description <span style="opacity:.7">(@string.Join(", ", baseDesign.ScreenTypes))</span></MudText>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private static readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+    private static readonly DialogOptions _wideDialogOptions = new() { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true };
+    private List<ScreenDesignResponse> _designs = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _designs = [.. await ScreenDesignService.ListAsync(CancellationToken.None)];
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load screen designs: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenCreateAsync()
+    {
+        var dialog = await DialogService.ShowAsync<ScreenDesignDialog>("New Screen Design", _dialogOptions);
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task OpenEditAsync(ScreenDesignResponse design)
+    {
+        var parameters = new DialogParameters<ScreenDesignDialog> { { x => x.Existing, design } };
+        var dialog = await DialogService.ShowAsync<ScreenDesignDialog>($"Edit {design.Name}", parameters, _dialogOptions);
+        if (await dialog.Result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task OpenVersionsAsync(ScreenDesignResponse design)
+    {
+        var parameters = new DialogParameters<ScreenDesignVersionsDialog> { { x => x.Design, design } };
+        var dialog = await DialogService.ShowAsync<ScreenDesignVersionsDialog>($"{design.Name} — versions", parameters, _wideDialogOptions);
+        await dialog.Result;
+        await LoadAsync();
+    }
+
+    private async Task SetDefaultAsync(ScreenDesignResponse design, bool isDefault)
+    {
+        try
+        {
+            await ScreenDesignService.SetDefaultAsync(design.Id, isDefault, CancellationToken.None);
+            if (isDefault && design.PublishedVersionId is null)
+                Snackbar.Add($"'{design.Name}' is the default, but screens keep the standard design until you publish a version.", Severity.Warning);
+            await LoadAsync();
+        }
+        catch (FidsValidationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(ScreenDesignResponse design)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete Screen Design", $"Delete '{design.Name}' and all its versions?", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await ScreenDesignService.DeleteAsync(design.Id, CancellationToken.None);
+            Snackbar.Add($"'{design.Name}' deleted.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (FidsValidationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

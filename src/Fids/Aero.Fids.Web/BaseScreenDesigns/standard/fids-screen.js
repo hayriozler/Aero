@@ -1,7 +1,8 @@
 // Renders one public FIDS screen. The hub sends "displayInfo" (what this screen is) and then the board;
 // every RabbitMQ update the FIDS service receives arrives here as a SignalR delta and redraws the screen.
 (function () {
-    var PAGE_SECONDS = 12;
+    // Every flight list screen has the same fixed number of lines; the line height follows the screen height.
+    var DEFAULT_ROWS = 26;
     var ICONS = {
         departure: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 19h19v2h-19zM22.07 9.64c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"/></svg>',
         arrival: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 19h19v2h-19zM9.68 13.27l4.35 1.16 5.31 1.42c.8.21 1.62-.26 1.84-1.06.21-.8-.26-1.62-1.06-1.84l-5.31-1.42-2.76-9.02L10.12 2v8.28L5.15 8.95l-.93-2.32-1.45-.39v5.17l1.6.43 5.31 1.43z"/></svg>',
@@ -9,15 +10,18 @@
         gate: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4v16h6V4zm10 0h-6v16h6V4zM7 13h1v-2H7v2zm10 0h-1v-2h1v2z"/></svg>'
     };
 
-    var params = new URLSearchParams(window.location.search);
-    var tenant = params.get('tenant');
-    var name = params.get('name');
+    // tenant, name, screen, rows, debug, logMessages and sample, from the screen's URL.
+    var params = FidsClient.params();
+    var tenant = params.tenant;
+    var name = params.name;
 
     var el = function (id) { return document.getElementById(id); };
     var info = null;
+    // In a bank, the part of the list this screen shows among the connected screens (server bankSlot message).
+    var bankSlot = null;
     var items = [];
-    var page = 0;
-    var rowsPerScreen = 0;
+    var rowsPerScreen = params.rows || DEFAULT_ROWS;
+    var rowsLaidOut = false;
 
     function esc(value) {
         return String(value == null ? '' : value)
@@ -33,16 +37,15 @@
         el('message').hidden = true;
     }
 
-    // The airport's wall clock: this PC may be set to any time zone, so the server sends the offset.
-    function airportNow() {
-        var offset = info ? info.utcOffsetMinutes : -new Date().getTimezoneOffset();
-        return new Date(Date.now() + offset * 60000);
-    }
+    // The airport's wall clock (FidsClient.clock), set once the server has sent the tenant's time zone. Until then
+    // it is blank: this PC may be set to any time zone, so its own is never used.
+    var airportClock = null;
 
     function tick() {
-        var now = airportNow();
-        el('clock').textContent = now.toISOString().substring(11, 19);
-        el('date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+        if (!airportClock) return;
+        var now = new Date();
+        el('clock').textContent = airportClock.time(now);
+        el('date').textContent = airportClock.date(now);
     }
 
     function designators(list) {
@@ -155,13 +158,20 @@
             '</tr></thead><tbody>' + rows + '</tbody></table>';
     }
 
-    // How many rows fit: measured from a probe row, so it follows the TV's size and orientation.
-    function measureRows() {
+    // Splits the height under the column headers into the fixed number of lines, and sizes the text to the line.
+    function layoutRows() {
         var body = el('body');
-        body.innerHTML = boardTable('<tr><td class="c-time">00:00</td></tr>');
+        body.innerHTML = boardTable('');
         var head = body.querySelector('thead').getBoundingClientRect().height;
-        var row = body.querySelector('tbody tr').getBoundingClientRect().height;
-        rowsPerScreen = Math.max(1, Math.floor((body.clientHeight - head) / row));
+        var rowHeight = Math.floor((body.clientHeight - head) / rowsPerScreen);
+        document.documentElement.style.setProperty('--row-h', rowHeight + 'px');
+        document.documentElement.style.setProperty('--row-font', Math.round(rowHeight * 0.48) + 'px');
+        rowsLaidOut = true;
+    }
+
+    function emptyRow() {
+        return '<tr class="row--empty"><td class="c-time"></td><td class="c-place"></td><td class="c-flight"></td><td class="c-res"></td>' +
+            (isDeparture() ? '<td class="c-gate"></td>' : '') + '<td class="c-remark"></td></tr>';
     }
 
     function visibleFlights() {
@@ -170,33 +180,18 @@
     }
 
     function renderBoard() {
-        if (!rowsPerScreen) measureRows();
+        if (!rowsLaidOut) layoutRows();
         var flights = visibleFlights();
-        var bankSize = info.bankName ? info.bankSize : 1;
-        var position = info.bankName ? Math.max(1, info.bankPosition || 1) : 1;
-
-        // A bank shows one continuous list: screen 2 continues where screen 1 ends.
-        // A single screen (or the last page of a bank) pages through what does not fit.
-        var start;
-        var pages = 1;
-        if (info.bankName && position < bankSize) {
-            start = (position - 1) * rowsPerScreen;
-        } else {
-            var offset = (position - 1) * rowsPerScreen;
-            var remaining = Math.max(0, flights.length - offset);
-            pages = Math.max(1, Math.ceil(remaining / rowsPerScreen));
-            if (page >= pages) page = 0;
-            start = offset + page * rowsPerScreen;
-        }
-
-        var slice = flights.slice(start, start + rowsPerScreen);
-        var html = slice.map(boardRow).join('');
-        el('body').innerHTML = slice.length === 0 && start === 0
+        // No paging. A single screen shows the first lines; a bank shows one continuous list across its screens,
+        // and a screen to the right takes over when one before it is offline (FidsClient.bankSlice).
+        var part = FidsClient.bankSlice(flights, info, bankSlot, rowsPerScreen);
+        var html = part.items.map(boardRow).join('');
+        for (var i = part.items.length; i < rowsPerScreen; i++) html += emptyRow();
+        el('body').innerHTML = flights.length === 0 && part.slot === 1
             ? '<div class="board-empty">' + (isDeparture() ? 'No departures scheduled.' : 'No arrivals scheduled.') + '</div>'
             : boardTable(html);
 
-        var label = info.bankName ? 'Screen ' + position + ' of ' + bankSize : '';
-        if (pages > 1) label += (label ? ' · ' : '') + 'Page ' + (page + 1) + ' of ' + pages;
+        var label = part.label;
         el('foot').innerHTML = isDeparture()
             ? '<span class="screen-foot__badge">!</span><span>Have your passport and boarding pass ready. Check-in closes 60 minutes before departure.</span>'
             : '<span class="screen-foot__badge">i</span><span>Welcome. Baggage reclaim and the exit are in the arrival hall.</span>';
@@ -316,11 +311,17 @@
         return info.terminalName ? title + ' · ' + info.terminalName : title;
     }
 
+    function onBankSlot(value) {
+        bankSlot = value;
+        if (info && info.bankName) renderBoard();
+    }
+
     function onDisplayInfo(value) {
         info = value;
+        bankSlot = null;
+        airportClock = FidsClient.clock(info);
         hideMessage();
-        rowsPerScreen = 0;
-        page = 0;
+        rowsLaidOut = false;
         switch (info.type) {
             case 'DepartureFlightList': setHeader('departure', 'Departures'); break;
             case 'ArrivalFlightList': setHeader('arrival', 'Arrivals'); break;
@@ -332,7 +333,7 @@
         render();
     }
 
-    if (!tenant || !name) {
+    if ((!tenant || !name) && !params.sample) {
         showMessage('Screen not set up', 'Open this page as /screen/?tenant=<tenant id>&name=<display client name>.');
         return;
     }
@@ -340,20 +341,19 @@
     showMessage('Connecting', 'Display client "' + name + '"');
     tick();
     setInterval(tick, 1000);
-    setInterval(function () {
-        page++;
-        render();
-    }, PAGE_SECONDS * 1000);
     window.addEventListener('resize', function () {
-        rowsPerScreen = 0;
+        rowsLaidOut = false;
         render();
     });
 
     FidsClient.connect({
         tenant: tenant,
         name: name,
-        debug: params.get('debug') === '1',
+        screen: params.screen,
+        debug: params.debug,
+        logMessages: params.logMessages,
         onDisplayInfo: onDisplayInfo,
+        onBankSlot: onBankSlot,
         onUpdate: function (list) {
             items = list;
             render();

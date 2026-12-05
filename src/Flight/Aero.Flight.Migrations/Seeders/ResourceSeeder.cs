@@ -36,7 +36,6 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
         await SeedRegionsAsync(ct);
         await SeedGateStatusesAsync(ct);
         await SeedCounterStatusesAsync(ct);
-        await SeedTimezonesAsync(ct);
         await SeedAircraftNoiseCategoriesAsync(ct);
 
         await SeedAirportsAsync(ct);
@@ -280,7 +279,7 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
     // ── Raw-SQL seeding (entities with no public constructor/factory) ─────────
     //
     // GateType, ParkPositionType, CountryType, DeBoardingStatus, FlightStatus, FlightType, Region,
-    // Timezone, AircraftNoiseCategory, GateStatus and CounterStatus are EF-materialization-only —
+    // AircraftNoiseCategory, GateStatus and CounterStatus are EF-materialization-only —
     // private constructor, no factory — so they can't be built in code without changing the Domain
     // entity, which is out of scope for this seeder refactor. ArrivalBeltStatus and
     // DepartureBeltStatus do have a public Create(code, description), but it only covers 2 of the
@@ -356,10 +355,6 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
     private Task SeedRegionsAsync(CancellationToken ct) =>
         SeedRawSqlAsync("regions", db.RegionSet.Select(r => r.Code), "regions",
             r => InsertMetadataRow("Region", ["Code", "Description"], r["code"], r["description"]), ct);
-
-    private Task SeedTimezonesAsync(CancellationToken ct) =>
-        SeedRawSqlAsync("timezones", db.TimezoneSet.Select(t => t.Code), "time zones",
-            r => InsertMetadataRow("Timezone", ["Code", "Description"], r["code"], r["description"] ?? r["code"]), ct);
 
     private Task SeedAircraftNoiseCategoriesAsync(CancellationToken ct) =>
         SeedRawSqlAsync("aircraft_noise_categories", db.AircraftNoiseCategorySet.Select(n => n.Code), "aircraft noise categories",

@@ -1,6 +1,7 @@
 using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
+using Aero.Fids.Domain.ScreenDesigns;
 using Aero.Fids.Domain.Settings;
 using Aero.Fids.Domain.Signages;
 using Aero.Shared.Domain.Identity;
@@ -17,6 +18,9 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
     public DbSet<FieldMapping> FieldMappingSet => Set<FieldMapping>();
     public DbSet<StatusMapping> StatusMappingSet => Set<StatusMapping>();
     public DbSet<SignageImage> SignageImageSet => Set<SignageImage>();
+    public DbSet<ScreenDesign> ScreenDesignSet => Set<ScreenDesign>();
+    public DbSet<ScreenDesignVersion> ScreenDesignVersionSet => Set<ScreenDesignVersion>();
+    public DbSet<ScreenDesignFile> ScreenDesignFileSet => Set<ScreenDesignFile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -59,8 +63,47 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.Property(d => d.Type).IsRequired().HasMaxLength(20);
             entity.Property(d => d.ResourceCode).HasMaxLength(20);
             entity.Property(d => d.Location).HasMaxLength(200);
-            entity.Property(d => d.BankName).HasMaxLength(100);
+            entity.Property(d => d.ScreenCount).HasDefaultValue(1);
+            entity.Ignore(d => d.IsBank);
             entity.Property(d => d.IsActive).HasDefaultValue(true);
+            // A design in use cannot be deleted: ScreenDesignService checks first, and the key enforces it.
+            entity.HasOne<ScreenDesign>().WithMany().HasForeignKey(d => d.ScreenDesignId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ScreenDesign>(entity =>
+        {
+            entity.ToTable("ScreenDesign");
+            entity.HasKey(d => d.Id);
+            entity.Property(d => d.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(d => d.Name).IsUnique();
+            entity.Property(d => d.ScreenType).IsRequired().HasMaxLength(20);
+            entity.Property(d => d.Description).HasMaxLength(500);
+            // One default design per screen type.
+            entity.HasIndex(d => d.ScreenType).IsUnique().HasFilter("\"IsDefault\"");
+            entity.HasMany(d => d.Versions).WithOne().HasForeignKey(v => v.ScreenDesignId).OnDelete(DeleteBehavior.Cascade);
+            // No key to the published version: design and version would depend on each other. ScreenDesign.Publish
+            // only accepts one of the design's own versions.
+        });
+
+        modelBuilder.Entity<ScreenDesignVersion>(entity =>
+        {
+            entity.ToTable("ScreenDesignVersion");
+            entity.HasKey(v => v.Id);
+            entity.HasIndex(v => new { v.ScreenDesignId, v.Number }).IsUnique();
+            entity.Property(v => v.EntryFile).IsRequired().HasMaxLength(260);
+            entity.Property(v => v.Note).HasMaxLength(500);
+            entity.HasMany(v => v.Files).WithOne().HasForeignKey(f => f.ScreenDesignVersionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ScreenDesignFile>(entity =>
+        {
+            entity.ToTable("ScreenDesignFile");
+            entity.HasKey(f => f.Id);
+            entity.HasIndex(f => new { f.ScreenDesignVersionId, f.Path }).IsUnique();
+            entity.Property(f => f.Path).IsRequired().HasMaxLength(260);
+            entity.Property(f => f.ContentType).IsRequired().HasMaxLength(100);
+            entity.Property(f => f.Content).IsRequired();
+            entity.Property(f => f.Hash).IsRequired().HasMaxLength(64);
         });
 
         modelBuilder.Entity<FieldMapping>(entity =>

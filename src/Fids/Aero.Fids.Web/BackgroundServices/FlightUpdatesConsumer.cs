@@ -102,8 +102,9 @@ internal sealed class FlightUpdatesConsumer(
             ? DisplayClientTypes.ArrivalFlightList
             : DisplayClientTypes.DepartureFlightList;
 
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, flightListType)).SendAsync("flightUpdated", entry, ct);
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("flightUpdated", entry, ct);
+        var screenFlight = ScreenFlights.From(entry);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, flightListType)).SendAsync("flightUpdated", screenFlight, ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("flightUpdated", screenFlight, ct);
     }
 
     private async Task PushResourcesAsync(string tenantId, FlightFieldMapper mapper, FidsFlight? previous, FidsFlight entry, CancellationToken ct)
