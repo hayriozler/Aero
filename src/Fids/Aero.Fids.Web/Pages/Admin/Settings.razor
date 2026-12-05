@@ -1,0 +1,81 @@
+@page "/admin/settings"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.Settings
+@using Aero.Fids.Domain
+@inject ISettingsService SettingsService
+@inject ISnackbar Snackbar
+
+<PageTitle>Settings — Aero.Fids</PageTitle>
+
+<div class="mb-3">
+    <MudText Typo="Typo.h5">Settings</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary">Settings of this airport's FIDS.</MudText>
+</div>
+
+<MudPaper Outlined="true" Class="pa-4" Style="max-width:640px">
+    <MudText Typo="Typo.h6" Class="mb-1">Time zone</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        The airport's local time zone. The clock and date on the screens use it, and it decides what "today" is for the flight lists.
+        Screens that are already open pick up a change the next time they connect.
+    </MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+    }
+
+    <MudAutocomplete T="string" @bind-Value="_timeZone" Label="Time zone" SearchFunc="SearchAsync"
+                     CoerceText="true" CoerceValue="true" MaxItems="50" ResetValueOnEmptyText="false"
+                     Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2"
+                     HelperText="@PreviewText" />
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_saving">Save</MudButton>
+</MudPaper>
+
+@code {
+    private static readonly string[] _zoneIds = [.. TimeZoneInfo.GetSystemTimeZones().Select(z => z.Id).Order(StringComparer.OrdinalIgnoreCase)];
+
+    private string _timeZone = "";
+    private string? _error;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync() => _timeZone = await SettingsService.GetTimeZoneAsync(CancellationToken.None);
+
+    private Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken ct) =>
+        Task.FromResult(_zoneIds.Where(z => string.IsNullOrWhiteSpace(text) || z.Contains(text, StringComparison.OrdinalIgnoreCase)));
+
+    private string PreviewText
+    {
+        get
+        {
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(_timeZone);
+                return $"Local time there now: {TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone):HH:mm, dddd d MMMM}";
+            }
+            catch (Exception)
+            {
+                return "Start typing a name, for example Europe/Istanbul.";
+            }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        _error = null;
+        try
+        {
+            await SettingsService.SetTimeZoneAsync(_timeZone, CancellationToken.None);
+            Snackbar.Add($"Time zone set to {_timeZone}.", Severity.Success);
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

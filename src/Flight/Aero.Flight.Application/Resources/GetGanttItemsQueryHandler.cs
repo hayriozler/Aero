@@ -110,19 +110,6 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         new DateTimeOffset(query.FromDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
         new DateTimeOffset(query.ToDate.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero));
 
-    private const string _defaultOpenColor = "#16a34a";
-    private const string _defaultClosedColor = "#dc2626";
-
-    // The value ends up in a style attribute, so only a hex color or a color name is accepted.
-    private async Task<string> ColorAsync(string name, string fallback, CancellationToken ct)
-    {
-        var value = (await aeroConfig.GetAsync(name, ct))?.Trim();
-        return value is { Length: > 0 } && _colorPattern.IsMatch(value) ? value : fallback;
-    }
-
-    private static readonly System.Text.RegularExpressions.Regex _colorPattern =
-        new("^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$", System.Text.RegularExpressions.RegexOptions.Compiled);
-
     private async Task<(HashSet<string> Open, HashSet<string> Closed)> StatusCodesAsync(string resourceType, CancellationToken ct)
     {
         var statuses = resourceType switch
@@ -144,13 +131,12 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         [.. (await query.AsNoTracking().ToListAsync(ct)).Select(s => (s.Code, s.IsOpenValue, s.IsCloseValue))];
 
     private static string? StateOf(string? statusCode, HashSet<string> open, HashSet<string> closed) =>
-        statusCode is null ? null : open.Contains(statusCode) ? "Open" : closed.Contains(statusCode) ? "Closed" : null;
+        statusCode is not null && open.Contains(statusCode) ? "Open" : statusCode is not null && closed.Contains(statusCode) ? "Closed" : "Other";
 
     private async Task<IReadOnlyList<GanttItem>> MaterializeAsync(string resourceType, IEnumerable<RawItem> source, GetGanttItemsQuery query, CancellationToken ct)
     {
         var (openCodes, closedCodes) = await StatusCodesAsync(resourceType, ct);
-        var openColor = await ColorAsync("Gantt.Resource.OpenColor", _defaultOpenColor, ct);
-        var closedColor = await ColorAsync("Gantt.Resource.ClosedColor", _defaultClosedColor, ct);
+        var colors = await GanttColors.LoadAsync(aeroConfig, ct);
 
         // The queries already keep to the range; null times cannot reach here, but the filter states what a bar needs.
         var (rangeStart, rangeEnd) = RangeOf(query);
@@ -162,7 +148,7 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
                 FlightCodeFormatter.Format(r.ArrivalFlightNumber, r.DepartureFlightNumber),
                 r.Direction,
                 StateOf(r.StatusCode, openCodes, closedCodes),
-                StateOf(r.StatusCode, openCodes, closedCodes) switch { "Open" => openColor, "Closed" => closedColor, _ => null }))];
+                StateOf(r.StatusCode, openCodes, closedCodes) switch { "Open" => colors.Open, "Closed" => colors.Closed, _ => colors.Other }))];
     }
 
     private sealed record RawItem(

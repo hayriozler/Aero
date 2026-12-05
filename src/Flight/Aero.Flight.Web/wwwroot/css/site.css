@@ -241,30 +241,32 @@ a, .btn-link {
 
 /* ── Resource timeline (vis-timeline items) ─────────────────── */
 
-.gantt-item-arrival,
-.gantt-item-departure,
-.gantt-item-turnaround {
+.gantt-item {
     border-radius: 4px !important;
     box-shadow: 0 1px 2px rgba(15, 35, 64, .2) !important;
     font-weight: 600 !important;
-}
-
-.gantt-item-arrival {
-    background-color: #1d6fe0 !important;
-    border-color: #1d5fc4 !important;
     color: #ffffff !important;
 }
 
-.gantt-item-departure {
-    background-color: #0e9384 !important;
-    border-color: #0b7a6e !important;
-    color: #ffffff !important;
+.gantt-legend {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
 }
 
-.gantt-item-turnaround {
-    background-color: #64748b !important;
-    border-color: #475569 !important;
-    color: #fff !important;
+.gantt-legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.gantt-legend__swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    display: inline-block;
 }
 
 .gantt-timeline-container {

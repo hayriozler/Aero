@@ -1,6 +1,7 @@
 using Aero.Flight.Application.Resources;
 using Aero.Flight.Domain.Identity;
 using Aero.Shared.Application;
+using Aero.Shared.Application.Managers;
 using Aero.Shared.WebUtilities;
 
 namespace Aero.Flight.Api.Endpoints.Resources;
@@ -23,6 +24,9 @@ public static class ResourceEndpoints
         var group = app.MapGroup("/api/resources")
             .WithTags("Resources")
             .RequireAuthorization(FlightPermissions.FlightView);
+
+        group.MapGet("/gantt-colors", async (IAeroConfigManager aeroConfig, HttpContext ctx, CancellationToken ct) =>
+            ApiResult.Ok(ctx, await GanttColors.LoadAsync(aeroConfig, ct)));
 
         group.MapGet("/{type}/timeline", async (
             string type,

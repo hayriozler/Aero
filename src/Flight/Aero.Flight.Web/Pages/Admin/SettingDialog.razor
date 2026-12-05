@@ -1,0 +1,129 @@
+@using Aero.Flight.Contracts.Settings
+@using Aero.Flight.Web.Services.Settings
+@inject ISettingsClient SettingsApi
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+
+        <MudTextField T="string" @bind-Value="_name" Label="Name" Required="true" MaxLength="100" Disabled="@(Existing is not null)"
+                      HelperText="For example Gantt.Resource.OpenColor. The part before the first dot groups the setting."
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
+
+        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+            @foreach (var type in _types)
+            {
+                <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+            }
+        </MudSelect>
+
+        @if (_type == "bool")
+        {
+            <MudSwitch T="bool" Value="@(string.Equals(_value, "true", StringComparison.OrdinalIgnoreCase))"
+                       ValueChanged="@(v => _value = v ? "true" : "false")" Color="Color.Primary" Label="@_value" Class="mb-3" />
+        }
+        else if (_type == "color")
+        {
+            <div class="d-flex align-center mb-3">
+                <span style="display:inline-block; width:36px; height:36px; border-radius:6px; margin-right:10px; border:1px solid var(--mud-palette-lines-inputs); background:@Swatch"></span>
+                <MudTextField T="string" @bind-Value="_value" Label="Value" MaxLength="40" Immediate="true"
+                              HelperText="Hex such as #16a34a, or a color name"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+                @if (IsHex6)
+                {
+                    <input type="color" value="@_value" title="Pick a color"
+                           style="margin-left:8px; width:36px; height:36px; border:none; background:none; padding:0"
+                           @onchange="@(e => _value = e.Value?.ToString() ?? _value)" />
+                }
+            </div>
+        }
+        else
+        {
+            <MudTextField T="string" @bind-Value="_value" Label="Value" MaxLength="500" Immediate="true"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+        }
+
+        <MudTextField T="string" @bind-Value="_description" Label="Description" MaxLength="500" Lines="2"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="_saving">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(Existing is null ? "Create" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly string[] _baseTypes = ["string", "int", "bool", "color"];
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public SettingResponse? Existing { get; set; }
+
+    private string _name = "";
+    private string _type = "string";
+    private string _value = "";
+    private string _description = "";
+    private bool _saving;
+    private string? _error;
+    private string[] _types = _baseTypes;
+
+    private bool IsHex6 => _value.Length == 7 && _value[0] == '#' && _value.Skip(1).All(Uri.IsHexDigit);
+
+    private string Swatch => ColorSwatch.Of(_value);
+
+    protected override void OnInitialized()
+    {
+        if (Existing is not { } e)
+            return;
+
+        _name = e.Name;
+        _type = e.ConfigType ?? "string";
+        _value = e.Value ?? "";
+        _description = e.Description ?? "";
+        if (!_baseTypes.Contains(_type, StringComparer.OrdinalIgnoreCase))
+            _types = [.. _baseTypes, _type];
+    }
+
+    private async Task SubmitAsync()
+    {
+        _saving = true;
+        _error = null;
+        try
+        {
+            var request = new SettingRequest(_name.Trim(), _value, _type, _description);
+            if (Existing is null)
+                await SettingsApi.CreateAsync(request);
+            else
+                await SettingsApi.UpdateAsync(Existing.Name, request);
+
+            Snackbar.Add($"{_name.Trim()} saved.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "Something went wrong. Please try again.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

@@ -6,6 +6,7 @@ using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.ScreenDesigns;
 using Aero.Fids.Application.Signages;
+using Aero.Fids.Application.Settings;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Application.Users;
 using Aero.Fids.Domain.Contracts;
@@ -118,6 +119,7 @@ builder.Services.AddScoped<IDisplayClientService, DisplayClientService>();
 builder.Services.AddScoped<IFidsUserService, FidsUserService>();
 builder.Services.AddScoped<IFieldMappingService, FieldMappingService>();
 builder.Services.AddScoped<IStatusMappingService, StatusMappingService>();
+builder.Services.AddScoped<ISettingsService, SettingsService>();
 builder.Services.AddScoped<ISignageService, SignageService>();
 builder.Services.AddScoped<IScreenDesignService, ScreenDesignService>();
 

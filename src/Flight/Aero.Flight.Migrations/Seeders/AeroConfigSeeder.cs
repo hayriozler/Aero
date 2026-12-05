@@ -70,9 +70,10 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
         await EnsureAsync("FlightStatus.Color.OFB", "Info", "color", ct);
         await EnsureAsync("FlightStatus.Color.Default", "Success", "color", ct);
 
-        // Gantt bar colors for open and closed resources; other statuses keep the direction color.
+        // Gantt bar colors by state; every other status (Available, Assigned, ...) and the stands use the neutral one.
         await EnsureAsync("Gantt.Resource.OpenColor", "#16a34a", "color", ct);
         await EnsureAsync("Gantt.Resource.ClosedColor", "#dc2626", "color", ct);
+        await EnsureAsync("Gantt.Resource.OtherColor", "#64748b", "color", ct);
     }
 
     private async Task SyncTenantTimeZoneAsync(CancellationToken ct)

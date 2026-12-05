@@ -1,0 +1,168 @@
+@page "/admin/settings"
+@attribute [Authorize]
+@using Aero.Flight.Contracts.Settings
+@using Aero.Flight.Web.Services.Settings
+@inject ISettingsClient SettingsApi
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Settings — AeroFlight</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
+    <div>
+        <MudText Typo="Typo.h5">Settings</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">All system configuration values. A change applies at once for new reads; some screens cache values for up to 30 seconds.</MudText>
+    </div>
+    <div class="d-flex align-center" style="gap:8px">
+        <MudTooltip Text="Refresh">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
+        </MudTooltip>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateAsync">
+            New Setting
+        </MudButton>
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+}
+
+<div class="d-flex align-center mb-2" style="gap:12px; flex-wrap:wrap">
+    <MudTextField T="string" @bind-Value="_search" Placeholder="Search name, value or description" Immediate="true" Clearable="true"
+                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:300px" />
+    <MudSelect T="string" @bind-Value="_group" Label="Group" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px">
+        @foreach (var group in Groups)
+        {
+            <MudSelectItem T="string" Value="@group">@group</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="string" @bind-Value="_typeFilter" Label="Type" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:140px">
+        @foreach (var type in Types)
+        {
+            <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+        }
+    </MudSelect>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">@Filtered.Count() of @_settings.Count</MudText>
+</div>
+
+<MudDataGrid T="SettingResponse" Items="Filtered" Loading="_loading" SortMode="SortMode.Multiple" Filterable="false"
+             Dense="true" Hover="true" Striped="true" Bordered="false" Elevation="1" RowsPerPage="50">
+    <Columns>
+        <PropertyColumn Property="x => x.Name" Title="Name" />
+        <TemplateColumn Title="Value" SortBy="@(x => x.Value)">
+            <CellTemplate>
+                @if (string.Equals(context.Item.ConfigType, "color", StringComparison.OrdinalIgnoreCase))
+                {
+                    <span style="display:inline-block; width:16px; height:16px; border-radius:4px; margin-right:6px; vertical-align:middle; border:1px solid var(--mud-palette-lines-inputs); background:@ColorSwatch.Of(context.Item.Value)"></span>
+                }
+                @context.Item.Value
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Type" SortBy="@(x => x.ConfigType)">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@(context.Item.ConfigType ?? "-")</MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property="x => x.Description" Title="Description" />
+        <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
+            <CellTemplate>
+                @if (context.Item.IsUpdateable)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                }
+                else
+                {
+                    <MudTooltip Text="This setting is protected">
+                        <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
+                    </MudTooltip>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <PagerContent>
+        <MudDataGridPager T="SettingResponse" PageSizeOptions="new[] { 25, 50, 100 }" />
+    </PagerContent>
+    <NoRecordsContent>
+        <MudText Class="pa-4">No settings match.</MudText>
+    </NoRecordsContent>
+</MudDataGrid>
+
+@code {
+    private IReadOnlyList<SettingResponse> _settings = [];
+    private bool _loading = true;
+    private string? _error;
+    private string? _search;
+    private string? _group;
+    private string? _typeFilter;
+
+    private static string GroupOf(SettingResponse s) => s.Name.Contains('.') ? s.Name[..s.Name.IndexOf('.')] : "Other";
+
+    private IEnumerable<string> Groups => _settings.Select(GroupOf).Distinct().Order(StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<string> Types => _settings.Select(s => s.ConfigType).OfType<string>().Distinct().Order(StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<SettingResponse> Filtered => _settings.Where(s =>
+        (string.IsNullOrWhiteSpace(_group) || GroupOf(s) == _group) &&
+        (string.IsNullOrWhiteSpace(_typeFilter) || string.Equals(s.ConfigType, _typeFilter, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(_search) ||
+         s.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+         (s.Value?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+         (s.Description?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false)));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _settings = await SettingsApi.GetAllAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.StatusCode == 403 ? "You do not have permission to manage settings." : ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OpenCreateAsync() => ShowDialogAsync("New setting", null);
+
+    private Task OpenEditAsync(SettingResponse setting) => ShowDialogAsync("Edit setting", setting);
+
+    private async Task ShowDialogAsync(string title, SettingResponse? existing)
+    {
+        var parameters = new DialogParameters<SettingDialog> { { x => x.Existing, existing } };
+        var dialog = await DialogService.ShowAsync<SettingDialog>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task DeleteAsync(SettingResponse setting)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete setting",
+            $"Delete {setting.Name}? Code that reads it falls back to its default value.",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await SettingsApi.RemoveAsync(setting.Name);
+            Snackbar.Add($"{setting.Name} deleted.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

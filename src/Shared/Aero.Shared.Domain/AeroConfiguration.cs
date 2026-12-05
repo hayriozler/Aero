@@ -24,5 +24,6 @@ public sealed class AeroConfiguration : AuditBase<int>
         => new(configurationName, value, configType, isVisible, isUpdateable);
 
     public void UpdateValue(string value) => Value = value;
-    public void UpdateDescription(string description) => Description = description;
+    public void UpdateDescription(string? description) => Description = description;
+    public void UpdateType(string? configType) => ConfigType = configType;
 }

@@ -10,9 +10,13 @@ public sealed class AeroConfigManager(IDataStoreContext db, IMemoryCache cache, 
 {
     private static readonly TimeSpan _cacheDuration = TimeSpan.FromSeconds(30);
 
+    public static string NameCacheKey(string tenantId, string configurationName) => $"aeroconfig:{tenantId}:name:{configurationName}";
+
+    public static string PrefixCacheKey(string tenantId, string prefix) => $"aeroconfig:{tenantId}:prefix:{prefix}";
+
     public Task<string?> GetAsync(string configurationName, CancellationToken ct)
     {
-        var key = $"aeroconfig:{tenant.TenantId}:name:{configurationName}";
+        var key = NameCacheKey(tenant.TenantId, configurationName);
         return cache.GetOrCreateAsync(key, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = _cacheDuration;
@@ -31,7 +35,7 @@ public sealed class AeroConfigManager(IDataStoreContext db, IMemoryCache cache, 
 
     public Task<IReadOnlyDictionary<string, string>> GetByPrefixAsync(string prefix, CancellationToken ct)
     {
-        var key = $"aeroconfig:{tenant.TenantId}:prefix:{prefix}";
+        var key = PrefixCacheKey(tenant.TenantId, prefix);
         return cache.GetOrCreateAsync(key, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = _cacheDuration;
@@ -59,7 +63,7 @@ public sealed class AeroConfigManager(IDataStoreContext db, IMemoryCache cache, 
             row.UpdateValue(value);
 
         await db.SaveChangesAsync(ct);
-        cache.Remove($"aeroconfig:{tenant.TenantId}:name:{configurationName}");
+        cache.Remove(NameCacheKey(tenant.TenantId, configurationName));
     }
 }
 

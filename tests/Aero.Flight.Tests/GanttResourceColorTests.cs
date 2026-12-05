@@ -13,10 +13,10 @@ public class GanttResourceColorTests
     private static readonly DateTimeOffset _noon = new(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Open_and_closed_counters_get_the_configured_colors_and_others_none()
+    public async Task Open_and_closed_counters_get_their_colors_and_others_the_neutral_one()
     {
         var options = new DbContextOptionsBuilder<AeroFlightDbContext>()
-            .UseInMemoryDatabase(nameof(Open_and_closed_counters_get_the_configured_colors_and_others_none))
+            .UseInMemoryDatabase(nameof(Open_and_closed_counters_get_their_colors_and_others_the_neutral_one))
             .Options;
         await using var context = new AeroFlightDbContext(options);
 
@@ -43,7 +43,7 @@ public class GanttResourceColorTests
         var byCode = items.ToDictionary(i => i.ResourceCode);
         Assert.Equal(("Open", "#00ff00"), (byCode["101"].State, byCode["101"].Color));
         Assert.Equal(("Closed", "#dc2626"), (byCode["102"].State, byCode["102"].Color));
-        Assert.Equal((null, null), (byCode["103"].State, byCode["103"].Color));
+        Assert.Equal(("Other", "#64748b"), (byCode["103"].State, byCode["103"].Color));
     }
 
     [Fact]
@@ -87,7 +87,9 @@ public class GanttResourceColorTests
         entry.Property(s => s.IsCloseValue).CurrentValue = isClose;
     }
 
-    private sealed class FakeConfig(Dictionary<string, string> values) : IAeroConfigManager
+    internal sealed class NoConfig() : FakeConfig([]);
+
+    internal class FakeConfig(Dictionary<string, string> values) : IAeroConfigManager
     {
         public Task<string?> GetAsync(string configurationName, CancellationToken ct) =>
             Task.FromResult(values.GetValueOrDefault(configurationName));

@@ -346,6 +346,11 @@ window.ganttTimeline = (function () {
     // Playwright repro: dragover reached document targeting the BlueprintCard's own div, with
     // defaultPrevented still false, right before the drag silently died. Row/time resolution still
     // uses the inner container/instance — only the listen surface is widened.
+    // A refused or unreadable drop must be visible to the operator, not only in the console.
+    function reportDropFailure(dotNetRef, reason) {
+        dotNetRef.invokeMethodAsync('OnDropFailedAsync', reason).catch((err) => console.warn('ganttTimeline: OnDropFailedAsync invoke failed.', err));
+    }
+
     function enableExternalDrop(elementId, dotNetRef) {
         const instance = instances[elementId];
         if (!instance) {
@@ -379,6 +384,7 @@ window.ganttTimeline = (function () {
             const raw = e.dataTransfer.getData('text/plain');
             if (!raw) {
                 console.warn('ganttTimeline: drop had no drag payload (text/plain empty).');
+                reportDropFailure(dotNetRef, "The dragged flight was not carried over. Drag the flight chip again.");
                 return;
             }
 
@@ -388,12 +394,14 @@ window.ganttTimeline = (function () {
                     groups: instance.groupDataSet.get(),
                     labelCount: container.querySelectorAll('.vis-labelset .vis-label').length,
                 });
+                reportDropFailure(dotNetRef, "Drop the flight on a resource row of the chart.");
                 return;
             }
 
             let payload;
             try { payload = JSON.parse(raw); } catch (err) {
                 console.warn('ganttTimeline: drop payload was not valid JSON.', raw, err);
+                reportDropFailure(dotNetRef, 'The dragged flight could not be read. Drag the flight chip again.');
                 return;
             }
 
@@ -402,6 +410,7 @@ window.ganttTimeline = (function () {
                     payload.flightId, payload.direction, resolved.group, toWallClockString(resolved.time));
             } catch (err) {
                 console.warn('ganttTimeline: OnFlightDroppedAsync invoke failed (component disposed?).', err);
+                reportDropFailure(dotNetRef, 'The assignment could not be sent to the server. Reload the page and try again.');
             }
         };
 

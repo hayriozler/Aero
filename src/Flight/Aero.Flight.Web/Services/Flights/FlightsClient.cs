@@ -34,6 +34,7 @@ public interface IFlightsClient
     Task LinkArrivalAsync(long id, long departureId, CancellationToken ct = default);
     Task LinkDepartureAsync(long id, long arrivalId, CancellationToken ct = default);
 
+    Task<GanttColors> GetGanttColorsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<GanttItem>> GetGanttItemsAsync(string type, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter = null, CancellationToken ct = default);
     Task<OpsOverview> GetOpsOverviewAsync(DateOnly date, CancellationToken ct = default);
     Task<IReadOnlyList<UnassignedFlightItem>> GetUnassignedFlightsAsync(string type, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter = null, CancellationToken ct = default);
@@ -166,6 +167,9 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
 
     public Task LinkDepartureAsync(long id, long arrivalId, CancellationToken ct = default)
         => SendAsync(HttpMethod.Post, $"{_route}/departures/{id}/link", new LinkFlightRequest(arrivalId), ct);
+
+    public Task<GanttColors> GetGanttColorsAsync(CancellationToken ct = default)
+        => GetAsync("/api/resources/gantt-colors", new GanttColors("#16a34a", "#dc2626", "#64748b"), ct);
 
     public Task<IReadOnlyList<GanttItem>> GetGanttItemsAsync(string type, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter = null, CancellationToken ct = default)
         => GetListAsync<GanttItem>(ResourceUri(type, "timeline", fromDate, toDate, filter), ct);

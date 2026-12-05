@@ -113,6 +113,8 @@ public sealed record GanttItem(
     string? State = null,
     string? Color = null);
 
+public sealed record GanttColors(string Open, string Closed, string Other);
+
 public sealed record UnassignedFlightItem(
     long FlightId,
     string Direction,

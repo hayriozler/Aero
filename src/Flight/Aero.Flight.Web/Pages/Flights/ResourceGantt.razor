@@ -72,6 +72,12 @@
     <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
 }
 
+<div class="gantt-legend">
+    <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Open"></span>Open</span>
+    <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Closed"></span>Closed</span>
+    <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Other"></span>Other (available, assigned, stands)</span>
+</div>
+
 <BlueprintCard Class="pa-2">
 <div id="@ContainerId" class="gantt-timeline-container" style="height: 600px"></div>
 </BlueprintCard>
@@ -103,6 +109,8 @@
     private bool _loading;
     private bool _poolLoading;
     private bool _initialized;
+    private int _loadVersion;
+    private GanttColors _colors = new("#16a34a", "#dc2626", "#64748b");
     private int _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
     private DotNetObjectReference<ResourceGantt>? _dotNetRef;
 
@@ -189,11 +197,19 @@
 
     private async Task LoadAsync()
     {
+        var version = Interlocked.Increment(ref _loadVersion);
         var option = CurrentOption;
         var day = _date is { } d ? DateOnly.FromDateTime(d) : DateOnly.FromDateTime(DateTime.Today);
+        var filter = FilterState.Current;
 
         _loading = true;
         _poolLoading = true;
+
+        object[] groups = [];
+        object[] items = [];
+        List<UnassignedFlightItem> pool = [];
+        var duration = _defaultDurationMinutes;
+        var colors = _colors;
         try
         {
             var codes = new List<string>();
@@ -211,14 +227,17 @@
                 }
             }
 
-            _groups = codes
+            var ganttItems = await Flights.GetGanttItemsAsync(option.ApiType, day, day, filter);
+
+            // A bar needs a row: a resource missing from the reference list still gets its own.
+            groups = codes
+                .Concat(ganttItems.Select(i => i.ResourceCode))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
                 .Select(code => (object)new { id = code, content = code })
                 .ToArray();
 
-            var ganttItems = await Flights.GetGanttItemsAsync(option.ApiType, day, day, FilterState.Current);
-            _items = ganttItems
+            items = ganttItems
                 .Select(item => (object)new
                 {
                     id = item.Id,
@@ -229,42 +248,59 @@
                     title = $"{item.FlightDisplay} ({item.Direction})\n{FormatFull(item.Start)} – {FormatFull(item.End)}" + (item.State is null ? "" : $"\n{item.State}"),
                     start = ToLocalWallClock(item.Start),
                     end = ToLocalWallClock(item.End),
-                    className = DirectionClass(item.Direction),
-                    // Open and closed resources use the colors from the aeroconfig table (Gantt.Resource.OpenColor / ClosedColor).
+                    className = "gantt-item",
                     style = item.Color is null ? null : $"background-color:{item.Color} !important;border-color:{item.Color} !important;",
                 })
                 .ToArray();
 
             try
             {
-                _defaultDurationMinutes = await Flights.GetResourceDefaultDurationMinutesAsync(option.DurationKind);
+                duration = await Flights.GetResourceDefaultDurationMinutesAsync(option.DurationKind);
             }
             catch (Exception)
             {
-                _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
+                duration = ResourceDefaultsConstants.FallbackDurationMinutes;
             }
 
-            _pool = (await Flights.GetUnassignedFlightsAsync(option.ApiType, day, day, FilterState.Current)).ToList();
+            try
+            {
+                colors = await Flights.GetGanttColorsAsync();
+            }
+            catch (Exception)
+            {
+                // The legend keeps the colors it had.
+            }
+
+            pool = (await Flights.GetUnassignedFlightsAsync(option.ApiType, day, day, filter)).ToList();
         }
         catch (ApiException ex)
         {
             Snackbar.Add($"Failed to load resource timeline: {ex.Message}", Severity.Error);
-            _groups = [];
-            _items = [];
-            _pool = [];
+            groups = [];
+            items = [];
         }
         catch (Exception)
         {
             Snackbar.Add("Could not reach the API while loading the resource timeline.", Severity.Error);
-            _groups = [];
-            _items = [];
-            _pool = [];
+            groups = [];
+            items = [];
         }
-        finally
-        {
-            _loading = false;
-            _poolLoading = false;
-        }
+
+        // Loads overlap (first render, filter, type and date changes). Only the newest may publish, or a slow older
+        // one finishing last would replace the chart with stale or empty data.
+        if (version != Volatile.Read(ref _loadVersion))
+            return;
+
+        _groups = groups;
+        _items = items;
+        _pool = pool;
+        _defaultDurationMinutes = duration;
+        _colors = colors;
+        _loading = false;
+        _poolLoading = false;
+
+        // Drops and context-menu actions reach here from JS interop, which does not re-render the page by itself.
+        await InvokeAsync(StateHasChanged);
 
         if (_initialized)
         {
@@ -278,6 +314,13 @@
                 // The user left the page, so there is no timeline to update.
             }
         }
+    }
+
+    [JSInvokable]
+    public Task OnDropFailedAsync(string reason)
+    {
+        Snackbar.Add(reason, Severity.Warning);
+        return Task.CompletedTask;
     }
 
     // Invoked from ganttTimeline.js when a pool chip is dropped on a resource row. dropTimeLocal is
@@ -657,14 +700,6 @@
         "DEPARTURE" => "D",
         "TURNAROUND" => "T",
         _ => "?",
-    };
-
-    private static string DirectionClass(string direction) => direction.ToUpperInvariant() switch
-    {
-        "ARRIVAL" => "gantt-item-arrival",
-        "DEPARTURE" => "gantt-item-departure",
-        "TURNAROUND" => "gantt-item-turnaround",
-        _ => "",
     };
 
     public async ValueTask DisposeAsync()

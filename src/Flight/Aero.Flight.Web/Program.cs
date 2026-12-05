@@ -4,6 +4,7 @@ using Aero.Flight.Web.Services.Flights;
 using Aero.Flight.Web.Services.Metadatas;
 using Aero.Flight.Web.Services.Rules;
 using Aero.Flight.Web.Services.SeasonalFlightSchedules;
+using Aero.Flight.Web.Services.Settings;
 using Aero.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -75,6 +76,11 @@ builder.Services.AddHttpClient<ICompanyExtrasClient, CompanyExtrasClient>(client
 });
 
 builder.Services.AddHttpClient<IRulesClient, RulesClient>(client =>
+{
+    client.BaseAddress = new Uri(remoteApi);
+});
+
+builder.Services.AddHttpClient<ISettingsClient, SettingsClient>(client =>
 {
     client.BaseAddress = new Uri(remoteApi);
 });

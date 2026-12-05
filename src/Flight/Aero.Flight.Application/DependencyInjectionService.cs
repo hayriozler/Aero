@@ -125,6 +125,7 @@ public static class DependencyInjectionService
         services.AddFieldUpdateCrud<DepartureFlight>();
 
         services.AddScoped<IAeroConfigManager, AeroConfigManager>();
+        services.AddScoped<Aero.Flight.Application.Settings.ISettingsService, Aero.Flight.Application.Settings.SettingsService>();
         return services;
     }
 
