@@ -27,6 +27,9 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
     };
     private static readonly HashSet<string> _excludedFromChanges = ["Id", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy"];
 
+    // Read once per scope (a request or a job run), which belongs to one tenant.
+    private string? _tenantTimeZone;
+
     private static void ExcludeFlightBackMetadatas(JsonTypeInfo typeInfo)
     {
         if (typeInfo.Type != typeof(OpsFlightParkPosition))
@@ -105,12 +108,19 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             return;
 
         var changedBy = ResolveUser();
-        var tenantTimeZone = await ResolveTenantTimeZoneAsync(context, ct);
+        _tenantTimeZone ??= await ResolveTenantTimeZoneAsync(context, ct);
+        var tenantTimeZone = _tenantTimeZone;
+
+        // Everything the events need from the database is read here for all flights at once, not per flight.
+        var stored = StoredRows.Empty;
+        if (allowDbFallback)
+        {
+            await LoadMissingSnapshotsAsync(context, groups, ct);
+            stored = await StoredRows.LoadAsync(context, groups, ct);
+        }
 
         foreach (var ((flightType, flightId), group) in groups)
         {
-            if (group.Snapshot is null && allowDbFallback)
-                group.Snapshot = await LoadSnapshotAsync(context, flightType, flightId, ct);
             if (group.Snapshot is null)
                 continue;
 
@@ -126,7 +136,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             };
 
             if (allowDbFallback && !group.IsDeleted)
-                await PopulateCurrentResourcesAsync(context, flightType, flightId, isArrival, group, ct);
+                PopulateCurrentResources(stored, flightType, flightId, isArrival, group);
 
             var flightJson = JsonSerializer.SerializeToElement(group.Snapshot, _jsonOptions);
             var changes = group.Changes;
@@ -152,38 +162,39 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             await keyAllocator.AssignAsync(context, added, ct);
     }
 
-    private static async Task PopulateCurrentResourcesAsync(
-        DbContext context, Type flightType, long flightId, bool isArrival, FlightEventGroup group, CancellationToken ct)
+
+    private static void PopulateCurrentResources(StoredRows stored, Type flightType, long flightId, bool isArrival, FlightEventGroup group)
     {
         if (isArrival)
         {
-            var gates = await BuildCurrentEntitiesAsync<OpsArrivalGate>(context, flightId, group.Gates, ct);
-            var belts = await BuildCurrentEntitiesAsync<OpsArrivalBelt>(context, flightId, group.Belts, ct);
+            var gates = BuildCurrentEntities<OpsArrivalGate>(stored, flightId, group.Gates);
+            var belts = BuildCurrentEntities<OpsArrivalBelt>(stored, flightId, group.Belts);
             group.GatesResources = group.ToResourceChanged(gates.After);
             group.BeltsResources = group.ToResourceChanged(belts.After);
-            group.RoutingsResources = group.ToResourceChanged((await BuildCurrentEntitiesAsync<OpsArrivalRouting>(context, flightId, group.Routings, ct)).After);
-            group.PassengersResources = group.ToResourceChanged((await BuildCurrentEntitiesAsync<OpsArrivalPassenger>(context, flightId, group.Passengers, ct)).After);
+            group.RoutingsResources = group.ToResourceChanged(BuildCurrentEntities<OpsArrivalRouting>(stored, flightId, group.Routings).After);
+            group.PassengersResources = group.ToResourceChanged(BuildCurrentEntities<OpsArrivalPassenger>(stored, flightId, group.Passengers).After);
 
             ApplyRollup(group, "gates", "gateStatusCode", "deboardingBegin", "deboardingEnd", gates);
             ApplyRollup(group, "belts", "beltStatusCode", "beltBegin", "beltEnd", belts);
         }
         else
         {
-            var gates = await BuildCurrentEntitiesAsync<OpsDepartureGate>(context, flightId, group.Gates, ct);
-            var belts = await BuildCurrentEntitiesAsync<OpsDepartureBelt>(context, flightId, group.Belts, ct);
-            var counters = await BuildCurrentEntitiesAsync<OpsCounter>(context, flightId, group.Counters, ct);
+            var gates = BuildCurrentEntities<OpsDepartureGate>(stored, flightId, group.Gates);
+            var belts = BuildCurrentEntities<OpsDepartureBelt>(stored, flightId, group.Belts);
+            var counters = BuildCurrentEntities<OpsCounter>(stored, flightId, group.Counters);
             group.GatesResources = group.ToResourceChanged(gates.After);
             group.BeltsResources = group.ToResourceChanged(belts.After);
             group.CountersResources = group.ToResourceChanged(counters.After);
-            group.RoutingsResources = group.ToResourceChanged((await BuildCurrentEntitiesAsync<OpsDepartureRouting>(context, flightId, group.Routings, ct)).After);
-            group.PassengersResources = group.ToResourceChanged((await BuildCurrentEntitiesAsync<OpsDeparturePassenger>(context, flightId, group.Passengers, ct)).After);
+            group.RoutingsResources = group.ToResourceChanged(BuildCurrentEntities<OpsDepartureRouting>(stored, flightId, group.Routings).After);
+            group.PassengersResources = group.ToResourceChanged(BuildCurrentEntities<OpsDeparturePassenger>(stored, flightId, group.Passengers).After);
 
             ApplyRollup(group, "gates", "gateStatusCode", "gateBegin", "gateEnd", gates);
             ApplyRollup(group, "belts", "beltStatusCode", "beltBegin", "beltEnd", belts);
             ApplyRollup(group, "counters", "counterStatusCode", "counterBegin", "counterEnd", counters);
         }
 
-        group.ParkPositionsResources = await BuildCurrentParkPositionsAsync(context, flightType, flightId, group, ct);
+        var parkPositions = stored.ParkPositions(flightType == typeof(ArrivalFlight), flightId);
+        group.ParkPositionsResources = group.ToResourceChanged(MergeEntities(parkPositions, group.ParkPositions, r => r.Id));
     }
 
     // The flight-level rollups (e.g. counterBegin) change when only a resource row changes, so report them as flight changes too.
@@ -209,23 +220,14 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         }
     }
 
-    private static async Task<(List<TResource> Before, List<(string Operation, TResource Entity)> After)> BuildCurrentEntitiesAsync<TResource>(
-        DbContext context, long flightId, List<(EntityState State, FlightResourceBase Entity)> tracked, CancellationToken ct)
+
+    private static (List<TResource> Before, List<(string Operation, TResource Entity)> After) BuildCurrentEntities<TResource>(
+        StoredRows stored, long flightId, List<(EntityState State, FlightResourceBase Entity)> tracked)
         where TResource : FlightResourceBase
     {
-        var dbRows = await context.Set<TResource>().AsNoTracking().Where(r => r.FlightId == flightId).ToListAsync(ct);
+        var dbRows = stored.Rows<TResource>(flightId);
         var trackedTyped = tracked.Select(t => (t.State, Entity: (TResource)t.Entity)).ToList();
         return (dbRows, MergeEntities(dbRows, trackedTyped, r => r.Id));
-    }
-
-    private static async Task<List<ResourceChanged>> BuildCurrentParkPositionsAsync(
-        DbContext context, Type flightType, long flightId, FlightEventGroup group, CancellationToken ct)
-    {
-        var dbRows = flightType == typeof(ArrivalFlight)
-            ? await context.Set<OpsFlightParkPosition>().AsNoTracking().Where(p => p.ArrivalFlightId == flightId).ToListAsync(ct)
-            : await context.Set<OpsFlightParkPosition>().AsNoTracking().Where(p => p.DepartureFlightId == flightId).ToListAsync(ct);
-
-        return group.ToResourceChanged(MergeEntities(dbRows, group.ParkPositions, r => r.Id));
     }
 
     private static List<(string Operation, TEntity Entity)> MergeEntities<TEntity>(
@@ -344,21 +346,32 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         return values.Properties.ToDictionary(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name), p => values[p]);
     }
 
-    private static async Task<Dictionary<string, object?>?> LoadSnapshotAsync(DbContext context, Type flightType, long flightId, CancellationToken ct)
+
+    // A flight that only had a child row changed is not in the change tracker: its snapshot comes from the database.
+    private static async Task LoadMissingSnapshotsAsync(
+        DbContext context, Dictionary<(Type FlightType, long FlightId), FlightEventGroup> groups, CancellationToken ct)
     {
-        if (flightType == typeof(ArrivalFlight))
+        var arrivalIds = MissingSnapshotIds(groups, typeof(ArrivalFlight));
+        if (arrivalIds.Count > 0)
         {
-            var f = await context.Set<ArrivalFlight>().AsNoTracking().Include(x => x.Routings)
-                .FirstOrDefaultAsync(x => x.Id == flightId, ct);
-            return f is null ? null : BuildSnapshot(context.Entry(f), f);
+            var arrivals = await context.Set<ArrivalFlight>().AsNoTracking().Include(x => x.Routings)
+                .Where(x => arrivalIds.Contains(x.Id)).ToListAsync(ct);
+            foreach (var flight in arrivals)
+                groups[(typeof(ArrivalFlight), flight.Id)].Snapshot = BuildSnapshot(context.Entry(flight), flight);
         }
-        else
+
+        var departureIds = MissingSnapshotIds(groups, typeof(DepartureFlight));
+        if (departureIds.Count > 0)
         {
-            var f = await context.Set<DepartureFlight>().AsNoTracking().Include(x => x.Routings)
-                .FirstOrDefaultAsync(x => x.Id == flightId, ct);
-            return f is null ? null : BuildSnapshot(context.Entry(f), f);
+            var departures = await context.Set<DepartureFlight>().AsNoTracking().Include(x => x.Routings)
+                .Where(x => departureIds.Contains(x.Id)).ToListAsync(ct);
+            foreach (var flight in departures)
+                groups[(typeof(DepartureFlight), flight.Id)].Snapshot = BuildSnapshot(context.Entry(flight), flight);
         }
     }
+
+    private static List<long> MissingSnapshotIds(Dictionary<(Type FlightType, long FlightId), FlightEventGroup> groups, Type flightType) =>
+        [.. groups.Where(g => g.Key.FlightType == flightType && g.Value.Snapshot is null).Select(g => g.Key.FlightId)];
 
     private string ResolveUser() =>
         httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Name)
@@ -370,6 +383,63 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             .Where(c => c.ConfigurationName == "Display.TimeZone")
             .Select(c => c.Value)
             .FirstOrDefaultAsync(ct) ?? "UTC";
+
+    // The changed flights' child rows as stored before this save, read with one query per table.
+    private sealed class StoredRows
+    {
+        public static readonly StoredRows Empty = new();
+
+        private readonly Dictionary<Type, ILookup<long, FlightResourceBase>> _byType = [];
+        private ILookup<long, OpsFlightParkPosition> _arrivalPositions = Array.Empty<OpsFlightParkPosition>().ToLookup(_ => 0L);
+        private ILookup<long, OpsFlightParkPosition> _departurePositions = Array.Empty<OpsFlightParkPosition>().ToLookup(_ => 0L);
+
+        public List<TResource> Rows<TResource>(long flightId) where TResource : FlightResourceBase =>
+            _byType.TryGetValue(typeof(TResource), out var rows) ? [.. rows[flightId].Cast<TResource>()] : [];
+
+        public List<OpsFlightParkPosition> ParkPositions(bool arrival, long flightId) =>
+            [.. (arrival ? _arrivalPositions : _departurePositions)[flightId]];
+
+        // A flight created in this save has no stored rows yet, and a deleted one's event carries no resources.
+        public static async Task<StoredRows> LoadAsync(
+            DbContext context, Dictionary<(Type FlightType, long FlightId), FlightEventGroup> groups, CancellationToken ct)
+        {
+            List<long> IdsOf(Type flightType) =>
+                [.. groups.Where(g => g.Key.FlightType == flightType && g.Value.Snapshot is not null && !g.Value.IsNew && !g.Value.IsDeleted)
+                    .Select(g => g.Key.FlightId)];
+
+            var stored = new StoredRows();
+            var arrivalIds = IdsOf(typeof(ArrivalFlight));
+            if (arrivalIds.Count > 0)
+            {
+                await stored.LoadAsync<OpsArrivalGate>(context, arrivalIds, ct);
+                await stored.LoadAsync<OpsArrivalBelt>(context, arrivalIds, ct);
+                await stored.LoadAsync<OpsArrivalRouting>(context, arrivalIds, ct);
+                await stored.LoadAsync<OpsArrivalPassenger>(context, arrivalIds, ct);
+                stored._arrivalPositions = (await context.Set<OpsFlightParkPosition>().AsNoTracking()
+                    .Where(p => p.ArrivalFlightId != null && arrivalIds.Contains(p.ArrivalFlightId.Value)).ToListAsync(ct))
+                    .ToLookup(p => p.ArrivalFlightId ?? 0);
+            }
+
+            var departureIds = IdsOf(typeof(DepartureFlight));
+            if (departureIds.Count > 0)
+            {
+                await stored.LoadAsync<OpsDepartureGate>(context, departureIds, ct);
+                await stored.LoadAsync<OpsDepartureBelt>(context, departureIds, ct);
+                await stored.LoadAsync<OpsCounter>(context, departureIds, ct);
+                await stored.LoadAsync<OpsDepartureRouting>(context, departureIds, ct);
+                await stored.LoadAsync<OpsDeparturePassenger>(context, departureIds, ct);
+                stored._departurePositions = (await context.Set<OpsFlightParkPosition>().AsNoTracking()
+                    .Where(p => p.DepartureFlightId != null && departureIds.Contains(p.DepartureFlightId.Value)).ToListAsync(ct))
+                    .ToLookup(p => p.DepartureFlightId ?? 0);
+            }
+
+            return stored;
+        }
+
+        private async Task LoadAsync<TResource>(DbContext context, List<long> flightIds, CancellationToken ct) where TResource : FlightResourceBase =>
+            _byType[typeof(TResource)] = (await context.Set<TResource>().AsNoTracking().Where(r => flightIds.Contains(r.FlightId)).ToListAsync(ct))
+                .ToLookup(r => r.FlightId, r => (FlightResourceBase)r);
+    }
 
     private enum ResourceKind { Gates, Belts, Counters, Routings, Passengers }
 

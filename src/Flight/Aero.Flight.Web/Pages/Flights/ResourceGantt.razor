@@ -3,6 +3,7 @@
 @using Aero.Flight.Web.Services.Metadatas
 @implements IAsyncDisposable
 @inject IFlightsClient Flights
+@inject MovementsFilterState FilterState
 @inject IMetadataClient Metadata
 @inject ISnackbar Snackbar
 @inject IJSRuntime JsRuntime
@@ -25,6 +26,13 @@
                    Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
 </div>
 
+@if (!FilterState.Current.IsEmpty)
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" ContentAlignment="HorizontalAlignment.Left">
+        Showing only flights that match the Movements filter: @FilterState.Current.Describe()
+        <MudButton Size="Size.Small" Variant="Variant.Text" Class="ml-2" OnClick="ClearFilterAsync">Clear filter</MudButton>
+    </MudAlert>
+}
 <BlueprintCard Class="pa-3 mb-3">
     <div class="d-flex align-center mb-1" style="gap:8px">
         <MudIcon Icon="@Icons.Material.Filled.FlightTakeoff" Size="Size.Small" Color="Color.Secondary" />
@@ -114,8 +122,17 @@
             _timeFormat = DateTimeFormatter.ResolveTimeFormat(state.User);
         }
 
+        FilterState.Changed += OnFilterChangedAsync;
         await LoadAsync();
     }
+
+    private Task OnFilterChangedAsync() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private Task ClearFilterAsync() => FilterState.SetAsync(MovementsFilter.None);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -200,7 +217,7 @@
                 .Select(code => (object)new { id = code, content = code })
                 .ToArray();
 
-            var ganttItems = await Flights.GetGanttItemsAsync(option.ApiType, day, day);
+            var ganttItems = await Flights.GetGanttItemsAsync(option.ApiType, day, day, FilterState.Current);
             _items = ganttItems
                 .Select(item => (object)new
                 {
@@ -209,10 +226,12 @@
                     itemDirection = item.Direction,
                     group = item.ResourceCode,
                     content = $"{item.FlightDisplay} ({DirectionLetter(item.Direction)}) · {FormatLocal(item.Start)}–{FormatLocal(item.End)}",
-                    title = $"{item.FlightDisplay} ({item.Direction})\n{FormatFull(item.Start)} – {FormatFull(item.End)}",
+                    title = $"{item.FlightDisplay} ({item.Direction})\n{FormatFull(item.Start)} – {FormatFull(item.End)}" + (item.State is null ? "" : $"\n{item.State}"),
                     start = ToLocalWallClock(item.Start),
                     end = ToLocalWallClock(item.End),
                     className = DirectionClass(item.Direction),
+                    // Open and closed resources use the colors from the aeroconfig table (Gantt.Resource.OpenColor / ClosedColor).
+                    style = item.Color is null ? null : $"background-color:{item.Color} !important;border-color:{item.Color} !important;",
                 })
                 .ToArray();
 
@@ -225,7 +244,7 @@
                 _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
             }
 
-            _pool = (await Flights.GetUnassignedFlightsAsync(option.ApiType, day, day)).ToList();
+            _pool = (await Flights.GetUnassignedFlightsAsync(option.ApiType, day, day, FilterState.Current)).ToList();
         }
         catch (ApiException ex)
         {
@@ -650,6 +669,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        FilterState.Changed -= OnFilterChangedAsync;
         if (_initialized)
         {
             try

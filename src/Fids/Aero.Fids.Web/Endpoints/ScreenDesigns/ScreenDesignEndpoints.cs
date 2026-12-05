@@ -85,10 +85,18 @@ public static class ScreenDesignEndpoints
         });
 
         // A base design as a developer kit, to start a design of one's own from.
-        admin.MapGet("/base/{key}/export", (string key, IBaseScreenDesigns baseDesigns, ScreenDesignKit kit) =>
-            baseDesigns.Find(key) is null
-                ? Results.NotFound(new { error = $"There is no base design '{key}'." })
-                : Results.File(kit.Zip(baseDesigns.GetFiles(key)), "application/zip", $"fids-design-{key}.zip"));
+        // ?screenType= picks the screen type the kit is for: the same design, with that type's sample data.
+        admin.MapGet("/base/{key}/export", (string key, string? screenType, IBaseScreenDesigns baseDesigns, ScreenDesignKit kit) =>
+        {
+            var design = baseDesigns.Find(key);
+            if (design is null)
+                return Results.NotFound(new { error = $"There is no base design '{key}'." });
+            if (screenType is not null && !design.Supports(screenType))
+                return Results.BadRequest(new { error = $"Base design '{key}' has no screen type '{screenType}'." });
+
+            return Results.File(kit.Zip(baseDesigns.GetFiles(key), screenType), "application/zip",
+                screenType is null ? $"fids-design-{key}.zip" : $"fids-design-{key}-{screenType}.zip");
+        });
 
         // What a display client shows right now, in the format of the kit's sample data (?sample=).
         admin.MapGet("/live-data/{clientName}", async (

@@ -2,6 +2,8 @@
 @attribute [Authorize(Roles = "Admin")]
 @using Aero.Fids.Application.ScreenDesigns
 @using Aero.Fids.Domain
+@using Aero.Fids.Domain.Boards
+@using Aero.Fids.Web.ScreenDesigns
 @inject IScreenDesignService ScreenDesignService
 @inject IBaseScreenDesigns BaseDesigns
 @inject IDialogService DialogService
@@ -68,28 +70,99 @@
 <MudPaper Class="pa-4 mt-4" Elevation="1">
     <MudText Typo="Typo.h6">Start your own design</MudText>
     <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        Download a base design, change it in any editor and upload the folder as a zip with New Design. Pages load
-        <code>/lib/signalr/signalr.min.js</code> and the FIDS SDK <code>/sdk/v1/fids-client.js</code> from the server;
-        everything else is linked relative to the page. Allowed files: @string.Join(", ", ScreenDesignPackage.AllowedExtensions.Order()).
+        1. Choose the screen type you want to design. 2. Download the standard design for it. 3. Change it in any editor.
+        4. Upload the folder as a zip with New Design, publish a version and make it the default for the screen type, or pick it on a display client.
     </MudText>
-    @foreach (var baseDesign in BaseDesigns.All)
+
+    <MudSelect T="string" @bind-Value="_downloadType" Label="Screen type" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:360px">
+        @foreach (var type in DownloadableTypes)
+        {
+            <MudSelectItem T="string" Value="@type">@TypeInfo(type).Title</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (DownloadableTypes.Contains(_downloadType))
     {
-        <div class="d-flex align-center mb-2" style="gap:12px">
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Href="@($"/api/screen-designs/base/{baseDesign.Key}/export")" Target="_blank">
-                @baseDesign.Name
+        var info = TypeInfo(_downloadType);
+        <div class="mt-3 pa-3" style="border:1px solid var(--mud-palette-lines-default); border-radius:6px">
+            <MudText Typo="Typo.subtitle1">@info.Title</MudText>
+            <MudText Typo="Typo.body2" Class="mb-2">@info.Shows</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    <tr><td style="width:180px"><b>Display client type</b></td><td><code>@_downloadType</code></td></tr>
+                    <tr><td><b>Data it receives</b></td><td>@info.Data</td></tr>
+                    <tr><td><b>Sample data</b></td><td><code>sample-data/@ScreenDesignKit.SampleFileOf(_downloadType)</code>, open the page with <code>?sample=sample-data/@ScreenDesignKit.SampleFileOf(_downloadType)</code> to design without a server</td></tr>
+                    <tr><td><b>Screen address</b></td><td><code>@info.Url</code></td></tr>
+                    <tr><td><b>Files in the zip</b></td><td>@string.Join(", ", _downloadFiles) plus the SDK, SignalR and a README</td></tr>
+                </tbody>
+            </MudSimpleTable>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" StartIcon="@Icons.Material.Filled.Download"
+                       Href="@($"/api/screen-designs/base/{StandardKey}/export?screenType={Uri.EscapeDataString(_downloadType)}")" Target="_blank">
+                Download the standard @info.Title design
             </MudButton>
-            <MudText Typo="Typo.body2">@baseDesign.Description <span style="opacity:.7">(@string.Join(", ", baseDesign.ScreenTypes))</span></MudText>
         </div>
     }
+
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-3">
+        Pages load <code>/lib/signalr/signalr.min.js</code> and the FIDS SDK <code>/sdk/v1/fids-client.js</code> from the server;
+        everything else is linked relative to the page. Allowed files: @string.Join(", ", ScreenDesignPackage.AllowedExtensions.Order()).
+        A zip may be up to the size limit of an upload, and the entry file is <code>index.html</code> unless the design says otherwise.
+    </MudText>
 </MudPaper>
 
 @code {
+    private const string StandardKey = "standard";
+
+    private sealed record TypeDetails(string Title, string Shows, string Data, string Url);
+
+    private static readonly Dictionary<string, TypeDetails> _typeDetails = new()
+    {
+        [DisplayClientTypes.DepartureFlightList] = new("Departures",
+            "A list of departing flights with time, destination, flight, check-in counters, gate and remark. A bank of screens shows one long list in parts.",
+            "A list of flights: designators, status, scheduled and estimated time, destination name and country, airline name, and each flight's counters and gates with their status.",
+            "/screen/?tenant=AYT&name=T1_Dep_Hall  (a bank adds &screen=1, &screen=2, ...)"),
+        [DisplayClientTypes.ArrivalFlightList] = new("Arrivals",
+            "A list of arriving flights with time, origin, flight, baggage belt and remark. A bank shows one long list in parts.",
+            "A list of flights: designators, status, scheduled and estimated time, origin name and country, airline name, and each flight's belts.",
+            "/screen/?tenant=AYT&name=T1_Arr_Hall"),
+        [DisplayClientTypes.Counter] = new("Check-in counter",
+            "One check-in desk: the flight it is open for with airline and destination, or Desk closed with the next flights.",
+            "The departures of this counter: flight, destination, times and the counter status (OPEN or CLOSED) of this desk, plus the desk display code when counters are shown together.",
+            "/screen/?tenant=AYT&name=T1_Counter_101"),
+        [DisplayClientTypes.Gate] = new("Gate",
+            "One departure gate: the flight boarding here with destination, times and status, and the flights after it.",
+            "The departures of this gate: flight, destination, times and the gate status (OPEN or CLOSED).",
+            "/screen/?tenant=AYT&name=T1_Gate_08"),
+        [DisplayClientTypes.ArrivalBelt] = new("Arrival baggage belt",
+            "One reclaim belt: the flight whose baggage is on it with origin and status, and the flights after it.",
+            "The arrivals of this belt: flight, origin, times and the belt status (OPEN or CLOSED).",
+            "/screen/?tenant=AYT&name=T1_Arr_Belt_101"),
+        [DisplayClientTypes.DepartureBelt] = new("Departure baggage belt",
+            "One baggage loading belt: the flight it loads with destination and status, and the flights after it.",
+            "The departures of this belt: flight, destination, times and the belt status (OPEN or CLOSED).",
+            "/screen/?tenant=AYT&name=T1_Dep_Belt_101"),
+    };
+
+    private string _downloadType = DisplayClientTypes.DepartureFlightList;
+    private IReadOnlyList<string> _downloadFiles = [];
+
+    // The screen types the standard design can show, in the order a person looks for them.
+    private IReadOnlyList<string> DownloadableTypes =>
+        [.. _typeDetails.Keys.Where(t => BaseDesigns.Find(StandardKey)?.Supports(t) == true)];
+
+    private static TypeDetails TypeInfo(string type) =>
+        _typeDetails.GetValueOrDefault(type) ?? new(type, "", "", "");
+
     private static readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
     private static readonly DialogOptions _wideDialogOptions = new() { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true };
     private List<ScreenDesignResponse> _designs = [];
     private bool _loading = true;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _downloadFiles = [.. BaseDesigns.GetFiles(StandardKey).Select(f => f.Path).Order(StringComparer.Ordinal)];
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {

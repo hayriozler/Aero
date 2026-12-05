@@ -3,6 +3,7 @@
 @using Aero.Flight.Web.Services.Flights
 @using Aero.Flight.Web.Services.Metadatas
 @inject IFlightsClient Flights
+@inject MovementsFilterState FilterState
 @inject IMetadataClient Metadata
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -291,9 +292,21 @@
             _timeFormat = DateTimeFormatter.ResolveTimeFormat(state.User);
         }
 
+        RestoreFilter(FilterState.Current);
         await LoadGridDateFormatAsync();
         await LoadFilterOptionsAsync();
         await LoadAsync();
+    }
+
+    // The filters last applied in this session, so switching tabs keeps them.
+    private void RestoreFilter(MovementsFilter filter)
+    {
+        _search = filter.Search ?? "";
+        _airlineCode = filter.AirlineCode ?? "";
+        _selectedDirections = filter.Directions is { Count: > 0 } d ? [.. d] : [_allOption];
+        _selectedTerminals = filter.TerminalCodes is { Count: > 0 } t ? [.. t] : [_allOption];
+        _selectedCountryTypes = filter.CountryTypes is { Count: > 0 } c ? [.. c] : [_allOption];
+        _selectedStatuses = filter.Statuses is { Count: > 0 } s ? [.. s] : [_allOption];
     }
 
     private async Task LoadGridDateFormatAsync()
@@ -492,6 +505,7 @@
             var search = string.IsNullOrWhiteSpace(_search) ? null : _search;
             var airlineCode = string.IsNullOrWhiteSpace(_airlineCode) ? null : _airlineCode;
             var statuses = _selectedStatuses.Contains(_allOption) ? null : _selectedStatuses.ToList();
+            await FilterState.SetAsync(new MovementsFilter(directions, airlineCode, search, terminalCodes, countryTypes, statuses));
             _result = await Flights.GetFlightsAsync(
                 directions, fromDateOnly, toDateOnly,
                 search: search, terminalCodes: terminalCodes, countryTypes: countryTypes, airlineCode: airlineCode,

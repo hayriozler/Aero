@@ -289,6 +289,55 @@
         el('foot').innerHTML = '<span class="screen-foot__badge">!</span><span>The gate closes 20 minutes before departure.</span>';
     }
 
+    function beltStatus(f, arrival) {
+        switch (f.status) {
+            case 'CANCELLED': return { text: 'Cancelled', cls: 'alert' };
+            case 'DEPARTED': return { text: 'Departed', cls: 'muted' };
+        }
+        if (f.beltStatus === 'OPEN') return { text: arrival ? 'Baggage on the belt' : 'Belt open', cls: 'ok' };
+        if (f.beltStatus === 'CLOSED') return { text: 'Belt closed', cls: 'muted' };
+        if (arrival && f.status === 'LANDED') return { text: 'Landed', cls: 'info' };
+        if (isLate(f)) return { text: 'Expected ' + f.estimatedTimeLocal, cls: 'warn' };
+        return { text: 'Expected ' + (f.estimatedTimeLocal || f.scheduledTimeLocal), cls: 'info' };
+    }
+
+    // Baggage belts: an arrival belt shows the flight whose baggage is on it, a departure belt the flight it loads.
+    function renderBelt(arrival) {
+        var flights = items.filter(function (f) {
+            return f.status !== 'CANCELLED' && f.status !== 'DEPARTED' && f.beltStatus !== 'CLOSED';
+        });
+        var current = flights.find(function (f) { return f.beltStatus === 'OPEN'; }) || flights[0];
+        var upcoming = flights.filter(function (f) { return f !== current; });
+
+        var main;
+        if (current) {
+            var status = beltStatus(current, arrival);
+            main = '<div class="desk__main desk__main--open">' +
+                logoImg(mainAirline(current.designators)) +
+                '<div class="desk__airline">' + esc(designators(current.designators)) +
+                (current.airlineName ? ' <span class="desk__airline-name">' + esc(current.airlineName) + '</span>' : '') + '</div>' +
+                '<div class="desk__service">' + esc(placeOf(current)) + '</div>' +
+                (current.routeCountryName ? '<div class="desk__country">' + esc(current.routeCountryName) + '</div>' : '') +
+                '<div class="desk__flight"><span>' + (arrival ? 'Arrival ' : 'Departure ') + esc(current.scheduledTimeLocal) + '</span>' +
+                (isLate(current) ? '<span class="muted">Expected ' + esc(current.estimatedTimeLocal) + '</span>' : '') + '</div>' +
+                '<div class="desk__status desk__status--' + status.cls + '">' + esc(status.text) + '</div>' +
+                '</div>';
+        } else {
+            main = '<div class="desk__main desk__main--closed"><div class="desk__closed">' +
+                (arrival ? 'No baggage on this belt' : 'No flights on this belt') + '</div></div>';
+        }
+
+        el('body').innerHTML = '<div class="desk">' + main +
+            '<aside class="desk__side"><h2>' + (arrival ? 'Baggage reclaim' : 'Baggage loading') + '</h2>' +
+            (arrival
+                ? '<p>Please check your bag tag before you take a bag from the belt.</p><p>Trolleys are free of charge.</p>'
+                : '<p>Baggage for the flight shown is being loaded from this belt.</p>') +
+            nextList(arrival ? 'Next on this belt' : 'Later on this belt', upcoming) +
+            '</aside></div>';
+        el('foot').innerHTML = '<span class="screen-foot__badge">i</span><span>' +
+            (arrival ? 'Report missing or damaged baggage to the baggage service desk.' : 'Baggage is accepted at check-in only.') + '</span>';
+    }
+
     function render() {
         if (!info) return;
         switch (info.type) {
@@ -301,6 +350,12 @@
                 break;
             case 'Gate':
                 renderGate();
+                break;
+            case 'ArrivalBelt':
+                renderBelt(true);
+                break;
+            case 'DepartureBelt':
+                renderBelt(false);
                 break;
             default:
                 showMessage('Screen type not supported', 'Display client "' + info.name + '" is a ' + info.type + ' screen.');
@@ -327,6 +382,8 @@
             case 'ArrivalFlightList': setHeader('arrival', 'Arrivals'); break;
             case 'Counter': setHeader('desk', withTerminal('Check-in'), info.resourceCode); break;
             case 'Gate': setHeader('gate', withTerminal('Gate'), info.resourceCode); break;
+            case 'ArrivalBelt': setHeader('arrival', withTerminal('Baggage reclaim'), info.resourceCode); break;
+            case 'DepartureBelt': setHeader('departure', withTerminal('Baggage loading'), info.resourceCode); break;
             default: setHeader('departure', info.name); break;
         }
         tick();

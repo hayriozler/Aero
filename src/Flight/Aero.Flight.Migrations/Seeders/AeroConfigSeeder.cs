@@ -11,11 +11,14 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
     public async Task SeedAsync(CancellationToken ct)
     {
         await EnsureAsync("Flights.DefaultPageSize", "200", "int", ct);
+        await EnsureAsync("Flights.DefaultRangeDays", "1", "int", ct);
+        await EnsureAsync("Flights.MaxRangeDays", "31", "int", ct);
 
         // How long the Business Rules Engine caches the enabled-rules list per tenant before
         // re-reading it — rules change rarely, so this avoids a DB round trip on every flight
         // create/update/delete. 0 disables caching (always read fresh). See RuleEngine.
         await EnsureAsync("Rules.CacheSeconds", "30", "int", ct);
+        await EnsureAsync("Resources.StatusCacheSeconds", "30", "int", ct);
 
         // Airport-level display settings — editable per tenant, unlike the Tenant catalog row
         // (which only platform admins can reach and also holds the DB connection string).
@@ -66,6 +69,10 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
         await EnsureAsync("FlightStatus.Color.ONB", "Info", "color", ct);
         await EnsureAsync("FlightStatus.Color.OFB", "Info", "color", ct);
         await EnsureAsync("FlightStatus.Color.Default", "Success", "color", ct);
+
+        // Gantt bar colors for open and closed resources; other statuses keep the direction color.
+        await EnsureAsync("Gantt.Resource.OpenColor", "#16a34a", "color", ct);
+        await EnsureAsync("Gantt.Resource.ClosedColor", "#dc2626", "color", ct);
     }
 
     private async Task SyncTenantTimeZoneAsync(CancellationToken ct)

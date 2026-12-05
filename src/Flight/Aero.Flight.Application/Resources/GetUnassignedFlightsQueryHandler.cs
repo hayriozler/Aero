@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights.Queries;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
 using Aero.Shared.Application;
@@ -32,11 +33,11 @@ public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
         GetUnassignedFlightsQuery query, CancellationToken ct)
     {
         var (from, to) = Range(query);
-        var arrivals = await db.Query<ArrivalFlight>()
+        var arrivals = await Arrivals(query)
             .Where(f => f.Sta >= from && f.Sta <= to).Where(arrivalUnassigned)
             .Select(f => new UnassignedFlightItem(f.Id, "Arrival", f.FlightNumber, f.Sta))
             .ToListAsync(ct);
-        var departures = await db.Query<DepartureFlight>()
+        var departures = await Departures(query)
             .Where(f => f.Std >= from && f.Std <= to).Where(departureUnassigned)
             .Select(f => new UnassignedFlightItem(f.Id, "Departure", f.FlightNumber, f.Std))
             .ToListAsync(ct);
@@ -49,7 +50,7 @@ public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
         GetUnassignedFlightsQuery query, CancellationToken ct)
     {
         var (from, to) = Range(query);
-        var items = await db.Query<ArrivalFlight>()
+        var items = await Arrivals(query)
             .Where(f => f.Sta >= from && f.Sta <= to).Where(unassigned)
             .OrderBy(f => f.Sta)
             .Select(f => new UnassignedFlightItem(f.Id, "Arrival", f.FlightNumber, f.Sta))
@@ -63,7 +64,7 @@ public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
         GetUnassignedFlightsQuery query, CancellationToken ct)
     {
         var (from, to) = Range(query);
-        var items = await db.Query<DepartureFlight>()
+        var items = await Departures(query)
             .Where(f => f.Std >= from && f.Std <= to).Where(unassigned)
             .OrderBy(f => f.Std)
             .Select(f => new UnassignedFlightItem(f.Id, "Departure", f.FlightNumber, f.Std))
@@ -75,12 +76,12 @@ public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
     private async Task<IReadOnlyList<UnassignedFlightItem>> GetUnassignedParkPositionsAsync(GetUnassignedFlightsQuery query, CancellationToken ct)
     {
         var (from, to) = Range(query);
-        var arrivals = await db.Query<ArrivalFlight>()
+        var arrivals = await Arrivals(query)
             .Where(f => f.Sta >= from && f.Sta <= to)
             .Where(f => !db.Query<OpsFlightParkPosition>().Any(s => s.ArrivalFlightId == f.Id && s.Code != null))
             .Select(f => new UnassignedFlightItem(f.Id, "Arrival", f.FlightNumber, f.Sta))
             .ToListAsync(ct);
-        var departures = await db.Query<DepartureFlight>()
+        var departures = await Departures(query)
             .Where(f => f.Std >= from && f.Std <= to)
             .Where(f => !db.Query<OpsFlightParkPosition>().Any(s => s.DepartureFlightId == f.Id && s.Code != null))
             .Select(f => new UnassignedFlightItem(f.Id, "Departure", f.FlightNumber, f.Std))
@@ -88,6 +89,10 @@ public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
 
         return [.. arrivals.Concat(departures).OrderBy(i => i.ScheduledTime)];
     }
+
+    private IQueryable<ArrivalFlight> Arrivals(GetUnassignedFlightsQuery query) => (query.Filter ?? FlightFilter.None).Arrivals(db.Query<ArrivalFlight>());
+
+    private IQueryable<DepartureFlight> Departures(GetUnassignedFlightsQuery query) => (query.Filter ?? FlightFilter.None).Departures(db.Query<DepartureFlight>());
 
     private static (DateTimeOffset From, DateTimeOffset To) Range(GetUnassignedFlightsQuery query) => (
         new DateTimeOffset(query.FromDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),

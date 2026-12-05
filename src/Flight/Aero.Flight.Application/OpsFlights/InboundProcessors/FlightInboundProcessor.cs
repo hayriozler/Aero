@@ -53,37 +53,45 @@ public abstract class FlightInboundProcessor<TMessage>(IFlightDbContext db) : II
         IReadOnlyList<FlightResourceOperation> operations, CancellationToken ct)
         where TResource : ResourceBase
     {
+        // One read and one save for the whole message, so the flight gets one outbox event, not one per operation.
+        var resources = await Db.Query<TResource>().Where(r => r.FlightId == flightId).ToListAsync(ct);
         foreach (var op in operations)
         {
             switch (op.Operation)
             {
                 case "assign":
-                    await resourceService.CreateAsync(flightId, ToRequest(op), ct);
+                    resources.Add(await resourceService.StageCreateAsync(flightId, ToRequest(op), ct));
                     break;
                 case "update":
-                    await resourceService.PatchAsync(await FindResourceAsync<TResource>(flightId, resourceKind, op, ct), op, ct);
+                    resourceService.StagePatch(await FindResourceAsync(resources, flightId, resourceKind, op, ct), op);
                     break;
                 case "release":
-                    await resourceService.DeleteAsync(await FindResourceAsync<TResource>(flightId, resourceKind, op, ct), ct);
+                    var released = await FindResourceAsync(resources, flightId, resourceKind, op, ct);
+                    resources.Remove(released);
+                    resourceService.StageDelete(released);
                     break;
                 default:
                     throw new InvalidOperationException($"Unsupported resource operation '{op.Operation}'.");
             }
         }
+
+        await Db.SaveChangesAsync(ct);
     }
 
     private static FlightResourceRequest ToRequest(FlightResourceOperation op) =>
         new(op.Code, op.BeginPlan, op.EndPlan, op.StatusCode, op.BeginActual, op.EndActual);
 
+    // Found among the flight's resources, including ones assigned earlier in the same message.
     private async Task<TResource> FindResourceAsync<TResource>(
-        long flightId, string resourceKind, FlightResourceOperation op, CancellationToken ct)
+        List<TResource> resources, long flightId, string resourceKind, FlightResourceOperation op, CancellationToken ct)
         where TResource : ResourceBase
     {
         if (op.ResourceId is { } resourceId)
-            return await Db.Query<TResource>().FirstOrDefaultAsync(r => r.Id == resourceId, ct)
+            return resources.FirstOrDefault(r => r.Id == resourceId)
+                ?? await Db.Query<TResource>().FirstOrDefaultAsync(r => r.Id == resourceId, ct)
                 ?? throw new InvalidOperationException($"No {resourceKind} resource found for id {resourceId}.");
 
-        return await Db.Query<TResource>().FirstOrDefaultAsync(r => r.FlightId == flightId && r.Code == op.Code, ct)
+        return resources.FirstOrDefault(r => string.Equals(r.Code, op.Code, StringComparison.Ordinal))
             ?? throw new InvalidOperationException($"No {resourceKind} resource found for flight {flightId} code '{op.Code}'.");
     }
 }

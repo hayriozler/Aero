@@ -28,18 +28,27 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
         (StatusMappingDimensions.Flight, "Arrival", "OCC", InternalFlightStatuses.Landed),
         (StatusMappingDimensions.Flight, "Arrival", "BIL", InternalFlightStatuses.Landed),
 
-        // gate_statuses.csv — only codes flagged is_open/is_close map to something other than Unknown.
+        // gate_statuses.csv — codes flagged is_open/is_close, plus Available/Assigned/Out of Service, which are
+        // "not open" rather than an unknown state. Boarding and FinalCall are left for the tenant to decide.
         (StatusMappingDimensions.Gate, null, "O", InternalResourceStatuses.Open),
         (StatusMappingDimensions.Gate, null, "C", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Gate, null, "A", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Gate, null, "S", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Gate, null, "X", InternalResourceStatuses.Closed),
 
-        // counter_statuses.csv
+        // counter_statuses.csv — a counter assigned to a flight but not yet opened is closed to the public.
         (StatusMappingDimensions.Counter, null, "O", InternalResourceStatuses.Open),
         (StatusMappingDimensions.Counter, null, "C", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Counter, null, "A", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Counter, null, "S", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Counter, null, "X", InternalResourceStatuses.Closed),
 
         // arrivalbelt_statuses.csv / departurebelt_statuses.csv — share the same codes/flags for
         // A/S/C/X, so one "Belt" dimension covers both without ambiguity.
         (StatusMappingDimensions.Belt, null, "S", InternalResourceStatuses.Open),
         (StatusMappingDimensions.Belt, null, "C", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Belt, null, "A", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Belt, null, "X", InternalResourceStatuses.Closed),
     ];
 
     public async Task SeedAsync(CancellationToken ct)

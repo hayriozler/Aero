@@ -1,0 +1,163 @@
+@page "/admin/status-mappings"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.Statuses
+@using Aero.Fids.Contracts.Responses
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.Flights
+@inject IStatusMappingService StatusMappingService
+@inject ISnackbar Snackbar
+
+<PageTitle>Status Mappings — Aero.Fids</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
+    <div>
+        <MudText Typo="Typo.h5">Status Mappings</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">What a status code from the source system means on the screens.</MudText>
+    </div>
+    <MudTooltip Text="Refresh">
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
+    </MudTooltip>
+</div>
+
+<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
+    <b>Field Mappings</b> say where a value is in the message (for example the counter's status code).
+    <b>Status Mappings</b> say what that code means: a counter with code <code>O</code> is <b>OPEN</b>, with <code>C</code> or <code>A</code> it is <b>CLOSED</b>.
+    A code that is not listed here shows as <b>UNKNOWN</b>. Add it below to give it a meaning. Changes apply to the screens at once.
+</MudAlert>
+
+<MudTabs Elevation="1" Rounded="true" Class="mt-2" @bind-ActivePanelIndex="_tab">
+    @foreach (var dimension in StatusMappingDimensions.All)
+    {
+        <MudTabPanel Text="@DimensionTitle(dimension)">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@DimensionHelp(dimension)</MudText>
+
+            <MudDataGrid T="StatusMappingResponse" Items="MappingsFor(dimension)" Dense="true" Hover="true" Striped="true" Elevation="0">
+                <Columns>
+                    <PropertyColumn Property="x => x.ExternalValue" Title="Code from the source system" />
+                    @if (dimension == StatusMappingDimensions.Flight)
+                    {
+                        <TemplateColumn Title="Flight type" Sortable="false">
+                            <CellTemplate>@(context.Item.FlightType ?? "Both")</CellTemplate>
+                        </TemplateColumn>
+                    }
+                    <TemplateColumn Title="Means on the screens" Sortable="false">
+                        <CellTemplate>
+                            <MudSelect T="string" Value="@context.Item.InternalValue" ValueChanged="@(v => ChangeAsync(context.Item, v))"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:220px">
+                                @foreach (var value in MeaningsOf(dimension))
+                                {
+                                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right">
+                        <CellTemplate>
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <NoRecordsContent>
+                    <MudText Class="pa-4">Nothing mapped yet, so every code shows as UNKNOWN.</MudText>
+                </NoRecordsContent>
+            </MudDataGrid>
+
+            <MudPaper Outlined="true" Class="pa-3 mt-3">
+                <MudText Typo="Typo.subtitle2" Class="mb-2">Add a code</MudText>
+                <div class="d-flex align-center" style="gap:12px; flex-wrap:wrap">
+                    <MudTextField T="string" @bind-Value="_newCode" Label="Code" MaxLength="20" Immediate="true"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" />
+                    @if (dimension == StatusMappingDimensions.Flight)
+                    {
+                        <MudSelect T="string" @bind-Value="_newFlightType" Label="Flight type" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
+                            <MudSelectItem T="string" Value="@("")">Both</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Arrival")">Arrival</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Departure")">Departure</MudSelectItem>
+                        </MudSelect>
+                    }
+                    <MudSelect T="string" @bind-Value="_newMeaning" Label="Means" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px">
+                        @foreach (var value in MeaningsOf(dimension))
+                        {
+                            <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="@(() => AddAsync(dimension))">Add</MudButton>
+                </div>
+            </MudPaper>
+        </MudTabPanel>
+    }
+</MudTabs>
+
+@code {
+    private IReadOnlyList<StatusMappingResponse> _mappings = [];
+    private int _tab;
+    private string _newCode = "";
+    private string _newFlightType = "";
+    private string _newMeaning = InternalResourceStatuses.Closed;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync() => _mappings = await StatusMappingService.ListAsync(CancellationToken.None);
+
+    private IEnumerable<StatusMappingResponse> MappingsFor(string dimension) => _mappings.Where(m => m.Dimension == dimension);
+
+    private static IReadOnlyList<string> MeaningsOf(string dimension) =>
+        dimension == StatusMappingDimensions.Flight ? InternalFlightStatuses.All : InternalResourceStatuses.All;
+
+    private static string DimensionTitle(string dimension) => dimension switch
+    {
+        StatusMappingDimensions.Flight => "Flight",
+        StatusMappingDimensions.Gate => "Gate",
+        StatusMappingDimensions.Belt => "Baggage belt",
+        StatusMappingDimensions.Counter => "Check-in counter",
+        _ => "Stand",
+    };
+
+    private static string DimensionHelp(string dimension) => dimension switch
+    {
+        StatusMappingDimensions.Flight => "Flight status codes (SKD, OFB, ...). COM, OCC and BIL mean departed for a departure and landed for an arrival, so they are set per flight type.",
+        StatusMappingDimensions.Gate => "Gate status codes. OPEN is what a gate screen shows as open for boarding.",
+        StatusMappingDimensions.Belt => "Baggage belt status codes, for arrival and departure belts.",
+        StatusMappingDimensions.Counter => "Check-in counter status codes. A counter assigned to a flight is CLOSED until someone opens it (code O).",
+        _ => "Stand status codes.",
+    };
+
+    private async Task ChangeAsync(StatusMappingResponse mapping, string meaning)
+    {
+        await SaveAsync(mapping.Dimension, mapping.FlightType, mapping.ExternalValue, meaning);
+    }
+
+    private async Task AddAsync(string dimension)
+    {
+        var flightType = dimension == StatusMappingDimensions.Flight && _newFlightType.Length > 0 ? _newFlightType : null;
+        if (await SaveAsync(dimension, flightType, _newCode.Trim().ToUpperInvariant(), _newMeaning))
+        {
+            _newCode = "";
+            _newMeaning = dimension == StatusMappingDimensions.Flight ? InternalFlightStatuses.Scheduled : InternalResourceStatuses.Closed;
+        }
+    }
+
+    private async Task<bool> SaveAsync(string dimension, string? flightType, string code, string meaning)
+    {
+        try
+        {
+            await StatusMappingService.SetAsync(dimension, flightType, code, meaning, CancellationToken.None);
+            await LoadAsync();
+            Snackbar.Add($"{code} means {meaning}.", Severity.Success);
+            return true;
+        }
+        catch (FidsValidationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return false;
+        }
+    }
+
+    private async Task DeleteAsync(StatusMappingResponse mapping)
+    {
+        await StatusMappingService.DeleteAsync(mapping.Dimension, mapping.FlightType, mapping.ExternalValue, CancellationToken.None);
+        await LoadAsync();
+        Snackbar.Add($"{mapping.ExternalValue} is no longer mapped and will show as UNKNOWN.", Severity.Info);
+    }
+}

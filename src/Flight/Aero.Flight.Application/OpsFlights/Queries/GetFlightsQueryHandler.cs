@@ -9,7 +9,7 @@ using System.Linq.Expressions;
 
 namespace Aero.Flight.Application.OpsFlights.Queries;
 
-public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext tenantContext, IAeroConfigManager aeroConfig)
+public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext tenantContext, IAeroConfigManager aeroConfig, TimeProvider clock)
     : IQueryHandler<GetFlightsQuery, PagedResult<MergedFlightRow>>
 {
     private const string _defaultPageSizeConfigName = "Flights.DefaultPageSize";
@@ -37,28 +37,24 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
     public async Task<PagedResult<MergedFlightRow>> HandleAsync(GetFlightsQuery query, CancellationToken ct)
     {
         var page = query.Page < 1 ? 1 : query.Page;
+        var (fromDate, toDate) = FlightDateWindow.Resolve(
+            query.FromDate, query.ToDate, await TodayAsync(ct),
+            await aeroConfig.GetIntAsync(FlightDateWindow.DefaultDaysConfigName, FlightDateWindow.FallbackDefaultDays, ct),
+            await aeroConfig.GetIntAsync(FlightDateWindow.MaxDaysConfigName, FlightDateWindow.FallbackMaxDays, ct));
         var pageSize = query.PageSize is { } requested and > 0
             ? Math.Min(requested, _maxPageSize)
             : await ResolveDefaultPageSizeAsync(ct);
 
-        var wantedStatuses = query.Statuses is { Count: > 0 } ? query.Statuses : null;
-        var wantedTerminals = query.TerminalCodes is { Count: > 0 }
-            ? query.TerminalCodes.Select(t => t.ToUpperInvariant()).ToList()
-            : null;
-        var wantedCountryTypes = query.CountryTypes is { Count: > 0 }
-            ? query.CountryTypes.Select(c => c.ToUpperInvariant()).ToList()
-            : null;
+        var filter = new FlightFilter(
+            query.Directions, query.AirlineCode, query.Search, query.TerminalCodes, query.CountryTypes, query.Statuses, query.FlightTypeCodes);
 
-        var wantedDirections = query.Directions is { Count: > 0 } ? query.Directions : null;
-        var includeArrivals = wantedDirections is null || wantedDirections.Contains("Arrival", StringComparer.OrdinalIgnoreCase);
-        var includeDepartures = wantedDirections is null || wantedDirections.Contains("Departure", StringComparer.OrdinalIgnoreCase);
-        var wantedFlightTypeCodes = query.FlightTypeCodes is { Count: > 0 } ? query.FlightTypeCodes : null;
-
-        var arrivals = includeArrivals
-            ? await FilterArrivals(db.Query<ArrivalFlight>(), query, wantedStatuses, wantedTerminals, wantedCountryTypes, wantedFlightTypeCodes).Select(_toArrivalRaw).ToListAsync(ct)
+        var arrivals = filter.IncludesArrivals
+            ? await filter.Apply(db.Query<ArrivalFlight>()).Where(a => a.FlightDate >= fromDate && a.FlightDate <= toDate)
+                .Select(_toArrivalRaw).ToListAsync(ct)
             : [];
-        var departures = includeDepartures
-            ? await FilterDepartures(db.Query<DepartureFlight>(), query, wantedStatuses, wantedTerminals, wantedCountryTypes, wantedFlightTypeCodes).Select(_toDepartureRaw).ToListAsync(ct)
+        var departures = filter.IncludesDepartures
+            ? await filter.Apply(db.Query<DepartureFlight>()).Where(d => d.FlightDate >= fromDate && d.FlightDate <= toDate)
+                .Select(_toDepartureRaw).ToListAsync(ct)
             : [];
 
         await TopUpLinkedPartnersAsync(arrivals, departures, ct);
@@ -145,78 +141,12 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
 
     private static string? Join(List<string>? codes) => codes is null || codes.Count == 0 ? null : string.Join(",", codes);
 
-    private static IQueryable<ArrivalFlight> FilterArrivals(
-        IQueryable<ArrivalFlight> source, GetFlightsQuery query, IReadOnlyList<string>? wantedStatuses,
-        IReadOnlyList<string>? wantedTerminals, IReadOnlyList<string>? wantedCountryTypes, IReadOnlyList<string>? wantedFlightTypeCodes)
+    // The airport's date, not the server's: Display.TimeZone is the tenant's time zone.
+    private async Task<DateOnly> TodayAsync(CancellationToken ct)
     {
-        if (query.FromDate is { } from)
-            source = source.Where(a => a.FlightDate >= from);
-
-        if (query.ToDate is { } to)
-            source = source.Where(a => a.FlightDate <= to);
-
-        if (!string.IsNullOrWhiteSpace(query.AirlineCode))
-        {
-            var code = query.AirlineCode.ToUpperInvariant();
-            source = source.Where(a => a.AirlineCode.Equals(code));
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var search = query.Search.ToUpperInvariant();
-            source = source.Where(a => a.FlightNumber.Contains(search));
-        }
-
-        if (wantedTerminals is not null)
-            source = source.Where(a => a.TerminalCode != null && wantedTerminals.Contains(a.TerminalCode.ToUpper()));
-
-        if (wantedCountryTypes is not null)
-            source = source.Where(a => a.CountryType != null && wantedCountryTypes.Contains(a.CountryType.ToUpper()));
-
-        if (wantedStatuses is not null)
-            source = source.Where(a => wantedStatuses.Contains(a.Status));
-
-        if (wantedFlightTypeCodes is not null)
-            source = source.Where(a => wantedFlightTypeCodes.Contains(a.FlightTypeCode));
-
-        return source;
-    }
-
-    private static IQueryable<DepartureFlight> FilterDepartures(
-        IQueryable<DepartureFlight> source, GetFlightsQuery query, IReadOnlyList<string>? wantedStatuses,
-        IReadOnlyList<string>? wantedTerminals, IReadOnlyList<string>? wantedCountryTypes, IReadOnlyList<string>? wantedFlightTypeCodes)
-    {
-        if (query.FromDate is { } from)
-            source = source.Where(d => d.FlightDate >= from);
-
-        if (query.ToDate is { } to)
-            source = source.Where(d => d.FlightDate <= to);
-
-        if (!string.IsNullOrWhiteSpace(query.AirlineCode))
-        {
-            var code = query.AirlineCode.ToUpperInvariant();
-            source = source.Where(d => d.AirlineCode.Equals(code));
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var search = query.Search.ToUpperInvariant();
-            source = source.Where(d => d.FlightNumber.Contains(search));
-        }
-
-        if (wantedTerminals is not null)
-            source = source.Where(d => d.TerminalCode != null && wantedTerminals.Contains(d.TerminalCode.ToUpper()));
-
-        if (wantedCountryTypes is not null)
-            source = source.Where(d => d.CountryType != null && wantedCountryTypes.Contains(d.CountryType.ToUpper()));
-
-        if (wantedStatuses is not null)
-            source = source.Where(d => wantedStatuses.Contains(d.Status));
-
-        if (wantedFlightTypeCodes is not null)
-            source = source.Where(d => wantedFlightTypeCodes.Contains(d.FlightTypeCode));
-
-        return source;
+        var zoneId = await aeroConfig.GetAsync("Display.TimeZone", ct);
+        var zone = zoneId is not null && TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var found) ? found : TimeZoneInfo.Utc;
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
     }
 
     private async Task<int> ResolveDefaultPageSizeAsync(CancellationToken ct)

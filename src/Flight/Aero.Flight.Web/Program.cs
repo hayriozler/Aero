@@ -79,6 +79,7 @@ builder.Services.AddHttpClient<IRulesClient, RulesClient>(client =>
     client.BaseAddress = new Uri(remoteApi);
 });
 
+builder.Services.AddScoped<MovementsFilterState>();
 builder.Services.AddHttpClient<IFlightsClient, FlightsClient>(client =>
 {
     client.BaseAddress = new Uri(remoteApi);

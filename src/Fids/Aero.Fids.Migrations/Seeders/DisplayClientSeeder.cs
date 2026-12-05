@@ -23,6 +23,10 @@ internal sealed class DisplayClientSeeder(FidsDbContext db, ILogger<DisplayClien
 
         .. new[] { "08", "09", "10", "11", "12" }
             .Select(code => new Screen($"T1_Gate_{code}", DisplayClientTypes.Gate, code)),
+        .. Enumerable.Range(101, 4)
+            .Select(code => new Screen($"T1_Arr_Belt_{code}", DisplayClientTypes.ArrivalBelt, code.ToString())),
+        .. Enumerable.Range(101, 4)
+            .Select(code => new Screen($"T1_Dep_Belt_{code}", DisplayClientTypes.DepartureBelt, code.ToString())),
         .. Enumerable.Range(101, 10)
             .Select(code => new Screen($"T1_Counter_{code}", DisplayClientTypes.Counter, code.ToString())),
     ];

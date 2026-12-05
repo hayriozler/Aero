@@ -28,6 +28,7 @@ public static class ResourceEndpoints
             string type,
             DateOnly fromDate,
             DateOnly toDate,
+            [AsParameters] FlightFilterParameters filter,
             IQueryHandler<GetGanttItemsQuery, IReadOnlyList<GanttItem>> handler,
             HttpContext ctx,
             CancellationToken ct) =>
@@ -35,7 +36,7 @@ public static class ResourceEndpoints
             if (!_typesByRoute.TryGetValue(type, out var resourceType))
                 return ApiResult.NotFound(ctx, "RESOURCE_TYPE_NOT_FOUND", $"Unknown resource type '{type}'.");
 
-            var result = await handler.HandleAsync(new GetGanttItemsQuery(resourceType, fromDate, toDate), ct);
+            var result = await handler.HandleAsync(new GetGanttItemsQuery(resourceType, fromDate, toDate, filter.ToFilter()), ct);
             return ApiResult.Ok(ctx, result);
         });
 
@@ -43,6 +44,7 @@ public static class ResourceEndpoints
             string type,
             DateOnly fromDate,
             DateOnly toDate,
+            [AsParameters] FlightFilterParameters filter,
             IQueryHandler<GetUnassignedFlightsQuery, IReadOnlyList<UnassignedFlightItem>> handler,
             HttpContext ctx,
             CancellationToken ct) =>
@@ -50,7 +52,7 @@ public static class ResourceEndpoints
             if (!_typesByRoute.TryGetValue(type, out var resourceType))
                 return ApiResult.NotFound(ctx, "RESOURCE_TYPE_NOT_FOUND", $"Unknown resource type '{type}'.");
 
-            var result = await handler.HandleAsync(new GetUnassignedFlightsQuery(resourceType, fromDate, toDate), ct);
+            var result = await handler.HandleAsync(new GetUnassignedFlightsQuery(resourceType, fromDate, toDate, filter.ToFilter()), ct);
             return ApiResult.Ok(ctx, result);
         });
 

@@ -213,4 +213,39 @@ public class FlightOutboxInterceptorTests
             Assert.Equal(newBegin, root.GetProperty("flight").GetProperty("counterBegin").GetDateTimeOffset());
         }
     }
+
+    [Fact]
+    public async Task Resource_changes_on_several_flights_in_one_save_each_carry_that_flights_own_resources()
+    {
+        var database = nameof(Resource_changes_on_several_flights_in_one_save_each_carry_that_flights_own_resources);
+        long firstId, secondId;
+        await using (var seed = CreateContext(database))
+        {
+            var first = ArrivalFlight.Create("TK", "TK500", _time, "LHR");
+            first.AddGate("A1");
+            first.AddGate("A2");
+            var second = ArrivalFlight.Create("TK", "TK501", _time, "LHR");
+            second.AddGate("B1");
+            seed.AddRange(first, second);
+            await seed.SaveChangesAsync();
+            (firstId, secondId) = (first.Id, second.Id);
+        }
+
+        // Only gate rows are loaded, so the flights' snapshots and their other gates come from the database.
+        await using var context = CreateContext(database, 5000);
+        var before = await context.OutboxMessageSet.CountAsync();
+        foreach (var gate in await context.Set<OpsArrivalGate>().Where(g => g.Code == "A1" || g.Code == "B1").ToListAsync())
+            gate.UpdateStatus("OPN");
+        await context.SaveChangesAsync();
+
+        var events = Outbox(context).Skip(before)
+            .Select(m => JsonDocument.Parse(m.Payload).RootElement)
+            .ToDictionary(e => e.GetProperty("flight").GetProperty("id").GetInt64());
+        Assert.Equal([firstId, secondId], events.Keys.Order());
+        Assert.Equal(["A1", "A2"], GateCodes(events[firstId]));
+        Assert.Equal(["B1"], GateCodes(events[secondId]));
+
+        static List<string?> GateCodes(JsonElement root) =>
+            [.. root.GetProperty("gatesResources").EnumerateArray().Select(r => r.GetProperty("resource").GetProperty("code").GetString()).Order()];
+    }
 }

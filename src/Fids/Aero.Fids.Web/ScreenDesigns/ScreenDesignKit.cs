@@ -10,6 +10,19 @@ public sealed class ScreenDesignKit
 {
     private static readonly string[] _serverFiles = ["sdk/v1/fids-client.js", "lib/signalr/signalr.min.js"];
 
+    // The sample data file of each screen type (ScreenDesignKit/sample-data).
+    private static readonly Dictionary<string, string> _sampleFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [Aero.Fids.Domain.Boards.DisplayClientTypes.DepartureFlightList] = "departures.json",
+        [Aero.Fids.Domain.Boards.DisplayClientTypes.ArrivalFlightList] = "arrivals.json",
+        [Aero.Fids.Domain.Boards.DisplayClientTypes.Counter] = "counter.json",
+        [Aero.Fids.Domain.Boards.DisplayClientTypes.Gate] = "gate.json",
+        [Aero.Fids.Domain.Boards.DisplayClientTypes.ArrivalBelt] = "belt.json",
+        [Aero.Fids.Domain.Boards.DisplayClientTypes.DepartureBelt] = "belt.json",
+    };
+
+    public static string? SampleFileOf(string screenType) => _sampleFiles.GetValueOrDefault(screenType);
+
     private readonly IReadOnlyList<PackageFile> _kitFiles;
     private readonly IFileProvider _webRoot;
 
@@ -24,11 +37,18 @@ public sealed class ScreenDesignKit
     }
 
     // The design's own files win over the kit's: a design may have a README of its own.
-    public byte[] Zip(IReadOnlyList<PackageFile> designFiles)
+    // For one screen type, only that type's sample data comes with it.
+    public byte[] Zip(IReadOnlyList<PackageFile> designFiles, string? screenType = null)
     {
+        var sample = screenType is null ? null : SampleFileOf(screenType);
         var files = designFiles.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
         foreach (var file in _kitFiles)
+        {
+            if (sample is not null && file.Path.StartsWith("sample-data/", StringComparison.OrdinalIgnoreCase) &&
+                !file.Path.EndsWith("/" + sample, StringComparison.OrdinalIgnoreCase))
+                continue;
             files.TryAdd(file.Path, file);
+        }
         foreach (var path in _serverFiles)
             files[path] = new PackageFile(path, ReadWebRoot(path));
 

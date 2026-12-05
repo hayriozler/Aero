@@ -34,9 +34,9 @@ public interface IFlightsClient
     Task LinkArrivalAsync(long id, long departureId, CancellationToken ct = default);
     Task LinkDepartureAsync(long id, long arrivalId, CancellationToken ct = default);
 
-    Task<IReadOnlyList<GanttItem>> GetGanttItemsAsync(string type, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default);
+    Task<IReadOnlyList<GanttItem>> GetGanttItemsAsync(string type, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter = null, CancellationToken ct = default);
     Task<OpsOverview> GetOpsOverviewAsync(DateOnly date, CancellationToken ct = default);
-    Task<IReadOnlyList<UnassignedFlightItem>> GetUnassignedFlightsAsync(string type, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default);
+    Task<IReadOnlyList<UnassignedFlightItem>> GetUnassignedFlightsAsync(string type, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter = null, CancellationToken ct = default);
 
     Task<IReadOnlyList<AuditEntryDto>> GetArrivalAuditAsync(long id, CancellationToken ct = default);
     Task<IReadOnlyList<AuditEntryDto>> GetDepartureAuditAsync(long id, CancellationToken ct = default);
@@ -112,34 +112,11 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
         CancellationToken ct = default)
     {
         var query = new List<string>();
-        if (directions is { Count: > 0 })
-        {
-            foreach (var direction in directions)
-                query.Add($"direction={Uri.EscapeDataString(direction)}");
-        }
+        new MovementsFilter(directions, airlineCode, search, terminalCodes, countryTypes, statuses).AppendTo(query);
         if (fromDate is { } from)
             query.Add($"fromDate={from:yyyy-MM-dd}");
         if (toDate is { } to)
             query.Add($"toDate={to:yyyy-MM-dd}");
-        if (!string.IsNullOrWhiteSpace(search))
-            query.Add($"search={Uri.EscapeDataString(search)}");
-        if (terminalCodes is { Count: > 0 })
-        {
-            foreach (var terminalCode in terminalCodes)
-                query.Add($"terminalCode={Uri.EscapeDataString(terminalCode)}");
-        }
-        if (countryTypes is { Count: > 0 })
-        {
-            foreach (var countryType in countryTypes)
-                query.Add($"countryType={Uri.EscapeDataString(countryType)}");
-        }
-        if (!string.IsNullOrWhiteSpace(airlineCode))
-            query.Add($"airlineCode={Uri.EscapeDataString(airlineCode)}");
-        if (statuses is { Count: > 0 })
-        {
-            foreach (var status in statuses)
-                query.Add($"statuses={Uri.EscapeDataString(status)}");
-        }
         query.Add($"page={page}");
         if (pageSize is { } size)
             query.Add($"pageSize={size}");
@@ -190,14 +167,21 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
     public Task LinkDepartureAsync(long id, long arrivalId, CancellationToken ct = default)
         => SendAsync(HttpMethod.Post, $"{_route}/departures/{id}/link", new LinkFlightRequest(arrivalId), ct);
 
-    public Task<IReadOnlyList<GanttItem>> GetGanttItemsAsync(string type, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
-        => GetListAsync<GanttItem>($"/api/resources/{Uri.EscapeDataString(type)}/timeline?fromDate={fromDate:yyyy-MM-dd}&toDate={toDate:yyyy-MM-dd}", ct);
+    public Task<IReadOnlyList<GanttItem>> GetGanttItemsAsync(string type, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter = null, CancellationToken ct = default)
+        => GetListAsync<GanttItem>(ResourceUri(type, "timeline", fromDate, toDate, filter), ct);
 
     public Task<OpsOverview> GetOpsOverviewAsync(DateOnly date, CancellationToken ct = default)
         => GetAsync($"/api/flights/ops-overview?date={date:yyyy-MM-dd}", new OpsOverview(0, 0, 0, [], [], [], []), ct);
 
-    public Task<IReadOnlyList<UnassignedFlightItem>> GetUnassignedFlightsAsync(string type, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
-        => GetListAsync<UnassignedFlightItem>($"/api/resources/{Uri.EscapeDataString(type)}/unassigned?fromDate={fromDate:yyyy-MM-dd}&toDate={toDate:yyyy-MM-dd}", ct);
+    public Task<IReadOnlyList<UnassignedFlightItem>> GetUnassignedFlightsAsync(string type, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter = null, CancellationToken ct = default)
+        => GetListAsync<UnassignedFlightItem>(ResourceUri(type, "unassigned", fromDate, toDate, filter), ct);
+
+    private static string ResourceUri(string type, string action, DateOnly fromDate, DateOnly toDate, MovementsFilter? filter)
+    {
+        var query = new List<string> { $"fromDate={fromDate:yyyy-MM-dd}", $"toDate={toDate:yyyy-MM-dd}" };
+        filter?.AppendTo(query);
+        return $"/api/resources/{Uri.EscapeDataString(type)}/{action}?{string.Join('&', query)}";
+    }
 
     public Task<IReadOnlyList<AuditEntryDto>> GetArrivalAuditAsync(long id, CancellationToken ct = default)
         => GetListAsync<AuditEntryDto>($"{_route}/arrivals/{id}/audit", ct);

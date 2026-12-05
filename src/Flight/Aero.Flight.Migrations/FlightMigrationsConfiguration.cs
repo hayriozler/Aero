@@ -16,6 +16,7 @@ internal static class FlightMigrationsConfiguration
     public static DbContextOptionsBuilder UseFlightNpgsql(this DbContextOptionsBuilder options, string? connectionString) =>
         options.UseNpgsql(connectionString, npgsql => npgsql
             .MigrationsAssembly(typeof(FlightMigrationsConfiguration).Assembly.GetName().Name)
+            .MigrationsHistoryTable("MigrationsHistory")
             .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
 }
 

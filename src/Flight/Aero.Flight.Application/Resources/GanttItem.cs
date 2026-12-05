@@ -8,4 +8,6 @@ public sealed record GanttItem(
     DateTimeOffset Start,
     DateTimeOffset End,
     string FlightDisplay,
-    string Direction);
+    string Direction,
+    string? State = null,
+    string? Color = null);
