@@ -25,8 +25,8 @@ public class RefreshTokenRevocationTests
         await AddTokenAsync(db, alice.Id, "a2");
         await AddTokenAsync(db, bob.Id, "b1");
 
-        var count = await new RefreshTokenRevoker(db).RevokeAllAsync(alice.Id, default);
-        await db.SaveChangesAsync();
+        var count = await new RefreshTokenRevoker(db).RevokeAllAsync(alice.Id, TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, count);
         Assert.All(await TokensOfAsync(db, alice.Id), t => Assert.True(t.IsRevoked));
@@ -41,7 +41,7 @@ public class RefreshTokenRevocationTests
         var (alice, _) = await SeedUsersAsync(db);
         await AddTokenAsync(db, alice.Id, "a1");
 
-        await new RefreshTokenRevoker(db).RevokeAllAsync(alice.Id, default);
+        await new RefreshTokenRevoker(db).RevokeAllAsync(alice.Id, TestContext.Current.CancellationToken);
 
         await using var other = CreateDb(store);
         Assert.All(await TokensOfAsync(other, alice.Id), t => Assert.False(t.IsRevoked));
@@ -55,7 +55,7 @@ public class RefreshTokenRevocationTests
         await AddTokenAsync(db, alice.Id, "a1");
         await AddTokenAsync(db, bob.Id, "b1");
 
-        await Service(db).UpdateAsync(alice.Id, new UpdateFidsUserRequest(["Admin"], true, "new-password"), default);
+        await Service(db).UpdateAsync(alice.Id, new UpdateFidsUserRequest(["Admin"], true, "new-password"), TestContext.Current.CancellationToken);
 
         Assert.All(await TokensOfAsync(db, alice.Id), t => Assert.True(t.IsRevoked));
         Assert.All(await TokensOfAsync(db, bob.Id), t => Assert.True(t.IsActive));
@@ -69,7 +69,7 @@ public class RefreshTokenRevocationTests
         await AddTokenAsync(db, alice.Id, "a1");
         await AddTokenAsync(db, bob.Id, "b1");
 
-        await Service(db).UpdateAsync(alice.Id, new UpdateFidsUserRequest(["Admin"], false, null), default);
+        await Service(db).UpdateAsync(alice.Id, new UpdateFidsUserRequest(["Admin"], false, null), TestContext.Current.CancellationToken);
 
         Assert.All(await TokensOfAsync(db, alice.Id), t => Assert.True(t.IsRevoked));
         Assert.All(await TokensOfAsync(db, bob.Id), t => Assert.True(t.IsActive));
@@ -82,7 +82,7 @@ public class RefreshTokenRevocationTests
         var (alice, _) = await SeedUsersAsync(db);
         await AddTokenAsync(db, alice.Id, "a1");
 
-        await Service(db).UpdateAsync(alice.Id, new UpdateFidsUserRequest(["Admin"], true, null), default);
+        await Service(db).UpdateAsync(alice.Id, new UpdateFidsUserRequest(["Admin"], true, null), TestContext.Current.CancellationToken);
 
         Assert.All(await TokensOfAsync(db, alice.Id), t => Assert.True(t.IsActive));
     }
@@ -93,10 +93,10 @@ public class RefreshTokenRevocationTests
         await using var db = CreateDb();
         var (alice, _) = await SeedUsersAsync(db);
         await AddTokenAsync(db, alice.Id, "a1");
-        await new RefreshTokenRevoker(db).RevokeAllAsync(alice.Id, default);
-        await db.SaveChangesAsync();
+        await new RefreshTokenRevoker(db).RevokeAllAsync(alice.Id, TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("a1"), default));
+        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("a1"), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -105,9 +105,9 @@ public class RefreshTokenRevocationTests
         await using var db = CreateDb();
         var (alice, _) = await SeedUsersAsync(db);
         db.RefreshTokenSet.Add(RefreshToken.Create(alice.Id, _tokens.HashRefreshToken("old"), DateTime.UtcNow.AddMinutes(-1)));
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("old"), default));
+        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("old"), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class RefreshTokenRevocationTests
         await using var db = CreateDb();
         await SeedUsersAsync(db);
 
-        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("nope"), default));
+        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("nope"), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -126,9 +126,9 @@ public class RefreshTokenRevocationTests
         var (alice, _) = await SeedUsersAsync(db);
         await AddTokenAsync(db, alice.Id, "a1");
         alice.Deactivate();
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("a1"), default));
+        Assert.Null(await Refresh(db).HandleAsync(new RefreshTokenCommand("a1"), TestContext.Current.CancellationToken));
     }
 
     private static FidsUserService Service(FidsDbContext db) =>

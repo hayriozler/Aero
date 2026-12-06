@@ -18,10 +18,10 @@ public class GanttAssignmentTests
         await using var context = new AeroFlightDbContext(options);
         var flight = DepartureFlight.Create("TK", "TK300", _noon, "LHR");
         context.Add(flight);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         var placeholder = flight.AddCounter();
         placeholder.SetPlan(_noon.AddHours(-2), _noon);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         var day = DateOnly.FromDateTime(_noon.UtcDateTime);
 
         var before = await new GetUnassignedFlightsQueryHandler(context).HandleAsync(new GetUnassignedFlightsQuery("Counter", day, day), CancellationToken.None);
@@ -29,7 +29,7 @@ public class GanttAssignmentTests
 
         var assigned = flight.AddCounter("101");
         assigned.SetPlan(_noon.AddHours(-2), _noon);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var after = await new GetUnassignedFlightsQueryHandler(context).HandleAsync(new GetUnassignedFlightsQuery("Counter", day, day), CancellationToken.None);
         var bars = await new GetGanttItemsQueryHandler(context, new GanttResourceColorTests.NoConfig()).HandleAsync(new GetGanttItemsQuery("Counter", day, day), CancellationToken.None);

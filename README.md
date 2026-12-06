@@ -77,13 +77,15 @@ Each `*.Migrations` project owns the migrations for its own context.
 
 ## Tests
 
+The tests use xunit.v3 on the Microsoft Testing Platform (global.json selects it), so `dotnet test` takes `--project`.
+
 ```
-dotnet test tests/Aero.Architecture.Tests
-dotnet test tests/Aero.Flight.Tests
-dotnet test tests/Aero.Fids.Tests
-dotnet test tests/Aero.Scanner.Tests
-dotnet test tests/Aero.Gateway.Tests
-dotnet test tests/Aero.TextMessageParser.Api.Tests
+dotnet test --project tests/Aero.Architecture.Tests
+dotnet test --project tests/Aero.Flight.Tests
+dotnet test --project tests/Aero.Fids.Tests
+dotnet test --project tests/Aero.Scanner.Tests
+dotnet test --project tests/Aero.Gateway.Tests
+dotnet test --project tests/Aero.TextMessageParser.Api.Tests
 ```
 
 ## Known issues

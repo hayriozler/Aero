@@ -16,9 +16,9 @@ public class IntakeTests
     {
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SingleTagBsm() });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SingleTagBsm() }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.Accepted, response.StatusCode, "The message is stored for later processing, not processed yet.");
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         using var scope = factory.Services.CreateScope();
         var stored = scope.ServiceProvider.GetRequiredService<TextMessageParserDbContext>().TextMessages.Single();
         Check.True(body.GetProperty("id").GetInt64() == stored.Id, "The response must carry the id of the stored row so the sender can refer to it.");
@@ -30,7 +30,7 @@ public class IntakeTests
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
         var raw = "BSM\n.V/7LFRA\n.R/" + new string('X', Consts.MaxMessageLength) + "\nENDBSM";
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode, "Message longer than the limit.");
         using var scope = factory.Services.CreateScope();
         Check.True(!scope.ServiceProvider.GetRequiredService<TextMessageParserDbContext>().TextMessages.Any(), "A rejected message must not be stored.");
@@ -45,7 +45,7 @@ public class IntakeTests
         const string Tail = "\nENDBSM";
         var raw = Head + new string('X', Consts.MaxMessageLength - Head.Length - Tail.Length) + Tail;
         Check.Equal(Consts.MaxMessageLength, raw.Length, "Test message must be exactly at the limit.");
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.Accepted, response.StatusCode, "The limit itself is allowed.");
     }
 
@@ -54,7 +54,7 @@ public class IntakeTests
     {
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = "BSM" });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = "BSM" }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.BadRequest, response.StatusCode, "One line message.");
         Check.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType, "Rejections use the standard problem details format.");
     }
@@ -67,7 +67,7 @@ public class IntakeTests
     {
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.BadRequest, response.StatusCode, "Spaces are not allowed around header and END lines.");
     }
 

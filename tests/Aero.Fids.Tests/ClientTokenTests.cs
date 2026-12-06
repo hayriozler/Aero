@@ -22,7 +22,7 @@ public class ClientTokenTests
     [Fact]
     public async Task Valid_Fids_credentials_give_a_token_with_the_FidsService_role_and_the_tenant()
     {
-        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, _secret), default);
+        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, _secret), TestContext.Current.CancellationToken);
 
         Assert.NotNull(response);
         var token = new JwtSecurityTokenHandler().ReadJwtToken(response.Token);
@@ -39,7 +39,7 @@ public class ClientTokenTests
     [Fact]
     public async Task A_wrong_secret_gives_no_token()
     {
-        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, "wrong"), default);
+        var response = await CreateHandler().HandleAsync(new ClientTokenCommand(ClientAppRoles.FidsClientId, "wrong"), TestContext.Current.CancellationToken);
 
         Assert.Null(response);
     }
@@ -47,7 +47,7 @@ public class ClientTokenTests
     [Fact]
     public async Task A_verified_client_without_a_role_mapping_gets_a_token_with_no_roles()
     {
-        var response = await CreateHandler(knownClient: "Other.App").HandleAsync(new ClientTokenCommand("Other.App", _secret), default);
+        var response = await CreateHandler(knownClient: "Other.App").HandleAsync(new ClientTokenCommand("Other.App", _secret), TestContext.Current.CancellationToken);
 
         Assert.NotNull(response);
         var token = new JwtSecurityTokenHandler().ReadJwtToken(response.Token);

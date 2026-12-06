@@ -31,6 +31,6 @@ jobs:
           set -e
           for project in $(find tests -name '*.csproj' | sort); do
             echo "::group::test $project"
-            dotnet test "$project" -c Release
+            dotnet test --project "$project" -c Release
             echo "::endgroup::"
           done

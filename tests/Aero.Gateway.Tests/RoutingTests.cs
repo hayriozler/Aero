@@ -19,7 +19,7 @@ public sealed class RoutingTests : IAsyncLifetime
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var addresses = new Dictionary<string, string?>();
         foreach (var (cluster, destination) in new[]
@@ -40,7 +40,7 @@ public sealed class RoutingTests : IAsyncLifetime
         _client = _factory.CreateClient();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _client.Dispose();
         await _factory.DisposeAsync();
@@ -60,7 +60,7 @@ public sealed class RoutingTests : IAsyncLifetime
     [InlineData("/fids/api/users", "fidsCluster", "/api/users")]
     public async Task A_request_goes_to_the_right_backend_with_the_right_path(string requestPath, string expectedCluster, string expectedBackendPath)
     {
-        var response = await _client.GetAsync(requestPath);
+        var response = await _client.GetAsync(requestPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var seen = await ReadAsync(response);
@@ -74,7 +74,7 @@ public sealed class RoutingTests : IAsyncLifetime
         using var request = new HttpRequestMessage(HttpMethod.Get, "/flight/LTBA/api/flights?fromDate=2026-12-02&page=2");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "abc.def.ghi");
 
-        var response = await _client.SendAsync(request);
+        var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
 
         var seen = await ReadAsync(response);
         Assert.Equal("?fromDate=2026-12-02&page=2", seen.Query);
@@ -99,7 +99,7 @@ public sealed class RoutingTests : IAsyncLifetime
     [InlineData("/apiary")]
     public async Task A_path_that_no_route_matches_is_not_found(string requestPath)
     {
-        var response = await _client.GetAsync(requestPath);
+        var response = await _client.GetAsync(requestPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

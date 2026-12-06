@@ -26,7 +26,7 @@ public class GanttResourceColorTests
 
         var flight = DepartureFlight.Create("TK", "TK200", _noon, "LHR");
         context.Add(flight);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         foreach (var (code, status) in new[] { ("101", "O"), ("102", "C"), ("103", "A") })
         {
             var counter = flight.AddCounter(code);
@@ -34,7 +34,7 @@ public class GanttResourceColorTests
             counter.UpdateStatus(status);
         }
 
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var config = new FakeConfig(new() { ["Gantt.Resource.OpenColor"] = "#00ff00", ["Gantt.Resource.ClosedColor"] = "red;evil" });
         var items = await new GetGanttItemsQueryHandler(context, config)
@@ -58,10 +58,10 @@ public class GanttResourceColorTests
         var otherAirline = DepartureFlight.Create("KL", "KL301", _noon, "AMS");
         var nextWeek = DepartureFlight.Create("TK", "TK302", _noon.AddDays(7), "LHR");
         context.AddRange(today, otherAirline, nextWeek);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         foreach (var (flight, gateCode) in new[] { (today, "G1"), (otherAirline, "G2"), (nextWeek, "G3") })
             flight.AddGate(gateCode).SetPlan(flight.Std, flight.Std.AddHours(1));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var handler = new GetGanttItemsQueryHandler(context, new FakeConfig([]));
         var day = DateOnly.FromDateTime(_noon.UtcDateTime);

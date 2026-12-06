@@ -1,7 +1,7 @@
 # Aero.TextMessageParser.Api.Tests - Test Catalog
 
-Run everything: `dotnet test`. One bug: `dotnet test --filter "Bug=3"`. Baseline only: `--filter "Kind=Baseline"`.
-Source guards (static reads of production source): `--filter "Kind=SourceGuard"`. Low priority: `--filter "Priority=Low"`.
+Run everything: `dotnet test --project tests/Aero.TextMessageParser.Api.Tests`. One bug: add `--filter-trait "Bug=3"`. Baseline only: `--filter-trait "Kind=Baseline"`.
+Source guards (static reads of production source): `--filter-trait "Kind=SourceGuard"`. Low priority: `--filter-trait "Priority=Low"`.
 
 Red = the bug is confirmed (the test asserts the CORRECT behavior). Every failure message carries the explanation of the bug.
 There are no code comments in the tests; the explanation lives in the DisplayName, the `Why` text in each assertion message, and this file.

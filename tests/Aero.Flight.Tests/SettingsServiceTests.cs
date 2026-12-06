@@ -68,7 +68,7 @@ public class SettingsServiceTests
         var (service, _, db) = Create(nameof(Update_validates_by_type_and_reports_unknown_and_protected_rows));
         await service.CreateAsync(new SettingRequest("A.Color", "#111111", "color", null), CancellationToken.None);
         db.Add(AeroConfiguration.Create("Locked.Value", "x", "string", isVisible: true, isUpdateable: false));
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SettingSaveStatus.Invalid,
             (await service.UpdateAsync("A.Color", new SettingRequest("A.Color", "red;evil", "color", null), CancellationToken.None)).Status);
@@ -85,7 +85,7 @@ public class SettingsServiceTests
         var (service, manager, db) = Create(nameof(Delete_removes_the_row_and_the_cached_value_but_not_a_protected_row));
         await service.CreateAsync(new SettingRequest("A.Gone", "1", "int", null), CancellationToken.None);
         db.Add(AeroConfiguration.Create("Locked.Value", "x", "string", isVisible: true, isUpdateable: false));
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         Assert.Equal("1", await manager.GetAsync("A.Gone", CancellationToken.None));
 
         Assert.Equal(SettingSaveStatus.Saved, (await service.DeleteAsync("A.Gone", CancellationToken.None)).Status);
@@ -100,7 +100,7 @@ public class SettingsServiceTests
     {
         var (service, _, db) = Create(nameof(List_includes_hidden_rows));
         db.Add(AeroConfiguration.Create("Hidden.Value", "x", "string", isVisible: false));
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Single(await service.ListAsync(CancellationToken.None));
     }

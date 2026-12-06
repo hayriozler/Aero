@@ -80,7 +80,7 @@ Package versions live in `Directory.Packages.props` at the repository root. Proj
 
 ## Testing
 
-Tests live in `tests/Aero.Flight.Tests` and use xunit. Cover domain logic, validators and handlers; keep unit tests free of I/O. When a handler needs a database, use the EF InMemory provider or a real PostgreSQL started for the test, and assert on database state. Domain and Application changes need tests. Run `dotnet test tests/Aero.Architecture.Tests` after changing any project reference.
+Tests live in `tests/Aero.Flight.Tests` and use xunit.v3. Cover domain logic, validators and handlers; keep unit tests free of I/O. When a handler needs a database, use the EF InMemory provider or a real PostgreSQL started for the test, and assert on database state. Domain and Application changes need tests. Run `dotnet test tests/Aero.Architecture.Tests` after changing any project reference.
 
 ## Configuration and secrets
 

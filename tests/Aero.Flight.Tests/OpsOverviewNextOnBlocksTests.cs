@@ -25,7 +25,7 @@ public class OpsOverviewNextOnBlocksTests
         late.UpdateEta(_noon.AddMinutes(40));
         var next = ArrivalFlight.Create("TK", "TK103", _noon.AddMinutes(20), "AMS");
         context.AddRange(landed, cancelled, late, next);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var overview = await new GetOpsOverviewQueryHandler(context)
             .HandleAsync(new GetOpsOverviewQuery(DateOnly.FromDateTime(_noon.UtcDateTime)), CancellationToken.None);

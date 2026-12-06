@@ -71,7 +71,7 @@ public class EnvelopeTests
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
         using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-        var response = await client.PostAsync("/api/textmessages", content);
+        var response = await client.PostAsync("/api/textmessages", content, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.BadRequest, response.StatusCode, $"Body {json}. {Why}");
     }
 
@@ -87,7 +87,7 @@ public class EnvelopeTests
         var raw = string.Join(SampleMessages.NativeNewLine, lines);
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = raw }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.BadRequest, response.StatusCode, Why);
     }
 
@@ -97,7 +97,7 @@ public class EnvelopeTests
     {
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SampleMessages.SingleTagBsm() });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SampleMessages.SingleTagBsm() }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.Accepted, response.StatusCode, "A well-formed BSM must be accepted for later processing.");
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TextMessageParserDbContext>();

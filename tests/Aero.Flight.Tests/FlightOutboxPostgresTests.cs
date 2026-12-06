@@ -4,6 +4,7 @@ using Aero.Flight.Infrastructure.Persistence;
 using Aero.Flight.Infrastructure.Persistence.Interceptors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 namespace Aero.Flight.Tests;
@@ -12,7 +13,8 @@ public sealed class PostgresFactAttribute : FactAttribute
 {
     public const string Variable = "AERO_TEST_POSTGRES";
 
-    public PostgresFactAttribute()
+    public PostgresFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Variable)))
             Skip = $"Set {Variable} to a PostgreSQL connection string (a throwaway server) to run this test.";

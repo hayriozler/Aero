@@ -50,12 +50,12 @@ public class ResourceAuditLabelTests
         var flight = DepartureFlight.Create("TK", "TK500", _time, "LHR");
         var counter = flight.AddCounter(code);
         context.Add(flight);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         counter.SetPlan(_time.AddHours(-2), _time.AddHours(-1));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         context.Remove(counter);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var entries = await new GetFlightFullAuditQueryHandler(context)
             .HandleAsync(new GetFlightFullAuditQuery(flight.Id, IsArrival: false), CancellationToken.None);
@@ -80,10 +80,10 @@ public class ResourceAuditLabelTests
         var flight = DepartureFlight.Create("TK", "TK501", _time, "LHR");
         var counter = flight.AddCounter("101");
         context.Add(flight);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         counter.UpdateCode("103");
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var entries = await new GetFlightFullAuditQueryHandler(context)
             .HandleAsync(new GetFlightFullAuditQuery(flight.Id, IsArrival: false), CancellationToken.None);

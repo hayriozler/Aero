@@ -15,7 +15,7 @@ public class TenantHeaderTests
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = null;
-        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SingleTagBsm() });
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SingleTagBsm() }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.Unauthorized, response.StatusCode, "Only callers with a client token may post messages.");
     }
 
@@ -27,14 +27,14 @@ public class TenantHeaderTests
         client.DefaultRequestHeaders.Authorization = null;
 
         var tokenResponse = await client.PostAsJsonAsync("/api/textparser-auth/client-token",
-            new { clientId = ApiFactory.ClientId, clientSecret = ApiFactory.ClientSecret });
+            new { clientId = ApiFactory.ClientId, clientSecret = ApiFactory.ClientSecret }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.OK, tokenResponse.StatusCode, "A known client app with the right secret gets a token.");
 
-        using var body = JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync());
+        using var body = JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var token = body.RootElement.GetProperty("data").GetProperty("token").GetString();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var response = await client.GetAsync("/api/parsedmessages");
+        var response = await client.GetAsync("/api/parsedmessages", TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.OK, response.StatusCode, "The issued token must be accepted.");
     }
 
@@ -45,7 +45,7 @@ public class TenantHeaderTests
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = null;
         var response = await client.PostAsJsonAsync("/api/textparser-auth/client-token",
-            new { clientId = ApiFactory.ClientId, clientSecret = "wrong" });
+            new { clientId = ApiFactory.ClientId, clientSecret = "wrong" }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.Unauthorized, response.StatusCode, "The secret is checked against the tenant's ClientApps row.");
     }
 
@@ -57,7 +57,7 @@ public class TenantHeaderTests
         client.DefaultRequestHeaders.Authorization = null;
         client.DefaultRequestHeaders.Remove(TenantHeaderMiddleware.TenantHeader);
         var response = await client.PostAsJsonAsync("/api/textparser-auth/client-token",
-            new { clientId = ApiFactory.ClientId, clientSecret = ApiFactory.ClientSecret });
+            new { clientId = ApiFactory.ClientId, clientSecret = ApiFactory.ClientSecret }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.BadRequest, response.StatusCode, "The tenant decides which client apps are valid.");
     }
 
@@ -70,7 +70,7 @@ public class TenantHeaderTests
         client.DefaultRequestHeaders.Remove(TenantHeaderMiddleware.TenantHeader);
         client.DefaultRequestHeaders.Add(TenantHeaderMiddleware.TenantHeader, "nope");
         var response = await client.PostAsJsonAsync("/api/textparser-auth/client-token",
-            new { clientId = ApiFactory.ClientId, clientSecret = ApiFactory.ClientSecret });
+            new { clientId = ApiFactory.ClientId, clientSecret = ApiFactory.ClientSecret }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.NotFound, response.StatusCode, "Unknown tenant.");
     }
 
@@ -81,7 +81,7 @@ public class TenantHeaderTests
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Remove(TenantHeaderMiddleware.TenantHeader);
         client.DefaultRequestHeaders.Add(TenantHeaderMiddleware.TenantHeader, "other");
-        var response = await client.GetAsync("/api/parsedmessages");
+        var response = await client.GetAsync("/api/parsedmessages", TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.Forbidden, response.StatusCode, "The tenant comes from the token; the header cannot switch it.");
     }
 
@@ -91,7 +91,7 @@ public class TenantHeaderTests
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Remove(TenantHeaderMiddleware.TenantHeader);
-        var response = await client.GetAsync("/api/parsedmessages");
+        var response = await client.GetAsync("/api/parsedmessages", TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.OK, response.StatusCode, "The token carries the tenant.");
     }
 
@@ -101,7 +101,7 @@ public class TenantHeaderTests
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Remove(TenantHeaderMiddleware.TenantHeader);
-        var response = await client.GetAsync("/no-such-path");
+        var response = await client.GetAsync("/no-such-path", TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.NotFound, response.StatusCode, "The middleware must not answer for paths it does not guard.");
     }
 }

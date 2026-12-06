@@ -14,12 +14,12 @@ public class AirportTimezoneValidatorTests
     [InlineData("europe/amsterdam")]
     [InlineData(null)]
     public async Task A_time_zone_from_the_tenant_catalog_or_none_is_accepted(string? timezone) =>
-        Assert.True((await _validator.ValidateAsync(Airport(timezone))).IsValid);
+        Assert.True((await _validator.ValidateAsync(Airport(timezone), TestContext.Current.CancellationToken)).IsValid);
 
     [Fact]
     public async Task A_time_zone_not_in_the_tenant_catalog_is_rejected()
     {
-        var result = await _validator.ValidateAsync(Airport("Mars/Olympus"));
+        var result = await _validator.ValidateAsync(Airport("Mars/Olympus"), TestContext.Current.CancellationToken);
 
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(AirportRequest.TimezoneCode));
     }

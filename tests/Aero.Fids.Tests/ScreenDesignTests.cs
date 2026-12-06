@@ -104,7 +104,7 @@ public class ScreenDesignResolutionTests
     {
         var (_, resolver, _) = Setup();
 
-        var design = await resolver.ResolveAsync(_tenantId, DisplayClientTypes.DepartureFlightList, null, default);
+        var design = await resolver.ResolveAsync(_tenantId, DisplayClientTypes.DepartureFlightList, null, TestContext.Current.CancellationToken);
 
         Assert.Equal("standard", design?.BaseKey);
     }
@@ -114,7 +114,7 @@ public class ScreenDesignResolutionTests
     {
         var (_, resolver, _) = Setup();
 
-        Assert.Null(await resolver.ResolveAsync(_tenantId, DisplayClientTypes.Spot, null, default));
+        Assert.Null(await resolver.ResolveAsync(_tenantId, DisplayClientTypes.Spot, null, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -123,14 +123,14 @@ public class ScreenDesignResolutionTests
         var (factory, resolver, notifier) = Setup();
         await using var db = factory.Create(InMemoryFidsFactory.ConnectionString);
         var service = Service(db, resolver, notifier);
-        var design = await service.CreateFromBaseAsync("Dark", DisplayClientTypes.DepartureFlightList, null, "standard", default);
-        await service.SetDefaultAsync(design.Id, true, default);
+        var design = await service.CreateFromBaseAsync("Dark", DisplayClientTypes.DepartureFlightList, null, "standard", TestContext.Current.CancellationToken);
+        await service.SetDefaultAsync(design.Id, true, TestContext.Current.CancellationToken);
 
-        Assert.Equal("standard", (await resolver.ResolveAsync(_tenantId, DisplayClientTypes.DepartureFlightList, null, default))?.BaseKey);
+        Assert.Equal("standard", (await resolver.ResolveAsync(_tenantId, DisplayClientTypes.DepartureFlightList, null, TestContext.Current.CancellationToken))?.BaseKey);
 
-        var version = (await service.ListVersionsAsync(design.Id, default)).Single();
-        await service.PublishAsync(design.Id, version.Id, default);
-        var resolved = await resolver.ResolveAsync(_tenantId, DisplayClientTypes.DepartureFlightList, null, default);
+        var version = (await service.ListVersionsAsync(design.Id, TestContext.Current.CancellationToken)).Single();
+        await service.PublishAsync(design.Id, version.Id, TestContext.Current.CancellationToken);
+        var resolved = await resolver.ResolveAsync(_tenantId, DisplayClientTypes.DepartureFlightList, null, TestContext.Current.CancellationToken);
 
         Assert.Equal((design.Id, version.Id, "index.html"), (resolved?.DesignId, resolved?.VersionId, resolved?.EntryFile));
         Assert.True(notifier.Count >= 2);
@@ -144,10 +144,10 @@ public class ScreenDesignResolutionTests
         var service = Service(db, resolver, notifier);
         var byDefault = await PublishedAsync(service, "Default", DisplayClientTypes.ArrivalFlightList);
         var own = await PublishedAsync(service, "Own", DisplayClientTypes.ArrivalFlightList);
-        await service.SetDefaultAsync(byDefault, true, default);
+        await service.SetDefaultAsync(byDefault, true, TestContext.Current.CancellationToken);
 
-        Assert.Equal(own, (await resolver.ResolveAsync(_tenantId, DisplayClientTypes.ArrivalFlightList, own, default))?.DesignId);
-        Assert.Equal(byDefault, (await resolver.ResolveAsync(_tenantId, DisplayClientTypes.ArrivalFlightList, null, default))?.DesignId);
+        Assert.Equal(own, (await resolver.ResolveAsync(_tenantId, DisplayClientTypes.ArrivalFlightList, own, TestContext.Current.CancellationToken))?.DesignId);
+        Assert.Equal(byDefault, (await resolver.ResolveAsync(_tenantId, DisplayClientTypes.ArrivalFlightList, null, TestContext.Current.CancellationToken))?.DesignId);
     }
 
     [Fact]
@@ -159,10 +159,10 @@ public class ScreenDesignResolutionTests
         var first = await PublishedAsync(service, "First", DisplayClientTypes.Gate);
         var second = await PublishedAsync(service, "Second", DisplayClientTypes.Gate);
 
-        await service.SetDefaultAsync(first, true, default);
-        await service.SetDefaultAsync(second, true, default);
+        await service.SetDefaultAsync(first, true, TestContext.Current.CancellationToken);
+        await service.SetDefaultAsync(second, true, TestContext.Current.CancellationToken);
 
-        Assert.Equal(["Second"], (await service.ListAsync(default)).Where(d => d.IsDefault).Select(d => d.Name));
+        Assert.Equal(["Second"], (await service.ListAsync(TestContext.Current.CancellationToken)).Where(d => d.IsDefault).Select(d => d.Name));
     }
 
     [Fact]
@@ -175,11 +175,11 @@ public class ScreenDesignResolutionTests
         var client = DisplayClient.Create("CNT-01", DisplayClientTypes.Counter, "01", null, 1, DateTimeOffset.UtcNow);
         client.UseScreenDesign(designId, DateTimeOffset.UtcNow);
         db.DisplayClientSet.Add(client);
-        await db.SaveChangesAsync(default);
-        var published = (await service.ListVersionsAsync(designId, default)).Single();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var published = (await service.ListVersionsAsync(designId, TestContext.Current.CancellationToken)).Single();
 
-        var inUse = await Assert.ThrowsAsync<FidsValidationException>(() => service.DeleteAsync(designId, default));
-        await Assert.ThrowsAsync<FidsValidationException>(() => service.DeleteVersionAsync(designId, published.Id, default));
+        var inUse = await Assert.ThrowsAsync<FidsValidationException>(() => service.DeleteAsync(designId, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<FidsValidationException>(() => service.DeleteVersionAsync(designId, published.Id, TestContext.Current.CancellationToken));
 
         Assert.Contains("CNT-01", inUse.Message);
     }
@@ -191,11 +191,11 @@ public class ScreenDesignResolutionTests
         await using var db = factory.Create(InMemoryFidsFactory.ConnectionString);
         var service = Service(db, resolver, notifier);
         var design = await service.CreateFromZipAsync("Zip", DisplayClientTypes.DepartureFlightList, null,
-            ScreenDesignPackageTests.Zip(("index.html", "<p>v1</p>")), default);
-        var version = (await service.ListVersionsAsync(design.Id, default)).Single();
+            ScreenDesignPackageTests.Zip(("index.html", "<p>v1</p>")), TestContext.Current.CancellationToken);
+        var version = (await service.ListVersionsAsync(design.Id, TestContext.Current.CancellationToken)).Single();
 
-        var file = await resolver.GetFileAsync(_tenantId, design.Id, version.Id, "index.html", default);
-        var otherDesign = await resolver.GetFileAsync(_tenantId, design.Id + 1, version.Id, "index.html", default);
+        var file = await resolver.GetFileAsync(_tenantId, design.Id, version.Id, "index.html", TestContext.Current.CancellationToken);
+        var otherDesign = await resolver.GetFileAsync(_tenantId, design.Id + 1, version.Id, "index.html", TestContext.Current.CancellationToken);
 
         Assert.Equal("<p>v1</p>", Encoding.UTF8.GetString(file!.Content));
         Assert.StartsWith("text/html", file.ContentType);
@@ -209,21 +209,21 @@ public class ScreenDesignResolutionTests
         await using var db = factory.Create(InMemoryFidsFactory.ConnectionString);
         var service = Service(db, resolver, notifier);
         var design = await service.CreateFromZipAsync("Edit", DisplayClientTypes.DepartureFlightList, null,
-            ScreenDesignPackageTests.Zip(("index.html", "<p>v1</p>"), ("old.css", "a{}"), ("logo.png", "png")), default);
-        var v1 = (await service.ListVersionsAsync(design.Id, default)).Single();
+            ScreenDesignPackageTests.Zip(("index.html", "<p>v1</p>"), ("old.css", "a{}"), ("logo.png", "png")), TestContext.Current.CancellationToken);
+        var v1 = (await service.ListVersionsAsync(design.Id, TestContext.Current.CancellationToken)).Single();
 
         var v2 = await service.SaveVersionAsync(design.Id, v1.Id, new Dictionary<string, string?>
         {
             ["index.html"] = "<p>v2</p>",
             ["css/new.css"] = "b{}",
             ["old.css"] = null,
-        }, null, default);
+        }, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, v2.Number);
         Assert.Equal("Edited from version 1", v2.Note);
-        Assert.Equal(["css/new.css", "index.html", "logo.png"], (await service.ListFilesAsync(design.Id, v2.Id, default)).Select(f => f.Path).Order());
-        Assert.Equal("<p>v2</p>", await service.ReadTextFileAsync(design.Id, v2.Id, "index.html", default));
-        Assert.Equal("<p>v1</p>", await service.ReadTextFileAsync(design.Id, v1.Id, "index.html", default));
+        Assert.Equal(["css/new.css", "index.html", "logo.png"], (await service.ListFilesAsync(design.Id, v2.Id, TestContext.Current.CancellationToken)).Select(f => f.Path).Order());
+        Assert.Equal("<p>v2</p>", await service.ReadTextFileAsync(design.Id, v2.Id, "index.html", TestContext.Current.CancellationToken));
+        Assert.Equal("<p>v1</p>", await service.ReadTextFileAsync(design.Id, v1.Id, "index.html", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -233,14 +233,14 @@ public class ScreenDesignResolutionTests
         await using var db = factory.Create(InMemoryFidsFactory.ConnectionString);
         var service = Service(db, resolver, notifier);
         var design = await service.CreateFromZipAsync("Binary", DisplayClientTypes.DepartureFlightList, null,
-            ScreenDesignPackageTests.Zip(("index.html", "<p></p>"), ("logo.png", "png")), default);
-        var v1 = (await service.ListVersionsAsync(design.Id, default)).Single();
+            ScreenDesignPackageTests.Zip(("index.html", "<p></p>"), ("logo.png", "png")), TestContext.Current.CancellationToken);
+        var v1 = (await service.ListVersionsAsync(design.Id, TestContext.Current.CancellationToken)).Single();
 
         await Assert.ThrowsAsync<FidsValidationException>(() =>
-            service.SaveVersionAsync(design.Id, v1.Id, new Dictionary<string, string?> { ["logo.png"] = "text" }, null, default));
-        await Assert.ThrowsAsync<FidsValidationException>(() => service.ReadTextFileAsync(design.Id, v1.Id, "logo.png", default));
+            service.SaveVersionAsync(design.Id, v1.Id, new Dictionary<string, string?> { ["logo.png"] = "text" }, null, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<FidsValidationException>(() => service.ReadTextFileAsync(design.Id, v1.Id, "logo.png", TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<FidsValidationException>(() =>
-            service.SaveVersionAsync(design.Id, v1.Id, new Dictionary<string, string?> { ["index.html"] = null }, null, default));
+            service.SaveVersionAsync(design.Id, v1.Id, new Dictionary<string, string?> { ["index.html"] = null }, null, TestContext.Current.CancellationToken));
     }
 
     private static async Task<long> PublishedAsync(ScreenDesignService service, string name, string type)

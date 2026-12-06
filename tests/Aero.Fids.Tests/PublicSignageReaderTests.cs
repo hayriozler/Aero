@@ -23,7 +23,7 @@ public class PublicSignageReaderTests
         {
             seed.SignageImageSet.Add(SignageImage.Create("starts-dec-2", [1], "image/png", new DateOnly(2026, 12, 2), null, 1));
             seed.SignageImageSet.Add(SignageImage.Create("ended-dec-1", [1], "image/png", null, new DateOnly(2026, 12, 1), 2));
-            await seed.SaveChangesAsync(default);
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // 21:30 UTC on 1 Dec is 00:30 on 2 Dec in Istanbul.
@@ -32,7 +32,7 @@ public class PublicSignageReaderTests
         zones.Set(_tenantId, "Europe/Istanbul");
         var reader = new PublicSignageReader(factory, new FakeTenantStore(), zones, clock);
 
-        var active = await reader.GetActiveAsync(_tenantId, default);
+        var active = await reader.GetActiveAsync(_tenantId, TestContext.Current.CancellationToken);
 
         Assert.Equal(["starts-dec-2"], active.Select(a => a.Name));
     }
@@ -44,7 +44,7 @@ public class PublicSignageReaderTests
         var factory = new InMemoryFactory();
         var registry = new StatusMappingRegistry(factory, new FakeTenantStore());
 
-        await registry.GetMapperAsync(_tenantId, default);
+        await registry.GetMapperAsync(_tenantId, TestContext.Current.CancellationToken);
 
         Assert.Equal([InMemoryFactory.ConnectionString], factory.RequestedConnectionStrings);
     }
@@ -54,7 +54,7 @@ public class PublicSignageReaderTests
     {
         var registry = new StatusMappingRegistry(new InMemoryFactory(), new FakeTenantStore());
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => registry.GetMapperAsync("nope", default));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => registry.GetMapperAsync("nope", TestContext.Current.CancellationToken));
 
         Assert.Contains("nope", ex.Message);
     }
