@@ -120,7 +120,7 @@ builder.Services.AddScoped<IFidsUserService, FidsUserService>();
 builder.Services.AddScoped<IFieldMappingService, FieldMappingService>();
 builder.Services.AddScoped<IStatusMappingService, StatusMappingService>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();
-builder.Services.AddSingleton<IRemarkColorReader, RemarkColorReader>();
+builder.Services.AddSingleton<IRemarkStyleReader, RemarkStyleReader>();
 builder.Services.AddScoped<ISignageService, SignageService>();
 builder.Services.AddScoped<IScreenDesignService, ScreenDesignService>();
 

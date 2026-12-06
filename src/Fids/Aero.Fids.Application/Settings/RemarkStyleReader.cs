@@ -7,23 +7,33 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Settings;
 
-public interface IRemarkColorReader
+public interface IRemarkStyleReader
 {
     /// <summary>The colour of every remark tone for the tenant: its saved colours over the defaults.</summary>
     Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct);
+
+    /// <summary>The wording of every remark code for the tenant: its saved texts over the defaults.</summary>
+    Task<IReadOnlyDictionary<string, string>> GetTextsAsync(string tenantId, CancellationToken ct);
 }
 
-public sealed class RemarkColorReader(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IRemarkColorReader
+public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IRemarkStyleReader
 {
-    public async Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct) =>
+        ReadAsync(tenantId, FidsSettingKeys.RemarkColors, Merge, ct);
+
+    public Task<IReadOnlyDictionary<string, string>> GetTextsAsync(string tenantId, CancellationToken ct) =>
+        ReadAsync(tenantId, FidsSettingKeys.RemarkTexts, MergeTexts, ct);
+
+    private async Task<IReadOnlyDictionary<string, string>> ReadAsync(
+        string tenantId, string key, Func<string?, IReadOnlyDictionary<string, string>> merge, CancellationToken ct)
     {
         var connectionString = await tenantStore.GetRequiredSettingValueAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct);
         await using var db = dbFactory.Create(connectionString);
         var json = await db.FidsSettingSet.AsNoTracking()
-            .Where(s => s.Key == FidsSettingKeys.RemarkColors)
+            .Where(s => s.Key == key)
             .Select(s => s.Value)
             .FirstOrDefaultAsync(ct);
-        return Merge(json);
+        return merge(json);
     }
 
     public static IReadOnlyDictionary<string, string> Merge(string? json)
@@ -44,5 +54,25 @@ public sealed class RemarkColorReader(IFidsDbContextFactory dbFactory, ITenantSt
             // A damaged setting must not take the screens down: they fall back to the defaults.
         }
         return colors;
+    }
+
+    public static IReadOnlyDictionary<string, string> MergeTexts(string? json)
+    {
+        var texts = new Dictionary<string, string>(RemarkTexts.Defaults);
+        if (string.IsNullOrWhiteSpace(json))
+            return texts;
+
+        try
+        {
+            var saved = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
+            foreach (var (code, text) in saved)
+                if (texts.ContainsKey(code) && RemarkTexts.IsValid(text))
+                    texts[code] = text.Trim();
+        }
+        catch (JsonException)
+        {
+            // A damaged setting must not take the screens down: they fall back to the defaults.
+        }
+        return texts;
     }
 }

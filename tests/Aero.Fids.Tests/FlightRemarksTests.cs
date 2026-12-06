@@ -88,7 +88,7 @@ public class RemarkColorsTests
     [Fact]
     public void Saved_colours_are_laid_over_the_defaults_and_bad_ones_are_ignored()
     {
-        var colors = RemarkColorReader.Merge("""{"warn":"#ff8800","alert":"javascript:x","bogus":"#000"}""");
+        var colors = RemarkStyleReader.Merge("""{"warn":"#ff8800","alert":"javascript:x","bogus":"#000"}""");
         Assert.Equal("#ff8800", colors["warn"]);
         Assert.Equal(RemarkColors.Defaults["alert"], colors["alert"]);
         Assert.False(colors.ContainsKey("bogus"));
@@ -96,5 +96,24 @@ public class RemarkColorsTests
 
     [Fact]
     public void A_damaged_setting_falls_back_to_the_defaults()
-        => Assert.Equal(RemarkColors.Defaults, RemarkColorReader.Merge("{not json"));
+        => Assert.Equal(RemarkColors.Defaults, RemarkStyleReader.Merge("{not json"));
+}
+
+public class RemarkTextsTests
+{
+    [Fact]
+    public void Every_remark_code_has_a_default_text()
+    {
+        var codes = typeof(RemarkCodes).GetFields().Select(f => (string)f.GetRawConstantValue()!);
+        Assert.Equal(codes.Order(), RemarkTexts.Defaults.Keys.Order());
+    }
+
+    [Fact]
+    public void Saved_texts_are_laid_over_the_defaults_and_bad_ones_are_ignored()
+    {
+        var texts = RemarkStyleReader.MergeTexts("""{"DELAYED":"Gecikmeli {time}","CANCELLED":"  ","BOGUS":"x"}""");
+        Assert.Equal("Gecikmeli {time}", texts["DELAYED"]);
+        Assert.Equal(RemarkTexts.Defaults["CANCELLED"], texts["CANCELLED"]);
+        Assert.False(texts.ContainsKey("BOGUS"));
+    }
 }

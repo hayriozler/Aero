@@ -103,7 +103,7 @@ public static class ScreenDesignEndpoints
         admin.MapGet("/live-data/{clientName}", async (
             string clientName, ITenantContext tenant, IDisplayClientRegistry displayClients,
             IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
-            IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader, IRemarkColorReader remarkColors, TimeProvider clock,
+            IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader, IRemarkStyleReader remarkColors, TimeProvider clock,
             CancellationToken ct) =>
         {
             var display = await displayClients.FindByNameAsync(tenant.TenantId, clientName, ct);

@@ -133,6 +133,7 @@ visible. A single screen gets the first `rowsPerScreen` items.
 | `timeZone`, `utcOffsetMinutes` | The airport's time zone (IANA id) and its current offset. Use `FidsClient.clock(info)`. |
 | `terminalCode`, `terminalName` | The terminal of the screen's resource, when known. |
 | `remarkColors` | `{ ok, info, warn, alert, muted }`: the colour (`#rrggbb`) the airport chose for each remark tone in Settings. Apply them to the page, as the standard design does with CSS variables. |
+| `remarkTexts` | `{ CANCELLED: "Cancelled", DELAYED: "Delayed {time}", ... }`: the wording the airport chose for each remark code in Settings. `{time}` stands for the remark's `time`. Fall back to your own wording for a code that is missing. |
 
 Fields without a value are left out of every message.
 

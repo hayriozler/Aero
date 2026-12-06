@@ -10,7 +10,7 @@ internal static class DisplayInfoBuilder
 {
     public static async Task<DisplayInfo> BuildAsync(
         string tenantId, DisplayClient display, int? screen, string? designUrl,
-        IReferenceDataStore referenceData, ITenantTimeZones timeZones, IRemarkColorReader remarkColors, TimeProvider clock, CancellationToken ct)
+        IReferenceDataStore referenceData, ITenantTimeZones timeZones, IRemarkStyleReader remarkColors, TimeProvider clock, CancellationToken ct)
     {
         await referenceData.EnsureLoadedAsync(tenantId, ct);
         var reference = referenceData.Get(tenantId);
@@ -20,6 +20,6 @@ internal static class DisplayInfoBuilder
             display.Name, display.Type, display.ResourceCode, display.Location, display.IsBank ? display.Name : null, screen, display.ScreenCount,
             TenantLocalTime.IanaId(zone), TenantLocalTime.UtcOffsetMinutes(clock.GetUtcNow(), zone),
             terminalCode, reference.FindTerminal(terminalCode)?.Description,
-            designUrl, await remarkColors.GetAsync(tenantId, ct));
+            designUrl, await remarkColors.GetAsync(tenantId, ct), await remarkColors.GetTextsAsync(tenantId, ct));
     }
 }

@@ -21,7 +21,7 @@ public sealed class BoardHub(
     IConnectedClientsRegistry connectedClients, IDisplayClientRegistry displayClients,
     IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
     IReferenceDataStore referenceData, IFlightApiSessions flightApi, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
-    IScreenDesignResolver screenDesigns, IRemarkColorReader remarkColors,
+    IScreenDesignResolver screenDesigns, IRemarkStyleReader remarkColors,
     TimeProvider clock,
     ILogger<BoardHub> logger) : Hub
 {

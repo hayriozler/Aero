@@ -91,8 +91,8 @@
         return consecutive ? codes[0] + '-' + codes[codes.length - 1] : codes.join(', ');
     }
 
-    // The server decides which remark a flight gets ({ code, tone, time }); a design only words it. Text for each code, with {time}
-    // standing for the time the server sends along. The tone (ok, info, warn, alert, muted) is a CSS class: its colour is set in Settings.
+    // The server decides which remark a flight gets ({ code, tone, time }); a design only words it. The airport's own wording
+    // (displayInfo.remarkTexts, set in Settings) wins; these are the fallback. {time} stands for the time the server sends along. The tone (ok, info, warn, alert, muted) is a CSS class: its colour is set in Settings.
     var REMARK_TEXT = {
         CANCELLED: 'Cancelled',
         DIVERTED: 'Diverted',
@@ -112,7 +112,8 @@
 
     function remarkOf(remark) {
         if (!remark) return { text: '', tone: 'muted' };
-        var text = (REMARK_TEXT[remark.code] || '').replace('{time}', remark.time || '').trim();
+        var texts = (info && info.remarkTexts) || {};
+        var text = (texts[remark.code] || REMARK_TEXT[remark.code] || '').replace('{time}', remark.time || '').trim();
         return { text: text, tone: remark.tone || 'muted' };
     }
 

@@ -60,6 +60,30 @@
     </div>
 </MudPaper>
 
+<MudPaper Outlined="true" Class="pa-4 mt-4" Style="max-width:640px">
+    <MudText Typo="Typo.h6" Class="mb-1">Remark texts</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        The words shown for each status. Write {time} where the time belongs, for example "Delayed {time}".
+        Screens that are already open pick up a change the next time they connect.
+    </MudText>
+
+    @if (_textError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_textError</MudAlert>
+    }
+
+    @foreach (var remarkCode in RemarkTexts.Defaults.Keys)
+    {
+        <MudTextField @bind-Value="_texts[remarkCode]" Label="@remarkCode" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      MaxLength="RemarkTexts.MaxLength" Class="mb-2" />
+    }
+
+    <div class="mt-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveTextsAsync" Disabled="_savingTexts">Save</MudButton>
+        <MudButton Variant="Variant.Text" OnClick="ResetTexts" Disabled="_savingTexts">Back to defaults</MudButton>
+    </div>
+</MudPaper>
+
 @code {
     private static readonly string[] _zoneIds = [.. TimeZoneInfo.GetSystemTimeZones().Select(z => z.Id).Order(StringComparer.OrdinalIgnoreCase)];
 
@@ -68,6 +92,9 @@
     private bool _saving;
     private string? _colorError;
     private bool _savingColors;
+    private string? _textError;
+    private bool _savingTexts;
+    private Dictionary<string, string> _texts = new(RemarkTexts.Defaults);
     private Dictionary<string, string> _colors = new(RemarkColors.Defaults);
     private static readonly (string Tone, string Label, string Hint)[] _tones =
     [
@@ -82,9 +109,31 @@
     {
         _timeZone = await SettingsService.GetTimeZoneAsync(CancellationToken.None);
         _colors = new(await SettingsService.GetRemarkColorsAsync(CancellationToken.None));
+        _texts = new(await SettingsService.GetRemarkTextsAsync(CancellationToken.None));
     }
 
     private void ResetColors() => _colors = new(RemarkColors.Defaults);
+
+    private void ResetTexts() => _texts = new(RemarkTexts.Defaults);
+
+    private async Task SaveTextsAsync()
+    {
+        _savingTexts = true;
+        _textError = null;
+        try
+        {
+            await SettingsService.SetRemarkTextsAsync(_texts, CancellationToken.None);
+            Snackbar.Add("Remark texts saved.", Severity.Success);
+        }
+        catch (FidsValidationException ex)
+        {
+            _textError = ex.Message;
+        }
+        finally
+        {
+            _savingTexts = false;
+        }
+    }
 
     private async Task SaveColorsAsync()
     {

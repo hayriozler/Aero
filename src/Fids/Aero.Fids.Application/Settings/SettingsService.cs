@@ -40,7 +40,7 @@ public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZone
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetRemarkColorsAsync(CancellationToken ct) =>
-        RemarkColorReader.Merge(await db.FidsSettingSet.AsNoTracking()
+        RemarkStyleReader.Merge(await db.FidsSettingSet.AsNoTracking()
             .Where(s => s.Key == FidsSettingKeys.RemarkColors)
             .Select(s => s.Value)
             .FirstOrDefaultAsync(ct));
@@ -70,6 +70,43 @@ public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZone
             var json = System.Text.Json.JsonSerializer.Serialize(changed);
             if (setting is null)
                 db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.RemarkColors, json));
+            else
+                setting.UpdateValue(json);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> GetRemarkTextsAsync(CancellationToken ct) =>
+        RemarkStyleReader.MergeTexts(await db.FidsSettingSet.AsNoTracking()
+            .Where(s => s.Key == FidsSettingKeys.RemarkTexts)
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync(ct));
+
+    public async Task SetRemarkTextsAsync(IReadOnlyDictionary<string, string> texts, CancellationToken ct)
+    {
+        var changed = new Dictionary<string, string>();
+        foreach (var (code, text) in texts)
+        {
+            if (!RemarkTexts.Defaults.TryGetValue(code, out var fallback))
+                throw new FidsValidationException($"'{code}' is not a remark.");
+            if (!RemarkTexts.IsValid(text))
+                throw new FidsValidationException($"The text of '{code}' must be 1 to {RemarkTexts.MaxLength} characters.");
+            if (text.Trim() != fallback)
+                changed[code] = text.Trim();
+        }
+
+        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.RemarkTexts, ct);
+        if (changed.Count == 0)
+        {
+            if (setting is not null)
+                db.FidsSettingSet.Remove(setting);
+        }
+        else
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(changed);
+            if (setting is null)
+                db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.RemarkTexts, json));
             else
                 setting.UpdateValue(json);
         }

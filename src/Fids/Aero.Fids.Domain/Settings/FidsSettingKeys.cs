@@ -7,4 +7,7 @@ public static class FidsSettingKeys
 
     // JSON object tone name -> CSS colour ("ok", "info", "warn", "alert", "muted"). Tones not in it keep their default.
     public const string RemarkColors = "Display.RemarkColors";
+
+    // JSON object remark code -> wording ("CANCELLED": "Cancelled"). {time} stands for the time of the remark.
+    public const string RemarkTexts = "Display.RemarkTexts";
 }
