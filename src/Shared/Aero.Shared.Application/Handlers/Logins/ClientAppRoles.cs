@@ -11,9 +11,15 @@ public static class ClientAppRoles
     // The role and its permissions are created by the Flight migrations (IdentitySeeder): flight.view only.
     public const string FidsServiceRole = "FidsService";
 
+    public const string ScannerClientId = ClientAppIds.Scanner;
+
+    // Same for Aero.Scanner, which reads flights from the Flight API: flight.view and metadata.view only.
+    public const string ScannerServiceRole = "ScannerService";
+
     private static readonly Dictionary<string, string> _roles = new(StringComparer.OrdinalIgnoreCase)
     {
-        [FidsClientId] = FidsServiceRole
+        [FidsClientId] = FidsServiceRole,
+        [ScannerClientId] = ScannerServiceRole,
     };
 
     public static bool TryGetRole(string clientId, [NotNullWhen(true)] out string? role) =>

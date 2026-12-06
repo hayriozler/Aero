@@ -27,4 +27,5 @@ public sealed record MergedFlightRow(
     string? ArrivalBaggageBelts,
     string? DepartureCounters,
     string? ArrivalParkPositions,
-    string? DepartureParkPositions);
+    string? DepartureParkPositions,
+    string? DepartureBaggageBelts = null);

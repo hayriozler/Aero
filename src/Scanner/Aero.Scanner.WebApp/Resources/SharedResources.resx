@@ -174,6 +174,9 @@
   <data name="Nav.AirlineClassMaps" xml:space="preserve">
     <value>Airline Class Maps</value>
   </data>
+  <data name="Nav.FlightStatusMaps" xml:space="preserve">
+    <value>Flight Status Maps</value>
+  </data>
   <data name="Nav.ResourceStatusMaps" xml:space="preserve">
     <value>Resource Status Maps</value>
   </data>

@@ -68,7 +68,14 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
     }
 
     public void SetFlightStatus(ArrivalFlightStatus flightStatus) => FlightStatus = flightStatus;
-    public void SetCarousel(string carousel) => Carousel = carousel;
+    // The baggage belt(s) of the flight, as codes separated by commas; null when it has none.
+    public void SetCarousel(string? carousel) => Carousel = carousel;
+
+    public void SetRoute(string previousAirport, string originAirport)
+    {
+        PreviousAirport = previousAirport;
+        OriginAirport = originAirport;
+    }
     public void SetHandlingCompany(string handlingCode) => HandlingCompanyCode = handlingCode;
     public void SetFlightData(string airlineCode, string flightNumber, DateTime scheduledDateTime)
     {

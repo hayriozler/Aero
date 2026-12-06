@@ -11,6 +11,7 @@ public static class DependencyInjection
     public static IServiceCollection AddScannerApplication(this IServiceCollection services)
     {
         services.AddScoped<HandlingAssignmentService>();
+        services.AddScoped<Flights.IFlightSyncService, Flights.FlightSyncService>();
         return services.InstallMessageHandlers();
     }
 

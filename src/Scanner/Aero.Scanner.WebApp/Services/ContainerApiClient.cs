@@ -131,6 +131,29 @@ public sealed class ContainerApiClient(HttpClient http)
         return response.IsSuccessStatusCode;
     }
 
+    // ── Flight Status Maps ────────────────────────────────────────────────
+
+    public async Task<IReadOnlyList<FlightStatusMapDto>> GetFlightStatusMapsAsync(CancellationToken ct = default) =>
+        await http.GetFromJsonAsync<List<FlightStatusMapDto>>("/api/flight-status-maps", ct) ?? [];
+
+    public async Task<IReadOnlyList<string>> GetFlightStatusTargetsAsync(string direction, CancellationToken ct = default) =>
+        await http.GetFromJsonAsync<List<string>>($"/api/flight-status-maps/targets/{direction}", ct) ?? [];
+
+    public async Task<(bool Success, string? Error)> SaveFlightStatusMapAsync(
+        string direction, string sourceStatus, string targetStatus, bool isNew, CancellationToken ct = default)
+    {
+        var response = isNew
+            ? await http.PostAsJsonAsync("/api/flight-status-maps", new CreateFlightStatusMapRequest(direction, sourceStatus, targetStatus), ct)
+            : await http.PutAsJsonAsync($"/api/flight-status-maps/{direction}/{sourceStatus}", new UpdateFlightStatusMapRequest(targetStatus), ct);
+        return response.IsSuccessStatusCode ? (true, null) : (false, await response.ReadApiErrorAsync(ct));
+    }
+
+    public async Task<bool> DeleteFlightStatusMapAsync(string direction, string sourceStatus, CancellationToken ct = default)
+    {
+        var response = await http.DeleteAsync($"/api/flight-status-maps/{direction}/{sourceStatus}", ct);
+        return response.IsSuccessStatusCode;
+    }
+
     // ── Resource Status Maps ──────────────────────────────────────────────
 
     public async Task<IReadOnlyList<ResourceStatusMapDto>> GetResourceStatusMapsAsync(CancellationToken ct = default) =>

@@ -53,6 +53,7 @@ public class AeroScanDataContext(DbContextOptions<AeroScanDataContext> options)
 
     public DbSet<AirlineClassMap> AirlineClassMapSet => Set<AirlineClassMap>();
     public DbSet<ResourceStatusMap> ResourceStatusMapSet => Set<ResourceStatusMap>();
+    public DbSet<FlightStatusMap> FlightStatusMapSet => Set<FlightStatusMap>();
     public DbSet<SystemConfiguration> SystemConfigurationSet => Set<SystemConfiguration>();
 
 
@@ -68,6 +69,7 @@ public class AeroScanDataContext(DbContextOptions<AeroScanDataContext> options)
 
     public DbSet<HandheldTerminalLog> HandheldTerminalLogSet => Set<HandheldTerminalLog>();
     public DbSet<ResourceStatusMapLog> ResourceStatusMapLogSet => Set<ResourceStatusMapLog>();
+    public DbSet<FlightStatusMapLog> FlightStatusMapLogSet => Set<FlightStatusMapLog>();
     public DbSet<SystemConfigurationLog> SystemConfigurationLogSet => Set<SystemConfigurationLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

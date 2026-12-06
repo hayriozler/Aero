@@ -22,7 +22,7 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
         builder.Property(f => f.EstimatedDateTime);
         builder.Property(f => f.OriginAirport).HasMaxLength(3).IsRequired();
         builder.Property(f => f.PreviousAirport).HasMaxLength(3).IsRequired();
-        builder.Property(f => f.Carousel).HasMaxLength(10);
+        builder.Property(f => f.Carousel).HasMaxLength(30);
 
         builder.Property(f => f.FlightStatus).HasConversion<short>().IsRequired();
 

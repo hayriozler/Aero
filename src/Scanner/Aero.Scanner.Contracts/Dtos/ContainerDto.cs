@@ -25,6 +25,11 @@ public sealed record AirlineClassMapDto(
     char SourceClass,
     char TargetClass);
 
+public sealed record FlightStatusMapDto(
+    string Direction,
+    string SourceStatus,
+    string TargetStatus);
+
 public sealed record ResourceStatusMapDto(
     string SourceResourceName,
     string SourceResourceStatus,

@@ -156,6 +156,43 @@ public class DataSeedService(
             dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("Carousel", "Open", "O"));
         }
         await dataContext.SaveChangesAsync();
+
+        await SeedFlightStatusMapsAsync();
+    }
+
+    // The status codes of Aero Flight (flight_status.csv) and what they mean for a Scanner flight. Only rows that are
+    // missing are added, so a mapping an operator changed on the Flight Status Maps page stays as it is.
+    private static readonly (string Direction, string Source, string Target)[] _flightStatusMaps =
+    [
+        ("Departure", "SKD", nameof(DepartureFlightStatus.Scheduled)),
+        ("Departure", "OFB", nameof(DepartureFlightStatus.Departed)),
+        ("Departure", "OFF", nameof(DepartureFlightStatus.Departed)),
+        ("Departure", "COM", nameof(DepartureFlightStatus.Departed)),
+        ("Departure", "OCC", nameof(DepartureFlightStatus.Departed)),
+        ("Departure", "BIL", nameof(DepartureFlightStatus.Departed)),
+        ("Departure", "XLD", nameof(DepartureFlightStatus.Cancelled)),
+        ("Arrival", "SKD", nameof(ArrivalFlightStatus.Scheduled)),
+        ("Arrival", "TMO", nameof(ArrivalFlightStatus.Estimated)),
+        ("Arrival", "TD", nameof(ArrivalFlightStatus.Landed)),
+        ("Arrival", "ONB", nameof(ArrivalFlightStatus.Arrived)),
+        ("Arrival", "COM", nameof(ArrivalFlightStatus.Arrived)),
+        ("Arrival", "OCC", nameof(ArrivalFlightStatus.Arrived)),
+        ("Arrival", "BIL", nameof(ArrivalFlightStatus.Arrived)),
+        ("Arrival", "XLD", nameof(ArrivalFlightStatus.Cancelled)),
+        ("Arrival", "DIV", nameof(ArrivalFlightStatus.Diverted)),
+    ];
+
+    private async Task SeedFlightStatusMapsAsync()
+    {
+        var existing = (await dataContext.FlightStatusMapSet.Select(m => new { m.Direction, m.SourceStatus }).ToListAsync())
+            .Select(m => (m.Direction, m.SourceStatus)).ToHashSet();
+        foreach (var (direction, source, target) in _flightStatusMaps)
+        {
+            if (!existing.Contains((direction, source)))
+                dataContext.FlightStatusMapSet.Add(FlightStatusMap.Create(direction, source, target));
+        }
+
+        await dataContext.SaveChangesAsync();
     }
 
     // Initial accounts are only created when Seed:AdminPassword is configured. The AppHost passes it as Seed__AdminPassword;

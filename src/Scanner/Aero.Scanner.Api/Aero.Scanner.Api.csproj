@@ -10,6 +10,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Aspire.RabbitMQ.Client" />
+    <PackageReference Include="RabbitMQ.Client" />
 	<PackageReference Include="FluentValidation" />
   </ItemGroup>
 
@@ -22,6 +24,10 @@
     <ProjectReference Include="..\Aero.Scanner.Infrastructure\Aero.Scanner.Infrastructure.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Domain\Aero.Scanner.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aero.Scanner.Tests" />
   </ItemGroup>
 
 </Project>

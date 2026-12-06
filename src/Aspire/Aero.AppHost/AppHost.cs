@@ -15,6 +15,8 @@ var textParserJwtKey = builder.AddParameter("textparser-jwt-key", secret: true);
 var scannerJwtKey = builder.AddParameter("scanner-jwt-key", secret: true);
 // FIDS logs in to the Flight API as the Aero.Fids client app; the tenant migrations store the hash of this secret.
 var fidsClientSecret = builder.AddParameter("fids-client-secret", secret: true);
+// The Scanner API logs in the same way as Aero.Scanner, to read flights.
+var scannerClientSecret = builder.AddParameter("scanner-client-secret", secret: true);
 
 var postgres = builder.AddPostgres("postgres", password: postgresPassword)
     .WithHostPort(5050)
@@ -34,6 +36,7 @@ var tenantMigrations = builder.AddDotnetProject(
         "../../Tenancy/Aero.Tenant.Migrations/Aero.Tenant.Migrations.csproj")
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("ClientApps__Fids__Secret", fidsClientSecret)
+    .WithEnvironment("ClientApps__Scanner__Secret", scannerClientSecret)
     .WaitFor(postgres)
     .WithReference(tenantDb)
     .WaitFor(tenantDb);
@@ -114,8 +117,12 @@ var scannerApi = builder.AddDotnetProject(
         "scanner-api",
         "../../Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj")
     .WithReference(tenantDb)
+    .WithReference(rabbitmq)
+    .WithReference(flightApi)
+    .WithEnvironment("FlightApi__ClientSecret", scannerClientSecret)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", scannerJwtKey)
+    // No WaitFor on RabbitMQ or the Flight API: the Scanner is independent of them and starts without them.
     .WaitForCompletion(scannerMigrations);
 
 var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")

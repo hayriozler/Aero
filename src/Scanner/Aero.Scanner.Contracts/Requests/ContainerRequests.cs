@@ -49,6 +49,14 @@ public sealed record CreateAirlineClassMapRequest(
 public sealed record UpdateAirlineClassMapRequest(
     char TargetClass);
 
+public sealed record CreateFlightStatusMapRequest(
+    string Direction,
+    string SourceStatus,
+    string TargetStatus);
+
+public sealed record UpdateFlightStatusMapRequest(
+    string TargetStatus);
+
 public sealed record CreateResourceStatusMapRequest(
     string SourceResourceName,
     string SourceResourceStatus,
@@ -56,3 +64,18 @@ public sealed record CreateResourceStatusMapRequest(
 
 public sealed record UpdateResourceStatusMapRequest(
     string TargetResourceStatus);
+
+/// <summary>A flight pushed by an AODB (the flight interface). Direction is "Arrival" or "Departure".</summary>
+public sealed record FlightInterfaceFlight(
+    string Direction,
+    string RemoteId,
+    string AirlineCode,
+    string FlightNumber,
+    DateTimeOffset Scheduled,
+    DateTimeOffset? Estimated,
+    string? OtherAirport,
+    string? Status,
+    string? Terminal,
+    string? Registration,
+    string? ParkingPosition,
+    string? Belts);

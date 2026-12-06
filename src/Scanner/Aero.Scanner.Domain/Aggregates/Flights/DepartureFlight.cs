@@ -91,7 +91,14 @@ public sealed class DepartureFlight : Entity<int>, IFlight
     public void SetIntDom(string intdom) => IntDom = intdom;
     public void SetTerminal(string terminal) => Terminal = terminal;
     public void SetActualDateTime(DateTime actualDateTime) => ActualDateTime = actualDateTime;
-    public void SetChute(string chute) => Chute = chute;
+    // The baggage belt(s) of the flight, as codes separated by commas; null when it has none.
+    public void SetChute(string? chute) => Chute = chute;
+
+    public void SetRoute(string nextAirport, string destinationAirport)
+    {
+        NextAirport = nextAirport;
+        DestinationAirport = destinationAirport;
+    }
 
     public void SetGate(string gate, string status)
     {

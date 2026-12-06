@@ -55,6 +55,11 @@ var fidsClientSecret = builder.Configuration["ClientApps:Fids:Secret"];
 if (string.IsNullOrWhiteSpace(fidsClientSecret))
     logger.LogWarning("ClientApps:Fids:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.Fids);
 
+// The Scanner reads flights from the Flight API the same way, as the Aero.Scanner client app.
+var scannerClientSecret = builder.Configuration["ClientApps:Scanner:Secret"];
+if (string.IsNullOrWhiteSpace(scannerClientSecret))
+    logger.LogWarning("ClientApps:Scanner:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.Scanner);
+
 await using var seedScope = host.Services.CreateAsyncScope();
 var clientAppSeeder = seedScope.ServiceProvider.GetRequiredService<ClientAppSeeder>();
 // TimeZone: the IANA id of the airport's time zone, from the Timezone table.
@@ -67,6 +72,9 @@ foreach (var (tenantId, name, timeZone) in airports)
     // A client app references its tenant, so it is created after the upsert.
     if (!string.IsNullOrWhiteSpace(fidsClientSecret))
         await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.Fids, fidsClientSecret, CancellationToken.None);
+
+    if (!string.IsNullOrWhiteSpace(scannerClientSecret))
+        await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.Scanner, scannerClientSecret, CancellationToken.None);
 }
 
 logger.LogInformation("Done.");

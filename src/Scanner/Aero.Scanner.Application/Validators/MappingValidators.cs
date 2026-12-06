@@ -37,3 +37,19 @@ public sealed class UpdateResourceStatusMapRequestValidator : AbstractValidator<
     public UpdateResourceStatusMapRequestValidator() => RuleFor(x => x.TargetResourceStatus).NotEmpty().MaximumLength(1)
             .WithMessage("Target status must be a single character (max 1).");
 }
+
+public sealed class CreateFlightStatusMapRequestValidator : AbstractValidator<CreateFlightStatusMapRequest>
+{
+    public CreateFlightStatusMapRequestValidator()
+    {
+        RuleFor(x => x.Direction).Must(d => d is "Arrival" or "Departure").WithMessage("Direction must be Arrival or Departure.");
+        RuleFor(x => x.SourceStatus).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.TargetStatus).Must((request, target) => FlightStatusNames.IsValid(request.Direction, target))
+            .WithMessage("Choose one of the Scanner statuses for this direction.");
+    }
+}
+
+public sealed class UpdateFlightStatusMapRequestValidator : AbstractValidator<UpdateFlightStatusMapRequest>
+{
+    public UpdateFlightStatusMapRequestValidator() => RuleFor(x => x.TargetStatus).NotEmpty().MaximumLength(20);
+}

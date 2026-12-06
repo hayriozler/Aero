@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203114922_InitialCreate";
+    public override string LastMigrationId => "20261206184654_FlightStatusMapsAndBelts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -500,8 +500,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasColumnType("citext");
 
                 b.Property<string>("Carousel")
-                    .HasMaxLength(10)
-                    .HasColumnType("character varying(10)");
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
 
                 b.Property<DateTime?>("EstimatedDateTime")
                     .HasColumnType("timestamp with time zone");
@@ -633,8 +633,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(1)");
 
                 b.Property<string>("Chute")
-                    .HasMaxLength(10)
-                    .HasColumnType("character varying(10)");
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
 
                 b.Property<string>("DestinationAirport")
                     .IsRequired()
@@ -889,6 +889,26 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "TargetClass" });
 
                 b.ToTable("AirlineClassMap", "references");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.FlightStatusMap", b =>
+            {
+                b.Property<string>("Direction")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("SourceStatus")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("TargetStatus")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Direction", "SourceStatus");
+
+                b.ToTable("FlightStatusMaps", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.ResourceStatusMap", b =>
@@ -1474,6 +1494,42 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("DepartureFlightLog", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Audits.FlightStatusMapLog", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("FlightStatusMapLog", "audits");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Audits.HandheldTerminalLog", b =>
