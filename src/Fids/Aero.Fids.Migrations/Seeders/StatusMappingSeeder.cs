@@ -43,12 +43,17 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
         (StatusMappingDimensions.Counter, null, "S", InternalResourceStatuses.Closed),
         (StatusMappingDimensions.Counter, null, "X", InternalResourceStatuses.Closed),
 
-        // arrivalbelt_statuses.csv / departurebelt_statuses.csv — share the same codes/flags for
-        // A/S/C/X, so one "Belt" dimension covers both without ambiguity.
-        (StatusMappingDimensions.Belt, null, "S", InternalResourceStatuses.Open),
-        (StatusMappingDimensions.Belt, null, "C", InternalResourceStatuses.Closed),
-        (StatusMappingDimensions.Belt, null, "A", InternalResourceStatuses.Closed),
-        (StatusMappingDimensions.Belt, null, "X", InternalResourceStatuses.Closed),
+        // arrivalbelt_statuses.csv — Assigned is the open value; Last Bag (L) is left for the tenant to decide.
+        (StatusMappingDimensions.Belt, "Arrival", "S", InternalResourceStatuses.Open),
+        (StatusMappingDimensions.Belt, "Arrival", "C", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Belt, "Arrival", "A", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Belt, "Arrival", "X", InternalResourceStatuses.Closed),
+
+        // departurebelt_statuses.csv — Assigned is the open value; Occupied (O) is left for the tenant to decide.
+        (StatusMappingDimensions.Belt, "Departure", "S", InternalResourceStatuses.Open),
+        (StatusMappingDimensions.Belt, "Departure", "C", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Belt, "Departure", "A", InternalResourceStatuses.Closed),
+        (StatusMappingDimensions.Belt, "Departure", "X", InternalResourceStatuses.Closed),
     ];
 
     public async Task SeedAsync(CancellationToken ct)
@@ -56,6 +61,21 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
         // Per-row rather than "table empty" — mirrors FieldMappingSeeder — so a default added later
         // still reaches tenants already seeded by an earlier version of this list, without touching
         // any row a tenant has since customized via the admin API.
+        // Belt mappings used to be one set for both belt kinds. Split such a row into an arrival and a departure row,
+        // keeping what the tenant set, since the two kinds have different statuses.
+        var bothBelts = await db.StatusMappingSet
+            .Where(m => m.Dimension == StatusMappingDimensions.Belt && m.FlightType == null)
+            .ToListAsync(ct);
+        foreach (var old in bothBelts)
+        {
+            db.StatusMappingSet.Add(StatusMapping.Create(old.Dimension, "Arrival", old.ExternalValue, old.InternalValue));
+            db.StatusMappingSet.Add(StatusMapping.Create(old.Dimension, "Departure", old.ExternalValue, old.InternalValue));
+            db.StatusMappingSet.Remove(old);
+        }
+
+        if (bothBelts.Count > 0)
+            await db.SaveChangesAsync(ct);
+
         var existing = await db.StatusMappingSet
             .Select(m => new { m.Dimension, m.FlightType, m.ExternalValue })
             .ToListAsync(ct);

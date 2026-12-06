@@ -115,20 +115,20 @@ public sealed class FlightFieldMapper
     {
         var resources = new List<FidsResource>();
         AddResources(resources, ResourceKinds.Gate,
-            GetMultiValue(root, FidsFlightFields.Gates, flightType), GetMultiValue(root, FidsFlightFields.GateStatuses, flightType), statusMapper);
+            GetMultiValue(root, FidsFlightFields.Gates, flightType), GetMultiValue(root, FidsFlightFields.GateStatuses, flightType), statusMapper, flightType);
         AddResources(resources, ResourceKinds.Belt,
-            GetMultiValue(root, FidsFlightFields.Belts, flightType), GetMultiValue(root, FidsFlightFields.BeltStatuses, flightType), statusMapper);
+            GetMultiValue(root, FidsFlightFields.Belts, flightType), GetMultiValue(root, FidsFlightFields.BeltStatuses, flightType), statusMapper, flightType);
         AddResources(resources, ResourceKinds.Counter,
-            GetMultiValue(root, FidsFlightFields.Counters, flightType), GetMultiValue(root, FidsFlightFields.CounterStatuses, flightType), statusMapper,
+            GetMultiValue(root, FidsFlightFields.Counters, flightType), GetMultiValue(root, FidsFlightFields.CounterStatuses, flightType), statusMapper, flightType,
             GetMultiValue(root, FidsFlightFields.CounterDisplayCodes, flightType));
         AddResources(resources, ResourceKinds.Spot,
-            GetMultiValue(root, FidsFlightFields.Spots, flightType), GetMultiValue(root, FidsFlightFields.SpotStatuses, flightType), statusMapper);
+            GetMultiValue(root, FidsFlightFields.Spots, flightType), GetMultiValue(root, FidsFlightFields.SpotStatuses, flightType), statusMapper, flightType);
         return resources;
     }
 
     private static void AddResources(
         List<FidsResource> resources, string kind, IReadOnlyList<string?> codes, IReadOnlyList<string?> statuses, StatusMapper statusMapper,
-        IReadOnlyList<string?>? displayCodes = null)
+        string? flightType, IReadOnlyList<string?>? displayCodes = null)
     {
         for (var i = 0; i < codes.Count; i++)
         {
@@ -136,7 +136,10 @@ public sealed class FlightFieldMapper
                 continue;
 
             var externalStatus = i < statuses.Count ? statuses[i] : null;
-            var status = externalStatus is not null ? statusMapper.MapResourceStatus(externalStatus, kind) : null;
+            var status = externalStatus is not null ? statusMapper.MapResourceStatus(externalStatus, kind, flightType) : null;
+            if (status == InternalResourceStatuses.Ignore)
+                continue;
+
             var displayCode = displayCodes is not null && i < displayCodes.Count ? displayCodes[i] : null;
             resources.Add(new FidsResource(kind, code, status, externalStatus, displayCode));
         }

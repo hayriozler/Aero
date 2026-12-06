@@ -6,12 +6,12 @@ public sealed class StatusMapper
 {
     private readonly IReadOnlyDictionary<string, string> _flightDefaults;
     private readonly IReadOnlyDictionary<(string FlightType, string External), string> _flightTyped;
-    private readonly IReadOnlyDictionary<(string Dimension, string External), string> _resource;
+    private readonly IReadOnlyDictionary<(string Dimension, string? FlightType, string External), string> _resource;
 
     private StatusMapper(
         IReadOnlyDictionary<string, string> flightDefaults,
         IReadOnlyDictionary<(string, string), string> flightTyped,
-        IReadOnlyDictionary<(string, string), string> resource)
+        IReadOnlyDictionary<(string, string?, string), string> resource)
     {
         _flightDefaults = flightDefaults;
         _flightTyped = flightTyped;
@@ -22,7 +22,7 @@ public sealed class StatusMapper
     {
         var flightDefaults = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var flightTyped = new Dictionary<(string, string), string>();
-        var resource = new Dictionary<(string, string), string>();
+        var resource = new Dictionary<(string, string?, string), string>();
 
         foreach (var mapping in mappings)
         {
@@ -37,7 +37,7 @@ public sealed class StatusMapper
             }
             else
             {
-                resource[(mapping.Dimension, externalKey)] = mapping.InternalValue;
+                resource[(mapping.Dimension, mapping.FlightType, externalKey)] = mapping.InternalValue;
             }
         }
 
@@ -56,12 +56,17 @@ public sealed class StatusMapper
         return _flightDefaults.GetValueOrDefault(key, InternalFlightStatuses.Unknown);
     }
 
-    // dimension is one of StatusMappingDimensions.Gate/Belt/Counter.
-    public string MapResourceStatus(string? externalValue, string dimension)
+    // dimension is one of StatusMappingDimensions.Gate/Belt/Counter/Spot. Arrival and departure belts have different
+    // statuses, so a mapping can be set for one flight type; one without a flight type applies to both.
+    public string MapResourceStatus(string? externalValue, string dimension, string? flightType = null)
     {
         if (string.IsNullOrWhiteSpace(externalValue))
             return InternalResourceStatuses.Unknown;
 
-        return _resource.GetValueOrDefault((dimension, externalValue.ToUpperInvariant()), InternalResourceStatuses.Unknown);
+        var key = externalValue.ToUpperInvariant();
+        if (flightType is not null && _resource.TryGetValue((dimension, flightType, key), out var typed))
+            return typed;
+
+        return _resource.GetValueOrDefault((dimension, null, key), InternalResourceStatuses.Unknown);
     }
 }

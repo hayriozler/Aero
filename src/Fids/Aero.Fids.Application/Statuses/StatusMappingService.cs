@@ -20,8 +20,8 @@ public sealed class StatusMappingService(IFidsDbContext db, IStatusMappingRegist
         if (!StatusMappingDimensions.All.Contains(dimension))
             throw new FidsValidationException($"Dimension must be one of: {string.Join(", ", StatusMappingDimensions.All)}.");
 
-        if (dimension != StatusMappingDimensions.Flight && flightType is not null)
-            throw new FidsValidationException("FlightType only applies to the Flight dimension.");
+        if (dimension is not (StatusMappingDimensions.Flight or StatusMappingDimensions.Belt) && flightType is not null)
+            throw new FidsValidationException("FlightType only applies to the Flight and Belt dimensions (arrival and departure belts).");
 
         if (flightType is not (null or "Arrival" or "Departure"))
             throw new FidsValidationException("FlightType must be 'Arrival', 'Departure', or omitted.");

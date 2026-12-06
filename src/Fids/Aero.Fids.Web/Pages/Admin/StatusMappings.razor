@@ -22,7 +22,7 @@
 <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
     <b>Field Mappings</b> say where a value is in the message (for example the counter's status code).
     <b>Status Mappings</b> say what that code means: a counter with code <code>O</code> is <b>OPEN</b>, with <code>C</code> or <code>A</code> it is <b>CLOSED</b>.
-    A code that is not listed here shows as <b>UNKNOWN</b>. Add it below to give it a meaning. Changes apply to the screens at once.
+    A code that is not listed here shows as <b>UNKNOWN</b>. Add it below to give it a meaning. <b>IGNORE</b> means skip it: a gate, belt, counter or park position with that code is left off the screens and nothing else happens. Changes apply to the screens at once.
 </MudAlert>
 
 <MudTabs Elevation="1" Rounded="true" Class="mt-2" @bind-ActivePanelIndex="_tab">
@@ -34,10 +34,10 @@
             <MudDataGrid T="StatusMappingResponse" Items="MappingsFor(dimension)" Dense="true" Hover="true" Striped="true" Elevation="0">
                 <Columns>
                     <PropertyColumn Property="x => x.ExternalValue" Title="Code from the source system" />
-                    @if (dimension == StatusMappingDimensions.Flight)
+                    @if (HasFlightType(dimension))
                     {
-                        <TemplateColumn Title="Flight type" Sortable="false">
-                            <CellTemplate>@(context.Item.FlightType ?? "Both")</CellTemplate>
+                        <TemplateColumn Title="@TypeColumnTitle(dimension)" Sortable="false">
+                            <CellTemplate>@TypeLabel(dimension, context.Item.FlightType)</CellTemplate>
                         </TemplateColumn>
                     }
                     <TemplateColumn Title="Means on the screens" Sortable="false">
@@ -67,12 +67,12 @@
                 <div class="d-flex align-center" style="gap:12px; flex-wrap:wrap">
                     <MudTextField T="string" @bind-Value="_newCode" Label="Code" MaxLength="20" Immediate="true"
                                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" />
-                    @if (dimension == StatusMappingDimensions.Flight)
+                    @if (HasFlightType(dimension))
                     {
-                        <MudSelect T="string" @bind-Value="_newFlightType" Label="Flight type" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px">
-                            <MudSelectItem T="string" Value="@("")">Both</MudSelectItem>
-                            <MudSelectItem T="string" Value="@("Arrival")">Arrival</MudSelectItem>
-                            <MudSelectItem T="string" Value="@("Departure")">Departure</MudSelectItem>
+                        <MudSelect T="string" @bind-Value="_newFlightType" Label="@TypeColumnTitle(dimension)" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px">
+                            <MudSelectItem T="string" Value="@("")">@TypeLabel(dimension, null)</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Arrival")">@TypeLabel(dimension, "Arrival")</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Departure")">@TypeLabel(dimension, "Departure")</MudSelectItem>
                         </MudSelect>
                     }
                     <MudSelect T="string" @bind-Value="_newMeaning" Label="Means" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:200px">
@@ -105,22 +105,36 @@
     private static IReadOnlyList<string> MeaningsOf(string dimension) =>
         dimension == StatusMappingDimensions.Flight ? InternalFlightStatuses.All : InternalResourceStatuses.All;
 
+    // Flight statuses differ by direction, and so do arrival and departure belts.
+    private static bool HasFlightType(string dimension) => dimension is StatusMappingDimensions.Flight or StatusMappingDimensions.Belt;
+
+    private static string TypeColumnTitle(string dimension) => dimension == StatusMappingDimensions.Belt ? "Belt" : "Flight type";
+
+    private static string TypeLabel(string dimension, string? flightType) => (dimension, flightType) switch
+    {
+        (StatusMappingDimensions.Belt, "Arrival") => "Arrival belt",
+        (StatusMappingDimensions.Belt, "Departure") => "Departure belt",
+        (StatusMappingDimensions.Belt, _) => "Both belts",
+        (_, null) => "Both",
+        (_, var type) => type,
+    };
+
     private static string DimensionTitle(string dimension) => dimension switch
     {
         StatusMappingDimensions.Flight => "Flight",
         StatusMappingDimensions.Gate => "Gate",
         StatusMappingDimensions.Belt => "Baggage belt",
         StatusMappingDimensions.Counter => "Check-in counter",
-        _ => "Stand",
+        _ => "Park position",
     };
 
     private static string DimensionHelp(string dimension) => dimension switch
     {
         StatusMappingDimensions.Flight => "Flight status codes (SKD, OFB, ...). COM, OCC and BIL mean departed for a departure and landed for an arrival, so they are set per flight type.",
         StatusMappingDimensions.Gate => "Gate status codes. OPEN is what a gate screen shows as open for boarding.",
-        StatusMappingDimensions.Belt => "Baggage belt status codes, for arrival and departure belts.",
+        StatusMappingDimensions.Belt => "Baggage belt status codes. Arrival and departure belts have different statuses, so set each code for the belt it belongs to (or for both belts).",
         StatusMappingDimensions.Counter => "Check-in counter status codes. A counter assigned to a flight is CLOSED until someone opens it (code O).",
-        _ => "Stand status codes.",
+        _ => "Park position status codes.",
     };
 
     private async Task ChangeAsync(StatusMappingResponse mapping, string meaning)
@@ -130,7 +144,7 @@
 
     private async Task AddAsync(string dimension)
     {
-        var flightType = dimension == StatusMappingDimensions.Flight && _newFlightType.Length > 0 ? _newFlightType : null;
+        var flightType = HasFlightType(dimension) && _newFlightType.Length > 0 ? _newFlightType : null;
         if (await SaveAsync(dimension, flightType, _newCode.Trim().ToUpperInvariant(), _newMeaning))
         {
             _newCode = "";

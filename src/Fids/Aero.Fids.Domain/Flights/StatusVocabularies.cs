@@ -19,5 +19,8 @@ public static class InternalResourceStatuses
     public const string Closed = "CLOSED";
     public const string Unknown = "UNKNOWN";
 
-    public static readonly IReadOnlyList<string> All = [Open, Closed, Unknown];
+    // A status code mapped to Ignore is skipped: the resource it belongs to is left out of the screens, and nothing else happens.
+    public const string Ignore = "IGNORE";
+
+    public static readonly IReadOnlyList<string> All = [Open, Closed, Unknown, Ignore];
 }

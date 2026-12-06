@@ -14,7 +14,7 @@ public static class StatusMappingEndpoints
         group.MapGet("/", async (IStatusMappingService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(ct)));
 
-        // ?flightType=Arrival|Departure only applies to the Flight dimension.
+        // ?flightType=Arrival|Departure only applies to the Flight and Belt dimensions.
         group.MapPut("/{dimension}/{externalValue}", async (
             string dimension, string externalValue, string? flightType, StatusMappingRequest request,
             IStatusMappingService service, CancellationToken ct) =>

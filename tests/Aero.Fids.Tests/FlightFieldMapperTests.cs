@@ -28,10 +28,54 @@ public class FlightFieldMapperTests
         StatusMapping.Create(StatusMappingDimensions.Counter, null, "OPN", InternalResourceStatuses.Open),
     ]);
 
+    private static readonly StatusMapper _beltStatuses = StatusMapper.Build(
+    [
+        StatusMapping.Create(StatusMappingDimensions.Belt, "Arrival", "S", InternalResourceStatuses.Open),
+        StatusMapping.Create(StatusMappingDimensions.Belt, "Departure", "S", InternalResourceStatuses.Closed),
+        StatusMapping.Create(StatusMappingDimensions.Belt, null, "L", InternalResourceStatuses.Open),
+        StatusMapping.Create(StatusMappingDimensions.Belt, "Departure", "O", InternalResourceStatuses.Ignore),
+    ]);
+
     private static FidsFlight Map(FlightFieldMapper mapper, string json)
     {
         using var doc = JsonDocument.Parse(json);
         return mapper.Map(doc.RootElement, _statuses)!;
+    }
+
+    private static FidsFlight MapBelts(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return Mapper(
+            FieldMapping.Create(FidsFlightFields.Belts, null, "belts[].code"),
+            FieldMapping.Create(FidsFlightFields.BeltStatuses, null, "belts[].status")).Map(doc.RootElement, _beltStatuses)!;
+    }
+
+    [Fact]
+    public void A_belt_status_means_what_its_own_flight_type_says()
+    {
+        var arrival = MapBelts("""{"id":1,"type":"Arrival","belts":[{"code":"B1","status":"S"}]}""");
+        var departure = MapBelts("""{"id":2,"type":"Departure","belts":[{"code":"B1","status":"S"}]}""");
+
+        Assert.Equal(InternalResourceStatuses.Open, arrival.Resources.Single().Status);
+        Assert.Equal(InternalResourceStatuses.Closed, departure.Resources.Single().Status);
+    }
+
+    [Fact]
+    public void A_belt_mapping_without_a_flight_type_applies_to_both_kinds()
+    {
+        var arrival = MapBelts("""{"id":1,"type":"Arrival","belts":[{"code":"B1","status":"L"}]}""");
+        var departure = MapBelts("""{"id":2,"type":"Departure","belts":[{"code":"B1","status":"L"}]}""");
+
+        Assert.Equal(InternalResourceStatuses.Open, arrival.Resources.Single().Status);
+        Assert.Equal(InternalResourceStatuses.Open, departure.Resources.Single().Status);
+    }
+
+    [Fact]
+    public void A_resource_whose_status_is_mapped_to_Ignore_is_left_out()
+    {
+        var departure = MapBelts("""{"id":1,"type":"Departure","belts":[{"code":"B1","status":"O"},{"code":"B2","status":"S"}]}""");
+
+        Assert.Equal(["B2"], departure.Resources.Select(r => r.Code));
     }
 
     [Fact]
