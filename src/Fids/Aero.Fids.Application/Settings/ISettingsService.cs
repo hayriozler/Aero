@@ -14,8 +14,8 @@ public interface ISettingsService
     Task SetRemarkColorsAsync(IReadOnlyDictionary<string, string> colors, CancellationToken ct);
 
     /// <summary>The wording of each remark code (see <c>RemarkCodes</c>), saved ones over the defaults.</summary>
-    Task<IReadOnlyDictionary<string, string>> GetRemarkTextsAsync(CancellationToken ct);
+    Task<IReadOnlyDictionary<string, string>> GetScreenTextsAsync(CancellationToken ct);
 
     /// <summary>Saves the wording. A text equal to its default is not stored. {time} stands for the remark's time.</summary>
-    Task SetRemarkTextsAsync(IReadOnlyDictionary<string, string> texts, CancellationToken ct);
+    Task SetScreenTextsAsync(IReadOnlyDictionary<string, string> texts, CancellationToken ct);
 }

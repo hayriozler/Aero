@@ -91,30 +91,30 @@
         return consecutive ? codes[0] + '-' + codes[codes.length - 1] : codes.join(', ');
     }
 
-    // The server decides which remark a flight gets ({ code, tone, time }); a design only words it. The airport's own wording
-    // (displayInfo.remarkTexts, set in Settings) wins; these are the fallback. {time} stands for the time the server sends along. The tone (ok, info, warn, alert, muted) is a CSS class: its colour is set in Settings.
-    var REMARK_TEXT = {
-        CANCELLED: 'Cancelled',
-        DIVERTED: 'Diverted',
-        DEPARTED: 'Departed',
-        BOARDING: 'Boarding',
-        LANDED: 'Landed {time}',
-        DELAYED: 'Delayed {time}',
-        EXPECTED: 'Expected {time}',
-        SCHEDULED: 'Scheduled',
-        GO_TO_GATE: 'Go to gate',
-        GATE_OPEN: 'Gate open',
-        CHECKIN_OPEN: 'Check-in open',
-        BAGGAGE_ON_BELT: 'Baggage on the belt',
-        BELT_OPEN: 'Belt open',
-        BELT_CLOSED: 'Belt closed'
-    };
+    // Every word on the screen comes from displayInfo.texts, which the server fills from the airport's Settings (the defaults
+    // where nothing was changed). {time}, {flight} and {place} in a text are replaced with the values in vars.
+    function T(key, vars) {
+        var text = String((info && info.texts && info.texts[key]) || '');
+        Object.keys(vars || {}).forEach(function (name) { text = text.split('{' + name + '}').join(vars[name] == null ? '' : vars[name]); });
+        return text.trim();
+    }
 
+    // A note beside a desk, gate or belt, and the line at the foot of the screen. An emptied text leaves them out.
+    function para(key) {
+        var text = T(key);
+        return text ? '<p>' + esc(text) + '</p>' : '';
+    }
+
+    function footLine(badge, key) {
+        var text = T(key);
+        return text ? '<span class="screen-foot__badge">' + badge + '</span><span>' + esc(text) + '</span>' : '';
+    }
+
+    // The server decides which remark a flight gets ({ code, tone, time }); a design only words it, looking the text up by the
+    // code. The tone (ok, info, warn, alert, muted) is a CSS class: its colour is set in Settings.
     function remarkOf(remark) {
         if (!remark) return { text: '', tone: 'muted' };
-        var texts = (info && info.remarkTexts) || {};
-        var text = (texts[remark.code] || REMARK_TEXT[remark.code] || '').replace('{time}', remark.time || '').trim();
-        return { text: text, tone: remark.tone || 'muted' };
+        return { text: T(remark.code, { time: remark.time }), tone: remark.tone || 'muted' };
     }
 
     // The colours chosen in Settings override the design's own for every tone the server sends.
@@ -155,12 +155,12 @@
     function boardTable(rows) {
         var dep = isDeparture();
         return '<table class="board"><thead><tr>' +
-            '<th class="c-time">Time</th>' +
-            '<th class="c-place">' + (dep ? 'Destination' : 'Origin') + '</th>' +
-            '<th class="c-flight">Flight</th>' +
-            '<th class="c-res">' + (dep ? 'Check-in' : 'Belt') + '</th>' +
-            (dep ? '<th class="c-gate">Gate</th>' : '') +
-            '<th class="c-remark">Remarks</th>' +
+            '<th class="c-time">' + esc(T('COL_TIME')) + '</th>' +
+            '<th class="c-place">' + esc(T(dep ? 'COL_DESTINATION' : 'COL_ORIGIN')) + '</th>' +
+            '<th class="c-flight">' + esc(T('COL_FLIGHT')) + '</th>' +
+            '<th class="c-res">' + esc(T(dep ? 'COL_CHECKIN' : 'COL_BELT')) + '</th>' +
+            (dep ? '<th class="c-gate">' + esc(T('COL_GATE')) + '</th>' : '') +
+            '<th class="c-remark">' + esc(T('COL_REMARKS')) + '</th>' +
             '</tr></thead><tbody>' + rows + '</tbody></table>';
     }
 
@@ -194,13 +194,11 @@
         var html = part.items.map(boardRow).join('');
         for (var i = part.items.length; i < rowsPerScreen; i++) html += emptyRow();
         el('body').innerHTML = flights.length === 0 && part.slot === 1
-            ? '<div class="board-empty">' + (isDeparture() ? 'No departures scheduled.' : 'No arrivals scheduled.') + '</div>'
+            ? '<div class="board-empty">' + esc(T(isDeparture() ? 'EMPTY_DEPARTURES' : 'EMPTY_ARRIVALS')) + '</div>'
             : boardTable(html);
 
         var label = part.label;
-        el('foot').innerHTML = isDeparture()
-            ? '<span class="screen-foot__badge">!</span><span>Have your passport and boarding pass ready. Check-in closes 60 minutes before departure.</span>'
-            : '<span class="screen-foot__badge">i</span><span>Welcome. Baggage reclaim and the exit are in the arrival hall.</span>';
+        el('foot').innerHTML = isDeparture() ? footLine('!', 'FOOT_DEPARTURES') : footLine('i', 'FOOT_ARRIVALS');
         if (label) el('foot').innerHTML += '<span class="screen-foot__page">' + esc(label) + '</span>';
     }
 
@@ -229,27 +227,26 @@
             main = '<div class="desk__main desk__main--open">' +
                 logoImg(mainAirline(current.designators)) +
                 '<div class="desk__airline">' + esc(airlineOf(current)) + '</div>' +
-                '<div class="desk__service">' + esc(current.counterDisplayCode || 'Check-in') + '</div>' +
+                '<div class="desk__service">' + esc(current.counterDisplayCode || T('TITLE_CHECKIN')) + '</div>' +
                 '<div class="desk__flight"><span>' + esc(designators(current.designators)) + '</span><span>' + esc(placeOf(current)) + '</span>' +
-                '<span class="muted">Departure ' + esc(current.scheduledTimeLocal) + '</span>' +
-                (isLate(current) ? '<span class="remark--alert">Delayed ' + esc(current.estimatedTimeLocal) + '</span>' : '') + '</div>' +
+                '<span class="muted">' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
+                (isLate(current) ? '<span class="remark--alert">' + esc(T('DELAYED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
                 '</div>';
         } else {
-            main = '<div class="desk__main desk__main--closed"><div class="desk__closed">Desk closed</div>' +
+            main = '<div class="desk__main desk__main--closed"><div class="desk__closed">' + esc(T('COUNTER_CLOSED')) + '</div>' +
                 (upcoming.length > 0
-                    ? '<div class="desk__flight"><span class="muted">Next: ' + esc(designators(upcoming[0].designators)) + ' to ' +
-                      esc(placeOf(upcoming[0])) + ', departs ' + esc(upcoming[0].scheduledTimeLocal) + '</span></div>'
+                    ? '<div class="desk__flight"><span class="muted">' + esc(T('COUNTER_NEXT_FLIGHT', {
+                          flight: designators(upcoming[0].designators), place: placeOf(upcoming[0]), time: upcoming[0].scheduledTimeLocal })) + '</span></div>'
                     : '') +
                 '</div>';
         }
 
         el('body').innerHTML = '<div class="desk">' + main +
-            '<aside class="desk__side"><h2>Security</h2>' +
-            '<p>Liquids in hand luggage only in containers of 100 ml or less, packed in one clear plastic bag.</p>' +
-            '<p>Power banks and spare batteries go in your hand luggage, never in checked baggage.</p>' +
-            nextList('Later at this desk', upcoming) +
+            '<aside class="desk__side"><h2>' + esc(T('COUNTER_SIDE_TITLE')) + '</h2>' +
+            para('COUNTER_SIDE_1') + para('COUNTER_SIDE_2') +
+            nextList(T('COUNTER_LATER'), upcoming) +
             '</aside></div>';
-        el('foot').innerHTML = '<span class="screen-foot__badge">!</span><span>Please have your passport and booking reference ready.</span>';
+        el('foot').innerHTML = footLine('!', 'COUNTER_FOOT');
     }
 
     // Departures only: an arrival at this gate is not something passengers act on.
@@ -267,21 +264,20 @@
                 (current.airlineName ? ' <span class="desk__airline-name">' + esc(current.airlineName) + '</span>' : '') + '</div>' +
                 '<div class="desk__service">' + esc(placeOf(current)) + '</div>' +
                 (current.routeCountryName ? '<div class="desk__country">' + esc(current.routeCountryName) + '</div>' : '') +
-                '<div class="desk__flight"><span>Departure ' + esc(current.scheduledTimeLocal) + '</span>' +
-                (isLate(current) ? '<span class="muted">Expected ' + esc(current.estimatedTimeLocal) + '</span>' : '') + '</div>' +
+                '<div class="desk__flight"><span>' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
+                (isLate(current) ? '<span class="muted">' + esc(T('EXPECTED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
                 '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
                 '</div>';
         } else {
-            main = '<div class="desk__main desk__main--closed"><div class="desk__closed">No departures from this gate</div></div>';
+            main = '<div class="desk__main desk__main--closed"><div class="desk__closed">' + esc(T('GATE_NONE')) + '</div></div>';
         }
 
         el('body').innerHTML = '<div class="desk">' + main +
-            '<aside class="desk__side"><h2>Boarding</h2>' +
-            '<p>Boarding starts in groups. Please wait until your group is called.</p>' +
-            '<p>Have your boarding pass and passport open and ready.</p>' +
-            nextList('Later from this gate', upcoming) +
+            '<aside class="desk__side"><h2>' + esc(T('GATE_SIDE_TITLE')) + '</h2>' +
+            para('GATE_SIDE_1') + para('GATE_SIDE_2') +
+            nextList(T('GATE_LATER'), upcoming) +
             '</aside></div>';
-        el('foot').innerHTML = '<span class="screen-foot__badge">!</span><span>The gate closes 20 minutes before departure.</span>';
+        el('foot').innerHTML = footLine('!', 'GATE_FOOT');
     }
 
     // Baggage belts: an arrival belt shows the flight whose baggage is on it, a departure belt the flight it loads.
@@ -301,24 +297,21 @@
                 (current.airlineName ? ' <span class="desk__airline-name">' + esc(current.airlineName) + '</span>' : '') + '</div>' +
                 '<div class="desk__service">' + esc(placeOf(current)) + '</div>' +
                 (current.routeCountryName ? '<div class="desk__country">' + esc(current.routeCountryName) + '</div>' : '') +
-                '<div class="desk__flight"><span>' + (arrival ? 'Arrival ' : 'Departure ') + esc(current.scheduledTimeLocal) + '</span>' +
-                (isLate(current) ? '<span class="muted">Expected ' + esc(current.estimatedTimeLocal) + '</span>' : '') + '</div>' +
+                '<div class="desk__flight"><span>' + esc(T(arrival ? 'LABEL_ARRIVAL' : 'LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
+                (isLate(current) ? '<span class="muted">' + esc(T('EXPECTED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
                 '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
                 '</div>';
         } else {
             main = '<div class="desk__main desk__main--closed"><div class="desk__closed">' +
-                (arrival ? 'No baggage on this belt' : 'No flights on this belt') + '</div></div>';
+                esc(T(arrival ? 'BELT_NONE_ARRIVAL' : 'BELT_NONE_DEPARTURE')) + '</div></div>';
         }
 
         el('body').innerHTML = '<div class="desk">' + main +
-            '<aside class="desk__side"><h2>' + (arrival ? 'Baggage reclaim' : 'Baggage loading') + '</h2>' +
-            (arrival
-                ? '<p>Please check your bag tag before you take a bag from the belt.</p><p>Trolleys are free of charge.</p>'
-                : '<p>Baggage for the flight shown is being loaded from this belt.</p>') +
-            nextList(arrival ? 'Next on this belt' : 'Later on this belt', upcoming) +
+            '<aside class="desk__side"><h2>' + esc(T(arrival ? 'TITLE_BELT_ARRIVAL' : 'TITLE_BELT_DEPARTURE')) + '</h2>' +
+            (arrival ? para('BELT_SIDE_ARRIVAL_1') + para('BELT_SIDE_ARRIVAL_2') : para('BELT_SIDE_DEPARTURE')) +
+            nextList(T(arrival ? 'BELT_LATER_ARRIVAL' : 'BELT_LATER_DEPARTURE'), upcoming) +
             '</aside></div>';
-        el('foot').innerHTML = '<span class="screen-foot__badge">i</span><span>' +
-            (arrival ? 'Report missing or damaged baggage to the baggage service desk.' : 'Baggage is accepted at check-in only.') + '</span>';
+        el('foot').innerHTML = footLine('i', arrival ? 'BELT_FOOT_ARRIVAL' : 'BELT_FOOT_DEPARTURE');
     }
 
     function render() {
@@ -362,12 +355,12 @@
         hideMessage();
         rowsLaidOut = false;
         switch (info.type) {
-            case 'DepartureFlightList': setHeader('departure', 'Departures'); break;
-            case 'ArrivalFlightList': setHeader('arrival', 'Arrivals'); break;
-            case 'Counter': setHeader('desk', withTerminal('Check-in'), info.resourceCode); break;
-            case 'Gate': setHeader('gate', withTerminal('Gate'), info.resourceCode); break;
-            case 'ArrivalBelt': setHeader('arrival', withTerminal('Baggage reclaim'), info.resourceCode); break;
-            case 'DepartureBelt': setHeader('departure', withTerminal('Baggage loading'), info.resourceCode); break;
+            case 'DepartureFlightList': setHeader('departure', T('TITLE_DEPARTURES')); break;
+            case 'ArrivalFlightList': setHeader('arrival', T('TITLE_ARRIVALS')); break;
+            case 'Counter': setHeader('desk', withTerminal(T('TITLE_CHECKIN')), info.resourceCode); break;
+            case 'Gate': setHeader('gate', withTerminal(T('TITLE_GATE')), info.resourceCode); break;
+            case 'ArrivalBelt': setHeader('arrival', withTerminal(T('TITLE_BELT_ARRIVAL')), info.resourceCode); break;
+            case 'DepartureBelt': setHeader('departure', withTerminal(T('TITLE_BELT_DEPARTURE')), info.resourceCode); break;
             default: setHeader('departure', info.name); break;
         }
         tick();

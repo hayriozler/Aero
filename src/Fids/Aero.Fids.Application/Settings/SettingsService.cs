@@ -77,26 +77,26 @@ public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZone
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<IReadOnlyDictionary<string, string>> GetRemarkTextsAsync(CancellationToken ct) =>
+    public async Task<IReadOnlyDictionary<string, string>> GetScreenTextsAsync(CancellationToken ct) =>
         RemarkStyleReader.MergeTexts(await db.FidsSettingSet.AsNoTracking()
-            .Where(s => s.Key == FidsSettingKeys.RemarkTexts)
+            .Where(s => s.Key == FidsSettingKeys.ScreenTexts)
             .Select(s => s.Value)
             .FirstOrDefaultAsync(ct));
 
-    public async Task SetRemarkTextsAsync(IReadOnlyDictionary<string, string> texts, CancellationToken ct)
+    public async Task SetScreenTextsAsync(IReadOnlyDictionary<string, string> texts, CancellationToken ct)
     {
         var changed = new Dictionary<string, string>();
         foreach (var (code, text) in texts)
         {
-            if (!RemarkTexts.Defaults.TryGetValue(code, out var fallback))
-                throw new FidsValidationException($"'{code}' is not a remark.");
-            if (!RemarkTexts.IsValid(text))
-                throw new FidsValidationException($"The text of '{code}' must be 1 to {RemarkTexts.MaxLength} characters.");
+            if (!ScreenTexts.Defaults.TryGetValue(code, out var fallback))
+                throw new FidsValidationException($"'{code}' is not a screen text.");
+            if (!ScreenTexts.IsValid(code, text))
+                throw new FidsValidationException($"The text of '{code}' must be at most {ScreenTexts.MaxLength} characters, and only some texts may be empty.");
             if (text.Trim() != fallback)
                 changed[code] = text.Trim();
         }
 
-        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.RemarkTexts, ct);
+        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.ScreenTexts, ct);
         if (changed.Count == 0)
         {
             if (setting is not null)
@@ -106,7 +106,7 @@ public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZone
         {
             var json = System.Text.Json.JsonSerializer.Serialize(changed);
             if (setting is null)
-                db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.RemarkTexts, json));
+                db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.ScreenTexts, json));
             else
                 setting.UpdateValue(json);
         }

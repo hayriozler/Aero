@@ -9,5 +9,5 @@ public static class FidsSettingKeys
     public const string RemarkColors = "Display.RemarkColors";
 
     // JSON object remark code -> wording ("CANCELLED": "Cancelled"). {time} stands for the time of the remark.
-    public const string RemarkTexts = "Display.RemarkTexts";
+    public const string ScreenTexts = "Display.ScreenTexts";
 }

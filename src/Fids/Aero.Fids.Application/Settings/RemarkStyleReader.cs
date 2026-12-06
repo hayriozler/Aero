@@ -22,7 +22,7 @@ public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantSt
         ReadAsync(tenantId, FidsSettingKeys.RemarkColors, Merge, ct);
 
     public Task<IReadOnlyDictionary<string, string>> GetTextsAsync(string tenantId, CancellationToken ct) =>
-        ReadAsync(tenantId, FidsSettingKeys.RemarkTexts, MergeTexts, ct);
+        ReadAsync(tenantId, FidsSettingKeys.ScreenTexts, MergeTexts, ct);
 
     private async Task<IReadOnlyDictionary<string, string>> ReadAsync(
         string tenantId, string key, Func<string?, IReadOnlyDictionary<string, string>> merge, CancellationToken ct)
@@ -58,7 +58,7 @@ public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantSt
 
     public static IReadOnlyDictionary<string, string> MergeTexts(string? json)
     {
-        var texts = new Dictionary<string, string>(RemarkTexts.Defaults);
+        var texts = new Dictionary<string, string>(ScreenTexts.Defaults);
         if (string.IsNullOrWhiteSpace(json))
             return texts;
 
@@ -66,7 +66,7 @@ public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantSt
         {
             var saved = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
             foreach (var (code, text) in saved)
-                if (texts.ContainsKey(code) && RemarkTexts.IsValid(text))
+                if (texts.ContainsKey(code) && ScreenTexts.IsValid(code, text))
                     texts[code] = text.Trim();
         }
         catch (JsonException)

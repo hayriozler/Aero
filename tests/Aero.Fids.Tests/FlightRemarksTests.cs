@@ -99,21 +99,35 @@ public class RemarkColorsTests
         => Assert.Equal(RemarkColors.Defaults, RemarkStyleReader.Merge("{not json"));
 }
 
-public class RemarkTextsTests
+public class ScreenTextsTests
 {
     [Fact]
     public void Every_remark_code_has_a_default_text()
     {
         var codes = typeof(RemarkCodes).GetFields().Select(f => (string)f.GetRawConstantValue()!);
-        Assert.Equal(codes.Order(), RemarkTexts.Defaults.Keys.Order());
+        Assert.All(codes, c => Assert.True(ScreenTexts.IsKnown(c), c));
     }
+
+    [Fact]
+    public void Keys_are_unique()
+        => Assert.Equal(ScreenTexts.All.Count, ScreenTexts.All.Select(t => t.Key).Distinct().Count());
 
     [Fact]
     public void Saved_texts_are_laid_over_the_defaults_and_bad_ones_are_ignored()
     {
         var texts = RemarkStyleReader.MergeTexts("""{"DELAYED":"Gecikmeli {time}","CANCELLED":"  ","BOGUS":"x"}""");
         Assert.Equal("Gecikmeli {time}", texts["DELAYED"]);
-        Assert.Equal(RemarkTexts.Defaults["CANCELLED"], texts["CANCELLED"]);
+        Assert.Equal(ScreenTexts.Defaults["CANCELLED"], texts["CANCELLED"]);
         Assert.False(texts.ContainsKey("BOGUS"));
+    }
+
+    [Fact]
+    public void Only_optional_texts_may_be_emptied()
+    {
+        Assert.True(ScreenTexts.IsValid("GATE_SIDE_1", ""));
+        Assert.False(ScreenTexts.IsValid("GATE_NONE", ""));
+        var texts = RemarkStyleReader.MergeTexts("""{"GATE_SIDE_1":"","GATE_NONE":""}""");
+        Assert.Equal("", texts["GATE_SIDE_1"]);
+        Assert.Equal(ScreenTexts.Defaults["GATE_NONE"], texts["GATE_NONE"]);
     }
 }
