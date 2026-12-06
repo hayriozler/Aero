@@ -5,10 +5,8 @@ using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Api.Tenancy;
 using Aero.Scanner.Application.Validators;
 using Aero.ServiceDefaults;
-using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
-using Aero.Shared.Infrastructure.Interceptors;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Aero.Shared.WebUtilities.EndPoints;
 using Aero.Shared.WebUtilities.Middlewares;
@@ -20,9 +18,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<AuditInterceptor>();
 builder.Services.AddScoped<QueryCollector>();
-builder.Services.AddScoped<QueryCollectorInterceptor>();
 
 builder.Services.Configure<SlowRequestOptions>(
     builder.Configuration.GetSection(SlowRequestOptions.Section));
@@ -34,7 +30,6 @@ builder.Services.AddTenant(
         ?? throw new InvalidOperationException("Connection string 'tenant' is not configured."),
     builder.Configuration["Tenancy:EncryptionKey"]
         ?? throw new InvalidOperationException("Tenancy:EncryptionKey is not configured."));
-builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<ScannerTenantResolver>();
 
 // Shared identity: login, refresh, handlers, password hashing, permission policies.

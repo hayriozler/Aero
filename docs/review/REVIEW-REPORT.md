@@ -1,5 +1,7 @@
 # Aero solution review: status on 2026-12-03 (fourth run)
 
+> Historical: written on 2026-12-03, before Scanner.Api was split into Application and Infrastructure projects (commit 8953152). Paths, line numbers and the startup seeding it describes for Scanner may be out of date.
+
 This is the fourth run of the review (earlier runs: 2026-11-30, 2026-12-02 and earlier on 2026-12-03). The original 2026-11-30 reports and earlier diagnostics are in git history; only the current status reports are kept here.
 
 ## How this was done
