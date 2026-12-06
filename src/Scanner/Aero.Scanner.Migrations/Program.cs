@@ -63,7 +63,7 @@ foreach (var tenant in tenants)
     await db.Database.MigrateAsync(ct);
     logger.LogInformation("Tenant {TenantId} done.", tenant.Id);
 
-    // Reference data and roles are seeded on every run. Initial users need Seed:InitialPassword.
+    // Reference data and roles are seeded on every run. Initial users need Seed:AdminPassword (the AppHost passes it as `Seed__AdminPassword`).
     await services.GetRequiredService<DataSeedService>().SeedAsync();
 
     // Dummy flights are for local development only.

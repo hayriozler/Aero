@@ -158,14 +158,14 @@ public class DataSeedService(
         await dataContext.SaveChangesAsync();
     }
 
-    // Initial accounts are only created when Seed:InitialPassword is configured (appsettings.Development.json, user
-    // secrets or environment variables). There is no password in source for non-development environments.
+    // Initial accounts are only created when Seed:AdminPassword is configured. The AppHost passes it as Seed__AdminPassword;
+    // user secrets work too. There is no password in source.
     private async Task SeedInitialUsersAsync()
     {
-        var initialPassword = configuration["Seed:InitialPassword"];
+        var initialPassword = configuration["Seed:AdminPassword"];
         if (string.IsNullOrWhiteSpace(initialPassword))
         {
-            logger.LogInformation("Seed:InitialPassword is not configured; no initial users were created.");
+            logger.LogInformation("Seed:AdminPassword is not configured; no initial users were created.");
             return;
         }
 

@@ -31,7 +31,7 @@ Running it again is safe: it reports that each database is up to date.
 
 ## Seeding
 
-Roles, permissions, companies and reference data are seeded by Scanner.Api on every start, for every active tenant (`DataSeedService`). Initial users are created only when `Seed:InitialPassword` is configured, and dummy flights only in the Development environment.
+Roles, permissions, companies and reference data are seeded by Scanner.Migrations on every run, for every active tenant (`DataSeedService`). Initial users are created only when `Seed:AdminPassword (the AppHost passes it as `Seed__AdminPassword`)` is configured, and dummy flights only in the Development environment.
 
 ## Tenant selection
 

@@ -12,6 +12,7 @@ var tenancyEncryptionKey = builder.AddParameter("tenancy-encryption-key", secret
 var fidsJwtKey = builder.AddParameter("fids-jwt-key", secret: true);
 var flightJwtKey = builder.AddParameter("flight-jwt-key", secret: true);
 var textParserJwtKey = builder.AddParameter("textparser-jwt-key", secret: true);
+var scannerJwtKey = builder.AddParameter("scanner-jwt-key", secret: true);
 // FIDS logs in to the Flight API as the Aero.Fids client app; the tenant migrations store the hash of this secret.
 var fidsClientSecret = builder.AddParameter("fids-client-secret", secret: true);
 
@@ -105,6 +106,7 @@ var scannerMigrations = builder.AddDotnetProject(
         "../../Scanner/Aero.Scanner.Migrations/Aero.Scanner.Migrations.csproj")
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Seed__AdminPassword", seedAdminPassword)
     .WaitFor(tenantDb)
     .WaitForCompletion(tenantMigrations);
 
@@ -113,6 +115,7 @@ var scannerApi = builder.AddDotnetProject(
         "../../Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj")
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Jwt__Key", scannerJwtKey)
     .WaitForCompletion(scannerMigrations);
 
 var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
