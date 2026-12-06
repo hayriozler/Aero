@@ -23,10 +23,10 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
         // depending on direction (departed vs. landed).
         (StatusMappingDimensions.Flight, "Departure", "COM", InternalFlightStatuses.Departed),
         (StatusMappingDimensions.Flight, "Departure", "OCC", InternalFlightStatuses.Departed),
-        (StatusMappingDimensions.Flight, "Departure", "BIL", InternalFlightStatuses.Departed),
+        (StatusMappingDimensions.Flight, "Departure", "BIL", InternalFlightStatuses.Completed),
         (StatusMappingDimensions.Flight, "Arrival", "COM", InternalFlightStatuses.Landed),
         (StatusMappingDimensions.Flight, "Arrival", "OCC", InternalFlightStatuses.Landed),
-        (StatusMappingDimensions.Flight, "Arrival", "BIL", InternalFlightStatuses.Landed),
+        (StatusMappingDimensions.Flight, "Arrival", "BIL", InternalFlightStatuses.Completed),
 
         // gate_statuses.csv — codes flagged is_open/is_close, plus Available/Assigned/Out of Service, which are
         // "not open" rather than an unknown state. Boarding and FinalCall are left for the tenant to decide.
@@ -74,6 +74,17 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
         }
 
         if (bothBelts.Count > 0)
+            await db.SaveChangesAsync(ct);
+
+        // BIL (billing: the whole process is over) used to be seeded as Departed/Landed; it now has its own status.
+        var billing = await db.StatusMappingSet
+            .Where(m => m.Dimension == StatusMappingDimensions.Flight && m.ExternalValue == "BIL"
+                && (m.InternalValue == InternalFlightStatuses.Departed || m.InternalValue == InternalFlightStatuses.Landed))
+            .ToListAsync(ct);
+        foreach (var mapping in billing)
+            mapping.Update(InternalFlightStatuses.Completed);
+
+        if (billing.Count > 0)
             await db.SaveChangesAsync(ct);
 
         var existing = await db.StatusMappingSet

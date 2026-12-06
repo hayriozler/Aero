@@ -71,7 +71,8 @@ internal sealed class AeroFlightLoader(IHttpClientFactory httpFactory, AeroFligh
             arrival ? r.ArrivalTerminalCode : r.DepartureTerminalCode,
             r.Registration,
             arrival ? r.ArrivalParkPositions : r.DepartureParkPositions,
-            belts);
+            belts,
+            arrival ? r.ArrivalCountryType : r.DepartureCountryType);
     }
 
     private static TimeZoneInfo ZoneOf(string id) => TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Utc;
@@ -81,5 +82,5 @@ internal sealed class AeroFlightLoader(IHttpClientFactory httpFactory, AeroFligh
         string? DepartureFlightNumber, string? ArrivalStatus, string? DepartureStatus, DateTimeOffset? Sta, DateTimeOffset? Eta,
         DateTimeOffset? Std, DateTimeOffset? Etd, string? Registration, string? OriginAirportCode, string? DestinationAirportCode,
         string? ArrivalTerminalCode, string? DepartureTerminalCode, string? ArrivalBaggageBelts, string? DepartureBaggageBelts,
-        string? ArrivalParkPositions, string? DepartureParkPositions);
+        string? ArrivalParkPositions, string? DepartureParkPositions, string? ArrivalCountryType, string? DepartureCountryType);
 }

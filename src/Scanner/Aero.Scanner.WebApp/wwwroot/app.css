@@ -159,3 +159,11 @@ h1, h2, h3, .font-headline { font-family: 'Space Grotesk', sans-serif; }
 .brs-grid .mud-table-head .mud-icon-button:hover {
     color: rgb(var(--primary)) !important;
 }
+
+/* A flight without a handling contract has no handler. */
+.brs-grid tr.brs-no-handler > td {
+    background-color: rgb(var(--secondary) / 0.12);
+}
+.brs-grid tr.brs-no-handler > td:first-child {
+    box-shadow: inset 3px 0 0 rgb(var(--secondary));
+}

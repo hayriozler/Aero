@@ -12,7 +12,7 @@ public sealed record DepartureFlightDto(
     DateTime OperationDateTime,
     DepartureFlightStatus Status,
     string? Terminal,
-    string? IntDom,
+    string? CountryType,
     string? Chute,
     string? CheckIn,
     string? CheckInStatus,

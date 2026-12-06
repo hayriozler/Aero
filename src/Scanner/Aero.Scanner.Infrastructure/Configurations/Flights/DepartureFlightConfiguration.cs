@@ -9,7 +9,7 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
 {
     public void Configure(EntityTypeBuilder<DepartureFlight> builder)
     {
-        builder.ToTable("DepartureFlights", "flights");
+        builder.ToTable("DepartureFlights", "ops");
         builder.HasKey(f => f.Id);
         builder.Property(f => f.Id).UseIdentityColumn();
         builder.Property(f => f.RemoteSystemId).HasMaxLength(25).HasColumnType("citext").IsRequired();
@@ -20,7 +20,7 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
         builder.Property(f => f.EstimatedDateTime);
         builder.Property(f => f.NextAirport).HasMaxLength(3).IsRequired();
         builder.Property(f => f.DestinationAirport).HasMaxLength(3).IsRequired();
-        builder.Property(f => f.IntDom).HasMaxLength(1);
+        builder.Property(f => f.CountryType).HasMaxLength(10);
         builder.Property(f => f.Terminal).HasMaxLength(10);
         builder.Property(f => f.Gate).HasMaxLength(10);
         builder.Property(f => f.GateStatus).HasMaxLength(1);

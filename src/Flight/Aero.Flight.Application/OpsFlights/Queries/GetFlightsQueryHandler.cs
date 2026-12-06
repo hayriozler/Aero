@@ -139,7 +139,8 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         a?.AircraftTypeCode, d?.AircraftTypeCode,
         ResourceRangeFormatter.Format(Join(a?.BaggageBelts)), ResourceRangeFormatter.Format(Join(d?.Counters)),
         ResourceRangeFormatter.Format(Join(a?.ParkPositions)), ResourceRangeFormatter.Format(Join(d?.ParkPositions)),
-        ResourceRangeFormatter.Format(Join(d?.Belts)));
+        ResourceRangeFormatter.Format(Join(d?.Belts)),
+        a?.CountryType, d?.CountryType);
 
     private static string? Join(List<string>? codes) => codes is null || codes.Count == 0 ? null : string.Join(",", codes);
 

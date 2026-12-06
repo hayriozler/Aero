@@ -31,7 +31,8 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
 
     public string FlightIataDate { get; private set; } = default!;
 
-    public string IntDom { get; private set; } = default!;
+    // Domestic, international or another type of the route, worked out by the flight system from the routing; null until it says.
+    public string? CountryType { get; private set; }
 
     public string? Terminal { get; private set; }
 
@@ -93,7 +94,7 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
     }
     public void SetParkingPosition(string parkingPosition) => ParkingPosition = parkingPosition;
     public void SetRegistration(string registration) => Registration = registration;
-    public void SetIntDom(string intdom) => IntDom = intdom;
+    public void SetCountryType(string? countryType) => CountryType = countryType;
     public void SetTerminal(string terminal) => Terminal = terminal;
     public void SetActualDateTime(DateTime actualDateTime) => ActualDateTime = actualDateTime;
     public string Destination => PreviousAirport == OriginAirport ? OriginAirport : $"{OriginAirport}/{PreviousAirport}";

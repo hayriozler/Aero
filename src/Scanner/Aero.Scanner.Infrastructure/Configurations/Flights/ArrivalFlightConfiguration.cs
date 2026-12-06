@@ -9,7 +9,7 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
 {
     public void Configure(EntityTypeBuilder<ArrivalFlight> builder)
     {
-        builder.ToTable("ArrivalFlights", "flights");
+        builder.ToTable("ArrivalFlights", "ops");
 
         builder.HasKey(f => f.Id);
         builder.Property(f => f.Id).UseIdentityColumn();
@@ -23,6 +23,7 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
         builder.Property(f => f.OriginAirport).HasMaxLength(3).IsRequired();
         builder.Property(f => f.PreviousAirport).HasMaxLength(3).IsRequired();
         builder.Property(f => f.Carousel).HasMaxLength(30);
+        builder.Property(f => f.CountryType).HasMaxLength(10);
 
         builder.Property(f => f.FlightStatus).HasConversion<short>().IsRequired();
 

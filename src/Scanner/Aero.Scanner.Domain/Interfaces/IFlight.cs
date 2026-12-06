@@ -18,7 +18,7 @@ public interface IFlight
 
     string FlightIataDate { get; }
 
-    string IntDom { get; }
+    string? CountryType { get; }
 
     string? Terminal { get; }
 
@@ -38,7 +38,7 @@ public interface IFlight
     void SetOperationsDateTime(DateTime scheduledDeparture, DateTime? estimatedDateTime);
     void SetParkingPosition(string parkingPosition);
     void SetRegistration(string registration);
-    void SetIntDom(string intdom);
+    void SetCountryType(string? countryType);
     void SetTerminal(string terminal);
     void SetActualDateTime(DateTime actualDateTime);
 

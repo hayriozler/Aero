@@ -1,5 +1,6 @@
 using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Domain.Aggregates.Flights;
+using Aero.Scanner.Domain.Aggregates.HandlingContracts;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -9,11 +10,12 @@ namespace Aero.Scanner.Application.Flights;
 // A flight as the flight system (an AODB such as Aero Flight) reports it, from its API or from an update message.
 // Direction is FlightStatusMap.Arrival or Departure. OtherAirport is the origin of an arrival or the destination of a departure.
 // StatusCode is the AODB's status code, translated through the Flight Status Maps. Belts are the baggage belt codes
-// separated by commas: empty clears them, null leaves them as they are.
+// separated by commas: empty clears them, null leaves them as they are. CountryType is the type of the route (international,
+// domestic...) as the flight system worked it out from the routing; null leaves it as it is.
 public sealed record SyncedFlight(
     string Direction, string RemoteId, string AirlineCode, string FlightNumber,
     DateTime ScheduledUtc, DateTime? EstimatedUtc, string? OtherAirport, string? StatusCode,
-    string? Terminal, string? Registration, string? ParkPosition, string? Belts);
+    string? Terminal, string? Registration, string? ParkPosition, string? Belts, string? CountryType = null);
 
 public interface IFlightSyncService
 {
@@ -37,13 +39,15 @@ public sealed class FlightSyncService(IScannerDbContext db) : IFlightSyncService
         var maps = (await db.FlightStatusMapSet.AsNoTracking().ToListAsync(ct))
             .ToDictionary(m => (m.Direction, m.SourceStatus), m => m.TargetStatus);
 
+        var contracts = await LoadContractsAsync(flights, ct);
+
         foreach (var group in flights.GroupBy(f => f.Direction))
         {
             var rows = group.GroupBy(f => f.RemoteId).Select(g => g.Last()).ToList();
             if (group.Key == FlightStatusMap.Arrival)
-                await ApplyArrivalsAsync(rows, maps, ct);
+                await ApplyArrivalsAsync(rows, maps, contracts, ct);
             else
-                await ApplyDeparturesAsync(rows, maps, ct);
+                await ApplyDeparturesAsync(rows, maps, contracts, ct);
         }
 
         await db.SaveChangesAsync(ct);
@@ -82,7 +86,32 @@ public sealed class FlightSyncService(IScannerDbContext db) : IFlightSyncService
         return true;
     }
 
-    private async Task ApplyArrivalsAsync(List<SyncedFlight> rows, Dictionary<(string, string), string> maps, CancellationToken ct)
+    // The active handling contracts that cover the dates of the flights, loaded once for the batch.
+    private async Task<List<AirlineHandlingContract>> LoadContractsAsync(IReadOnlyList<SyncedFlight> flights, CancellationToken ct)
+    {
+        var from = flights.Min(f => f.ScheduledUtc);
+        var to = flights.Max(f => f.ScheduledUtc);
+        return await db.HandlingContractSet.AsNoTracking()
+            .Include(c => c.FlightNumbers)
+            .Where(c => c.IsActive && c.ValidFrom <= to && c.ValidTo >= from)
+            .ToListAsync(ct);
+    }
+
+    // The handling company of the contract that covers the flight, null when there is none. A contract for specific flight
+    // numbers wins over one for the whole airline; the newest contract wins among equals (the same rules as HandlingAssignmentService).
+    private static string? HandlerOf(List<AirlineHandlingContract> contracts, string airlineCode, string flightNumber, DateTime scheduled)
+    {
+        var covering = contracts
+            .Where(c => string.Equals(c.AirlineCode, airlineCode, StringComparison.OrdinalIgnoreCase) && c.ValidFrom <= scheduled && c.ValidTo >= scheduled)
+            .ToList();
+        var contract = covering
+            .Where(c => c.IsSpecific && c.FlightNumbers.Any(n => string.Equals(n.FlightNumber, flightNumber, StringComparison.OrdinalIgnoreCase)))
+            .MaxBy(c => c.CreatedAt)
+            ?? covering.Where(c => !c.IsSpecific).MaxBy(c => c.CreatedAt);
+        return contract?.HandlingCompanyCode;
+    }
+
+    private async Task ApplyArrivalsAsync(List<SyncedFlight> rows, Dictionary<(string, string), string> maps, List<AirlineHandlingContract> contracts, CancellationToken ct)
     {
         var ids = rows.Select(r => r.RemoteId).ToList();
         var existing = await db.ArrivalFlightSet.Where(f => ids.Contains(f.RemoteSystemId)).ToDictionaryAsync(f => f.RemoteSystemId, ct);
@@ -109,10 +138,14 @@ public sealed class FlightSyncService(IScannerDbContext db) : IFlightSyncService
             if (!string.IsNullOrWhiteSpace(row.Registration)) flight.SetRegistration(row.Registration);
             if (!string.IsNullOrWhiteSpace(row.ParkPosition)) flight.SetParkingPosition(row.ParkPosition);
             if (row.Belts is not null) flight.SetCarousel(Belts(row.Belts));
+            if (!string.IsNullOrWhiteSpace(row.CountryType)) flight.SetCountryType(Trim(row.CountryType.Trim(), 10));
+            // A flight without a contract keeps no handler (or the one assigned by hand); the lists show it differently.
+            if (HandlerOf(contracts, flight.AirlineCode, flight.FlightNumber, row.ScheduledUtc) is { } handler)
+                flight.SetHandlingCompany(handler);
         }
     }
 
-    private async Task ApplyDeparturesAsync(List<SyncedFlight> rows, Dictionary<(string, string), string> maps, CancellationToken ct)
+    private async Task ApplyDeparturesAsync(List<SyncedFlight> rows, Dictionary<(string, string), string> maps, List<AirlineHandlingContract> contracts, CancellationToken ct)
     {
         var ids = rows.Select(r => r.RemoteId).ToList();
         var existing = await db.DepartureFlightSet.Where(f => ids.Contains(f.RemoteSystemId)).ToDictionaryAsync(f => f.RemoteSystemId, ct);
@@ -139,6 +172,10 @@ public sealed class FlightSyncService(IScannerDbContext db) : IFlightSyncService
             if (!string.IsNullOrWhiteSpace(row.Registration)) flight.SetRegistration(row.Registration);
             if (!string.IsNullOrWhiteSpace(row.ParkPosition)) flight.SetParkingPosition(row.ParkPosition);
             if (row.Belts is not null) flight.SetChute(Belts(row.Belts));
+            if (!string.IsNullOrWhiteSpace(row.CountryType)) flight.SetCountryType(Trim(row.CountryType.Trim(), 10));
+            // A flight without a contract keeps no handler (or the one assigned by hand); the lists show it differently.
+            if (HandlerOf(contracts, flight.AirlineCode, flight.FlightNumber, row.ScheduledUtc) is { } handler)
+                flight.SetHandlingCompany(handler);
         }
     }
 

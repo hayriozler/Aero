@@ -183,7 +183,8 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         IsOnBoard(entry.Flight, today, zone) && !IsSettledPastGraceWindow(entry, now);
 
     private static bool IsTerminal(FidsFlight flight) =>
-        flight.Status == (flight.FlightType == FlightTypes.Arrival ? InternalFlightStatuses.Landed : InternalFlightStatuses.Departed);
+        flight.Status == InternalFlightStatuses.Completed
+        || flight.Status == (flight.FlightType == FlightTypes.Arrival ? InternalFlightStatuses.Landed : InternalFlightStatuses.Departed);
 
     private static bool IsSettledPastGraceWindow(BoardEntry entry, DateTimeOffset now)
     {

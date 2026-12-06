@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206184654_FlightStatusMapsAndBelts";
+    public override string LastMigrationId => "20261206192001_FlightCountryTypeAndOpsSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -503,6 +503,10 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
+                b.Property<string>("CountryType")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
                 b.Property<DateTime?>("EstimatedDateTime")
                     .HasColumnType("timestamp with time zone");
 
@@ -521,10 +525,6 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("HandlingCompanyCode")
                     .HasColumnType("citext");
-
-                b.Property<string>("IntDom")
-                    .IsRequired()
-                    .HasColumnType("text");
 
                 b.Property<string>("OriginAirport")
                     .IsRequired()
@@ -567,7 +567,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
-                b.ToTable("ArrivalFlights", "flights");
+                b.ToTable("ArrivalFlights", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Flights.Container", b =>
@@ -605,7 +605,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FlightId");
 
-                b.ToTable("DepartureFlightContainers", "flights");
+                b.ToTable("DepartureFlightContainers", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Flights.DepartureFlight", b =>
@@ -635,6 +635,10 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Chute")
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
+
+                b.Property<string>("CountryType")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
 
                 b.Property<string>("DestinationAirport")
                     .IsRequired()
@@ -667,11 +671,6 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("HandlingCompanyCode")
                     .HasColumnType("citext");
-
-                b.Property<string>("IntDom")
-                    .IsRequired()
-                    .HasMaxLength(1)
-                    .HasColumnType("character varying(1)");
 
                 b.Property<string>("NextAirport")
                     .IsRequired()
@@ -710,7 +709,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
-                b.ToTable("DepartureFlights", "flights");
+                b.ToTable("DepartureFlights", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.HHTs.HandheldTerminal", b =>
@@ -849,7 +848,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ContractId", "FlightNumber")
                     .IsUnique();
 
-                b.ToTable("AirlineHandlingContractFlightNumbers", "flights");
+                b.ToTable("AirlineHandlingContractFlightNumbers", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.AirlineClassMap", b =>

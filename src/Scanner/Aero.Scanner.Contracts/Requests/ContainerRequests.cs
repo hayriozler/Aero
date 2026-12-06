@@ -78,4 +78,5 @@ public sealed record FlightInterfaceFlight(
     string? Terminal,
     string? Registration,
     string? ParkingPosition,
-    string? Belts);
+    string? Belts,
+    string? CountryType = null);

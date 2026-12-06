@@ -12,7 +12,7 @@ public sealed record ArrivalFlightDto(
     DateTime OperationDateTime,
     ArrivalFlightStatus Status,
     string? Carousel,
-    string? IntDom,
+    string? CountryType,
     string? Terminal,
     string? HandlingCompanyCode,
     string? HandlingCompanyName,

@@ -156,6 +156,7 @@
                  Striped="false"
                  Loading="@_loading"
                  LoadingProgressColor="Color.Warning"
+                 RowClassFunc="NoHandlerRow"
                  Class="brs-grid">
 
         <Columns>            
@@ -242,7 +243,7 @@
 
             <PropertyColumn Property="f => f.HandlingCompanyName" Title="Handler" Sortable="true" Filterable="false">
                 <CellTemplate>
-                    <span class="text-xs text-on-surface-variant">@(context.Item.HandlingCompanyName ?? "—")</span>
+                    <span class="text-xs text-on-surface-variant">@(context.Item.HandlingCompanyName ?? "No contract")</span>
                 </CellTemplate>
             </PropertyColumn>
 
@@ -289,6 +290,9 @@
 }
 
 @code {
+    // A flight no handling contract covers has no handler: its row is highlighted so it is noticed.
+    private static string NoHandlerRow(ArrivalFlightDto flight, int _) => flight.HandlingCompanyCode is null ? "brs-no-handler" : string.Empty;
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
@@ -415,6 +419,7 @@
         ArrivalFlightStatus.Estimated    => Color.Secondary,
         ArrivalFlightStatus.Arrived     => Color.Success,
         ArrivalFlightStatus.Cancelled   => Color.Error,
+        ArrivalFlightStatus.Completed   => Color.Default,
         _                                     => Color.Default
     };
 

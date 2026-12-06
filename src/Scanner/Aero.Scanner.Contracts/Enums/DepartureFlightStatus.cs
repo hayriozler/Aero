@@ -10,5 +10,6 @@ public enum DepartureFlightStatus
     FinalCall = 6,
     GateClosed = 7,
     Departed = 8,
-    Cancelled = 9
+    Cancelled = 9,
+    Completed = 10
 }

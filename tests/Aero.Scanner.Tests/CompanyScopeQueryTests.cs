@@ -43,7 +43,7 @@ public class CompanyScopeQueryTests
         DepartureFlight Flight(string number, string? company)
         {
             var f = DepartureFlight.Create("R" + number, "TK", number, "LHR", "LHR", dep, null);
-            f.SetIntDom("D");
+            f.SetCountryType("D");
             if (company is not null) f.SetHandlingCompany(company);
             return f;
         }
@@ -54,10 +54,10 @@ public class CompanyScopeQueryTests
         db.Flights.AddRange(celebi, havas, none);
 
         var arrCelebi = ArrivalFlight.Create("A1", "TK", "10", "LHR", "LHR", dep, null);
-        arrCelebi.SetIntDom("D");
+        arrCelebi.SetCountryType("D");
         arrCelebi.SetHandlingCompany("CLB");
         var arrHavas = ArrivalFlight.Create("A2", "TK", "11", "LHR", "LHR", dep, null);
-        arrHavas.SetIntDom("D");
+        arrHavas.SetCountryType("D");
         arrHavas.SetHandlingCompany("HVS");
         db.ArrivalFlights.AddRange(arrCelebi, arrHavas);
         db.SaveChanges();

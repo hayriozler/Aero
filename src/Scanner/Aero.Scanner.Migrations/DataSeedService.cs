@@ -169,7 +169,7 @@ public class DataSeedService(
         ("Departure", "OFF", nameof(DepartureFlightStatus.Departed)),
         ("Departure", "COM", nameof(DepartureFlightStatus.Departed)),
         ("Departure", "OCC", nameof(DepartureFlightStatus.Departed)),
-        ("Departure", "BIL", nameof(DepartureFlightStatus.Departed)),
+        ("Departure", "BIL", nameof(DepartureFlightStatus.Completed)),
         ("Departure", "XLD", nameof(DepartureFlightStatus.Cancelled)),
         ("Arrival", "SKD", nameof(ArrivalFlightStatus.Scheduled)),
         ("Arrival", "TMO", nameof(ArrivalFlightStatus.Estimated)),
@@ -177,7 +177,7 @@ public class DataSeedService(
         ("Arrival", "ONB", nameof(ArrivalFlightStatus.Arrived)),
         ("Arrival", "COM", nameof(ArrivalFlightStatus.Arrived)),
         ("Arrival", "OCC", nameof(ArrivalFlightStatus.Arrived)),
-        ("Arrival", "BIL", nameof(ArrivalFlightStatus.Arrived)),
+        ("Arrival", "BIL", nameof(ArrivalFlightStatus.Completed)),
         ("Arrival", "XLD", nameof(ArrivalFlightStatus.Cancelled)),
         ("Arrival", "DIV", nameof(ArrivalFlightStatus.Diverted)),
     ];
@@ -191,6 +191,13 @@ public class DataSeedService(
             if (!existing.Contains((direction, source)))
                 dataContext.FlightStatusMapSet.Add(FlightStatusMap.Create(direction, source, target));
         }
+
+        // BIL (the whole process is over) was first seeded as Departed/Arrived; it now has its own status.
+        var billing = await dataContext.FlightStatusMapSet
+            .Where(m => m.SourceStatus == "BIL" && (m.TargetStatus == nameof(DepartureFlightStatus.Departed) || m.TargetStatus == nameof(ArrivalFlightStatus.Arrived)))
+            .ToListAsync();
+        foreach (var map in billing)
+            map.Update(nameof(DepartureFlightStatus.Completed));
 
         await dataContext.SaveChangesAsync();
     }

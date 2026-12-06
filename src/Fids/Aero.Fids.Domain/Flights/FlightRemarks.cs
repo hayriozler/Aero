@@ -52,6 +52,7 @@ public static class FlightRemarks
                 case InternalFlightStatuses.Cancelled: return new(RemarkCodes.Cancelled, RemarkTone.Alert);
                 case InternalFlightStatuses.Diverted: return new(RemarkCodes.Diverted, RemarkTone.Alert);
                 case InternalFlightStatuses.Landed:
+                case InternalFlightStatuses.Completed:
                     return IsOpen(f, ResourceKinds.Belt)
                         ? new(RemarkCodes.BaggageOnBelt, RemarkTone.Ok)
                         : new(RemarkCodes.Landed, RemarkTone.Ok, f.EstimatedTimeLocal);
@@ -63,7 +64,8 @@ public static class FlightRemarks
         {
             case InternalFlightStatuses.Cancelled: return new(RemarkCodes.Cancelled, RemarkTone.Alert);
             case InternalFlightStatuses.Diverted: return new(RemarkCodes.Diverted, RemarkTone.Alert);
-            case InternalFlightStatuses.Departed: return new(RemarkCodes.Departed, RemarkTone.Muted);
+            case InternalFlightStatuses.Departed:
+            case InternalFlightStatuses.Completed: return new(RemarkCodes.Departed, RemarkTone.Muted);
             case InternalFlightStatuses.Boarding: return new(RemarkCodes.Boarding, RemarkTone.Ok);
         }
         if (IsLate(f)) return new(RemarkCodes.Delayed, RemarkTone.Alert, f.EstimatedTimeLocal);
@@ -79,7 +81,8 @@ public static class FlightRemarks
         {
             case InternalFlightStatuses.Cancelled: return new(RemarkCodes.Cancelled, RemarkTone.Alert);
             case InternalFlightStatuses.Boarding: return new(RemarkCodes.Boarding, RemarkTone.Ok);
-            case InternalFlightStatuses.Departed: return new(RemarkCodes.Departed, RemarkTone.Muted);
+            case InternalFlightStatuses.Departed:
+            case InternalFlightStatuses.Completed: return new(RemarkCodes.Departed, RemarkTone.Muted);
         }
         if (IsLate(f)) return new(RemarkCodes.Delayed, RemarkTone.Alert, f.EstimatedTimeLocal);
         if (gateStatus == InternalResourceStatuses.Open) return new(RemarkCodes.GateOpen, RemarkTone.Warn);
@@ -94,11 +97,12 @@ public static class FlightRemarks
         {
             case InternalFlightStatuses.Cancelled: return new(RemarkCodes.Cancelled, RemarkTone.Alert);
             case InternalFlightStatuses.Departed: return new(RemarkCodes.Departed, RemarkTone.Muted);
+            case InternalFlightStatuses.Completed when !arrival: return new(RemarkCodes.Departed, RemarkTone.Muted);
         }
         if (beltStatus == InternalResourceStatuses.Open)
             return new(arrival ? RemarkCodes.BaggageOnBelt : RemarkCodes.BeltOpen, RemarkTone.Ok);
         if (beltStatus == InternalResourceStatuses.Closed) return new(RemarkCodes.BeltClosed, RemarkTone.Muted);
-        if (arrival && f.Status == InternalFlightStatuses.Landed) return new(RemarkCodes.Landed, RemarkTone.Info);
+        if (arrival && f.Status is InternalFlightStatuses.Landed or InternalFlightStatuses.Completed) return new(RemarkCodes.Landed, RemarkTone.Info);
         if (IsLate(f)) return new(RemarkCodes.Expected, RemarkTone.Warn, f.EstimatedTimeLocal);
         return new(RemarkCodes.Expected, RemarkTone.Info, f.EstimatedTimeLocal ?? f.ScheduledTimeLocal);
     }

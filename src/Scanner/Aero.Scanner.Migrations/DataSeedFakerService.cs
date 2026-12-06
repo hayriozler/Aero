@@ -85,7 +85,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
             flight.SetParkingPosition($"P{f.Random.Int(1, 99)}");
             flight.SetRegistration(
                 $"{f.Random.String2(2, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")}-{f.Random.String2(3, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")}");
-            flight.SetIntDom(f.PickRandom("I", "D"));
+            flight.SetCountryType(f.PickRandom("I", "D"));
             flight.SetHandlingCompany(f.PickRandom(_handlingCodes));
 
             result.Add(flight);
@@ -135,7 +135,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
             flight.SetParkingPosition($"P{f.Random.Int(1, 99)}");
             flight.SetRegistration(
                 $"{f.Random.String2(2, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")}-{f.Random.String2(3, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")}");
-            flight.SetIntDom(f.PickRandom("I", "D"));
+            flight.SetCountryType(f.PickRandom("I", "D"));
             flight.SetHandlingCompany(f.PickRandom(_handlingCodes));
 
             result.Add(flight);

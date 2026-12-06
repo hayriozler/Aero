@@ -8,5 +8,6 @@ public enum ArrivalFlightStatus
     Arrived = 3,
     Delayed = 4,
     Cancelled = 5,
-    Diverted = 6
+    Diverted = 6,
+    Completed = 7
 }
