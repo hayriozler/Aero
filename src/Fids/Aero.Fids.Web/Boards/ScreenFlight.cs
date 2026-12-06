@@ -18,7 +18,8 @@ internal sealed record ScreenFlight(
     string? RouteAirportName,
     string? RouteCountryName,
     string? AirlineName,
-    IReadOnlyList<ScreenResource> Resources);
+    IReadOnlyList<ScreenResource> Resources,
+    FlightRemark? Remark);
 
 internal sealed record ScreenResource(string Kind, string Code, string? Status);
 
@@ -27,7 +28,8 @@ internal static class ScreenFlights
     public static ScreenFlight From(FidsFlight f) => new(
         f.FlightId, f.FlightType, f.Designators, f.Status, f.ScheduledTime, f.ScheduledTimeLocal, f.EstimatedTime, f.EstimatedTimeLocal,
         f.TerminalCode, f.RouteAirportCode, f.RouteAirportName, f.RouteCountryName, f.AirlineName,
-        [.. f.Resources.Select(r => new ScreenResource(r.Kind, r.Code, r.Status))]);
+        [.. f.Resources.Select(r => new ScreenResource(r.Kind, r.Code, r.Status))],
+        FlightRemarks.ForList(f));
 
     public static IReadOnlyList<ScreenFlight> From(IReadOnlyList<FidsFlight> flights) => [.. flights.Select(From)];
 }

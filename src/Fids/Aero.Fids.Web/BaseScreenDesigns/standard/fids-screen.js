@@ -91,31 +91,36 @@
         return consecutive ? codes[0] + '-' + codes[codes.length - 1] : codes.join(', ');
     }
 
-    // Remarks use the server's internal statuses (SCHEDULED, BOARDING, DEPARTED, LANDED, CANCELLED, DIVERTED).
-    function departureRemark(f) {
-        switch (f.status) {
-            case 'CANCELLED': return { text: 'Cancelled', cls: 'alert' };
-            case 'DIVERTED': return { text: 'Diverted', cls: 'alert' };
-            case 'DEPARTED': return { text: 'Departed', cls: 'muted' };
-            case 'BOARDING': return { text: 'Boarding', cls: 'ok' };
-        }
-        if (isLate(f)) return { text: 'Delayed ' + f.estimatedTimeLocal, cls: 'alert' };
-        if (resourceOpen(f, 'Gate')) return { text: 'Go to gate', cls: 'warn' };
-        if (resourceOpen(f, 'Counter')) return { text: 'Check-in open', cls: 'info' };
-        return { text: '', cls: 'muted' };
+    // The server decides which remark a flight gets ({ code, tone, time }); a design only words it. Text for each code, with {time}
+    // standing for the time the server sends along. The tone (ok, info, warn, alert, muted) is a CSS class: its colour is set in Settings.
+    var REMARK_TEXT = {
+        CANCELLED: 'Cancelled',
+        DIVERTED: 'Diverted',
+        DEPARTED: 'Departed',
+        BOARDING: 'Boarding',
+        LANDED: 'Landed {time}',
+        DELAYED: 'Delayed {time}',
+        EXPECTED: 'Expected {time}',
+        SCHEDULED: 'Scheduled',
+        GO_TO_GATE: 'Go to gate',
+        GATE_OPEN: 'Gate open',
+        CHECKIN_OPEN: 'Check-in open',
+        BAGGAGE_ON_BELT: 'Baggage on the belt',
+        BELT_OPEN: 'Belt open',
+        BELT_CLOSED: 'Belt closed'
+    };
+
+    function remarkOf(remark) {
+        if (!remark) return { text: '', tone: 'muted' };
+        var text = (REMARK_TEXT[remark.code] || '').replace('{time}', remark.time || '').trim();
+        return { text: text, tone: remark.tone || 'muted' };
     }
 
-    function arrivalRemark(f) {
-        switch (f.status) {
-            case 'CANCELLED': return { text: 'Cancelled', cls: 'alert' };
-            case 'DIVERTED': return { text: 'Diverted', cls: 'alert' };
-            case 'LANDED':
-                return resourceOpen(f, 'Belt')
-                    ? { text: 'Baggage on belt', cls: 'ok' }
-                    : { text: 'Landed ' + (f.estimatedTimeLocal || ''), cls: 'ok' };
-        }
-        if (isLate(f)) return { text: 'Expected ' + f.estimatedTimeLocal, cls: 'info' };
-        return { text: '', cls: 'muted' };
+    // The colours chosen in Settings override the design's own for every tone the server sends.
+    function applyRemarkColors(colors) {
+        Object.keys(colors || {}).forEach(function (tone) {
+            document.documentElement.style.setProperty('--' + tone, colors[tone]);
+        });
     }
 
     function isDeparture() {
@@ -132,7 +137,7 @@
 
     function boardRow(f) {
         var dep = isDeparture();
-        var remark = dep ? departureRemark(f) : arrivalRemark(f);
+        var remark = remarkOf(f.remark);
         var cancelled = f.status === 'CANCELLED' ? ' class="row--cancelled"' : '';
         var res = dep ? counterRange(codesOf(f, 'Counter')) : codesOf(f, 'Belt').join(', ');
         var gate = dep ? codesOf(f, 'Gate').join(', ') : '';
@@ -142,7 +147,7 @@
             '<td class="c-flight">' + esc(designators(f.designators)) + '</td>' +
             '<td class="c-res">' + (res ? '<span class="chip">' + esc(res) + '</span>' : '') + '</td>' +
             (dep ? '<td class="c-gate">' + esc(gate) + '</td>' : '') +
-            '<td class="c-remark remark--' + remark.cls + '">' + esc(remark.text) + '</td>' +
+            '<td class="c-remark remark--' + remark.tone + '">' + esc(remark.text) + '</td>' +
             '</tr>';
     }
 
@@ -246,17 +251,6 @@
         el('foot').innerHTML = '<span class="screen-foot__badge">!</span><span>Please have your passport and booking reference ready.</span>';
     }
 
-    function gateStatus(f) {
-        switch (f.status) {
-            case 'CANCELLED': return { text: 'Cancelled', cls: 'alert' };
-            case 'BOARDING': return { text: 'Boarding', cls: 'ok' };
-            case 'DEPARTED': return { text: 'Departed', cls: 'muted' };
-        }
-        if (isLate(f)) return { text: 'Delayed ' + f.estimatedTimeLocal, cls: 'alert' };
-        if (f.gateStatus === 'OPEN') return { text: 'Gate open', cls: 'warn' };
-        return { text: 'Scheduled', cls: 'info' };
-    }
-
     // Departures only: an arrival at this gate is not something passengers act on.
     function renderGate() {
         var flights = items.filter(function (f) { return f.flightType !== 'Arrival' && f.status !== 'DEPARTED'; });
@@ -265,7 +259,7 @@
 
         var main;
         if (current) {
-            var status = gateStatus(current);
+            var status = remarkOf(current.remark);
             main = '<div class="desk__main desk__main--open">' +
                 logoImg(mainAirline(current.designators)) +
                 '<div class="desk__airline">' + esc(designators(current.designators)) +
@@ -274,7 +268,7 @@
                 (current.routeCountryName ? '<div class="desk__country">' + esc(current.routeCountryName) + '</div>' : '') +
                 '<div class="desk__flight"><span>Departure ' + esc(current.scheduledTimeLocal) + '</span>' +
                 (isLate(current) ? '<span class="muted">Expected ' + esc(current.estimatedTimeLocal) + '</span>' : '') + '</div>' +
-                '<div class="desk__status desk__status--' + status.cls + '">' + esc(status.text) + '</div>' +
+                '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
                 '</div>';
         } else {
             main = '<div class="desk__main desk__main--closed"><div class="desk__closed">No departures from this gate</div></div>';
@@ -289,18 +283,6 @@
         el('foot').innerHTML = '<span class="screen-foot__badge">!</span><span>The gate closes 20 minutes before departure.</span>';
     }
 
-    function beltStatus(f, arrival) {
-        switch (f.status) {
-            case 'CANCELLED': return { text: 'Cancelled', cls: 'alert' };
-            case 'DEPARTED': return { text: 'Departed', cls: 'muted' };
-        }
-        if (f.beltStatus === 'OPEN') return { text: arrival ? 'Baggage on the belt' : 'Belt open', cls: 'ok' };
-        if (f.beltStatus === 'CLOSED') return { text: 'Belt closed', cls: 'muted' };
-        if (arrival && f.status === 'LANDED') return { text: 'Landed', cls: 'info' };
-        if (isLate(f)) return { text: 'Expected ' + f.estimatedTimeLocal, cls: 'warn' };
-        return { text: 'Expected ' + (f.estimatedTimeLocal || f.scheduledTimeLocal), cls: 'info' };
-    }
-
     // Baggage belts: an arrival belt shows the flight whose baggage is on it, a departure belt the flight it loads.
     function renderBelt(arrival) {
         var flights = items.filter(function (f) {
@@ -311,7 +293,7 @@
 
         var main;
         if (current) {
-            var status = beltStatus(current, arrival);
+            var status = remarkOf(current.remark);
             main = '<div class="desk__main desk__main--open">' +
                 logoImg(mainAirline(current.designators)) +
                 '<div class="desk__airline">' + esc(designators(current.designators)) +
@@ -320,7 +302,7 @@
                 (current.routeCountryName ? '<div class="desk__country">' + esc(current.routeCountryName) + '</div>' : '') +
                 '<div class="desk__flight"><span>' + (arrival ? 'Arrival ' : 'Departure ') + esc(current.scheduledTimeLocal) + '</span>' +
                 (isLate(current) ? '<span class="muted">Expected ' + esc(current.estimatedTimeLocal) + '</span>' : '') + '</div>' +
-                '<div class="desk__status desk__status--' + status.cls + '">' + esc(status.text) + '</div>' +
+                '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
                 '</div>';
         } else {
             main = '<div class="desk__main desk__main--closed"><div class="desk__closed">' +
@@ -375,6 +357,7 @@
         info = value;
         bankSlot = null;
         airportClock = FidsClient.clock(info);
+        applyRemarkColors(info.remarkColors);
         hideMessage();
         rowsLaidOut = false;
         switch (info.type) {

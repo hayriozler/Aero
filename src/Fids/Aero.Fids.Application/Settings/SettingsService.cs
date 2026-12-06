@@ -38,4 +38,42 @@ public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZone
         await db.SaveChangesAsync(ct);
         timeZones.Set(tenant.TenantId, timeZoneId);
     }
+
+    public async Task<IReadOnlyDictionary<string, string>> GetRemarkColorsAsync(CancellationToken ct) =>
+        RemarkColorReader.Merge(await db.FidsSettingSet.AsNoTracking()
+            .Where(s => s.Key == FidsSettingKeys.RemarkColors)
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync(ct));
+
+    public async Task SetRemarkColorsAsync(IReadOnlyDictionary<string, string> colors, CancellationToken ct)
+    {
+        var changed = new Dictionary<string, string>();
+        foreach (var (tone, color) in colors)
+        {
+            if (!RemarkColors.Defaults.TryGetValue(tone, out var fallback))
+                throw new FidsValidationException($"'{tone}' is not a remark tone.");
+            var trimmed = color?.Trim() ?? "";
+            if (!RemarkColors.IsValid(trimmed))
+                throw new FidsValidationException($"'{color}' is not a colour for '{tone}'. Use a value such as #0f7a3d.");
+            if (!string.Equals(trimmed, fallback, StringComparison.OrdinalIgnoreCase))
+                changed[tone] = trimmed.ToLowerInvariant();
+        }
+
+        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.RemarkColors, ct);
+        if (changed.Count == 0)
+        {
+            if (setting is not null)
+                db.FidsSettingSet.Remove(setting);
+        }
+        else
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(changed);
+            if (setting is null)
+                db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.RemarkColors, json));
+            else
+                setting.UpdateValue(json);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
 }

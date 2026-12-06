@@ -3,7 +3,8 @@ namespace Aero.Fids.Domain.Flights;
 public sealed record GateDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
-    string GateCode, string? GateStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName);
+    string GateCode, string? GateStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName,
+    FlightRemark? Remark = null);
 
 public sealed record CounterDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
@@ -13,7 +14,8 @@ public sealed record CounterDataSetItem(
 public sealed record BeltDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
-    string BeltCode, string? BeltStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName);
+    string BeltCode, string? BeltStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName,
+    FlightRemark? Remark = null);
 
 public sealed record SpotDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,

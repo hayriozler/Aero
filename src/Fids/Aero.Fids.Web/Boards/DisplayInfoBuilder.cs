@@ -1,5 +1,6 @@
 using Aero.Fids.Application;
 using Aero.Fids.Application.ReferenceData;
+using Aero.Fids.Application.Settings;
 using Aero.Fids.Domain.Boards;
 
 namespace Aero.Fids.Web.Boards;
@@ -9,7 +10,7 @@ internal static class DisplayInfoBuilder
 {
     public static async Task<DisplayInfo> BuildAsync(
         string tenantId, DisplayClient display, int? screen, string? designUrl,
-        IReferenceDataStore referenceData, ITenantTimeZones timeZones, TimeProvider clock, CancellationToken ct)
+        IReferenceDataStore referenceData, ITenantTimeZones timeZones, IRemarkColorReader remarkColors, TimeProvider clock, CancellationToken ct)
     {
         await referenceData.EnsureLoadedAsync(tenantId, ct);
         var reference = referenceData.Get(tenantId);
@@ -19,6 +20,6 @@ internal static class DisplayInfoBuilder
             display.Name, display.Type, display.ResourceCode, display.Location, display.IsBank ? display.Name : null, screen, display.ScreenCount,
             TenantLocalTime.IanaId(zone), TenantLocalTime.UtcOffsetMinutes(clock.GetUtcNow(), zone),
             terminalCode, reference.FindTerminal(terminalCode)?.Description,
-            designUrl);
+            designUrl, await remarkColors.GetAsync(tenantId, ct));
     }
 }

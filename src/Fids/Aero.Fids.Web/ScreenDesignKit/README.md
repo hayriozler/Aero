@@ -127,11 +127,12 @@ visible. A single screen gets the first `rowsPerScreen` items.
 |---|---|
 | `name` | The display client's name. |
 | `type` | The screen type: `DepartureFlightList`, `ArrivalFlightList`, `FullFlightList`, `Counter`, `Gate`, `ArrivalBelt`, `DepartureBelt`, `Spot`. |
-| `resourceCode` | For a counter, gate, belt or stand screen: which one. Missing for an overview of all of them. |
+| `resourceCode` | For a counter, gate, belt or park position screen: which one. Missing for an overview of all of them. |
 | `location` | Free text from the display client. |
 | `bankName`, `bankPosition`, `bankSize` | For a bank of screens: its name, this screen's position (1 = left), the number of screens. |
 | `timeZone`, `utcOffsetMinutes` | The airport's time zone (IANA id) and its current offset. Use `FidsClient.clock(info)`. |
 | `terminalCode`, `terminalName` | The terminal of the screen's resource, when known. |
+| `remarkColors` | `{ ok, info, warn, alert, muted }`: the colour (`#rrggbb`) the airport chose for each remark tone in Settings. Apply them to the page, as the standard design does with CSS variables. |
 
 Fields without a value are left out of every message.
 
@@ -163,6 +164,7 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 | `routeAirportCode`, `routeAirportName`, `routeCountryName` | Destination of a departure, origin of an arrival. |
 | `airlineName` | Operating airline. |
 | `resources` | `[{ kind, code, status }]`, `kind` one of `Counter`, `Gate`, `Belt`, `Spot`. |
+| `remark` | What to say about the flight: `{ code, tone, time }`, or missing when there is nothing to say. See Remarks below. |
 
 ### One resource: `Counter`, `Gate`, `ArrivalBelt`, `DepartureBelt`, `Spot` with a `resourceCode`
 
@@ -172,8 +174,8 @@ above, without `terminalCode` and `resources`, plus the resource:
 | Screen type | Resource fields |
 |---|---|
 | `Counter` | `counterCode`, `counterStatus`, `counterDisplayCode` (the counters to show together, e.g. `11-12`) |
-| `Gate` | `gateCode`, `gateStatus` |
-| `ArrivalBelt`, `DepartureBelt` | `beltCode`, `beltStatus` |
+| `Gate` | `gateCode`, `gateStatus`, `remark` |
+| `ArrivalBelt`, `DepartureBelt` | `beltCode`, `beltStatus`, `remark` |
 | `Spot` | `spotCode`, `spotStatus` |
 
 A flight that leaves the resource (its gate was changed, for example) is removed from the data set.
@@ -182,3 +184,14 @@ A flight that leaves the resource (its gate was changed, for example) is removed
 
 One item per resource: `{ code, status, flights: [{ flightId, designators, status, scheduledTime,
 scheduledTimeLocal, estimatedTime, estimatedTimeLocal }] }`.
+
+### Remarks
+
+Flight lists, gates and belts carry a `remark` the server worked out, so every design says the same thing and no design
+needs its own status rules. It is `{ code, tone, time }`:
+
+- `code` names the message: `CANCELLED`, `DIVERTED`, `DEPARTED`, `BOARDING`, `LANDED`, `DELAYED`, `EXPECTED`, `SCHEDULED`,
+  `GO_TO_GATE`, `GATE_OPEN`, `CHECKIN_OPEN`, `BAGGAGE_ON_BELT`, `BELT_OPEN`, `BELT_CLOSED`. Look the wording up by it, in
+  your own language and style.
+- `tone` is the emphasis: `ok`, `info`, `warn`, `alert` or `muted`. Use it as a class name. Its colour comes from `displayInfo.remarkColors`.
+- `time` is the local time that goes with `DELAYED`, `EXPECTED` and `LANDED` (`14:30`), when there is one.

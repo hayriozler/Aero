@@ -15,4 +15,5 @@ public sealed record DisplayInfo(
     int UtcOffsetMinutes,
     string? TerminalCode,
     string? TerminalName,
-    string? DesignUrl = null);
+    string? DesignUrl = null,
+    IReadOnlyDictionary<string, string>? RemarkColors = null);

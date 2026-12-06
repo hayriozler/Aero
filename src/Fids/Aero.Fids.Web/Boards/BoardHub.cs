@@ -5,6 +5,7 @@ using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.ScreenDesigns;
+using Aero.Fids.Application.Settings;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Web.Endpoints.Boards;
@@ -20,7 +21,7 @@ public sealed class BoardHub(
     IConnectedClientsRegistry connectedClients, IDisplayClientRegistry displayClients,
     IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
     IReferenceDataStore referenceData, IFlightApiSessions flightApi, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
-    IScreenDesignResolver screenDesigns,
+    IScreenDesignResolver screenDesigns, IRemarkColorReader remarkColors,
     TimeProvider clock,
     ILogger<BoardHub> logger) : Hub
 {
@@ -88,7 +89,7 @@ public sealed class BoardHub(
 
         var info = await DisplayInfoBuilder.BuildAsync(
             tenantId, display, screen, await DesignUrlAsync(tenantId, display.Type, display.ScreenDesignId),
-            referenceData, timeZones, clock, Context.ConnectionAborted);
+            referenceData, timeZones, remarkColors, clock, Context.ConnectionAborted);
         await Clients.Caller.SendAsync("displayInfo", info, Context.ConnectionAborted);
         if (display.IsBank)
             await PublishBankSlotsAsync(tenantId, display.Name);

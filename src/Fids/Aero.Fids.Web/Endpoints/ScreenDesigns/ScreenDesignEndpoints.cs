@@ -4,6 +4,7 @@ using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.ScreenDesigns;
+using Aero.Fids.Application.Settings;
 using Aero.Fids.Domain;
 using Aero.Fids.Web.Boards;
 using Aero.Fids.Web.Endpoints.Boards;
@@ -102,7 +103,7 @@ public static class ScreenDesignEndpoints
         admin.MapGet("/live-data/{clientName}", async (
             string clientName, ITenantContext tenant, IDisplayClientRegistry displayClients,
             IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
-            IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader, TimeProvider clock,
+            IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader, IRemarkColorReader remarkColors, TimeProvider clock,
             CancellationToken ct) =>
         {
             var display = await displayClients.FindByNameAsync(tenant.TenantId, clientName, ct);
@@ -112,7 +113,7 @@ public static class ScreenDesignEndpoints
             if (!timeZones.IsKnown(tenant.TenantId))
                 await timeZoneLoader.LoadAsync(tenant.TenantId, ct);
             var info = await DisplayInfoBuilder.BuildAsync(
-                tenant.TenantId, display, display.IsBank ? 1 : null, null, referenceData, timeZones, clock, ct);
+                tenant.TenantId, display, display.IsBank ? 1 : null, null, referenceData, timeZones, remarkColors, clock, ct);
             var items = await BoardEndpoints.BuildBoardAsync(
                 tenant.TenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, ct);
             var json = JsonSerializer.Serialize(new { displayInfo = info, items }, _sampleJson);
