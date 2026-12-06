@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Api\Aero.Scanner.Api.csproj" />
+    <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Application\Aero.Scanner.Application.csproj" />
+    <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Infrastructure\Aero.Scanner.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Domain\Aero.Scanner.Domain.csproj" />
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
   </ItemGroup>

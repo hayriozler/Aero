@@ -1,6 +1,6 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Mapping;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Mapping;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Domain.Enums;
@@ -32,7 +32,7 @@ public static class DashboardEndpoints
     }
 
     private static async Task<Ok<DashboardSummaryDto>> GetSummary(
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext ctx,
         CancellationToken ct)
     {

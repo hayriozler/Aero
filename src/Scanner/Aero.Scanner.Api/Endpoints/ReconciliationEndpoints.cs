@@ -23,7 +23,7 @@ namespace Aero.Scanner.Api.Endpoints;
 
 //    private static async Task<Results<Ok<ReconciliationDto>, NotFound>> GetReconciliation(
 //        string flightKey,
-//        AeroScanDataContext db,
+//        IScannerDbContext db,
 //        CancellationToken ct)
 //    {
 //        if (!FlightKey.TryParse(flightKey, out var key))
@@ -38,7 +38,7 @@ namespace Aero.Scanner.Api.Endpoints;
 //    private static async Task<Results<Ok<ReconciliationDto>, NotFound, BadRequest<string>>> CloseReconciliation(
 //        string flightKey,
 //        string operatorId,
-//        AeroScanDataContext db,
+//        IScannerDbContext db,
 //        CancellationToken ct)
 //    {
 //        if (!FlightKey.TryParse(flightKey, out var key))

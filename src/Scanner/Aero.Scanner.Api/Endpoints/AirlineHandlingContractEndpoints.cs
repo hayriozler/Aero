@@ -1,5 +1,5 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -55,7 +55,7 @@ public static class AirlineHandlingContractEndpoints
     // ── Handlers ─────────────────────────────────────────────────────────────
 
     private static async Task<Ok<IReadOnlyList<AirlineHandlingContractDto>>> GetAll(
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext httpContext,
         CancellationToken ct)
     {
@@ -83,7 +83,7 @@ public static class AirlineHandlingContractEndpoints
 
     private static async Task<Results<Ok<AirlineHandlingContractDto>, NotFound>> GetById(
         int id,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext httpContext,
         CancellationToken ct)
     {
@@ -107,7 +107,7 @@ public static class AirlineHandlingContractEndpoints
 
     private static async Task<Results<Created<AirlineHandlingContractDto>, BadRequest<string>, Conflict<string>>> Create(
         CreateAirlineHandlingContractRequest request,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext httpContext,
         CancellationToken ct)
     {
@@ -160,7 +160,7 @@ public static class AirlineHandlingContractEndpoints
     private static async Task<Results<Ok<AirlineHandlingContractDto>, BadRequest<string>, NotFound>> Update(
         int id,
         UpdateAirlineHandlingContractRequest request,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext httpContext,
         CancellationToken ct)
     {
@@ -204,7 +204,7 @@ public static class AirlineHandlingContractEndpoints
 
     private static async Task<Results<NoContent, NotFound>> Deactivate(
         int id,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext httpContext,
         CancellationToken ct)
     {

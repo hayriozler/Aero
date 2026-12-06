@@ -12,10 +12,13 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
+    <PackageReference Include="Bogus" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Aero.Scanner.Api\Aero.Scanner.Api.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.WebUtilities\Aero.Shared.WebUtilities.csproj" />
+    <ProjectReference Include="..\Aero.Scanner.Application\Aero.Scanner.Application.csproj" />
+    <ProjectReference Include="..\Aero.Scanner.Infrastructure\Aero.Scanner.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

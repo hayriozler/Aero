@@ -43,8 +43,10 @@
   </Folder>
   <Folder Name="/src/Scanner/">
     <Project Path="src/Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj" />
+    <Project Path="src/Scanner/Aero.Scanner.Application/Aero.Scanner.Application.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Contracts/Aero.Scanner.Contracts.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Domain/Aero.Scanner.Domain.csproj" />
+    <Project Path="src/Scanner/Aero.Scanner.Infrastructure/Aero.Scanner.Infrastructure.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Migrations/Aero.Scanner.Migrations.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Mobile/Aero.Scanner.Mobile.csproj">
       <Deploy Solution="Debug|*" />

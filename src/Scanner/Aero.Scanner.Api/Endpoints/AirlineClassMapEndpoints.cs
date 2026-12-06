@@ -1,4 +1,4 @@
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -41,7 +41,7 @@ public static class AirlineClassMapEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<AirlineClassMapDto>>> GetAll(
-        AeroScanDataContext db, CancellationToken ct)
+        IScannerDbContext db, CancellationToken ct)
     {
         var items = await db.AirlineClassMapSet
             .AsNoTracking()
@@ -53,7 +53,7 @@ public static class AirlineClassMapEndpoints
     }
 
     private static async Task<Results<Created<AirlineClassMapDto>, Conflict<string>>> Create(
-        CreateAirlineClassMapRequest request, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        CreateAirlineClassMapRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         var exists = await db.AirlineClassMapSet.AnyAsync(
             m => m.AirlineCode == request.AirlineCode.ToUpperInvariant().Trim()
@@ -73,7 +73,7 @@ public static class AirlineClassMapEndpoints
 
     private static async Task<Results<Ok<AirlineClassMapDto>, NotFound>> Update(
         string airlineCode, char sourceClass, UpdateAirlineClassMapRequest request,
-        AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         var map = await db.AirlineClassMapSet.FirstOrDefaultAsync(
             m => m.AirlineCode == airlineCode.ToUpperInvariant()
@@ -89,7 +89,7 @@ public static class AirlineClassMapEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        string airlineCode, char sourceClass, AeroScanDataContext db, CancellationToken ct)
+        string airlineCode, char sourceClass, IScannerDbContext db, CancellationToken ct)
     {
         var map = await db.AirlineClassMapSet.FirstOrDefaultAsync(
             m => m.AirlineCode == airlineCode.ToUpperInvariant()

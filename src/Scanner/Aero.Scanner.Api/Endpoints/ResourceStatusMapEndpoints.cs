@@ -1,4 +1,4 @@
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -41,7 +41,7 @@ public static class ResourceStatusMapEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<ResourceStatusMapDto>>> GetAll(
-        AeroScanDataContext db, CancellationToken ct)
+        IScannerDbContext db, CancellationToken ct)
     {
         var items = await db.ResourceStatusMapSet
             .AsNoTracking()
@@ -53,7 +53,7 @@ public static class ResourceStatusMapEndpoints
     }
 
     private static async Task<Results<Created<ResourceStatusMapDto>, Conflict<string>>> Create(
-        CreateResourceStatusMapRequest request, AeroScanDataContext db, CancellationToken ct)
+        CreateResourceStatusMapRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var exists = await db.ResourceStatusMapSet.AnyAsync(
             m => m.SourceResourceName == request.SourceResourceName.Trim()
@@ -77,7 +77,7 @@ public static class ResourceStatusMapEndpoints
 
     private static async Task<Results<Ok<ResourceStatusMapDto>, NotFound>> Update(
         string sourceName, string sourceStatus, UpdateResourceStatusMapRequest request,
-        AeroScanDataContext db, CancellationToken ct)
+        IScannerDbContext db, CancellationToken ct)
     {
         var map = await db.ResourceStatusMapSet.FirstOrDefaultAsync(
             m => m.SourceResourceName == sourceName
@@ -92,7 +92,7 @@ public static class ResourceStatusMapEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        string sourceName, string sourceStatus, AeroScanDataContext db, CancellationToken ct)
+        string sourceName, string sourceStatus, IScannerDbContext db, CancellationToken ct)
     {
         var map = await db.ResourceStatusMapSet.FirstOrDefaultAsync(
             m => m.SourceResourceName == sourceName

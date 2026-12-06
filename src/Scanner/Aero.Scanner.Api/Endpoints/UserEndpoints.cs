@@ -1,5 +1,5 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -46,7 +46,7 @@ public static class UserEndpoints
         group.MapGet("/{id:int}/audit", async (
             int id,
             IQueryHandler<AuditQuery<User>, IReadOnlyList<AuditEntryResponse>> handler,
-            AeroScanDataContext db,
+            IScannerDbContext db,
             HttpContext ctx,
             CancellationToken ct) =>
         {
@@ -59,7 +59,7 @@ public static class UserEndpoints
     }
 
     // Handling agents only see users of their own company. Users without a profile are visible to airport operators only.
-    private static async Task<bool> IsVisibleAsync(int userId, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    private static async Task<bool> IsVisibleAsync(int userId, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
         if (isAirport)
@@ -68,7 +68,7 @@ public static class UserEndpoints
     }
 
     private static async Task<List<ScannerUserDto>> LoadDtosAsync(
-        AeroScanDataContext db, HttpContext ctx, int? id, CancellationToken ct)
+        IScannerDbContext db, HttpContext ctx, int? id, CancellationToken ct)
     {
         var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
 
@@ -91,10 +91,10 @@ public static class UserEndpoints
         ];
     }
 
-    private static async Task<IResult> GetAll(HttpContext ctx, AeroScanDataContext db, CancellationToken ct) =>
+    private static async Task<IResult> GetAll(HttpContext ctx, IScannerDbContext db, CancellationToken ct) =>
         ApiResult.Ok(ctx, (IReadOnlyList<ScannerUserDto>)await LoadDtosAsync(db, ctx, null, ct));
 
-    private static async Task<IResult> GetById(int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+    private static async Task<IResult> GetById(int id, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         var dto = (await LoadDtosAsync(db, ctx, id, ct)).FirstOrDefault();
         return dto is null
@@ -105,7 +105,7 @@ public static class UserEndpoints
     private static async Task<IResult> Create(
         ScannerCreateUserRequest request,
         HttpContext ctx,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         IPasswordHasherService hasher,
         CancellationToken ct)
     {
@@ -147,7 +147,7 @@ public static class UserEndpoints
         int id,
         ScannerUpdateUserRequest request,
         HttpContext ctx,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         CancellationToken ct)
     {
         var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
@@ -193,7 +193,7 @@ public static class UserEndpoints
 
     // Soft delete: the user can no longer log in and every refresh token is revoked.
     private static async Task<IResult> Deactivate(
-        int id, HttpContext ctx, AeroScanDataContext db, IRefreshTokenRevoker revoker, CancellationToken ct)
+        int id, HttpContext ctx, IScannerDbContext db, IRefreshTokenRevoker revoker, CancellationToken ct)
     {
         if (!await IsVisibleAsync(id, ctx, db, ct))
             return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
@@ -213,7 +213,7 @@ public static class UserEndpoints
         int id,
         AdminResetPasswordRequest request,
         HttpContext ctx,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         IPasswordHasherService hasher,
         IRefreshTokenRevoker revoker,
         CancellationToken ct)
@@ -232,7 +232,7 @@ public static class UserEndpoints
     }
 
     private static async Task<string?> ValidateRolesAsync(
-        IEnumerable<string> roleNames, bool callerIsAirport, AeroScanDataContext db, CancellationToken ct)
+        IEnumerable<string> roleNames, bool callerIsAirport, IScannerDbContext db, CancellationToken ct)
     {
         var names = roleNames.Distinct().ToList();
         if (names.Count == 0)

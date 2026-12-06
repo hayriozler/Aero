@@ -1,5 +1,5 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -55,7 +55,7 @@ public static class CompanyEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<CompanyDto>>> GetAll(
-        HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
 
@@ -68,7 +68,7 @@ public static class CompanyEndpoints
     }
 
     private static async Task<Results<Ok<CompanyDto>, NotFound>> GetByCode(
-        string code, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        string code, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         var (callerCompanyCode, isAirport) = ctx.GetCompanyContext();
 
@@ -80,7 +80,7 @@ public static class CompanyEndpoints
     }
 
     private static async Task<Results<Created<CompanyDto>, BadRequest<string>, Conflict<string>>> Create(
-        CreateCompanyRequest request, AeroScanDataContext db, CancellationToken ct)
+        CreateCompanyRequest request, IScannerDbContext db, CancellationToken ct)
     {
         if (!Enum.TryParse<CompanyType>(request.Type, ignoreCase: true, out var type))
             return TypedResults.BadRequest($"Unknown company type '{request.Type}'.");
@@ -100,7 +100,7 @@ public static class CompanyEndpoints
     }
 
     private static async Task<Results<Ok<CompanyDto>, BadRequest<string>, NotFound>> Update(
-        string code, UpdateCompanyRequest request, AeroScanDataContext db, CancellationToken ct)
+        string code, UpdateCompanyRequest request, IScannerDbContext db, CancellationToken ct)
     {
         if (!Enum.TryParse<CompanyType>(request.Type, ignoreCase: true, out var type))
             return TypedResults.BadRequest($"Unknown company type '{request.Type}'.");
@@ -119,7 +119,7 @@ public static class CompanyEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Deactivate(
-        string code, AeroScanDataContext db, CancellationToken ct)
+        string code, IScannerDbContext db, CancellationToken ct)
     {
         var company = await db.CompanySet.FirstOrDefaultAsync(c => c.Code == code, ct);
         if (company is null) return TypedResults.NotFound();

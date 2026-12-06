@@ -1,4 +1,4 @@
-﻿using Aero.Scanner.Api.Persistence;
+﻿using Aero.Scanner.Application.Interfaces;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,7 +29,7 @@ public static class ReportEndpoints
 
     private static async Task<Results<Ok<IReadOnlyList<FlightReportDto>>, NotFound>> GetFlightReport(
         string flightKey,
-        AeroScanDataContext dbContext,
+        IScannerDbContext dbContext,
         CancellationToken ct)
     {
         var report = await dbContext.Database.SqlQuery<FlightReportDto>($"""
@@ -49,7 +49,7 @@ public static class ReportEndpoints
 
     private static async Task<Ok<DailyStatsDto>> GetDailyStats(
         DateOnly? date,
-        AeroScanDataContext dbContext,
+        IScannerDbContext dbContext,
         CancellationToken ct)
     {
         var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -68,7 +68,7 @@ public static class ReportEndpoints
 
     private static async Task<Ok<IReadOnlyList<MishandledBagDto>>> GetMishandledBags(
         DateOnly? date,
-        AeroScanDataContext dbContext,
+        IScannerDbContext dbContext,
         CancellationToken ct)
     {
         var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);

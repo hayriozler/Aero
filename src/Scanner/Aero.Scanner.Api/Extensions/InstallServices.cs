@@ -1,8 +1,5 @@
-﻿using Aero.Scanner.Api.Services;
-using Aero.Scanner.Api.Services.BaggageMessageResolvers;
-using Aero.Scanner.Api.Services.BaggageMessagesHandlers;
+﻿using Aero.Scanner.Application.Services;
 using Aero.Scanner.Contracts.Consts;
-using Aero.Scanner.Contracts.Requests.TextMessages;
 using Aero.Scanner.Domain.Enums;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.RolePermissions;
@@ -91,21 +88,4 @@ public static class InstallServices
         return services;
     }
 
-    public static IServiceCollection InstallMessageHandlers(this IServiceCollection services)
-    {
-        // Scoped: the handlers use the scoped DbContext.
-        services.AddScoped<IBaggageMessageHandler<TextMessageDepartureBagRequest>, BaggageBsmMessageServiceHandler>();
-        services.AddScoped<IBaggageMessageHandler<TextMessageDepartureBagChgRequest>, BaggageChgMessageServiceHandler>();
-        services.AddScoped<IBaggageMessageHandler<TextMessageDepartureBagDeleteRequest>, BaggageDeleteMessageServiceHandler>();
-        services.AddScoped<IBaggageMessageHandler<TextMessageBcmRequest>, BaggageBcmMessageServiceHandler>();
-        services.AddScoped<IBaggageMessageHandler<TextMessageBumRequest>, BaggageBumMessageServiceHandler>();
-
-        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageDepartureBagRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagRequest>>();
-        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageDepartureBagChgRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagChgRequest>>();
-        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageDepartureBagDeleteRequest>, BaggageMessageHandlerResolver<TextMessageDepartureBagDeleteRequest>>();
-        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageBcmRequest>, BaggageMessageHandlerResolver<TextMessageBcmRequest>>();
-        services.AddScoped<IBaggageMessageHandlerResolver<TextMessageBumRequest>, BaggageMessageHandlerResolver<TextMessageBumRequest>>();
-
-        return services;
-    }
 }

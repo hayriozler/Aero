@@ -1,4 +1,4 @@
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -46,7 +46,7 @@ public static class SystemConfigurationEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<SystemConfigurationDto>>> GetAll(
-        AeroScanDataContext db, CancellationToken ct)
+        IScannerDbContext db, CancellationToken ct)
     {
         var items = await db.SystemConfigurationSet
             .AsNoTracking()
@@ -58,7 +58,7 @@ public static class SystemConfigurationEndpoints
     }
 
     private static async Task<Results<Ok<SystemConfigurationDto>, NotFound>> GetByKey(
-        string key, AeroScanDataContext db, CancellationToken ct)
+        string key, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.SystemConfigurationSet.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Key == key.ToUpperInvariant(), ct);
@@ -67,7 +67,7 @@ public static class SystemConfigurationEndpoints
     }
 
     private static async Task<Results<Created<SystemConfigurationDto>, Conflict<string>>> Create(
-        CreateSystemConfigurationRequest request, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        CreateSystemConfigurationRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         var exists = await db.SystemConfigurationSet.AnyAsync(s => s.Key == request.Key.ToUpperInvariant(), ct);
         if (exists)
@@ -82,7 +82,7 @@ public static class SystemConfigurationEndpoints
     }
 
     private static async Task<Results<Ok<SystemConfigurationDto>, NotFound>> Update(
-        string key, UpdateSystemConfigurationRequest request, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        string key, UpdateSystemConfigurationRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         var item = await db.SystemConfigurationSet
             .FirstOrDefaultAsync(s => s.Key == key.ToUpperInvariant(), ct);
@@ -96,7 +96,7 @@ public static class SystemConfigurationEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        string key, AeroScanDataContext db, CancellationToken ct)
+        string key, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.SystemConfigurationSet
             .FirstOrDefaultAsync(s => s.Key == key.ToUpperInvariant(), ct);

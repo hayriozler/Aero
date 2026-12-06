@@ -1,4 +1,4 @@
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -46,7 +46,7 @@ public static class ContainerClassEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<ContainerClassDto>>> GetAll(
-        AeroScanDataContext db, CancellationToken ct)
+        IScannerDbContext db, CancellationToken ct)
     {
         var items = await db.ContainerTypeClassSet
             .AsNoTracking()
@@ -58,7 +58,7 @@ public static class ContainerClassEndpoints
     }
 
     private static async Task<Results<Ok<ContainerClassDto>, NotFound>> GetByTypeCode(
-        string typeCode, AeroScanDataContext db, CancellationToken ct)
+        string typeCode, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeClassSet.AsNoTracking()
             .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant(), ct);
@@ -67,7 +67,7 @@ public static class ContainerClassEndpoints
     }
 
     private static async Task<Results<Created<ContainerClassDto>, Conflict<string>>> Create(
-        CreateContainerClassRequest request, AeroScanDataContext db, CancellationToken ct)
+        CreateContainerClassRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var exists = await db.ContainerTypeClassSet
             .AnyAsync(c => c.TypeCode == request.ContainerTypeCode.ToUpperInvariant(), ct);
@@ -83,7 +83,7 @@ public static class ContainerClassEndpoints
     }
 
     private static async Task<Results<Ok<ContainerClassDto>, NotFound>> Update(
-        string typeCode, UpdateContainerClassRequest request, AeroScanDataContext db, CancellationToken ct)
+        string typeCode, UpdateContainerClassRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeClassSet
             .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant(), ct);
@@ -97,7 +97,7 @@ public static class ContainerClassEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        string typeCode, AeroScanDataContext db, CancellationToken ct)
+        string typeCode, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeClassSet
             .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant(), ct);

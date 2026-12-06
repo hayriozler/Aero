@@ -1,4 +1,4 @@
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;

@@ -1,4 +1,4 @@
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Migrations;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
@@ -28,6 +28,9 @@ builder.Services.AddScoped(sp =>
     options.UseScannerNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.ScannerConnectionStringKey));
     return new AeroScanDataContext(options.Options);
 });
+
+builder.Services.AddScoped<DataSeedService>();
+builder.Services.AddScoped<DataSeedFakerService>();
 
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Aero.Scanner.Migrations");
@@ -59,6 +62,13 @@ foreach (var tenant in tenants)
     // MigrateAsync also creates the database when it does not exist yet.
     await db.Database.MigrateAsync(ct);
     logger.LogInformation("Tenant {TenantId} done.", tenant.Id);
+
+    // Reference data and roles are seeded on every run. Initial users need Seed:InitialPassword.
+    await services.GetRequiredService<DataSeedService>().SeedAsync();
+
+    // Dummy flights are for local development only.
+    if (builder.Environment.IsDevelopment())
+        await services.GetRequiredService<DataSeedFakerService>().FeedDummyDataAsync(25);
 }
 
 logger.LogInformation("All tenants migrated.");

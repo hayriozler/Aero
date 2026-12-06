@@ -29,7 +29,7 @@
 
 //    private static async Task<Results<Created<ScanRecord>, BadRequest<string>>> SubmitScan(
 //        SubmitScanRequest request,
-//        AeroScanDataContext db,
+//        IScannerDbContext db,
 //        CancellationToken ct)
 //    {
 //        var record = new ScanRecord
@@ -58,7 +58,7 @@
 
 //    private static async Task<Ok> SubmitBatch(
 //        IReadOnlyList<SubmitScanRequest> requests,
-//        AeroScanDataContext db,
+//        IScannerDbContext db,
 //        CancellationToken ct)
 //    {
 //        // Sort by device timestamp to handle late offline scans in order
@@ -91,7 +91,7 @@
 
 //    private static async Task<Ok<IReadOnlyList<ScanRecord>>> GetFlightScans(
 //        string flightKey,
-//        AeroScanDataContext db,
+//        IScannerDbContext db,
 //        CancellationToken ct)
 //    {
 //        var records = await db.ScanRecordSet
@@ -104,7 +104,7 @@
 
 //    private static async Task<Results<Ok<DeviceStatus>, NotFound>> GetDeviceStatus(
 //        string deviceId,
-//        AeroScanDataContext db,
+//        IScannerDbContext db,
 //        CancellationToken ct)
 //    {
 //        var status = await db.DeviceStatuseSet

@@ -1,5 +1,5 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -59,7 +59,7 @@ public static class ContainerEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<ContainerDto>>, BadRequest<string>>> GetByFlight(
-        int flightId, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        int flightId, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         if (flightId <= 0)
             return TypedResults.BadRequest("flightId is required.");
@@ -77,14 +77,14 @@ public static class ContainerEndpoints
     }
 
     private static async Task<Results<Ok<ContainerDto>, NotFound>> GetById(
-        int id, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        int id, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         var c = await db.ContainerSet.OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         return c is null ? TypedResults.NotFound() : TypedResults.Ok(ToDto(c));
     }
 
     private static async Task<Results<Created<ContainerDto>, BadRequest<string>, NotFound>> Create(
-        CreateContainerRequest request, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        CreateContainerRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         // The flight must be one the caller may reach, otherwise it is reported as not found.
         var flightExists = await db.DepartureFlightSet.OwnedBy(ctx.GetCompanyScope()).AnyAsync(f => f.Id == request.FlightId, ct);
@@ -107,7 +107,7 @@ public static class ContainerEndpoints
     }
 
     private static async Task<Results<Ok<ContainerDto>, BadRequest<string>, NotFound>> Update(
-        int id, UpdateContainerRequest request, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        int id, UpdateContainerRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         var container = await db.ContainerSet.OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (container is null) return TypedResults.NotFound();
@@ -126,7 +126,7 @@ public static class ContainerEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        int id, AeroScanDataContext db, HttpContext ctx, CancellationToken ct)
+        int id, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
         var container = await db.ContainerSet.OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (container is null) return TypedResults.NotFound();

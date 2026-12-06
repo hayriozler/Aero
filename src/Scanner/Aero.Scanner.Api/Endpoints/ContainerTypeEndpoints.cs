@@ -1,4 +1,4 @@
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -46,7 +46,7 @@ public static class ContainerTypeEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<ContainerTypeDto>>> GetAll(
-        AeroScanDataContext db, CancellationToken ct)
+        IScannerDbContext db, CancellationToken ct)
     {
         var items = await db.ContainerTypeSet
             .AsNoTracking()
@@ -58,7 +58,7 @@ public static class ContainerTypeEndpoints
     }
 
     private static async Task<Results<Ok<ContainerTypeDto>, NotFound>> GetByCode(
-        string code, AeroScanDataContext db, CancellationToken ct)
+        string code, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeSet.AsNoTracking()
             .FirstOrDefaultAsync(t => t.Code == code.ToUpperInvariant(), ct);
@@ -67,7 +67,7 @@ public static class ContainerTypeEndpoints
     }
 
     private static async Task<Results<Created<ContainerTypeDto>, Conflict<string>>> Create(
-        CreateContainerTypeRequest request, AeroScanDataContext db, CancellationToken ct)
+        CreateContainerTypeRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var exists = await db.ContainerTypeSet.AnyAsync(t => t.Code == request.Code.ToUpperInvariant(), ct);
         if (exists)
@@ -81,7 +81,7 @@ public static class ContainerTypeEndpoints
     }
 
     private static async Task<Results<Ok<ContainerTypeDto>, NotFound>> Update(
-        string code, UpdateContainerTypeRequest request, AeroScanDataContext db, CancellationToken ct)
+        string code, UpdateContainerTypeRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeSet
             .FirstOrDefaultAsync(t => t.Code == code.ToUpperInvariant(), ct);
@@ -95,7 +95,7 @@ public static class ContainerTypeEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        string code, AeroScanDataContext db, CancellationToken ct)
+        string code, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeSet
             .FirstOrDefaultAsync(t => t.Code == code.ToUpperInvariant(), ct);

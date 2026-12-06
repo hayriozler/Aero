@@ -1,6 +1,6 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Mapping;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Mapping;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Domain.Aggregates.Flights;
@@ -36,7 +36,7 @@ public static class ArrivalFlightEndpoints
     ];
 
     private static IQueryable<ArrivalFlightRow> WithArrivalJoins(
-        this IQueryable<ArrivalFlight> query, AeroScanDataContext db)
+        this IQueryable<ArrivalFlight> query, IScannerDbContext db)
         => query
             .LeftJoin(db.ArrivalFlightReconciliationSet,
                 f => f.Id,
@@ -92,7 +92,7 @@ public static class ArrivalFlightEndpoints
         RushBagCount: row.Recon?.RushBagCount ?? 0);
 
     private static async Task<Ok<IReadOnlyList<ArrivalFlightDto>>> ListArrivalFlights(
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext httpContext,
         bool includeAll = false,
         DateOnly? from = null,
@@ -124,7 +124,7 @@ public static class ArrivalFlightEndpoints
 
     private static async Task<Results<Ok<ArrivalFlightDto>, NotFound>> GetArrivalFlight(
         int id,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext httpContext,
         CancellationToken ct)
     {

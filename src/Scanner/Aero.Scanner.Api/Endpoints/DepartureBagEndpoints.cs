@@ -1,6 +1,6 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Mapping;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Mapping;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Domain.Aggregates.Bags;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -60,7 +60,7 @@ public static class DepartureBagEndpoints
 
     private static async Task<Results<Ok<DepartureBagDto>, NotFound>> GetBagByTag(
         string tagNumber,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext ctx,
         CancellationToken ct)
     {
@@ -75,7 +75,7 @@ public static class DepartureBagEndpoints
 
     private static async Task<Ok<IReadOnlyList<DepartureBagDto>>> GetBagsForFlight(
         int flightId,
-        AeroScanDataContext db,
+        IScannerDbContext db,
         HttpContext ctx,
         CancellationToken ct)
     {
@@ -99,7 +99,7 @@ public static class DepartureBagEndpoints
 
     //private static async Task<Results<Created<BagDto>, BadRequest<string>>> CheckInBag(
     //    CheckInBagRequest request,
-    //    AeroScanDataContext db,
+    //    IScannerDbContext db,
     //    CancellationToken ct)
     //{
     //    BagTagNumber.TryParse(request.TagNumber, out var tag);
@@ -141,7 +141,7 @@ public static class DepartureBagEndpoints
     //private static async Task<Results<Ok<BagDto>, NotFound, BadRequest<string>>> OffloadBag(
     //    string tagNumber,
     //    OffloadBagRequest request,
-    //    AeroScanDataContext db,
+    //    IScannerDbContext db,
     //    CancellationToken ct)
     //{
     //    if (!BagTagNumber.TryParse(tagNumber, out var tag))
@@ -167,7 +167,7 @@ public static class DepartureBagEndpoints
 
     //private static async Task<Results<Ok<BagDto>, NotFound, BadRequest<string>>> TransferBag(
     //    TransferBagRequest request,
-    //    AeroScanDataContext db,
+    //    IScannerDbContext db,
     //    CancellationToken ct)
     //{
     //    //if (!BagTagNumber.TryParse(request.TagNumber, out var tag))
@@ -187,7 +187,7 @@ public static class DepartureBagEndpoints
 
     //private static async Task<Results<Ok<IReadOnlyList<ScanEventDto>>, NotFound>> GetBagJourney(
     //    string tagNumber,
-    //    AeroScanDataContext db,
+    //    IScannerDbContext db,
     //    CancellationToken ct)
     //{
     //    if (!BagTagNumber.TryParse(tagNumber, out var tag))
@@ -205,7 +205,7 @@ public static class DepartureBagEndpoints
 
     //private static async Task<Ok<IReadOnlyList<BagDto>>> GetUnmatchedBags(
     //    string flightKey,
-    //    AeroScanDataContext db,
+    //    IScannerDbContext db,
     //    CancellationToken ct)
     //{
     //    //if (!FlightKey.TryParse(flightKey, out var key))

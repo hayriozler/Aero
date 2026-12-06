@@ -1,5 +1,5 @@
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Api.Persistence;
+using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
@@ -61,7 +61,7 @@ public static class HandheldTerminalEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<HandheldTerminalDto>>> GetAll(
-        HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         var (companyCode, isAirport) = ctx.GetCompanyContext();
 
@@ -83,7 +83,7 @@ public static class HandheldTerminalEndpoints
     }
 
     private static async Task<Results<Ok<HandheldTerminalDto>, NotFound>> GetById(
-        int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        int id, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         var (companyCode, isAirport) = ctx.GetCompanyContext();
 
@@ -99,7 +99,7 @@ public static class HandheldTerminalEndpoints
     }
 
     private static async Task<Results<Created<HandheldTerminalDto>, BadRequest<string>, ForbidHttpResult, Conflict<string>>> Create(
-        CreateHandheldTerminalRequest request, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        CreateHandheldTerminalRequest request, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         if (!ctx.IsAirportOperator()) return TypedResults.Forbid();
 
@@ -115,7 +115,7 @@ public static class HandheldTerminalEndpoints
     }
 
     private static async Task<Results<Ok<HandheldTerminalDto>, ForbidHttpResult, NotFound>> Update(
-        int id, UpdateHandheldTerminalRequest request, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        int id, UpdateHandheldTerminalRequest request, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         if (!ctx.IsAirportOperator()) return TypedResults.Forbid();
 
@@ -129,7 +129,7 @@ public static class HandheldTerminalEndpoints
     }
 
     private static async Task<Results<Ok<HandheldTerminalDto>, BadRequest<string>, ForbidHttpResult, NotFound>> Assign(
-        int id, AssignHandheldTerminalRequest request, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        int id, AssignHandheldTerminalRequest request, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         if (!ctx.IsAirportOperator()) return TypedResults.Forbid();
 
@@ -148,7 +148,7 @@ public static class HandheldTerminalEndpoints
     }
 
     private static async Task<Results<Ok<HandheldTerminalDto>, ForbidHttpResult, NotFound>> Unassign(
-        int id, HttpContext ctx, AeroScanDataContext db, CancellationToken ct)
+        int id, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
     {
         if (!ctx.IsAirportOperator()) return TypedResults.Forbid();
 
