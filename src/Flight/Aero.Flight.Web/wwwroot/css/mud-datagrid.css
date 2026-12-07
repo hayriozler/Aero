@@ -126,3 +126,17 @@
 .status-select-pill-error { background-color: var(--mud-palette-error); color: var(--mud-palette-error-text); }
 .status-select-pill-dark { background-color: var(--mud-palette-dark); color: var(--mud-palette-dark-text); }
 .status-select-pill-surface { background-color: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+
+/* CodeSelect: wide open list, entries not clipped */
+.code-select-popover {
+    min-width: 300px;
+}
+
+.code-select-popover .mud-chip {
+    max-width: none;
+}
+
+.code-select-popover .mud-chip .mud-chip-content {
+    overflow: visible;
+    text-overflow: clip;
+}

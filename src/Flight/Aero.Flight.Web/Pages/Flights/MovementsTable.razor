@@ -101,18 +101,10 @@
                 @if (context.Item.ArrivalId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <MudSelect T="string" Value="@(context.Item.ArrivalStatus ?? "")"
-                                   ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: true, v))"
-                                   ToStringFunc="@(code => code)"
-                                   InputClass="@StatusColorClass(context.Item.ArrivalStatus)"
-                                   Margin="Margin.Dense" Variant="Variant.Text" Style="min-width:110px">
-                            @foreach (var status in EditableStatusOptions)
-                            {
-                                <MudSelectItem T="string" Value="@status.Code">
-                                    <MudChip T="string" Size="Size.Small" Color="@StatusColor(status.Code)">@status.Label</MudChip>
-                                </MudSelectItem>
-                            }
-                        </MudSelect>
+                        <CodeSelect Options="StatusSelectOptions" Value="@(context.Item.ArrivalStatus ?? "")"
+                                    ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: true, v ?? ""))"
+                                    InputClass="@StatusColorClass(context.Item.ArrivalStatus)"
+                                    ColorFunc="@StatusColor" Style="min-width:110px" />
                     </div>
                 }
                 else
@@ -128,15 +120,9 @@
                 @if (context.Item.ArrivalId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <MudSelect T="string" Value="@(context.Item.ArrivalTerminalCode ?? "")"
-                                   ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: true, v))"
-                                   ToStringFunc="@(code => code)"
-                                   Clearable="true" Margin="Margin.Dense" Variant="Variant.Text" Style="min-width:90px">
-                            @foreach (var terminal in _terminals)
-                            {
-                                <MudSelectItem T="string" Value="@terminal.Code">@terminal.Label</MudSelectItem>
-                            }
-                        </MudSelect>
+                        <CodeSelect Options="TerminalSelectOptions" Value="@(context.Item.ArrivalTerminalCode ?? "")"
+                                    ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: true, v ?? ""))"
+                                    Clearable="true" Style="min-width:90px" />
                     </div>
                 }
                 else
@@ -158,18 +144,10 @@
                 @if (context.Item.DepartureId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <MudSelect T="string" Value="@(context.Item.DepartureStatus ?? "")"
-                                   ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: false, v))"
-                                   ToStringFunc="@(code => code)"
-                                   InputClass="@StatusColorClass(context.Item.DepartureStatus)"
-                                   Margin="Margin.Dense" Variant="Variant.Text" Style="min-width:110px">
-                            @foreach (var status in EditableStatusOptions)
-                            {
-                                <MudSelectItem T="string" Value="@status.Code">
-                                    <MudChip T="string" Size="Size.Small" Color="@StatusColor(status.Code)">@status.Label</MudChip>
-                                </MudSelectItem>
-                            }
-                        </MudSelect>
+                        <CodeSelect Options="StatusSelectOptions" Value="@(context.Item.DepartureStatus ?? "")"
+                                    ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: false, v ?? ""))"
+                                    InputClass="@StatusColorClass(context.Item.DepartureStatus)"
+                                    ColorFunc="@StatusColor" Style="min-width:110px" />
                     </div>
                 }
                 else
@@ -185,15 +163,9 @@
                 @if (context.Item.DepartureId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <MudSelect T="string" Value="@(context.Item.DepartureTerminalCode ?? "")"
-                                   ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: false, v))"
-                                   ToStringFunc="@(code => code)"
-                                   Clearable="true" Margin="Margin.Dense" Variant="Variant.Text" Style="min-width:90px">
-                            @foreach (var terminal in _terminals)
-                            {
-                                <MudSelectItem T="string" Value="@terminal.Code">@terminal.Label</MudSelectItem>
-                            }
-                        </MudSelect>
+                        <CodeSelect Options="TerminalSelectOptions" Value="@(context.Item.DepartureTerminalCode ?? "")"
+                                    ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: false, v ?? ""))"
+                                    Clearable="true" Style="min-width:90px" />
                     </div>
                 }
                 else
@@ -281,6 +253,8 @@
     private List<MetadataOption> _statusOptions = [new(_allOption, _allOption)];
 
     private IEnumerable<MetadataOption> EditableStatusOptions => _statusOptions.Where(s => s.Code != _allOption);
+    private IEnumerable<CodeSelectOption> StatusSelectOptions => EditableStatusOptions.Select(s => new CodeSelectOption(s.Code, s.Label));
+    private IEnumerable<CodeSelectOption> TerminalSelectOptions => _terminals.Select(t => new CodeSelectOption(t.Code, t.Label));
 
     protected override async Task OnInitializedAsync()
     {
