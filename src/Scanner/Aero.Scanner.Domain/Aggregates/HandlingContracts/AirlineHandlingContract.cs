@@ -82,6 +82,12 @@ public sealed class AirlineHandlingContract : AuditableEntity<int>
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public void Deactivate()
+    {
+        IsActive = false;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public bool Matches(string flightNumber, DateTime scheduledDeparture)
     {
         if (!IsActive) return false;

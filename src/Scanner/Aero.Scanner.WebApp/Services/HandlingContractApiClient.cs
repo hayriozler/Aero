@@ -78,10 +78,20 @@ public sealed class HandlingContractApiClient(HttpClient client, ILogger<Handlin
     {
         try
         {
-            var response = await client.DeleteAsync($"/api/handling-contracts/{id}", ct);
+            var response = await client.PostAsync($"/api/handling-contracts/{id}/deactivate", null, ct);
             return response.IsSuccessStatusCode;
         }
         catch { return false; }
+    }
+
+    public async Task<(bool Success, string? Error)> DeleteAsync(int id, CancellationToken ct = default)
+    {
+        try
+        {
+            var response = await client.DeleteAsync($"/api/handling-contracts/{id}", ct);
+            return response.IsSuccessStatusCode ? (true, null) : (false, await response.ReadApiErrorAsync(ct));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return (false, ex.Message); }
     }
 
     public async Task<IReadOnlyList<CompanyDto>> GetHandlingAgentCompaniesAsync(CancellationToken ct = default)

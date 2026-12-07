@@ -37,7 +37,8 @@ public static class UserEndpoints
             .WithName("UpdateUser")
             .AddEndpointFilter<EndPointValidationFilter<ScannerUpdateUserRequest>>();
 
-        group.MapDelete("/{id:int}", Deactivate).WithName("DeactivateUser");
+        group.MapDelete("/{id:int}", Deactivate).WithName("DeactivateUser")
+            .RequireAuthorization(ScannerPolicies.AirportOperator);
 
         group.MapPost("/{id:int}/reset-password", ResetPassword)
             .WithName("AdminResetPassword")

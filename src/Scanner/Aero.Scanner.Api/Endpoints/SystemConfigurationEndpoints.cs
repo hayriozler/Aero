@@ -13,8 +13,9 @@ public static class SystemConfigurationEndpoints
 {
     public static IEndpointRouteBuilder MapSystemConfigurationEndpoints(this IEndpointRouteBuilder app)
     {
+        // Readable by any signed-in user (the container panel needs the status list); changes are admin only.
         var group = app.MapGroup("/api/system-configs")
-            .RequireAuthorization(ScannerPolicies.AirportOperator);
+            .RequireAuthorization();
 
         group.MapGet("/", GetAll)
             .WithName("GetAllSystemConfigurations")
@@ -27,18 +28,21 @@ public static class SystemConfigurationEndpoints
 
         group.MapPost("/", Create)
             .WithName("CreateSystemConfiguration")
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .AddEndpointFilter<EndPointValidationFilter<CreateSystemConfigurationRequest>>()
             .Produces<SystemConfigurationDto>(201)
             .ProducesProblem(409);
 
         group.MapPut("/{key}", Update)
             .WithName("UpdateSystemConfiguration")
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .AddEndpointFilter<EndPointValidationFilter<UpdateSystemConfigurationRequest>>()
             .Produces<SystemConfigurationDto>()
             .ProducesProblem(404);
 
         group.MapDelete("/{key}", Delete)
             .WithName("DeleteSystemConfiguration")
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .Produces(204)
             .ProducesProblem(404);
 

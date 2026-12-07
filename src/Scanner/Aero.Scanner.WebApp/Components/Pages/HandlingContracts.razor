@@ -5,6 +5,7 @@
 @attribute [Authorize(Roles = SystemDefinedRoles.Admin)]
 @inject HandlingContractApiClient Api
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 @inject ClientTimeService Time
 @inject IJSRuntime JS
 @inject IStringLocalizer<SharedResources> L
@@ -266,6 +267,11 @@
                                 <span class="material-symbols-outlined text-sm">block</span>
                             </button>
                         }
+                        <button @onclick="() => DeleteAsync(context.Item)"
+                                class="text-on-surface-variant hover:text-error transition-colors"
+                                title="Delete">
+                            <span class="material-symbols-outlined text-sm">delete</span>
+                        </button>
                         <button @onclick="() => OpenAudit(context.Item.Id, AuditLabel(context.Item))"
                                 class="text-on-surface-variant hover:text-warning transition-colors"
                                 title="Audit History">
@@ -470,6 +476,26 @@
         else
         {
             _formError = error ?? "An unexpected error occurred.";
+        }
+    }
+
+    private async Task DeleteAsync(AirlineHandlingContractDto contract)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            "Delete contract",
+            $"Delete the contract for {contract.AirlineCode} with {contract.HandlingCompanyName}? This cannot be undone. Use Deactivate to keep the history.",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true) return;
+
+        var (ok, error) = await Api.DeleteAsync(contract.Id);
+        if (ok)
+        {
+            Snackbar.Add($"Contract for {contract.AirlineCode} deleted.", Severity.Info);
+            _contracts = await Api.GetAllAsync();
+        }
+        else
+        {
+            Snackbar.Add(error ?? "Failed to delete contract.", Severity.Error);
         }
     }
 

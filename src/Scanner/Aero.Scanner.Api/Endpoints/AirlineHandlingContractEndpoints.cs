@@ -42,11 +42,15 @@ public static class AirlineHandlingContractEndpoints
             .ProducesProblem(400)
             .ProducesProblem(404);
 
-        group.MapDelete("/{id:int}", Deactivate)
+        group.MapPost("/{id:int}/deactivate", Deactivate)
             .WithName("DeactivateHandlingContract")
             .Produces(204)
             .ProducesProblem(404);
 
+        group.MapDelete("/{id:int}", Delete)
+            .WithName("DeleteHandlingContract")
+            .Produces(204)
+            .ProducesProblem(404);
 
         return app;
     }
@@ -221,6 +225,30 @@ public static class AirlineHandlingContractEndpoints
         if (isHandlingAgent && contract.HandlingCompanyCode != userCompanyCode)
             return TypedResults.NotFound();
 
+        contract.Deactivate();
+        await db.SaveChangesAsync(ct);
+
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, NotFound>> Delete(
+        int id,
+        IScannerDbContext db,
+        HttpContext httpContext,
+        CancellationToken ct)
+    {
+        var userCompanyCode = httpContext.GetCompanyCode();
+        var isHandlingAgent = httpContext.IsHandlingAgent();
+
+        var contract = await db.HandlingContractSet
+            .Include(c => c.FlightNumbers)
+            .FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (contract is null) return TypedResults.NotFound();
+
+        if (isHandlingAgent && contract.HandlingCompanyCode != userCompanyCode)
+            return TypedResults.NotFound();
+
+        db.HandlingContractSet.Remove(contract);
         await db.SaveChangesAsync(ct);
 
         return TypedResults.NoContent();

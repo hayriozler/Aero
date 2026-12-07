@@ -188,7 +188,7 @@
                                     class="text-on-surface-variant hover:text-secondary transition-colors">
                                 <span class="material-symbols-outlined text-sm">lock_reset</span>
                             </button>
-                            @if (context.Item.IsActive)
+                            @if (context.Item.IsActive && _isAdmin)
                             {
                                 <button @onclick="() => DeactivateAsync(context.Item)" title="Deactivate"
                                         class="text-on-surface-variant hover:text-error transition-colors">
@@ -255,12 +255,15 @@
         public HashSet<string> SelectedRoleNames { get; set; } = [];
     }
 
+    private bool _isAdmin;
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthState).User;
+        _isAdmin = user.IsInRole(SystemDefinedRoles.Admin);
         var companyType = user.FindFirst("company_type")?.Value ?? string.Empty;
         _isAirportOperator = string.Equals(companyType, ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);
         var companyCode = user.FindFirst("company_code");

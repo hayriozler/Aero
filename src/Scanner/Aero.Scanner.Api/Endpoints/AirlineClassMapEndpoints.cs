@@ -34,6 +34,7 @@ public static class AirlineClassMapEndpoints
 
         group.MapDelete("/{airlineCode}/{sourceClass}", Delete)
             .WithName("DeleteAirlineClassMap")
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .Produces(204)
             .ProducesProblem(404);
 
