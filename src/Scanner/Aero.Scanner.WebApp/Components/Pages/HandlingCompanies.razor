@@ -53,6 +53,18 @@
                     <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Company Code *</label>
                     <MudTextField @bind-Value="_form.Code" Placeholder="e.g. CELEBI" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="20" />
                 </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Email</label>
+                    <MudTextField @bind-Value="_form.Email" Placeholder="e.g. ops@company.com" InputType="InputType.Email" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="150" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Telephone</label>
+                    <MudTextField @bind-Value="_form.Phone" Placeholder="e.g. +90 212 000 00 00" InputType="InputType.Telephone" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="30" />
+                </div>
+                <div class="space-y-1 md:col-span-2">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Address</label>
+                    <MudTextField @bind-Value="_form.Address" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="300" Lines="2" />
+                </div>
             </div>
             <div class="flex items-center gap-3 pt-2">
                 <button @onclick="SaveAsync" disabled="@_saving"
@@ -86,6 +98,8 @@
                     <span class="font-mono font-bold text-primary-container">@context.Item.Code</span>
                 </CellTemplate>
             </PropertyColumn>            
+            <PropertyColumn Property="c => c.Email" Title="Email" Sortable="true" Filterable="true" />
+            <PropertyColumn Property="c => c.Phone" Title="Telephone" Sortable="true" Filterable="true" />
             <PropertyColumn Property="c => c.CreatedAt" Title="Created" Sortable="true" Filterable="false">
                 <CellTemplate>
                     <span class="font-mono text-xs text-on-surface-variant">@Time.FormatDate(context.Item.CreatedAt)</span>
@@ -141,6 +155,9 @@
     {
         public string Code { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? Phone { get; set; }
+        public string? Address { get; set; }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -164,7 +181,7 @@
 
     private void OpenAudit(string code, string label)
     {
-        _auditPk = JsonSerializer.Serialize(new { Id = code });
+        _auditPk = JsonSerializer.Serialize(new { Code = code });
         _auditLabel = label;
         _auditOpen = true;
     }
@@ -180,7 +197,7 @@
     private void OpenEditForm(CompanyDto c)
     {
         _editCode = c.Code;
-        _form = new() { Name = c.Name, Code = c.Code };
+        _form = new() { Name = c.Name, Code = c.Code, Email = c.Email, Phone = c.Phone, Address = c.Address };
         _formError = string.Empty;
         _formVisible = true;
     }
@@ -198,12 +215,12 @@
 
         if (!string.IsNullOrEmpty(_editCode))
         {
-            var req = new Aero.Scanner.Contracts.Requests.UpdateCompanyRequest(_form.Code.ToUpperInvariant(), _form.Name, "HandlingAgent");
+            var req = new Aero.Scanner.Contracts.Requests.UpdateCompanyRequest(_form.Code.ToUpperInvariant(), _form.Name, "HandlingAgent", _form.Email, _form.Phone, _form.Address);
             (success, _, error) = await Api.UpdateAsync(_editCode, req);
         }
         else
         {
-            var req = new Aero.Scanner.Contracts.Requests.CreateCompanyRequest(_form.Code.ToUpperInvariant(), _form.Name, "HandlingAgent");
+            var req = new Aero.Scanner.Contracts.Requests.CreateCompanyRequest(_form.Code.ToUpperInvariant(), _form.Name, "HandlingAgent", _form.Email, _form.Phone, _form.Address);
             (success, _, error) = await Api.CreateAsync(req);
         }
         _saving = false;

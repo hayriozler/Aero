@@ -10,6 +10,9 @@ public sealed class CreateCompanyRequestValidator : AbstractValidator<CreateComp
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Email).EmailAddress().MaximumLength(150).When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MaximumLength(30);
+        RuleFor(x => x.Address).MaximumLength(300);
         RuleFor(x => x.Type)
             .NotEmpty()
             .Must(t => Enum.TryParse<CompanyType>(t, ignoreCase: true, out _))
@@ -23,6 +26,9 @@ public sealed class UpdateCompanyRequestValidator : AbstractValidator<UpdateComp
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Email).EmailAddress().MaximumLength(150).When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MaximumLength(30);
+        RuleFor(x => x.Address).MaximumLength(300);
         RuleFor(x => x.Type)
             .NotEmpty()
             .Must(t => Enum.TryParse<CompanyType>(t, ignoreCase: true, out _))

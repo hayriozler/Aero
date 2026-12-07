@@ -92,7 +92,7 @@ public static class CompanyEndpoints
             return TypedResults.Conflict($"A company with code '{code}' already exists.");
 
         // Named arguments: the signature is (code, name, type) and the two strings are easy to swap.
-        var company = Company.Create(code: request.Code, name: request.Name, type: type);
+        var company = Company.Create(code: request.Code, name: request.Name, type: type, email: request.Email, phone: request.Phone, address: request.Address);
         db.CompanySet.Add(company);
         await db.SaveChangesAsync(ct);
 
@@ -112,7 +112,7 @@ public static class CompanyEndpoints
         if (!string.Equals(request.Code.Trim(), company.Code, StringComparison.OrdinalIgnoreCase))
             return TypedResults.BadRequest("The company code cannot be changed.");
 
-        company.Update(code: company.Code, name: request.Name, type: type);
+        company.Update(code: company.Code, name: request.Name, type: type, email: request.Email, phone: request.Phone, address: request.Address);
         await db.SaveChangesAsync(ct);
 
         return TypedResults.Ok(ToDto(company));
@@ -131,5 +131,5 @@ public static class CompanyEndpoints
 
 
     private static CompanyDto ToDto(Company c) =>
-        new(c.Code, c.Name, c.Type.ToString(), c.CreatedAt);
+        new(c.Code, c.Name, c.Type.ToString(), c.CreatedAt, c.Email, c.Phone, c.Address);
 }

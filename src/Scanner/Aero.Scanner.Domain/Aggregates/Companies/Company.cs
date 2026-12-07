@@ -9,10 +9,17 @@ public sealed class Company : AuditableEntity
     public string Name { get; private set; } = string.Empty;
 
     public CompanyType Type { get; private set; }
+
+    public string? Email { get; private set; }
+    public string? Phone { get; private set; }
+    public string? Address { get; private set; }
+
     // EF Core
     private Company() { }
 
-    public static Company Create(string code, string name, CompanyType type)
+    public static Company Create(
+        string code, string name, CompanyType type,
+        string? email = null, string? phone = null, string? address = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -21,11 +28,16 @@ public sealed class Company : AuditableEntity
         {
             Code = code.ToUpperInvariant().Trim(),
             Name = name.Trim(),
-            Type = type
+            Type = type,
+            Email = Clean(email),
+            Phone = Clean(phone),
+            Address = Clean(address)
         };
     }
 
-    public void Update(string code, string name, CompanyType type)
+    public void Update(
+        string code, string name, CompanyType type,
+        string? email = null, string? phone = null, string? address = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
@@ -33,5 +45,10 @@ public sealed class Company : AuditableEntity
         Code = code.ToUpperInvariant().Trim();
         Name = name.Trim();
         Type = type;
+        Email = Clean(email);
+        Phone = Clean(phone);
+        Address = Clean(address);
     }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

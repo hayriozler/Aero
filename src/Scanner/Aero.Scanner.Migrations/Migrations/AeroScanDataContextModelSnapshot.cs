@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207135729_MoveContractFlighttoReference";
+    public override string LastMigrationId => "20261207184203_CompanyContactFields";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -384,6 +384,10 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasColumnType("citext")
                     .HasColumnName("Code");
 
+                b.Property<string>("Address")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -392,10 +396,18 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
 
+                b.Property<string>("Email")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(150)
                     .HasColumnType("citext");
+
+                b.Property<string>("Phone")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
 
                 b.Property<int>("Type")
                     .HasColumnType("integer");

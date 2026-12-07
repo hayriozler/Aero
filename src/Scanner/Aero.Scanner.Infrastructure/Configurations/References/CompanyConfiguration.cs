@@ -25,6 +25,10 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
             .IsRequired();
 
 
+        builder.Property(c => c.Email).HasMaxLength(150);
+        builder.Property(c => c.Phone).HasMaxLength(30);
+        builder.Property(c => c.Address).HasMaxLength(300);
+
         builder.Property(c => c.Type)
             .IsRequired();
 
@@ -37,6 +41,9 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.HasAuditDisplayName(p => p.Code, "Code");
         builder.HasAuditDisplayName(p => p.Name, "Name");
         builder.HasAuditDisplayName(p => p.Type, "Type");
+        builder.HasAuditDisplayName(p => p.Email, "Email");
+        builder.HasAuditDisplayName(p => p.Phone, "Phone");
+        builder.HasAuditDisplayName(p => p.Address, "Address");
     }
 }
 
