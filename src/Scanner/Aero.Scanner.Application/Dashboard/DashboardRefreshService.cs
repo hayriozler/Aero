@@ -1,3 +1,4 @@
+using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
@@ -37,10 +38,12 @@ internal sealed class DashboardRefreshService(IScannerDbContext db, TimeProvider
         if (flights.Count == 0)
             return new DashboardRefreshResult(0, 0, 0);
 
+        var resourceMaps = await LoadResourceMapsAsync(ct);
+
         var changed = 0;
         foreach (var flight in flights)
         {
-            var status = DeriveStatus(flight, now);
+            var status = DeriveStatus(flight, now, resourceMaps);
             if (status is not null && status != flight.FlightStatus)
             {
                 flight.SetFlightStatus(status.Value);
@@ -55,22 +58,48 @@ internal sealed class DashboardRefreshService(IScannerDbContext db, TimeProvider
         return new DashboardRefreshResult(flights.Count, changed, written);
     }
 
+    // Source resource statuses and the code each one stands for, as an operator keeps them on the Resource Status Maps page.
+    private async Task<Dictionary<(string Resource, string Status), string>> LoadResourceMapsAsync(CancellationToken ct)
+    {
+        var maps = await db.ResourceStatusMapSet.AsNoTracking()
+            .Where(m => m.SourceResourceName == ResourceNames.Gate || m.SourceResourceName == ResourceNames.CheckIn)
+            .ToListAsync(ct);
+
+        return maps.ToDictionary(
+            m => (m.SourceResourceName.ToUpperInvariant(), m.SourceResourceStatus.ToUpperInvariant()),
+            m => m.TargetResourceStatus.Trim().ToUpperInvariant());
+    }
+
+    // A flight keeps the status of its gate and check-in either as the code or as the source status; the map turns the latter into the code.
+    private static string? ResolveCode(string resource, string? stored, Dictionary<(string Resource, string Status), string> maps)
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+            return null;
+
+        var key = stored.Trim().ToUpperInvariant();
+        return maps.TryGetValue((resource.ToUpperInvariant(), key), out var code) ? code : key;
+    }
+
     // The status the check-in and gate say the flight is in, or null when the flight is not ours to change.
-    private static DepartureFlightStatus? DeriveStatus(DepartureFlight flight, DateTime now)
+    private static DepartureFlightStatus? DeriveStatus(
+        DepartureFlight flight, DateTime now, Dictionary<(string Resource, string Status), string> maps)
     {
         if (flight.FlightStatus is DepartureFlightStatus.Departed or DepartureFlightStatus.Cancelled or DepartureFlightStatus.Completed)
             return null;
 
-        if (flight.GateStatus == "C")
+        var gate = ResolveCode(ResourceNames.Gate, flight.GateStatus, maps);
+        var checkIn = ResolveCode(ResourceNames.CheckIn, flight.CheckInStatus, maps);
+
+        if (gate == ResourceStatusCodes.Closed)
             return DepartureFlightStatus.GateClosed;
 
-        if (flight.GateStatus == "O")
+        if (gate == ResourceStatusCodes.Open)
         {
             var untilDeparture = (flight.EstimatedDateTime ?? flight.ScheduledDateTime) - now;
             return untilDeparture <= _finalCallBefore ? DepartureFlightStatus.FinalCall : DepartureFlightStatus.Boarding;
         }
 
-        if (flight.CheckInStatus == "O")
+        if (checkIn == ResourceStatusCodes.Open)
             return DepartureFlightStatus.CheckInOpen;
 
         // Check-in and gate are both closed or unknown again: fall back to the plain schedule state.

@@ -12,8 +12,8 @@ public sealed class ResourceStatusMap
     {
         SourceResourceName = sourceResourceName.Trim(),
         SourceResourceStatus = sourceResourceStatus.Trim(),
-        TargetResourceStatus = targetResourceStatus.Trim(),
+        TargetResourceStatus = targetResourceStatus.Trim().ToUpperInvariant(),
     };
 
-    public void Update(string targetResourceStatus) => TargetResourceStatus = targetResourceStatus.Trim();
+    public void Update(string targetResourceStatus) => TargetResourceStatus = targetResourceStatus.Trim().ToUpperInvariant();
 }

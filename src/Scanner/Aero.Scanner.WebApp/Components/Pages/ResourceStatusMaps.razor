@@ -1,10 +1,10 @@
 @page "/resource-status-maps"
+@using Aero.Scanner.Contracts.Consts
 @attribute [Authorize]
 @inject ContainerApiClient Api
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<SharedResources> L
 @using System.Text.Json
-@using Aero.Scanner.Contracts.Consts
 @using Aero.Scanner.Contracts.Requests
 @using Aero.Scanner.WebApp.Resources
 
@@ -52,9 +52,14 @@
                                   Margin="Margin.Dense" MaxLength="20" Disabled="@(_editKey is not null)" />
                 </div>
                 <div class="space-y-1">
-                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Target Status * (1 char)</label>
-                    <MudTextField @bind-Value="_form.TargetResourceStatus" Placeholder="e.g. X" Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" MaxLength="1" />
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Target Status *</label>
+                    <MudSelect T="string" @bind-Value="_form.TargetResourceStatus" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (var status in ResourceStatusCodes.All)
+                        {
+                            <MudSelectItem T="string" Value="@status">@status</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <p class="text-[0.65rem] text-on-surface-variant">IGNORE: the status is skipped, as if the resource reported nothing.</p>
                 </div>
             </div>
             <div class="flex items-center gap-3 pt-2">

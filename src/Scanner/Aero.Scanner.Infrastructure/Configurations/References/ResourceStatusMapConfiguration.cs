@@ -22,7 +22,7 @@ internal sealed class ResourceStatusMapConfiguration : IEntityTypeConfiguration<
             .IsRequired();
 
         builder.Property(u => u.TargetResourceStatus)
-            .HasMaxLength(1)
+            .HasMaxLength(10)
             .IsRequired();
 
         builder.HasAuditType<ResourceStatusMap, ResourceStatusMapLog>();

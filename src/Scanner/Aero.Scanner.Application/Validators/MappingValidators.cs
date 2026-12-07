@@ -1,3 +1,4 @@
+using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Requests;
 using FluentValidation;
 
@@ -27,15 +28,15 @@ public sealed class CreateResourceStatusMapRequestValidator : AbstractValidator<
     {
         RuleFor(x => x.SourceResourceName).NotEmpty().MaximumLength(20);
         RuleFor(x => x.SourceResourceStatus).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.TargetResourceStatus).NotEmpty().MaximumLength(1)
-            .WithMessage("Target status must be a single character (max 1).");
+        RuleFor(x => x.TargetResourceStatus).Must(ResourceStatusCodes.IsValid)
+            .WithMessage("Target status must be OPEN, CLOSED, UNKNOWN or IGNORE.");
     }
 }
 
 public sealed class UpdateResourceStatusMapRequestValidator : AbstractValidator<UpdateResourceStatusMapRequest>
 {
-    public UpdateResourceStatusMapRequestValidator() => RuleFor(x => x.TargetResourceStatus).NotEmpty().MaximumLength(1)
-            .WithMessage("Target status must be a single character (max 1).");
+    public UpdateResourceStatusMapRequestValidator() => RuleFor(x => x.TargetResourceStatus).Must(ResourceStatusCodes.IsValid)
+            .WithMessage("Target status must be OPEN, CLOSED, UNKNOWN or IGNORE.");
 }
 
 public sealed class CreateFlightStatusMapRequestValidator : AbstractValidator<CreateFlightStatusMapRequest>

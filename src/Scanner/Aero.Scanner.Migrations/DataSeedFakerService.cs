@@ -1,3 +1,4 @@
+using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.HandlingContracts;
@@ -77,8 +78,8 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
             // Gate and check-in are only relevant while the flight is still being processed
             if (status is not (DepartureFlightStatus.Departed or DepartureFlightStatus.Cancelled))
             {
-                flight.SetGate($"G{f.Random.Int(1, 40)}", f.PickRandom("O", "B", "F", "C"));
-                flight.SetCheckin($"C{f.Random.Int(1, 20)}", f.PickRandom("O", "C"));
+                flight.SetGate($"G{f.Random.Int(1, 40)}", f.PickRandom(ResourceStatusCodes.Open, ResourceStatusCodes.Closed, ResourceStatusCodes.Unknown));
+                flight.SetCheckin($"C{f.Random.Int(1, 20)}", f.PickRandom(ResourceStatusCodes.Open, ResourceStatusCodes.Closed));
             }
 
             flight.SetChute($"CH-{f.Random.Int(1, 12)}");

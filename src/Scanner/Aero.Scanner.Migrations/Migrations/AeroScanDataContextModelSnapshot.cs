@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207184203_CompanyContactFields";
+    public override string LastMigrationId => "20261207190131_ResourceStatusVocabulary";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -641,8 +641,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(10)");
 
                 b.Property<string>("CheckInStatus")
-                    .HasMaxLength(1)
-                    .HasColumnType("character varying(1)");
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
 
                 b.Property<string>("Chute")
                     .HasMaxLength(30)
@@ -678,8 +678,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(10)");
 
                 b.Property<string>("GateStatus")
-                    .HasMaxLength(1)
-                    .HasColumnType("character varying(1)");
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
 
                 b.Property<string>("HandlingCompanyCode")
                     .HasColumnType("citext");
@@ -934,8 +934,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("TargetResourceStatus")
                     .IsRequired()
-                    .HasMaxLength(1)
-                    .HasColumnType("character varying(1)");
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
 
                 b.HasKey("SourceResourceName", "SourceResourceStatus");
 

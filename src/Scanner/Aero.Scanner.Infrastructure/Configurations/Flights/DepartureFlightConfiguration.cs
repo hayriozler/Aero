@@ -23,9 +23,9 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
         builder.Property(f => f.CountryType).HasMaxLength(10);
         builder.Property(f => f.Terminal).HasMaxLength(10);
         builder.Property(f => f.Gate).HasMaxLength(10);
-        builder.Property(f => f.GateStatus).HasMaxLength(1);
+        builder.Property(f => f.GateStatus).HasMaxLength(10);
         builder.Property(f => f.CheckIn).HasMaxLength(10);
-        builder.Property(f => f.CheckInStatus).HasMaxLength(1);
+        builder.Property(f => f.CheckInStatus).HasMaxLength(10);
         builder.Property(f => f.Chute).HasMaxLength(30);
         builder.Property(f => f.FlightStatus).HasConversion<short>().IsRequired();
 

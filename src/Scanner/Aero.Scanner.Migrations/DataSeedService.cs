@@ -134,26 +134,26 @@ public class DataSeedService(
 
         if (await dataContext.ResourceStatusMapSet.FirstOrDefaultAsync(p => p.SourceResourceName == "CheckIn" && p.SourceResourceStatus == "Open") is null)
         {
-            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("CheckIn", "Open", "O"));
+            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create(ResourceNames.CheckIn, "Open", ResourceStatusCodes.Open));
         }
         if (await dataContext.ResourceStatusMapSet.FirstOrDefaultAsync(p => p.SourceResourceName == "CheckIn" && p.SourceResourceStatus == "Close") is null)
         {
-            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("CheckIn", "Close", "C"));
+            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create(ResourceNames.CheckIn, "Close", ResourceStatusCodes.Closed));
         }
 
         if (await dataContext.ResourceStatusMapSet.FirstOrDefaultAsync(p => p.SourceResourceName == "Gate" && (p.SourceResourceStatus == "Open" || p.SourceResourceStatus == "Boarding")) is null)
         {
-            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("Gate", "Open", "O"));
-            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("Gate", "Boarding", "O"));
+            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create(ResourceNames.Gate, "Open", ResourceStatusCodes.Open));
+            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create(ResourceNames.Gate, "Boarding", ResourceStatusCodes.Open));
         }
         if (await dataContext.ResourceStatusMapSet.FirstOrDefaultAsync(p => p.SourceResourceName == "Gate" && (p.SourceResourceStatus == "Open" || p.SourceResourceStatus == "Deboarding")) is null)
         {
-            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("Gate", "Close", "C"));
-            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("Gate", "Deboarding", "C"));
+            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create(ResourceNames.Gate, "Close", ResourceStatusCodes.Closed));
+            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create(ResourceNames.Gate, "Deboarding", ResourceStatusCodes.Closed));
         }
         if (await dataContext.ResourceStatusMapSet.FirstOrDefaultAsync(p => p.SourceResourceName == "Carousel" && p.SourceResourceStatus == "Open") is null)
         {
-            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create("Carousel", "Open", "O"));
+            dataContext.ResourceStatusMapSet.Add(ResourceStatusMap.Create(ResourceNames.Carousel, "Open", ResourceStatusCodes.Open));
         }
         await dataContext.SaveChangesAsync();
 
