@@ -77,7 +77,7 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
         PreviousAirport = previousAirport;
         OriginAirport = originAirport;
     }
-    public void SetHandlingCompany(string handlingCode) => HandlingCompanyCode = handlingCode;
+    public void SetHandlingCompany(string? handlingCode) => HandlingCompanyCode = handlingCode;
     public void SetFlightData(string airlineCode, string flightNumber, DateTime scheduledDateTime)
     {
         AirlineCode = airlineCode;

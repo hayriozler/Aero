@@ -72,7 +72,7 @@ public sealed class DepartureFlight : Entity<int>, IFlight
     }
 
     public void SetFlightStatus(DepartureFlightStatus flightStatus) => FlightStatus = flightStatus;
-    public void SetHandlingCompany(string handlingCode) => HandlingCompanyCode = handlingCode;
+    public void SetHandlingCompany(string? handlingCode) => HandlingCompanyCode = handlingCode;
     public void SetFlightData(string airlineCode, string flightNumber, DateTime scheduledDateTime)
     {
         AirlineCode = airlineCode;

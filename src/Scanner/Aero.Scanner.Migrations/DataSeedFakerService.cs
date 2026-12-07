@@ -1,5 +1,6 @@
 using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Domain.Aggregates.Flights;
+using Aero.Scanner.Domain.Aggregates.HandlingContracts;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
 using Aero.Scanner.Domain.Enums;
 using Bogus;
@@ -15,7 +16,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
     private static readonly string[] _airports =
         ["JFK", "LHR", "FRA", "CDG", "DXB", "DOH", "IST", "EWR", "ATL", "ORD", "YYZ", "MAD", "FCO", "VIE", "BRU", "CPH", "HEL", "WAW", "ZRH", "LIS", "DUB", "BCN", "BER"];
 
-    private static readonly string[] _handlingCodes = ["Tgs", "Havas", "Celebi"];
+    private static readonly string[] _handlingCodes = ["TGS", "HAVAS", "CELEBI"];
 
     // Weighted pool — Scheduled and Departed appear more often than edge states
     private static readonly DepartureFlightStatus[] _departureStatusPool =
@@ -143,7 +144,58 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
         return result;
     }
 
+    // Airlines left without a contract so the "no contract" situation can be tested.
+    private const int _airlinesWithoutContract = 2;
+
+    /// <summary>
+    /// Builds handling contracts from the airlines that are in the flight tables: two airlines get none, the rest are
+    /// split evenly (random pick) between Celebi, Havas and Tgs. Each flight's handler follows its airline's contract.
+    /// Runs only while there are no contracts, so contracts entered by hand are never touched.
+    /// </summary>
+    private async Task SeedHandlingContractsAsync()
+    {
+        if (await dataContext.HandlingContractSet.AnyAsync()) return;
+
+        var departures = await dataContext.DepartureFlightSet.ToListAsync();
+        var arrivals = await dataContext.ArrivalFlightSet.ToListAsync();
+
+        var airlines = departures.Select(d => d.AirlineCode)
+            .Concat(arrivals.Select(a => a.AirlineCode))
+            .Distinct()
+            .OrderBy(_ => Random.Shared.Next())
+            .ToList();
+        if (airlines.Count == 0) return;
+
+        var withoutContract = airlines.Take(_airlinesWithoutContract).ToHashSet();
+        var contracted = airlines.Skip(_airlinesWithoutContract).ToList();
+
+        var companyByAirline = new Dictionary<string, string>();
+        for (var i = 0; i < contracted.Count; i++)
+            companyByAirline[contracted[i]] = _handlingCodes[i % _handlingCodes.Length]; // round robin over a shuffled list = thirds
+
+        // Wide enough to cover every flight that is in the database, wherever its dates are.
+        var scheduled = departures.Select(d => d.ScheduledDateTime).Concat(arrivals.Select(a => a.ScheduledDateTime)).ToList();
+        var from = new[] { DateTime.UtcNow.Date.AddMonths(-1), scheduled.Min().Date.AddDays(-1) }.Min();
+        var to = new[] { DateTime.UtcNow.Date.AddYears(1), scheduled.Max().Date.AddDays(1) }.Max();
+        foreach (var (airline, company) in companyByAirline)
+            dataContext.HandlingContractSet.Add(
+                AirlineHandlingContract.Create(airline, company, from, to, "Seeded test contract"));
+
+        foreach (var d in departures)
+            d.SetHandlingCompany(companyByAirline.GetValueOrDefault(d.AirlineCode));
+        foreach (var a in arrivals)
+            a.SetHandlingCompany(companyByAirline.GetValueOrDefault(a.AirlineCode));
+
+        await dataContext.SaveChangesAsync();
+    }
+
     public async Task FeedDummyDataAsync(int top)
+    {
+        await SeedFlightsAsync(top);
+        await SeedHandlingContractsAsync();
+    }
+
+    private async Task SeedFlightsAsync(int top)
     {
         // Runs on every development start. The ids (ARR0003KL, DEP0007TK) repeat between runs, so seeding a database
         // that already has flights would break the unique RemoteSystemId index.

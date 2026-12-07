@@ -37,8 +37,8 @@ public sealed class AirlineHandlingContract : AuditableEntity<int>
         {
             AirlineCode = airlineCode.ToUpperInvariant().Trim(),
             HandlingCompanyCode = handlingCompanyCode,
-            ValidFrom = validFrom,
-            ValidTo = validTo,
+            ValidFrom = AsUtc(validFrom),
+            ValidTo = AsUtc(validTo),
             IsActive = true,
             Notes = notes?.Trim()
         };
@@ -57,11 +57,15 @@ public sealed class AirlineHandlingContract : AuditableEntity<int>
 
         AirlineCode = airlineCode.ToUpperInvariant().Trim();
         HandlingCompanyCode = handlingCompanyCode;
-        ValidFrom = validFrom;
-        ValidTo = validTo;
+        ValidFrom = AsUtc(validFrom);
+        ValidTo = AsUtc(validTo);
         Notes = notes?.Trim();
         UpdatedAt = DateTime.UtcNow;
     }
+
+    // Date pickers send Kind=Unspecified, which Npgsql refuses for timestamptz columns.
+    private static DateTime AsUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
 
     public void SetFlightNumbers(IEnumerable<string> flightNumbers)
     {

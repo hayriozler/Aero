@@ -66,9 +66,10 @@ foreach (var tenant in tenants)
     // Reference data and roles are seeded on every run. Initial users need Seed:AdminPassword (the AppHost passes it as `Seed__AdminPassword`).
     await services.GetRequiredService<DataSeedService>().SeedAsync();
 
-    // Dummy flights are for local development only.
-    if (builder.Environment.IsDevelopment())
-        await services.GetRequiredService<DataSeedFakerService>().FeedDummyDataAsync(25);
+#if DEBUG
+    // Demo flights, contracts and handlers exist only in Debug builds.
+    await services.GetRequiredService<DataSeedFakerService>().FeedDummyDataAsync(25);
+#endif
 }
 
 logger.LogInformation("All tenants migrated.");

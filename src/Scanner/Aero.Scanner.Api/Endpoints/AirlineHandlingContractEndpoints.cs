@@ -125,12 +125,16 @@ public static class AirlineHandlingContractEndpoints
 
         var airlineCode = request.AirlineCode.ToUpperInvariant().Trim();
 
+        // The date picker sends Kind=Unspecified; Npgsql only accepts UTC for timestamptz parameters.
+        var validFrom = DateTime.SpecifyKind(request.ValidFrom, DateTimeKind.Utc);
+        var validTo = DateTime.SpecifyKind(request.ValidTo, DateTimeKind.Utc);
+
         var overlap = await db.HandlingContractSet
             .AnyAsync(c => c.IsActive
                         && c.HandlingCompanyCode == effectiveCompanyCode
                         && c.AirlineCode == airlineCode
-                        && c.ValidFrom < request.ValidTo
-                        && c.ValidTo > request.ValidFrom, ct);
+                        && c.ValidFrom < validTo
+                        && c.ValidTo > validFrom, ct);
 
         if (overlap)
             return TypedResults.Conflict(

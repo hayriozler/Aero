@@ -45,6 +45,7 @@ builder.Services.AddAeroScanJwtAuth(builder.Configuration);
 builder.Services.AddOpenApi();
 
 builder.Services.AddScannerApplication();
+builder.Services.AddHostedService<Aero.Scanner.Api.Workers.DashboardRefreshWorker>();
 
 
 var app = builder.Build();
