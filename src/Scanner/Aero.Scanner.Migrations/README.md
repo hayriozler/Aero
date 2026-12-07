@@ -1,6 +1,6 @@
 # Aero.Scanner.Migrations
 
-EF Core migrations for `AeroScanDataContext`. Scanner is multi tenant: every tenant in the tenant catalog gets its own Scanner database, named `<tenantId>_scanner` and created on the same server as the catalog. Schemas: `identity`, `audits`, `references`, `flights`, `bags`. The history table is `references.MigrationHistory`, the same place Scanner.Api expects it.
+EF Core migrations for `AeroScanDataContext`. Scanner is multi tenant: every tenant in the tenant catalog gets its own Scanner database, named `<tenantId>_scanner` and created on the same server as the catalog. Schemas: `identity`, `audits`, `references`, `ops` (flights, passengers, bags, containers and reconciliations). The history table is `references.MigrationHistory`, the same place Scanner.Api expects it.
 
 For each active tenant this project stores the database's connection string (encrypted) as the interface setting `Scanner.ConnectionString` in the tenant catalog, creates the database if needed and applies the migrations. Scanner.Api reads that setting per request, so run this project after `Aero.Tenant.Migrations` (which creates the tenants) and before `Scanner.Api`. The AppHost does that.
 

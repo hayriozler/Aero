@@ -8,7 +8,7 @@ internal sealed class DepartureBagConfiguration : IEntityTypeConfiguration<Depar
 {
     public void Configure(EntityTypeBuilder<DepartureBag> builder)
     {
-        builder.ToTable("DepartureBags", "bags");
+        builder.ToTable("DepartureBags", "ops");
 
         builder.HasKey(b => b.Id);
 

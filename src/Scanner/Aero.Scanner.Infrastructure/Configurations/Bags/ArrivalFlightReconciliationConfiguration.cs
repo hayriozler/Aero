@@ -10,7 +10,7 @@ internal sealed class ArrivalFlightReconciliationConfiguration
 {
     public void Configure(EntityTypeBuilder<ArrivalFlightReconciliation> builder)
     {
-        builder.ToTable("ArrivalFlightReconciliations", "bags");
+        builder.ToTable("ArrivalFlightReconciliations", "ops");
 
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).UseIdentityColumn();

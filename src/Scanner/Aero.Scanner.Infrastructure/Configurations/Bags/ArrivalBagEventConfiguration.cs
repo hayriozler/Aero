@@ -8,7 +8,7 @@ internal sealed class ArrivalBagEventConfiguration : IEntityTypeConfiguration<Ar
 {
     public void Configure(EntityTypeBuilder<ArrivalBagEvent> builder)
     {
-        builder.ToTable("ArrivalBagEvents", "bags");
+        builder.ToTable("ArrivalBagEvents", "ops");
 
         builder.HasKey(b => b.Id);
         builder.Property(b => b.Id).UseIdentityColumn();

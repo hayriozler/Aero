@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206192001_FlightCountryTypeAndOpsSchema";
+    public override string LastMigrationId => "20261207134748_MoveTablestoOpsSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -94,7 +94,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index0, new[] { "FlightPassengerId" });
 
-                b.ToTable("ArrivalBags", "bags");
+                b.ToTable("ArrivalBags", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.ArrivalBagEvent", b =>
@@ -136,7 +136,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "EventId", "Description", "UserName", "EventTime" });
 
-                b.ToTable("ArrivalBagEvents", "bags");
+                b.ToTable("ArrivalBagEvents", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.ArrivalFlightPassenger", b =>
@@ -189,7 +189,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("\"SequenceNumber\" IS NOT NULL");
 
-                b.ToTable("ArrivalFlightPassengers", "bags");
+                b.ToTable("ArrivalFlightPassengers", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.DepartureBag", b =>
@@ -276,7 +276,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FlightPassengerId", "TagNumber");
 
-                b.ToTable("DepartureBags", "bags");
+                b.ToTable("DepartureBags", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.DepartureBagEvent", b =>
@@ -318,7 +318,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "EventId", "Description", "UserName", "EventTime" });
 
-                b.ToTable("DepartureBagEvents", "bags");
+                b.ToTable("DepartureBagEvents", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.DepartureFlightPassenger", b =>
@@ -374,7 +374,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("\"SequenceNumber\" IS NOT NULL");
 
-                b.ToTable("DepartureFlightPassengers", "bags");
+                b.ToTable("DepartureFlightPassengers", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Companies.Company", b =>
@@ -979,7 +979,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FlightId")
                     .IsUnique();
 
-                b.ToTable("ArrivalFlightReconciliations", "bags");
+                b.ToTable("ArrivalFlightReconciliations", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Reconciliations.DepartureFlightReconciliation", b =>
@@ -1046,7 +1046,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FlightId")
                     .IsUnique();
 
-                b.ToTable("DepartureFlightReconciliations", "bags");
+                b.ToTable("DepartureFlightReconciliations", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Reconciliations.ReconciliationRecord", b =>

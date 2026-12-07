@@ -8,7 +8,7 @@ internal sealed class DepartureFlightPassengerConfiguration : IEntityTypeConfigu
 {
     public void Configure(EntityTypeBuilder<DepartureFlightPassenger> builder)
     {
-        builder.ToTable("DepartureFlightPassengers", "bags");
+        builder.ToTable("DepartureFlightPassengers", "ops");
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).UseIdentityColumn();
         builder.Property(p => p.FlightId).IsRequired();
