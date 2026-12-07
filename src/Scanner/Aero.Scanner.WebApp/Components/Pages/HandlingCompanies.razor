@@ -1,7 +1,7 @@
 @page "/handling-companies"
 @using Aero.Scanner.Contracts.Consts
 @using System.Text.Json
-@attribute [Authorize(Roles = SystemDefinedRoles.Admin+ "," + SystemDefinedRoles.RamSupervisor)]
+@attribute [Authorize(Roles = SystemDefinedRoles.Admin)]
 @inject CompanyApiClient Api
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<SharedResources> L

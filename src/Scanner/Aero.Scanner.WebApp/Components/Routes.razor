@@ -1,8 +1,19 @@
 <Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-            <NotAuthorized>
-                <RedirectToLogin />
+            <NotAuthorized Context="auth">
+                @if (auth.User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="p-8 max-w-xl">
+                        <h1 class="font-headline uppercase text-lg font-bold text-on-surface mb-2">Access denied</h1>
+                        <p class="text-on-surface-variant mb-4">Your role does not have permission to open this page. Ask an administrator if you need access.</p>
+                        <a href="/" class="text-primary-container underline">Back to the dashboard</a>
+                    </div>
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
             </NotAuthorized>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />

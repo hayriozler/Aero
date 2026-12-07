@@ -44,6 +44,10 @@ builder.Services.AddRazorComponents()
 // ── HTTP Client → API Gateway ─────────────────────────────────────────────
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<AuthTokenHandler>();
+builder.Services.AddSingleton<CircuitServicesAccessor>();
+builder.Services.AddScoped<ApiAccessNotifier>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler>(
+    sp => new CircuitServicesHandler(sp.GetRequiredService<CircuitServicesAccessor>(), sp));
 builder.Services.AddScoped<ThemeService>();
 builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<ClientTimeService>();

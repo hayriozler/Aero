@@ -1,13 +1,15 @@
 using Aero.Shared.Contracts.Requests;
 using Aero.Shared.Contracts.Responses;
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Net.Http.Headers;
 
 namespace Aero.Scanner.WebApp.Services;
 
 public sealed class AuthTokenHandler(
     IHttpContextAccessor httpContextAccessor,
-    IHttpClientFactory clientFactory) : DelegatingHandler
+    IHttpClientFactory clientFactory,
+    CircuitServicesAccessor circuit) : DelegatingHandler
 {
     private static readonly TimeSpan _refreshThreshold = TimeSpan.FromMinutes(2);
     private static readonly JwtSecurityTokenHandler _jwtHandler = new();
@@ -39,7 +41,12 @@ public sealed class AuthTokenHandler(
         if (!string.IsNullOrEmpty(jwt))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
 
-        return await base.SendAsync(request, cancellationToken);
+        var response = await base.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            circuit.Services?.GetService<ApiAccessNotifier>()?.Report(response.StatusCode);
+
+        return response;
     }
 
     private static bool IsNearExpiry(string jwt)

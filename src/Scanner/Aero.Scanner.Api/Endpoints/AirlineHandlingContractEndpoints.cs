@@ -15,10 +15,9 @@ public static class AirlineHandlingContractEndpoints
 {
     public static IEndpointRouteBuilder MapHandlingContractEndpoints(this IEndpointRouteBuilder app)
     {
-        // Both airport-operator admins/supervisors AND handling-agent supervisors can access.
-        // Company-level scoping is enforced inside each handler.
+        // Admin only: contracts decide which handling company serves which airline.
         var group = app.MapGroup("/api/handling-contracts")
-            .RequireAuthorization(ScannerPolicies.RamSupervisor);
+            .RequireAuthorization(ScannerPolicies.AirportOperator);
 
         group.MapGet("/", GetAll)
             .WithName("GetAllHandlingContracts")

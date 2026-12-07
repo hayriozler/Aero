@@ -18,7 +18,7 @@
                 <span class="text-xs font-mono text-primary-container font-bold">(@_containers.Count)</span>
             }
         </div>
-        @if (IsAirportOperator || IsHandlingCompany)
+        @if (CanAddContainer)
         {
             <button @onclick="() => OpenAddForm()"
                     class="flex items-center gap-1 px-3 py-1.5 bg-primary-container text-on-primary font-headline text-xs uppercase tracking-widest transition-colors hover:opacity-90">
@@ -29,7 +29,7 @@
     </div>
 
     <!-- Add / Edit inline form -->
-    @if (_formVisible && (IsAirportOperator || IsHandlingCompany))
+    @if (_formVisible && (CanAddContainer))
     {
         <div class="bg-surface p-4 border border-outline-variant/40 space-y-3">
             <h3 class="text-xs font-bold uppercase tracking-widest text-on-surface-variant font-headline">
@@ -134,7 +134,7 @@
                                     title="Print">
                                 <span class="material-symbols-outlined text-base">print</span>
                             </button>
-                            @if (IsAirportOperator)
+                            @if (CanEditContainer)
                             {
                                 <button @onclick="() => OpenEditForm(context.Item)"
                                         class="text-on-surface-variant hover:text-primary-container transition-colors"
@@ -157,8 +157,8 @@
 
 @code {
     [Parameter, EditorRequired] public DepartureFlightDto Flight { get; set; } = null!;
-    [Parameter] public bool IsAirportOperator { get; set; }
-    [Parameter] public bool IsHandlingCompany { get; set; }
+    [Parameter] public bool CanEditContainer { get; set; }
+    [Parameter] public bool CanAddContainer { get; set; }
     [Parameter, EditorRequired] public ContainerApiClient ContainerApi { get; set; } = null!;
     [Parameter, EditorRequired] public SystemConfigurationApiClient SystemConfigApi { get; set; } = null!;
     [Parameter] public EventCallback<SnackbarMessage> OnMessage { get; set; }

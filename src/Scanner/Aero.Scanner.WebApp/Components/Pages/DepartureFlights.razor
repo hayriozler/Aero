@@ -257,8 +257,8 @@
         <!-- Expandable row — Container list per flight -->
         <ChildRowContent Context="flightRow">
             <ContainerRowPanel Flight="@flightRow.Item"
-                               IsAirportOperator="@_isAirportOperator"
-                               IsHandlingCompany="@_isHandlingCompany"
+                               CanEditContainer="@_canEditContainer"
+                               CanAddContainer="@_canAddContainer"
                                ContainerApi="@ContainerApi"
                                SystemConfigApi="@SystemConfigApi"
                                OnMessage="@((msg) => { Snackbar.Add(msg.Text, msg.Severity); })"
@@ -304,7 +304,8 @@
     private bool _showAll;
     private bool _loading;
     private bool _isAirportOperator;
-    private bool _isHandlingCompany;
+    private bool _canAddContainer;
+    private bool _canEditContainer;
     private int _secondsUntilRefresh;
     private CancellationTokenSource _cts = new();
     // Tracks how many container forms are currently open; refresh is blocked while > 0
@@ -346,7 +347,8 @@
         var authState = await AuthStateTask;
         var companyType = authState.User.FindFirst("company_type")?.Value;
         _isAirportOperator  = string.Equals(companyType, ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);
-        _isHandlingCompany  = string.Equals(companyType, "HandlingAgent", StringComparison.OrdinalIgnoreCase);
+        _canAddContainer = authState.User.IsInRole(SystemDefinedRoles.Admin) || authState.User.IsInRole(SystemDefinedRoles.RamSupervisor);
+        _canEditContainer = authState.User.IsInRole(SystemDefinedRoles.Admin);
 
         await Task.WhenAll(Settings.LoadAsync(JS), Time.LoadAsync(JS));
         _secondsUntilRefresh = Settings.RefreshIntervalSeconds;

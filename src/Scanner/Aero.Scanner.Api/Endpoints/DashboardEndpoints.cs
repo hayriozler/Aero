@@ -20,8 +20,9 @@ public static class DashboardEndpoints
 
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder app)
     {
+        // Every role sees the dashboard; the handler scopes the counts and flights to the caller's company.
         var dashboard = app.MapGroup("/api/dashboard")
-            .RequireAuthorization(ScannerPolicies.AirportOrRamp);
+            .RequireAuthorization(ScannerPolicies.AnyRole);
 
         dashboard.MapGet("/summary", GetSummary)
             .WithName("GetDashboardSummary")

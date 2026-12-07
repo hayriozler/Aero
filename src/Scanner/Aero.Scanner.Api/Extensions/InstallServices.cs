@@ -42,30 +42,19 @@ public static class InstallServices
                 };
             });
 
+        // The system administrator passes every policy; the other roles also need the matching company type.
         services.AddAuthorizationBuilder()
-            .AddPolicy(ScannerPolicies.BaggageAgent, p =>
-            {
-                p.RequireRole(SystemDefinedRoles.BaggageAgent);
-                p.RequireClaim(ScannerClaimTypes.CompanyType, CompanyType.HandlingAgent.ToString());
-            })
-            .AddPolicy(ScannerPolicies.RamSupervisor, p =>
-            {
-                p.RequireRole(SystemDefinedRoles.RamSupervisor);
-                p.RequireClaim(ScannerClaimTypes.CompanyType, CompanyType.HandlingAgent.ToString());
-            })
-            .AddPolicy(ScannerPolicies.AirportOperator, p =>
-            {
-                p.RequireRole(SystemDefinedRoles.Admin);
-                p.RequireClaim(ScannerClaimTypes.CompanyType, CompanyType.AirportOperator.ToString());
-            })
+            .AddPolicy(ScannerPolicies.BaggageAgent, p => p.RequireAssertion(ctx =>
+                ctx.User.IsInRole(SystemDefinedRoles.Admin) ||
+                (ctx.User.IsInRole(SystemDefinedRoles.BaggageAgent) && IsCompanyType(ctx.User, CompanyType.HandlingAgent))))
+            .AddPolicy(ScannerPolicies.RamSupervisor, p => p.RequireAssertion(ctx =>
+                ctx.User.IsInRole(SystemDefinedRoles.Admin) ||
+                (ctx.User.IsInRole(SystemDefinedRoles.RamSupervisor) && IsCompanyType(ctx.User, CompanyType.HandlingAgent))))
+            .AddPolicy(ScannerPolicies.AirportOperator, p => p.RequireAssertion(ctx =>
+                ctx.User.IsInRole(SystemDefinedRoles.Admin)))
             .AddPolicy(ScannerPolicies.AirportOrRamp, p => p.RequireAssertion(ctx =>
-            {
-                var companyType = ctx.User.FindFirst(ScannerClaimTypes.CompanyType)?.Value;
-                return (ctx.User.IsInRole(SystemDefinedRoles.Admin) &&
-                        companyType == CompanyType.AirportOperator.ToString())
-                    || (ctx.User.IsInRole(SystemDefinedRoles.RamSupervisor) &&
-                        companyType == CompanyType.HandlingAgent.ToString());
-            }))
+                ctx.User.IsInRole(SystemDefinedRoles.Admin) ||
+                (ctx.User.IsInRole(SystemDefinedRoles.RamSupervisor) && IsCompanyType(ctx.User, CompanyType.HandlingAgent))))
             .AddPolicy(ScannerPolicies.AnyRole, p => p.RequireAssertion(ctx =>
                 ctx.User.IsInRole(SystemDefinedRoles.Admin) ||
                 ctx.User.IsInRole(SystemDefinedRoles.RamSupervisor) ||
@@ -73,6 +62,9 @@ public static class InstallServices
 
         return services;
     }
+
+    private static bool IsCompanyType(System.Security.Claims.ClaimsPrincipal user, CompanyType type) =>
+        user.FindFirst(ScannerClaimTypes.CompanyType)?.Value == type.ToString();
 
     // Role and permission handlers from Shared (AddUserManagement registers the user handlers) and the company claims.
     public static IServiceCollection AddScannerIdentity(this IServiceCollection services)

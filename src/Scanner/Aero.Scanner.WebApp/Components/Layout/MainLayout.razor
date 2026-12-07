@@ -1,6 +1,9 @@
 @using Aero.Scanner.Contracts.Consts
 @using Aero.Scanner.WebApp.Resources
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject ApiAccessNotifier AccessNotifier
+@inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject ThemeService Theme
 @inject IJSRuntime JS
@@ -94,6 +97,7 @@
                 @if (_sidebarOpen) { <span class="truncate">@L["Nav.Reports"]</span> }
             </NavLink>
 
+            <AuthorizeView Roles="@SystemDefinedRoles.Admin">
             <NavLink href="/handling-contracts"
                      ActiveClass="text-primary-container border-l-4 border-primary-container bg-surface-container-high"
                      class="flex items-center px-4 py-3 font-headline uppercase text-xs font-medium transition-all duration-200 text-on-surface/50 hover:text-primary-container hover:bg-surface-container-high/50"
@@ -109,6 +113,7 @@
                 <span class="material-symbols-outlined flex-shrink-0 @(_sidebarOpen ? "mr-4" : "mx-auto")">corporate_fare</span>
                 @if (_sidebarOpen) { <span class="truncate">@L["Nav.Companies"]</span> }
             </NavLink>
+            </AuthorizeView>
 
             <NavLink href="/users"
                      ActiveClass="text-primary-container border-l-4 border-primary-container bg-surface-container-high"
@@ -325,6 +330,13 @@
 </div>
 
 @code {
+    protected override void OnInitialized() => AccessNotifier.Denied += OnAccessDenied;
+
+    private void OnAccessDenied(string message) =>
+        InvokeAsync(() => Snackbar.Add(message, Severity.Warning));
+
+    public void Dispose() => AccessNotifier.Denied -= OnAccessDenied;
+
     private ErrorBoundary? _errorBoundary;
     private bool _sidebarOpen = true;
     private bool _flightsOpen = true;

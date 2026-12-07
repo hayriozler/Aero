@@ -13,8 +13,9 @@ public static class ContainerTypeEndpoints
 {
     public static IEndpointRouteBuilder MapContainerTypeEndpoints(this IEndpointRouteBuilder app)
     {
+        // Reference data is readable by any signed-in user (the container panel needs it); changes are admin only.
         var group = app.MapGroup("/api/container-types")
-            .RequireAuthorization(ScannerPolicies.AirportOperator);
+            .RequireAuthorization();
 
         group.MapGet("/", GetAll)
             .WithName("GetAllContainerTypes")
@@ -27,18 +28,21 @@ public static class ContainerTypeEndpoints
 
         group.MapPost("/", Create)
             .WithName("CreateContainerType")
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .AddEndpointFilter<EndPointValidationFilter<CreateContainerTypeRequest>>()
             .Produces<ContainerTypeDto>(201)
             .ProducesProblem(409);
 
         group.MapPut("/{code}", Update)
             .WithName("UpdateContainerType")
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .AddEndpointFilter<EndPointValidationFilter<UpdateContainerTypeRequest>>()
             .Produces<ContainerTypeDto>()
             .ProducesProblem(404);
 
         group.MapDelete("/{code}", Delete)
             .WithName("DeleteContainerType")
+            .RequireAuthorization(ScannerPolicies.AirportOperator)
             .Produces(204)
             .ProducesProblem(404);
 
