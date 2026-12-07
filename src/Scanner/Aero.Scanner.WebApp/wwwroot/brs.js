@@ -14,7 +14,7 @@ window.brs = {
     },
     setCulture: function (culture) {
         var cookieValue = 'c=' + culture + '|uic=' + culture;
-        document.cookie = '.AspNetCore.Culture=' + encodeURIComponent(cookieValue)
+        document.cookie = 'aero.scanner.culture=' + encodeURIComponent(cookieValue)
             + ';path=/;max-age=31536000;samesite=strict';
         window.location.reload();
     },

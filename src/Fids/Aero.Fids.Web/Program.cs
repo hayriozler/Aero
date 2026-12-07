@@ -77,6 +77,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"] ?? string.Empty)),
         };
     });
+builder.Services.AddAntiforgery(options => options.Cookie.Name = "aero.fids.antiforgery");
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 

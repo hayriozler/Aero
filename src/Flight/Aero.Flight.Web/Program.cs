@@ -47,6 +47,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             },
         };
     });
+builder.Services.AddAntiforgery(options => options.Cookie.Name = "aero.flight.antiforgery");
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 string remoteApi = "https+http://flight-api";

@@ -21,7 +21,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         // Cookie lifetime matches refresh token; JWT inside it is 15 min and refreshed transparently
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
         options.SlidingExpiration = false;
-        options.Cookie.Name = "brs.session";
+        options.Cookie.Name = "aero.scanner.auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.Cookie.SameSite = SameSiteMode.Strict;
@@ -100,7 +100,7 @@ builder.Services.AddHttpClient<SystemConfigurationApiClient>(ConfigureGatewayCli
     .AddHttpMessageHandler<AuthTokenHandler>();
 
 // ── Antiforgery (for SSR forms) ───────────────────────────────────────────
-builder.Services.AddAntiforgery();
+builder.Services.AddAntiforgery(options => options.Cookie.Name = "aero.scanner.antiforgery");
 
 var app = builder.Build();
 
@@ -140,14 +140,14 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStaticFiles();
 
-// ── Request Localization — reads .AspNetCore.Culture cookie ───────────────
+// ── Request Localization — reads the aero.scanner.culture cookie ───────────────
 var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("tr") };
 app.UseRequestLocalization(new RequestLocalizationOptions
 {
     DefaultRequestCulture = new RequestCulture("en"),
     SupportedCultures = supportedCultures,
     SupportedUICultures = supportedCultures,
-    RequestCultureProviders = [new CookieRequestCultureProvider()]
+    RequestCultureProviders = [new CookieRequestCultureProvider { CookieName = "aero.scanner.culture" }]
 });
 
 app.UseAuthentication();
