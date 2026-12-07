@@ -190,7 +190,8 @@ window.FidsClient = (function () {
         }
 
         var hubUrl = baseUrl + '/hubs/board?tenant=' + encodeURIComponent(tenant) + '&name=' + encodeURIComponent(name) +
-            (screen ? '&screen=' + encodeURIComponent(screen) : '');
+            (screen ? '&screen=' + encodeURIComponent(screen) : '') +
+            (options.lang ? '&lang=' + encodeURIComponent(options.lang) : '');
 
         var stopped = false;
         var currentConnection = null;
@@ -317,7 +318,7 @@ window.FidsClient = (function () {
         };
     }
 
-    // What the screen URL says: /screen/?tenant=..&name=..&screen=..&rows=..&debug=1&log=0&sample=..
+    // What the screen URL says: /screen/?tenant=..&name=..&screen=..&lang=..&rows=..&debug=1&log=0&sample=..
     function params() {
         var query = new URLSearchParams(window.location.search);
         var rows = Number(query.get('rows'));
@@ -325,6 +326,7 @@ window.FidsClient = (function () {
             tenant: query.get('tenant'),
             name: query.get('name'),
             screen: query.get('screen'),
+            lang: query.get('lang'),
             rows: rows > 0 ? rows : null,
             debug: query.get('debug') === '1',
             logMessages: query.get('log') !== '0',

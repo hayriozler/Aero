@@ -1,7 +1,7 @@
 using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Domain;
 
-namespace Aero.Scanner.Api.AeroFlightSource;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 /// <summary>
 /// The Scanner does not depend on Aero Flight: any AODB can feed it through the flight interface endpoints

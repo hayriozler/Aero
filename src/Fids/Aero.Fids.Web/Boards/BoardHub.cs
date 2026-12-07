@@ -89,7 +89,7 @@ public sealed class BoardHub(
 
         var info = await DisplayInfoBuilder.BuildAsync(
             tenantId, display, screen, await DesignUrlAsync(tenantId, display.Type, display.ScreenDesignId),
-            referenceData, timeZones, remarkColors, clock, Context.ConnectionAborted);
+            request?.Query["lang"].ToString(), referenceData, timeZones, remarkColors, clock, Context.ConnectionAborted);
         await Clients.Caller.SendAsync("displayInfo", info, Context.ConnectionAborted);
         if (display.IsBank)
             await PublishBankSlotsAsync(tenantId, display.Name);

@@ -45,6 +45,7 @@
     <Project Path="src/Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Application/Aero.Scanner.Application.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Contracts/Aero.Scanner.Contracts.csproj" />
+    <Project Path="src/Scanner/Aero.Scanner.DataExchange/Aero.Scanner.DataExchange.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Domain/Aero.Scanner.Domain.csproj" />
     <Project Path="src/Scanner/Aero.Scanner.Infrastructure/Aero.Scanner.Infrastructure.csproj" Id="039bde81-5ee5-4e49-a1cb-2642e07650ad" />
     <Project Path="src/Scanner/Aero.Scanner.Migrations/Aero.Scanner.Migrations.csproj" />

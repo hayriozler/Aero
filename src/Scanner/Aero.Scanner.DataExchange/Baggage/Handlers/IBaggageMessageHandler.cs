@@ -1,4 +1,4 @@
-﻿namespace Aero.Scanner.Application.Services.BaggageMessagesHandlers;
+﻿namespace Aero.Scanner.DataExchange.Baggage.Handlers;
 
 public interface IBaggageMessageHandler<in TRequest>
 {

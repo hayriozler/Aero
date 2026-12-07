@@ -61,36 +61,26 @@
 </MudPaper>
 
 <MudPaper Outlined="true" Class="pa-4 mt-4" Style="max-width:640px">
-    <MudText Typo="Typo.h6" Class="mb-1">Screen texts</MudText>
+    <MudText Typo="Typo.h6" Class="mb-1">Language</MudText>
     <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-        The words on the screens: statuses, headings, column titles, the notes beside desks, gates and belts, and the footers.
-        Write {time}, {flight} or {place} where a value belongs, for example "Delayed {time}". A note marked optional can be emptied
-        to hide it. Screens that are already open pick up a change the next time they connect.
+        The language of the words on the screens: statuses, headings, column titles and the notes beside desks, gates and belts.
+        This is the default for every display client; a display client can have its own language in Display Clients, and a screen
+        can ask for one with &amp;lang=tr in its address. Screens that are already open pick up a change the next time they connect.
     </MudText>
 
-    @if (_textError is not null)
+    @if (_languageError is not null)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_textError</MudAlert>
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_languageError</MudAlert>
     }
 
-    <MudExpansionPanels MultiExpansion="true" Class="mb-2">
-        @foreach (var group in ScreenTexts.All.GroupBy(t => t.Group))
+    <MudSelect T="string" @bind-Value="_language" Label="Default language" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+        @foreach (var language in ScreenTexts.Languages)
         {
-            <MudExpansionPanel Text="@group.Key">
-                @foreach (var entry in group)
-                {
-                    <MudTextField @bind-Value="_texts[entry.Key]" Label="@entry.Key" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  MaxLength="ScreenTexts.MaxLength" Class="mb-2" Lines="@(entry.Default.Length > 70 ? 2 : 1)"
-                                  HelperText="@(entry.Optional ? "Optional. Default: " + entry.Default : "Default: " + entry.Default)" />
-                }
-            </MudExpansionPanel>
+            <MudSelectItem T="string" Value="@language.Code">@language.Name</MudSelectItem>
         }
-    </MudExpansionPanels>
+    </MudSelect>
 
-    <div class="mt-3">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveTextsAsync" Disabled="_savingTexts">Save</MudButton>
-        <MudButton Variant="Variant.Text" OnClick="ResetTexts" Disabled="_savingTexts">Back to defaults</MudButton>
-    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveLanguageAsync" Disabled="_savingLanguage">Save</MudButton>
 </MudPaper>
 
 @code {
@@ -101,9 +91,9 @@
     private bool _saving;
     private string? _colorError;
     private bool _savingColors;
-    private string? _textError;
-    private bool _savingTexts;
-    private Dictionary<string, string> _texts = new(ScreenTexts.Defaults);
+    private string _language = ScreenTexts.DefaultLanguage;
+    private string? _languageError;
+    private bool _savingLanguage;
     private Dictionary<string, string> _colors = new(RemarkColors.Defaults);
     private static readonly (string Tone, string Label, string Hint)[] _tones =
     [
@@ -118,29 +108,27 @@
     {
         _timeZone = await SettingsService.GetTimeZoneAsync(CancellationToken.None);
         _colors = new(await SettingsService.GetRemarkColorsAsync(CancellationToken.None));
-        _texts = new(await SettingsService.GetScreenTextsAsync(CancellationToken.None));
+        _language = await SettingsService.GetDefaultLanguageAsync(CancellationToken.None);
     }
 
     private void ResetColors() => _colors = new(RemarkColors.Defaults);
 
-    private void ResetTexts() => _texts = new(ScreenTexts.Defaults);
-
-    private async Task SaveTextsAsync()
+    private async Task SaveLanguageAsync()
     {
-        _savingTexts = true;
-        _textError = null;
+        _savingLanguage = true;
+        _languageError = null;
         try
         {
-            await SettingsService.SetScreenTextsAsync(_texts, CancellationToken.None);
-            Snackbar.Add("Screen texts saved.", Severity.Success);
+            await SettingsService.SetDefaultLanguageAsync(_language, CancellationToken.None);
+            Snackbar.Add("Default language saved.", Severity.Success);
         }
         catch (FidsValidationException ex)
         {
-            _textError = ex.Message;
+            _languageError = ex.Message;
         }
         finally
         {
-            _savingTexts = false;
+            _savingLanguage = false;
         }
     }
 

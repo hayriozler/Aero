@@ -1,6 +1,6 @@
 using Aero.Scanner.Application.Flights;
 
-namespace Aero.Scanner.Api.AeroFlightSource;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 // Loads the flights of the window from the Flight API for each tenant that uses Aero Flight. A tenant that does not use it is never touched.
 internal sealed class AeroFlightSyncWorker(

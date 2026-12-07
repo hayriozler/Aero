@@ -117,12 +117,20 @@ var scannerApi = builder.AddDotnetProject(
         "scanner-api",
         "../../Scanner/Aero.Scanner.Api/Aero.Scanner.Api.csproj")
     .WithReference(tenantDb)
+    .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WithEnvironment("Jwt__Key", scannerJwtKey)
+    .WaitForCompletion(scannerMigrations);
+
+// The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and baggage messages go into the BRS database.
+// It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API and starts without them.
+builder.AddDotnetProject(
+        "scanner-data-exchange",
+        "../../Scanner/Aero.Scanner.DataExchange/Aero.Scanner.DataExchange.csproj")
+    .WithReference(tenantDb)
     .WithReference(rabbitmq)
     .WithReference(flightApi)
     .WithEnvironment("FlightApi__ClientSecret", scannerClientSecret)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
-    .WithEnvironment("Jwt__Key", scannerJwtKey)
-    // No WaitFor on RabbitMQ or the Flight API: the Scanner is independent of them and starts without them.
     .WaitForCompletion(scannerMigrations);
 
 var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")

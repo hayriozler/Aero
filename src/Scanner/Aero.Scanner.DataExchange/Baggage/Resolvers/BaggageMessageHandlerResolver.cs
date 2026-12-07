@@ -1,7 +1,6 @@
-using Microsoft.Extensions.DependencyInjection;
-using Aero.Scanner.Application.Services.BaggageMessagesHandlers;
+using Aero.Scanner.DataExchange.Baggage.Handlers;
 
-namespace Aero.Scanner.Application.Services.BaggageMessageResolvers;
+namespace Aero.Scanner.DataExchange.Baggage.Resolvers;
 
 public sealed class BaggageMessageHandlerResolver<T>(IServiceProvider serviceProvider)
         : IBaggageMessageHandlerResolver<T>

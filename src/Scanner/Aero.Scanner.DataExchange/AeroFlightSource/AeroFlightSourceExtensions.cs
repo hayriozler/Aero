@@ -1,6 +1,4 @@
-using Aero.Scanner.Api.AeroFlightSource;
-
-namespace Aero.Scanner.Api;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 public static class AeroFlightSourceExtensions
 {
@@ -9,7 +7,7 @@ public static class AeroFlightSourceExtensions
     /// registered, but they act only for a tenant with the FLIGHT interface enabled in TenantInterface. For any other AODB, the
     /// flight interface endpoints (<c>/api/flight-interface</c>) are the way in.
     /// </summary>
-    public static WebApplicationBuilder AddAeroFlightSource(this WebApplicationBuilder builder)
+    public static IHostApplicationBuilder AddAeroFlightSource(this IHostApplicationBuilder builder)
     {
         builder.Services.AddHttpClient(AeroFlightApiSessions.HttpClientName, client =>
             client.BaseAddress = new Uri("https+http://flight-api"));

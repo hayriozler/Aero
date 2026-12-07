@@ -8,7 +8,7 @@ namespace Aero.Scanner.Api.Endpoints;
 
 /// <summary>
 /// The flight interface: how any AODB gives its flights to the Scanner, which does not depend on a particular one. A tenant
-/// whose AODB is Aero Flight is fed by the adapter in AeroFlightSource instead (when its FLIGHT interface is enabled).
+/// whose AODB is Aero Flight is fed by the adapter in Aero.Scanner.DataExchange instead (when its FLIGHT interface is enabled).
 /// Status codes are translated through the Flight Status Maps; a delete removes a flight that has no passenger, bag or reconciliation data.
 /// </summary>
 public static class FlightInterfaceEndpoints

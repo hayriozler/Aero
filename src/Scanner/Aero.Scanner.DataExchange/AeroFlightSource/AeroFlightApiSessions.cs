@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Aero.Shared.Contracts.Tenancy;
 
-namespace Aero.Scanner.Api.AeroFlightSource;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 internal sealed record AeroFlightClientSettings(string? ClientSecret);
 

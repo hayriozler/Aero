@@ -101,7 +101,7 @@ public static class ScreenDesignEndpoints
 
         // What a display client shows right now, in the format of the kit's sample data (?sample=).
         admin.MapGet("/live-data/{clientName}", async (
-            string clientName, ITenantContext tenant, IDisplayClientRegistry displayClients,
+            string clientName, string? lang, ITenantContext tenant, IDisplayClientRegistry displayClients,
             IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
             IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader, IRemarkStyleReader remarkColors, TimeProvider clock,
             CancellationToken ct) =>
@@ -113,7 +113,7 @@ public static class ScreenDesignEndpoints
             if (!timeZones.IsKnown(tenant.TenantId))
                 await timeZoneLoader.LoadAsync(tenant.TenantId, ct);
             var info = await DisplayInfoBuilder.BuildAsync(
-                tenant.TenantId, display, display.IsBank ? 1 : null, null, referenceData, timeZones, remarkColors, clock, ct);
+                tenant.TenantId, display, display.IsBank ? 1 : null, null, lang, referenceData, timeZones, remarkColors, clock, ct);
             var items = await BoardEndpoints.BuildBoardAsync(
                 tenant.TenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, ct);
             var json = JsonSerializer.Serialize(new { displayInfo = info, items }, _sampleJson);

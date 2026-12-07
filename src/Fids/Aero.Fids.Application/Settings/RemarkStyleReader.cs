@@ -12,8 +12,12 @@ public interface IRemarkStyleReader
     /// <summary>The colour of every remark tone for the tenant: its saved colours over the defaults.</summary>
     Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct);
 
-    /// <summary>The wording of every remark code for the tenant: its saved texts over the defaults.</summary>
-    Task<IReadOnlyDictionary<string, string>> GetTextsAsync(string tenantId, CancellationToken ct);
+    /// <summary>
+    /// The complete set of screen texts in the language of a screen: the one it asked for, else its display client's, else the
+    /// tenant's default, else English.
+    /// </summary>
+    Task<(string Language, IReadOnlyDictionary<string, string> Texts)> GetTextsAsync(
+        string tenantId, string? requestedLanguage, string? clientLanguage, CancellationToken ct);
 }
 
 public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IRemarkStyleReader
@@ -21,8 +25,18 @@ public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantSt
     public Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct) =>
         ReadAsync(tenantId, FidsSettingKeys.RemarkColors, Merge, ct);
 
-    public Task<IReadOnlyDictionary<string, string>> GetTextsAsync(string tenantId, CancellationToken ct) =>
-        ReadAsync(tenantId, FidsSettingKeys.ScreenTexts, MergeTexts, ct);
+    public async Task<(string Language, IReadOnlyDictionary<string, string> Texts)> GetTextsAsync(
+        string tenantId, string? requestedLanguage, string? clientLanguage, CancellationToken ct)
+    {
+        var language = ScreenTexts.NormalizeLanguage(requestedLanguage) ?? ScreenTexts.NormalizeLanguage(clientLanguage);
+        if (language is null)
+        {
+            var saved = await ReadAsync(tenantId, FidsSettingKeys.DefaultLanguage, json => new Dictionary<string, string> { [""] = json ?? "" }, ct);
+            language = ScreenTexts.NormalizeLanguage(saved[""]) ?? ScreenTexts.DefaultLanguage;
+        }
+
+        return (language, ScreenTexts.For(language));
+    }
 
     private async Task<IReadOnlyDictionary<string, string>> ReadAsync(
         string tenantId, string key, Func<string?, IReadOnlyDictionary<string, string>> merge, CancellationToken ct)
@@ -54,25 +68,5 @@ public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantSt
             // A damaged setting must not take the screens down: they fall back to the defaults.
         }
         return colors;
-    }
-
-    public static IReadOnlyDictionary<string, string> MergeTexts(string? json)
-    {
-        var texts = new Dictionary<string, string>(ScreenTexts.Defaults);
-        if (string.IsNullOrWhiteSpace(json))
-            return texts;
-
-        try
-        {
-            var saved = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
-            foreach (var (code, text) in saved)
-                if (texts.ContainsKey(code) && ScreenTexts.IsValid(code, text))
-                    texts[code] = text.Trim();
-        }
-        catch (JsonException)
-        {
-            // A damaged setting must not take the screens down: they fall back to the defaults.
-        }
-        return texts;
     }
 }

@@ -63,6 +63,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.Property(d => d.Type).IsRequired().HasMaxLength(20);
             entity.Property(d => d.ResourceCode).HasMaxLength(20);
             entity.Property(d => d.Location).HasMaxLength(200);
+            entity.Property(d => d.Language).HasMaxLength(5);
             entity.Property(d => d.ScreenCount).HasDefaultValue(1);
             entity.Ignore(d => d.IsBank);
             entity.Property(d => d.IsActive).HasDefaultValue(true);

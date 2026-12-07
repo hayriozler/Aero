@@ -2,16 +2,31 @@ using Aero.Fids.Domain.Flights;
 
 namespace Aero.Fids.Domain.Settings;
 
-/// <summary>One piece of wording on the screens. <see cref="Optional"/> texts may be left empty, which hides them.</summary>
+/// <summary>One piece of wording on the screens, in English. <see cref="Optional"/> texts are notes and footers a language may leave out.</summary>
 public sealed record ScreenText(string Group, string Key, string Default, bool Optional = false);
 
+/// <summary>A language the screens can be shown in: its code (en, tr) and its own name.</summary>
+public sealed record ScreenLanguage(string Code, string Name);
+
 /// <summary>
-/// Every word the standard screens show, with its default. Admins change them in Settings, screens receive the merged set in
-/// <c>displayInfo.texts</c> and look each one up by key. {time}, {flight} and {place} stand for values the screen fills in.
+/// Every word the standard screens show, in each language. A screen receives the set of its language in <c>displayInfo.texts</c> and
+/// looks each text up by key; a key a language does not have shows its English text. {time}, {flight} and {place} stand for
+/// values the screen fills in. To add a language, add its file next to <c>ScreenTextsTurkish</c> and list it in <see cref="Languages"/>.
 /// </summary>
 public static class ScreenTexts
 {
-    public const int MaxLength = 200;
+    public const string DefaultLanguage = "en";
+
+    public static readonly IReadOnlyList<ScreenLanguage> Languages =
+    [
+        new(DefaultLanguage, "English"),
+        new("tr", "Türkçe"),
+    ];
+
+    private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> _byLanguage = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["tr"] = ScreenTextsTurkish.Texts,
+    };
 
     public const string Remarks = "Remarks";
     public const string Headings = "Headings";
@@ -91,8 +106,21 @@ public static class ScreenTexts
 
     public static bool IsKnown(string key) => _byKey.ContainsKey(key);
 
-    /// <summary>A text must have 1 to <see cref="MaxLength"/> characters; an optional one may also be empty.</summary>
-    public static bool IsValid(string key, string? text) =>
-        _byKey.TryGetValue(key, out var def) && text is not null
-        && text.Trim().Length <= MaxLength && (def.Optional || text.Trim().Length > 0);
+    /// <summary>The supported language code for a code such as "tr", "TR" or "tr-TR"; null when it is blank or not supported.</summary>
+    public static string? NormalizeLanguage(string? code)
+    {
+        var primary = code?.Trim().Split('-', '_')[0];
+        return Languages.FirstOrDefault(l => string.Equals(l.Code, primary, StringComparison.OrdinalIgnoreCase))?.Code;
+    }
+
+    /// <summary>The complete set of texts in a language: its own wording over the English one. An unknown language gives English.</summary>
+    public static IReadOnlyDictionary<string, string> For(string? language)
+    {
+        var texts = new Dictionary<string, string>(Defaults);
+        if (NormalizeLanguage(language) is { } code && _byLanguage.TryGetValue(code, out var own))
+            foreach (var (key, text) in own)
+                if (texts.ContainsKey(key))
+                    texts[key] = text;
+        return texts;
+    }
 }

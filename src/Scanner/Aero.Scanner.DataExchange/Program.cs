@@ -1,0 +1,32 @@
+using Aero.Scanner.Application;
+using Aero.Scanner.DataExchange;
+using Aero.Scanner.DataExchange.AeroFlightSource;
+using Aero.Scanner.Infrastructure;
+using Aero.ServiceDefaults;
+using Aero.Shared.WebUtilities.DependencyInjections;
+
+// The Scanner (BRS) data exchange: how flights and baggage messages reach the BRS database from outside. It has no database of
+// its own: it writes to the BRS database of each tenant, resolved from the tenant catalog, like the Scanner API does.
+var builder = Host.CreateApplicationBuilder(args);
+
+builder.AddServiceDefaults();
+
+builder.Services.AddSingleton(TimeProvider.System);
+// The audit interceptor of the BRS database reads the user from the HTTP context; a worker has none, so the rows it writes
+// are audited as "system".
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTenant(
+    builder.Configuration.GetConnectionString("tenant")
+        ?? throw new InvalidOperationException("Connection string 'tenant' is not configured."),
+    builder.Configuration["Tenancy:EncryptionKey"]
+        ?? throw new InvalidOperationException("Tenancy:EncryptionKey is not configured."));
+
+builder.Services.AddScannerInfrastructure();
+builder.Services.AddScannerApplication();
+
+builder.Services.AddBaggageMessageHandlers();
+
+// Flights from Aero Flight, for the tenants that use it.
+builder.AddAeroFlightSource();
+
+await builder.Build().RunAsync();

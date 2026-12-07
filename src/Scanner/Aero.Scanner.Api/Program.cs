@@ -1,4 +1,3 @@
-using Aero.Scanner.Api;
 using Aero.Scanner.Api.Endpoints;
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Application;
@@ -47,8 +46,6 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddScannerApplication();
 
-// Flights from Aero Flight, for the tenants that use it. Other AODBs use the flight interface endpoints.
-builder.AddAeroFlightSource();
 
 var app = builder.Build();
 

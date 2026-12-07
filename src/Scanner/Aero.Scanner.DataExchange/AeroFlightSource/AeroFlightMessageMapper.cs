@@ -2,7 +2,7 @@ using System.Text.Json;
 using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 
-namespace Aero.Scanner.Api.AeroFlightSource;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 // Reads the JSON of a flight update published by Aero Flight (flight.arrival.updated and the like).
 internal static class AeroFlightMessageMapper

@@ -9,17 +9,18 @@ namespace Aero.Fids.Web.Boards;
 internal static class DisplayInfoBuilder
 {
     public static async Task<DisplayInfo> BuildAsync(
-        string tenantId, DisplayClient display, int? screen, string? designUrl,
+        string tenantId, DisplayClient display, int? screen, string? designUrl, string? requestedLanguage,
         IReferenceDataStore referenceData, ITenantTimeZones timeZones, IRemarkStyleReader remarkColors, TimeProvider clock, CancellationToken ct)
     {
         await referenceData.EnsureLoadedAsync(tenantId, ct);
         var reference = referenceData.Get(tenantId);
         var terminalCode = reference.FindResource(display.Type, display.ResourceCode)?.TerminalCode;
         var zone = timeZones.Get(tenantId);
+        var (language, texts) = await remarkColors.GetTextsAsync(tenantId, requestedLanguage, display.Language, ct);
         return new DisplayInfo(
             display.Name, display.Type, display.ResourceCode, display.Location, display.IsBank ? display.Name : null, screen, display.ScreenCount,
             TenantLocalTime.IanaId(zone), TenantLocalTime.UtcOffsetMinutes(clock.GetUtcNow(), zone),
             terminalCode, reference.FindTerminal(terminalCode)?.Description,
-            designUrl, await remarkColors.GetAsync(tenantId, ct), await remarkColors.GetTextsAsync(tenantId, ct));
+            designUrl, await remarkColors.GetAsync(tenantId, ct), texts, language);
     }
 }

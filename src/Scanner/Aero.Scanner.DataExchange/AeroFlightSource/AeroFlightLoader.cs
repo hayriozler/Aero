@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 
-namespace Aero.Scanner.Api.AeroFlightSource;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 // Reads the flights of the window (today and 2 days either side) from the Flight REST API, the same list FIDS loads.
 internal sealed class AeroFlightLoader(IHttpClientFactory httpFactory, AeroFlightApiSessions sessions, TimeProvider clock, ILogger<AeroFlightLoader> logger)

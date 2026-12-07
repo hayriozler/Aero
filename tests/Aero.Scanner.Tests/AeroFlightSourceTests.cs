@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Aero.Scanner.Api.AeroFlightSource;
+using Aero.Scanner.DataExchange.AeroFlightSource;
 using Aero.Scanner.Application;
 using Aero.Shared.Contracts.Tenancy;
 

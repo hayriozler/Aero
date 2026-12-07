@@ -1,7 +1,6 @@
-using Microsoft.Extensions.Logging;
 using Aero.Scanner.Contracts.Requests.TextMessages;
 
-namespace Aero.Scanner.Application.Services.BaggageMessagesHandlers;
+namespace Aero.Scanner.DataExchange.Baggage.Handlers;
 
 public sealed class BaggageBsmMessageServiceHandler(ILogger<BaggageBsmMessageServiceHandler> logger)
     : IBaggageMessageHandler<TextMessageDepartureBagRequest>

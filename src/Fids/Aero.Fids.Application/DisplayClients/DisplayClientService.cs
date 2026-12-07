@@ -4,6 +4,7 @@ using Aero.Fids.Contracts.Requests;
 using Aero.Fids.Contracts.Responses;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
+using Aero.Fids.Domain.Settings;
 using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,7 @@ public sealed class DisplayClientService(
         var created = DisplayClient.Create(
             request.Name, request.Type, request.ResourceCode, request.Location, request.ScreenCount, DateTimeOffset.UtcNow);
         created.UseScreenDesign(request.ScreenDesignId, DateTimeOffset.UtcNow);
+        created.UseLanguage(ScreenTexts.NormalizeLanguage(request.Language), DateTimeOffset.UtcNow);
         db.DisplayClientSet.Add(created);
         await db.SaveChangesAsync(ct);
         registry.Invalidate(tenant.TenantId);
@@ -42,6 +44,7 @@ public sealed class DisplayClientService(
             request.Name, request.Type, request.ResourceCode, request.Location, request.ScreenCount,
             request.IsActive, DateTimeOffset.UtcNow);
         existing.UseScreenDesign(request.ScreenDesignId, DateTimeOffset.UtcNow);
+        existing.UseLanguage(ScreenTexts.NormalizeLanguage(request.Language), DateTimeOffset.UtcNow);
         await db.SaveChangesAsync(ct);
         registry.Invalidate(tenant.TenantId);
         // Its screens look up their design again and reload if it is another one.
@@ -78,6 +81,9 @@ public sealed class DisplayClientService(
         if (request.ScreenCount > 1 && DisplayClientTypes.ResourceTypes.Contains(request.Type, StringComparer.OrdinalIgnoreCase))
             throw new FidsValidationException("Only flight lists can be a bank of several screens.");
 
+        if (!string.IsNullOrWhiteSpace(request.Language) && ScreenTexts.NormalizeLanguage(request.Language) is null)
+            throw new FidsValidationException($"Language must be one of: {string.Join(", ", ScreenTexts.Languages.Select(l => l.Code))}, or empty for the default.");
+
         if (await db.DisplayClientSet.AnyAsync(d => d.Name == request.Name && d.Id != excludingId, ct))
             throw new FidsValidationException($"A display client named '{request.Name}' already exists.");
 
@@ -93,5 +99,5 @@ public sealed class DisplayClientService(
     private const int _maxScreens = 20;
 
     private static DisplayClientResponse ToResponse(DisplayClient d) =>
-        new(d.Id, d.Name, d.Type, d.ResourceCode, d.Location, d.ScreenCount, d.IsActive, d.ScreenDesignId);
+        new(d.Id, d.Name, d.Type, d.ResourceCode, d.Location, d.ScreenCount, d.IsActive, d.ScreenDesignId, d.Language);
 }

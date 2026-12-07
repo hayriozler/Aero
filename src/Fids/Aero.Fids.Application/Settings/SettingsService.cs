@@ -77,39 +77,22 @@ public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZone
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<IReadOnlyDictionary<string, string>> GetScreenTextsAsync(CancellationToken ct) =>
-        RemarkStyleReader.MergeTexts(await db.FidsSettingSet.AsNoTracking()
-            .Where(s => s.Key == FidsSettingKeys.ScreenTexts)
+    public async Task<string> GetDefaultLanguageAsync(CancellationToken ct) =>
+        ScreenTexts.NormalizeLanguage(await db.FidsSettingSet.AsNoTracking()
+            .Where(s => s.Key == FidsSettingKeys.DefaultLanguage)
             .Select(s => s.Value)
-            .FirstOrDefaultAsync(ct));
+            .FirstOrDefaultAsync(ct)) ?? ScreenTexts.DefaultLanguage;
 
-    public async Task SetScreenTextsAsync(IReadOnlyDictionary<string, string> texts, CancellationToken ct)
+    public async Task SetDefaultLanguageAsync(string language, CancellationToken ct)
     {
-        var changed = new Dictionary<string, string>();
-        foreach (var (code, text) in texts)
-        {
-            if (!ScreenTexts.Defaults.TryGetValue(code, out var fallback))
-                throw new FidsValidationException($"'{code}' is not a screen text.");
-            if (!ScreenTexts.IsValid(code, text))
-                throw new FidsValidationException($"The text of '{code}' must be at most {ScreenTexts.MaxLength} characters, and only some texts may be empty.");
-            if (text.Trim() != fallback)
-                changed[code] = text.Trim();
-        }
+        var code = ScreenTexts.NormalizeLanguage(language)
+            ?? throw new FidsValidationException($"'{language}' is not a language of the screens. Use one of: {string.Join(", ", ScreenTexts.Languages.Select(l => l.Code))}.");
 
-        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.ScreenTexts, ct);
-        if (changed.Count == 0)
-        {
-            if (setting is not null)
-                db.FidsSettingSet.Remove(setting);
-        }
+        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.DefaultLanguage, ct);
+        if (setting is null)
+            db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.DefaultLanguage, code));
         else
-        {
-            var json = System.Text.Json.JsonSerializer.Serialize(changed);
-            if (setting is null)
-                db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.ScreenTexts, json));
-            else
-                setting.UpdateValue(json);
-        }
+            setting.UpdateValue(code);
 
         await db.SaveChangesAsync(ct);
     }

@@ -4,7 +4,7 @@ using Aero.Scanner.Application.Flights;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
-namespace Aero.Scanner.Api.AeroFlightSource;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 // Keeps the flights current from the RabbitMQ flight updates of Aero Flight. It connects only once a tenant uses Aero Flight.
 internal sealed class AeroFlightUpdatesConsumer(

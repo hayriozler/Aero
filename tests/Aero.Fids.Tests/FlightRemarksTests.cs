@@ -113,21 +113,40 @@ public class ScreenTextsTests
         => Assert.Equal(ScreenTexts.All.Count, ScreenTexts.All.Select(t => t.Key).Distinct().Count());
 
     [Fact]
-    public void Saved_texts_are_laid_over_the_defaults_and_bad_ones_are_ignored()
+    public void English_is_the_base_and_is_complete()
     {
-        var texts = RemarkStyleReader.MergeTexts("""{"DELAYED":"Gecikmeli {time}","CANCELLED":"  ","BOGUS":"x"}""");
-        Assert.Equal("Gecikmeli {time}", texts["DELAYED"]);
-        Assert.Equal(ScreenTexts.Defaults["CANCELLED"], texts["CANCELLED"]);
-        Assert.False(texts.ContainsKey("BOGUS"));
+        var english = ScreenTexts.For("en");
+        Assert.Equal(ScreenTexts.All.Count, english.Count);
+        Assert.Equal("Delayed {time}", english["DELAYED"]);
     }
 
     [Fact]
-    public void Only_optional_texts_may_be_emptied()
+    public void Turkish_has_every_key_with_the_same_placeholders()
     {
-        Assert.True(ScreenTexts.IsValid("GATE_SIDE_1", ""));
-        Assert.False(ScreenTexts.IsValid("GATE_NONE", ""));
-        var texts = RemarkStyleReader.MergeTexts("""{"GATE_SIDE_1":"","GATE_NONE":""}""");
-        Assert.Equal("", texts["GATE_SIDE_1"]);
-        Assert.Equal(ScreenTexts.Defaults["GATE_NONE"], texts["GATE_NONE"]);
+        var english = ScreenTexts.For("en");
+        var turkish = ScreenTexts.For("tr");
+        // Words like "Check-in" are the same in both languages, but almost every text has its own Turkish wording.
+        Assert.True(english.Count(pair => pair.Value != turkish[pair.Key]) >= english.Count - 3);
+        Assert.All(english, pair =>
+        {
+            foreach (var placeholder in new[] { "{time}", "{flight}", "{place}" })
+                Assert.Equal(pair.Value.Contains(placeholder), turkish[pair.Key].Contains(placeholder));
+        });
+        Assert.Equal("Gecikmeli {time}", turkish["DELAYED"]);
     }
+
+    [Theory]
+    [InlineData("tr", "tr")]
+    [InlineData("TR", "tr")]
+    [InlineData("tr-TR", "tr")]
+    [InlineData("en_GB", "en")]
+    [InlineData("de", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void A_language_code_is_matched_to_a_supported_language(string? code, string? expected)
+        => Assert.Equal(expected, ScreenTexts.NormalizeLanguage(code));
+
+    [Fact]
+    public void An_unknown_language_shows_English()
+        => Assert.Equal(ScreenTexts.For("en"), ScreenTexts.For("de"));
 }

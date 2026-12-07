@@ -4,6 +4,7 @@
 @using Aero.Shared.Application.Tenancy
 @using Aero.Fids.Domain
 @using Aero.Fids.Domain.Boards
+@using Aero.Fids.Domain.Settings
 @using Aero.Fids.Application.ScreenDesigns
 @inject IDisplayClientService DisplayClientService
 @inject IScreenDesignService ScreenDesignService
@@ -72,6 +73,16 @@
                 }
             </MudSelect>
 
+            <MudSelect T="string" @bind-Value="_language" Label="Language"
+                       HelperText="The words on this client's screens. Default is the language set in Settings; a screen can still ask for another with &amp;lang=tr."
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                <MudSelectItem T="string" Value="@("")">Default (from Settings)</MudSelectItem>
+                @foreach (var language in ScreenTexts.Languages)
+                {
+                    <MudSelectItem T="string" Value="@language.Code">@language.Name</MudSelectItem>
+                }
+            </MudSelect>
+
             @if (Existing is not null)
             {
                 <MudCheckBox T="bool" @bind-Value="_isActive" Label="Active" />
@@ -102,6 +113,7 @@
     private string _type = DisplayClientTypes.DepartureFlightList;
     private string _resourceCode = "";
     private string _location = "";
+    private string _language = "";
     private int _screenCount = 1;
     private bool _isActive = true;
     private bool _saving;
@@ -155,6 +167,7 @@
             _type = e.Type;
             _resourceCode = e.ResourceCode ?? "";
             _location = e.Location ?? "";
+            _language = e.Language ?? "";
             _screenCount = e.ScreenCount;
             _isActive = e.IsActive;
             _screenDesignId = e.ScreenDesignId ?? 0;
@@ -184,7 +197,8 @@
                 _isResourceType ? 1 : _screenCount,
                 _isActive,
                 // A design of another type does not apply once the type changes.
-                DesignChoices.Any(d => d.Id == _screenDesignId) ? _screenDesignId : null);
+                DesignChoices.Any(d => d.Id == _screenDesignId) ? _screenDesignId : null,
+                string.IsNullOrEmpty(_language) ? null : _language);
 
             if (Existing is null)
             {

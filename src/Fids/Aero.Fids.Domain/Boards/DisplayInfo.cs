@@ -17,4 +17,5 @@ public sealed record DisplayInfo(
     string? TerminalName,
     string? DesignUrl = null,
     IReadOnlyDictionary<string, string>? RemarkColors = null,
-    IReadOnlyDictionary<string, string>? Texts = null);
+    IReadOnlyDictionary<string, string>? Texts = null,
+    string? Language = null);

@@ -16,7 +16,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205110427_ScreenDesigns";
+    public override string LastMigrationId => "20261207094045_DisplayClientLanguage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -42,6 +42,10 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("boolean")
                     .HasDefaultValue(true);
+
+                b.Property<string>("Language")
+                    .HasMaxLength(5)
+                    .HasColumnType("character varying(5)");
 
                 b.Property<string>("Location")
                     .HasMaxLength(200)

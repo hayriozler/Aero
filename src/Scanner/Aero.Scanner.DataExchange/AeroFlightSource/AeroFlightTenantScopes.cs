@@ -1,6 +1,6 @@
 using Aero.Shared.Application.Tenancy;
 
-namespace Aero.Scanner.Api.AeroFlightSource;
+namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 // A service scope with the tenant resolved, as a request would have it, so the Scanner DbContext points at that tenant's database.
 internal sealed class AeroFlightTenantScopes(IServiceScopeFactory scopeFactory, ITenantStore tenantStore)
