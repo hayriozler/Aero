@@ -3,6 +3,8 @@ using Aero.Shared.Contracts.Requests;
 using Aero.Shared.Contracts.Responses;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Antiforgery;
+using System.Security.Claims;
 
 namespace Aero.Scanner.WebApp.EndPoints;
 
@@ -12,12 +14,23 @@ public static class AuthEndpoints
     {
         var auth = app.MapGroup("/auth");
 
-        // Binding IFormCollection makes the endpoint require a valid antiforgery token (the login form renders one).
+        // The login form renders an antiforgery token; the handler validates it itself (see below) so a stale session cannot break sign-in.
         auth.MapPost("/signin", async (
             HttpContext ctx,
             IFormCollection form,
+            IAntiforgery antiforgery,
             AuthApiClient api) =>
         {
+            // The token is checked here instead of by the middleware. A form token is bound to the user it was issued to, and
+            // that is the anonymous visitor on /login but can be the previous session's user. The token must still be genuine
+            // (signed, and matching the antiforgery cookie); only the user binding is relaxed, because signing in replaces the user.
+            var current = ctx.User;
+            ctx.User = new ClaimsPrincipal(new ClaimsIdentity());
+            var valid = await antiforgery.IsRequestValidAsync(ctx);
+            ctx.User = current;
+            if (!valid && !await antiforgery.IsRequestValidAsync(ctx))
+                return Results.LocalRedirect("/login?error=expired");
+
             var tenantId = form["tenantId"].ToString().Trim();
             var username = form["username"].ToString().Trim();
             var password = form["password"].ToString();
@@ -42,10 +55,11 @@ public static class AuthEndpoints
             await SessionPrincipalFactory.SignInAsync(ctx, response, tenantId);
 
             return Results.LocalRedirect(returnUrl);
-        }).AllowAnonymous();
+        }).AllowAnonymous().DisableAntiforgery();
 
-        // POST + antiforgery so a third-party page cannot sign the user out with a link or image.
-        auth.MapPost("/signout", async (HttpContext ctx, IFormCollection form, IHttpClientFactory clientFactory) =>
+        // The sign-out form lives in the interactive layout, which cannot render an antiforgery token. POST-only plus the
+        // SameSite=Strict session cookie keeps a third-party page from signing the user out.
+        auth.MapPost("/signout", async (HttpContext ctx, IHttpClientFactory clientFactory) =>
         {
             var refreshToken = ctx.User.FindFirst(SessionPrincipalFactory.RefreshTokenClaim)?.Value;
             var tenantId = ctx.User.FindFirst(SessionPrincipalFactory.TenantClaim)?.Value;
@@ -66,7 +80,7 @@ public static class AuthEndpoints
 
             await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.LocalRedirect("/login");
-        }).AllowAnonymous();
+        }).AllowAnonymous().DisableAntiforgery();
 
         return app;
     }

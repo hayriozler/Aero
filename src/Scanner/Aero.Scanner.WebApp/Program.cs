@@ -1,6 +1,7 @@
 using Aero.Scanner.WebApp.EndPoints;
 using Aero.Scanner.WebApp.Services;
 using Aero.ServiceDefaults;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -134,7 +135,6 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStaticFiles();
-app.UseAntiforgery();
 
 // ── Request Localization — reads .AspNetCore.Culture cookie ───────────────
 var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("tr") };
@@ -147,7 +147,24 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 });
 
 app.UseAuthentication();
+
+// Opening the login page ends any existing session (same as Aero.Flight.Web). The antiforgery token in the form is bound to the
+// current user, so the page has to be rendered, and later posted, as the same anonymous user.
+app.Use(async (ctx, next) =>
+{
+    if (HttpMethods.IsGet(ctx.Request.Method)
+        && ctx.Request.Path.Equals("/login", StringComparison.OrdinalIgnoreCase)
+        && ctx.User.Identity?.IsAuthenticated == true)
+    {
+        await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        ctx.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
+    }
+    await next(ctx);
+});
+
 app.UseAuthorization();
+// Must come after authentication: the antiforgery token is bound to the signed-in user.
+app.UseAntiforgery();
 
 app.MapAuthEndpoints();
 
