@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207134748_MoveTablestoOpsSchema";
+    public override string LastMigrationId => "20261207135406_HandlingContractFlightNumbersToReferences";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -848,7 +848,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ContractId", "FlightNumber")
                     .IsUnique();
 
-                b.ToTable("AirlineHandlingContractFlightNumbers", "ops");
+                b.ToTable("AirlineHandlingContractFlightNumbers", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.AirlineClassMap", b =>

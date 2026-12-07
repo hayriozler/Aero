@@ -3,17 +3,31 @@ using Aero.Scanner.Contracts.Requests;
 
 namespace Aero.Scanner.WebApp.Services;
 
-public sealed class HandlingContractApiClient(HttpClient client)
+public sealed class HandlingContractApiClient(HttpClient client, ILogger<HandlingContractApiClient> logger)
 {
+    // Why the last list load failed, so the page can say so instead of showing an empty list.
+    public string? LastError { get; private set; }
+
     public async Task<IReadOnlyList<AirlineHandlingContractDto>> GetAllAsync(CancellationToken ct = default)
     {
+        LastError = null;
         try
         {
-            var result = await client.GetFromJsonAsync<List<AirlineHandlingContractDto>>(
-                "/api/handling-contracts", ct);
-            return result ?? [];
+            var response = await client.GetAsync("/api/handling-contracts", ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                LastError = $"The contracts could not be loaded ({(int)response.StatusCode} {response.ReasonPhrase}). {await response.ReadApiErrorAsync(ct)}".Trim();
+                logger.LogWarning("GET /api/handling-contracts returned {Status}", (int)response.StatusCode);
+                return [];
+            }
+            return await response.Content.ReadFromJsonAsync<List<AirlineHandlingContractDto>>(ct) ?? [];
         }
-        catch { return []; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LastError = "The contracts could not be loaded: " + ex.Message;
+            logger.LogError(ex, "Loading the handling contracts failed");
+            return [];
+        }
     }
 
     public async Task<AirlineHandlingContractDto?> GetByIdAsync(int id, CancellationToken ct = default)

@@ -170,6 +170,13 @@
         </section>
     }
 
+    @if (Api.LastError is not null)
+    {
+        <div class="p-3 bg-error-container/20 border-l-2 border-error text-on-error-container text-sm font-headline">
+            @Api.LastError
+        </div>
+    }
+
     <!-- Contracts data grid -->
     <MudDataGrid T="AirlineHandlingContractDto"
                  Items="@_contracts"

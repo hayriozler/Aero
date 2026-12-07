@@ -10,7 +10,7 @@ internal sealed class AirlineHandlingContractFlightNumberConfiguration
 {
     public void Configure(EntityTypeBuilder<AirlineHandlingContractFlightNumber> builder)
     {
-        builder.ToTable("AirlineHandlingContractFlightNumbers", "ops");
+        builder.ToTable("AirlineHandlingContractFlightNumbers", "references");
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).UseIdentityByDefaultColumn().ValueGeneratedOnAdd();
         builder.Property(p => p.FlightNumber)
