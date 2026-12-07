@@ -1,4 +1,3 @@
-using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Domain.Aggregates.Companies;
 using Aero.Scanner.Domain.Aggregates.Containers;
@@ -6,6 +5,7 @@ using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Domain.Aggregates.Settings;
 using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Domain.Enums;
+using Aero.Scanner.Infrastructure;
 using Aero.Shared.Application.Services;
 using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -213,8 +213,7 @@ public class DataSeedService(
             return;
         }
 
-        if (await dataContext.UserSet.AnyAsync())
-            return;
+
 
         var airport = await dataContext.CompanySet.FirstAsync(c => c.Type == CompanyType.AirportOperator);
         var celebi = await dataContext.CompanySet.FirstAsync(c => c.Code == "CELEBI");
@@ -225,10 +224,14 @@ public class DataSeedService(
             ("admin", "System Administrator", airport.Code, SystemDefinedRoles.Admin),
             ("ramCelebiSuperVisor", "Çelebi Ram Supervisor", celebi.Code, SystemDefinedRoles.RamSupervisor),
             ("ramTgsSuperVisor", "Tgs Ram Supervisor", tgs.Code, SystemDefinedRoles.RamSupervisor),
+            ("agentCelebi", "Celebi Agent", celebi.Code, SystemDefinedRoles.BaggageAgent),
+            ("agentTgs", "Tgs Agent", tgs.Code, SystemDefinedRoles.BaggageAgent)
         };
 
         foreach (var (username, displayName, companyCode, role) in accounts)
         {
+            if (await dataContext.UserSet.AnyAsync(a => a.Username == username))
+                continue;
             var user = User.Create(username, passwordHasher.Hash(initialPassword), displayName);
             user.AssignRole(role);
             dataContext.UserSet.Add(user);

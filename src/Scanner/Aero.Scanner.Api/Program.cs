@@ -1,9 +1,9 @@
 using Aero.Scanner.Api.Endpoints;
 using Aero.Scanner.Api.Extensions;
-using Aero.Scanner.Application;
-using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Api.Tenancy;
+using Aero.Scanner.Application;
 using Aero.Scanner.Application.Validators;
+using Aero.Scanner.Infrastructure;
 using Aero.ServiceDefaults;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
