@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Aero.Scanner.Migrations.Migrations;
 
 /// <inheritdoc />
-public partial class _20261207134748_MoveTablestoOpsSchema : Migration
+public partial class _20261207135729_MoveContractFlighttoReference : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

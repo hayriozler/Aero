@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Scanner.Migrations.Migrations;
 
 [DbContext(typeof(AeroScanDataContext))]
-[Migration("20261207134748_MoveTablestoOpsSchema")]
-partial class _20261207134748_MoveTablestoOpsSchema
+[Migration("20261207135729_MoveContractFlighttoReference")]
+partial class _20261207135729_MoveContractFlighttoReference
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -846,7 +846,7 @@ partial class _20261207134748_MoveTablestoOpsSchema
                 b.HasIndex("ContractId", "FlightNumber")
                     .IsUnique();
 
-                b.ToTable("AirlineHandlingContractFlightNumbers", "ops");
+                b.ToTable("AirlineHandlingContractFlightNumbers", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.AirlineClassMap", b =>
