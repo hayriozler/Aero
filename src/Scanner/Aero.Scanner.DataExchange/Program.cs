@@ -3,6 +3,7 @@ using Aero.Scanner.DataExchange;
 using Aero.Scanner.DataExchange.AeroFlightSource;
 using Aero.Scanner.Infrastructure;
 using Aero.ServiceDefaults;
+using Aero.Shared.Infrastructure.Diagnostics;
 using Aero.Shared.WebUtilities.DependencyInjections;
 
 // The Scanner (BRS) data exchange: how flights and baggage messages reach the BRS database from outside. It has no database of
@@ -12,6 +13,8 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<QueryCollector>();
 // The audit interceptor of the BRS database reads the user from the HTTP context; a worker has none, so the rows it writes
 // are audited as "system".
 builder.Services.AddHttpContextAccessor();
