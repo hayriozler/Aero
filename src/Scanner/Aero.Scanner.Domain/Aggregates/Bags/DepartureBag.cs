@@ -66,6 +66,48 @@ public sealed class DepartureBag : Entity<long>, IBag
     public IReadOnlyList<IBagEvent> BagEvents => _bagHistory;
     public void SetDelete() => IsDeleted = true;
 
+    // The event ids and the status values the unload and force load operations write.
+    public const string UnloadEventId = "UNLOAD";
+    public const string ForceLoadEventId = "FORCE_LOAD";
+
+    /// <summary>A bag can be taken off unless it is already off, deleted, cancelled or transferred to another flight.</summary>
+    public bool CanUnload => !IsDeleted && DepartureBaggageStatus is not
+        (DepartureBaggageStatus.UnLoaded or DepartureBaggageStatus.Deleted
+         or DepartureBaggageStatus.Cancelled or DepartureBaggageStatus.Transferred);
+
+    /// <summary>A bag that is not on the aircraft (or was taken off) can be force loaded.</summary>
+    public bool CanForceLoad => !IsDeleted && DepartureBaggageStatus is
+        (DepartureBaggageStatus.Unknown or DepartureBaggageStatus.Waiting or DepartureBaggageStatus.Sorted
+         or DepartureBaggageStatus.ToBeOffload or DepartureBaggageStatus.UnLoaded);
+
+    /// <summary>Takes the bag off the flight. Returns the event to persist; check <see cref="CanUnload"/> first.</summary>
+    public DepartureBagEvent Unload(int? hhtId, string? userName)
+    {
+        if (!CanUnload)
+            throw new InvalidOperationException($"Bag {TagNumber} is {DepartureBaggageStatus} and cannot be unloaded.");
+        DepartureBaggageStatus = DepartureBaggageStatus.UnLoaded;
+        ContainerId = null;
+        Touch(hhtId, userName);
+        return DepartureBagEvent.Create(this, null, UnloadEventId, hhtId, userName);
+    }
+
+    /// <summary>Marks the bag as force loaded for the given reason code. Check <see cref="CanForceLoad"/> first.</summary>
+    public DepartureBagEvent ForceLoad(string reasonCode, int? hhtId, string? userName)
+    {
+        if (!CanForceLoad)
+            throw new InvalidOperationException($"Bag {TagNumber} is {DepartureBaggageStatus} and cannot be force loaded.");
+        DepartureBaggageStatus = DepartureBaggageStatus.ForceLoaded;
+        Touch(hhtId, userName);
+        return DepartureBagEvent.Create(this, null, ForceLoadEventId, hhtId, userName, reasonCode);
+    }
+
+    private void Touch(int? hhtId, string? userName)
+    {
+        HhtId = hhtId;
+        UserName = userName;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     //public Result Offload(OffloadReason reason, string operatorId, string deviceId, Location location, DateTime timestamp)
     //{
     //    if (Status == BagStatus.Offloaded)

@@ -1,8 +1,11 @@
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Application.Mapping;
 using Aero.Scanner.Application.Interfaces;
+using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
+using Aero.Scanner.Contracts.Requests;
 using Aero.Scanner.Domain.Aggregates.Bags;
+using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +25,28 @@ public static class DepartureBagEndpoints
         bags.MapGet("/", GetBagsForFlight)
             .WithName("GetBagsForFlight")
             .Produces<IReadOnlyList<DepartureBagDto>>();
+
+        // The same tag number can exist on several flights, so a tag query returns a list.
+        bags.MapGet("/search", SearchBags)
+            .WithName("SearchBagsByTag")
+            .Produces<IReadOnlyList<BagSearchResultDto>>()
+            .ProducesProblem(400);
+
+        bags.MapPost("/{id:long}/unload", UnloadBag)
+            .RequireAuthorization(ScannerPolicies.AnyRole)
+            .WithName("UnloadBag")
+            .Produces<BagSearchResultDto>()
+            .ProducesProblem(404)
+            .ProducesProblem(409);
+
+        bags.MapPost("/{id:long}/force-load", ForceLoadBag)
+            .RequireAuthorization(ScannerPolicies.AnyRole)
+            .AddEndpointFilter<EndPointValidationFilter<ForceLoadBagRequest>>()
+            .WithName("ForceLoadBag")
+            .Produces<BagSearchResultDto>()
+            .ProducesProblem(400)
+            .ProducesProblem(404)
+            .ProducesProblem(409);
 
         //bags.MapPost("/checkin", CheckInBag)
         //    .WithName("CheckInBag")
@@ -96,6 +121,99 @@ public static class DepartureBagEndpoints
 
         return TypedResults.Ok<IReadOnlyList<DepartureBagDto>>(bags);
     }
+
+    // Maximum rows a tag search returns; a real tag matches a handful of flights at most.
+    private const int _maxSearchRows = 100;
+    // System configuration prefix of the force load reasons the airport operator maintains (the key is limited to 25 characters).
+    internal const string ForceReasonPrefix = "FORCE_REASON.";
+
+    private static async Task<Results<Ok<IReadOnlyList<BagSearchResultDto>>, BadRequest<string>>> SearchBags(
+        string tagNumber,
+        IScannerDbContext db,
+        HttpContext ctx,
+        int? flightId = null,
+        CancellationToken ct = default)
+    {
+        var tag = tagNumber?.Trim();
+        if (string.IsNullOrEmpty(tag))
+            return TypedResults.BadRequest("Bag tag number is required.");
+
+        // Bags of another handling company are not in the query at all (OwnedBy); an airport operator sees every bag.
+        var query = db.DepartureBagSet
+            .OwnedBy(ctx.GetCompanyScope())
+            .Where(b => b.TagNumber == tag && !b.IsDeleted);
+        if (flightId is > 0)
+            query = query.Where(b => b.FlightPassenger.FlightId == flightId);
+
+        var rows = await query
+            .OrderByDescending(b => b.FlightPassenger.Flight.ScheduledDateTime)
+            .Take(_maxSearchRows)
+            .Select(b => new BagSearchResultDto(
+                b.Id, b.TagNumber, b.FlightPassenger.PassengerName, b.FlightPassenger.FlightId,
+                b.FlightPassenger.Flight.AirlineCode, b.FlightPassenger.Flight.FlightNumber,
+                b.FlightPassenger.Flight.FlightIataDate, b.Destination,
+                b.DepartureBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract()))
+            .ToListAsync(ct);
+
+        return TypedResults.Ok<IReadOnlyList<BagSearchResultDto>>(rows);
+    }
+
+    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> UnloadBag(
+        long id, UnloadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+    {
+        var bag = await FindOwnedBagAsync(db, ctx, id, ct);
+        if (bag is null) return TypedResults.NotFound();
+        if (!bag.CanUnload)
+            return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be unloaded.");
+
+        db.DepartureBagEventSet.Add(bag.Unload(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(ToSearchResult(bag));
+    }
+
+    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, BadRequest<string>, Conflict<string>>> ForceLoadBag(
+        long id, ForceLoadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+    {
+        var bag = await FindOwnedBagAsync(db, ctx, id, ct);
+        if (bag is null) return TypedResults.NotFound();
+
+        // Only a reason the operator has defined is accepted, so the history never carries free text.
+        var reasonCode = request.ReasonCode.Trim().ToUpperInvariant();
+        if (!await db.SystemConfigurationSet.AnyAsync(s => s.Key == ForceReasonPrefix + reasonCode, ct))
+            return TypedResults.BadRequest($"Unknown force load reason '{reasonCode}'.");
+        if (!bag.CanForceLoad)
+            return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be force loaded.");
+
+        db.DepartureBagEventSet.Add(bag.ForceLoad(reasonCode, await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(ToSearchResult(bag));
+    }
+
+    private static Task<DepartureBag?> FindOwnedBagAsync(IScannerDbContext db, HttpContext ctx, long id, CancellationToken ct) =>
+        db.DepartureBagSet
+            .OwnedBy(ctx.GetCompanyScope())
+            .Include(b => b.FlightPassenger).ThenInclude(p => p.Flight)
+            .FirstOrDefaultAsync(b => b.Id == id, ct);
+
+    private static async Task<int?> FindHhtIdAsync(IScannerDbContext db, string? deviceId, CancellationToken ct)
+    {
+        var device = deviceId?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(device)) return null;
+        return await db.HandheldTerminalSet.Where(h => h.DeviceId == device).Select(h => (int?)h.Id).FirstOrDefaultAsync(ct);
+    }
+
+    // The event table keeps the user name in 20 characters.
+    private static string? UserName(HttpContext ctx)
+    {
+        var name = ctx.User.FindFirst("unique_name")?.Value;
+        return name is { Length: > 20 } ? name[..20] : name;
+    }
+
+    private static BagSearchResultDto ToSearchResult(DepartureBag b) => new(
+        b.Id, b.TagNumber, b.FlightPassenger.PassengerName, b.FlightPassenger.FlightId,
+        b.FlightPassenger.Flight.AirlineCode, b.FlightPassenger.Flight.FlightNumber,
+        b.FlightPassenger.Flight.FlightIataDate, b.Destination,
+        b.DepartureBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract());
 
     //private static async Task<Results<Created<BagDto>, BadRequest<string>>> CheckInBag(
     //    CheckInBagRequest request,

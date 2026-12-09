@@ -30,6 +30,11 @@ public sealed class OffloadBagRequestValidator : AbstractValidator<OffloadBagReq
     }
 }
 
+public sealed class ForceLoadBagRequestValidator : AbstractValidator<ForceLoadBagRequest>
+{
+    public ForceLoadBagRequestValidator() => RuleFor(x => x.ReasonCode).NotEmpty().MaximumLength(12);
+}
+
 public sealed class TransferBagRequestValidator : AbstractValidator<TransferBagRequest>
 {
     public TransferBagRequestValidator()

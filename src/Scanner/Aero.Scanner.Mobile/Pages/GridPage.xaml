@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Aero.Scanner.Mobile.Pages.GridPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Aero.Scanner.Mobile.Controls"
+    Shell.NavBarIsVisible="False"
+    BackgroundColor="#121212">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
+
+        <!-- Header -->
+        <Grid Grid.Row="0"
+              BackgroundColor="#1565C0"
+              Padding="8,8"
+              ColumnDefinitions="Auto,*,Auto">
+            <Button Grid.Column="0"
+                    Text="◀"
+                    TextColor="White"
+                    BackgroundColor="Transparent"
+                    FontSize="22"
+                    WidthRequest="50"
+                    Command="{Binding BackCommand}" />
+            <Label Grid.Column="1"
+                   Text="{Binding PageTitle}"
+                   TextColor="White"
+                   FontSize="20"
+                   FontAttributes="Bold"
+                   VerticalOptions="Center" />
+            <Button Grid.Column="2"
+                    Text="⟳"
+                    TextColor="White"
+                    BackgroundColor="Transparent"
+                    FontSize="24"
+                    WidthRequest="50"
+                    Command="{Binding RefreshCommand}" />
+        </Grid>
+
+        <!-- Flight picker (pages that show the data of one flight, opened without a flight) -->
+        <Grid Grid.Row="1"
+              IsVisible="{Binding ShowFlightPicker}"
+              BackgroundColor="#1E1E1E"
+              Padding="12,4"
+              ColumnDefinitions="Auto,*"
+              ColumnSpacing="12">
+            <Label Grid.Column="0"
+                   Text="{Binding FlightLabel}"
+                   TextColor="#BBDEFB"
+                   FontSize="14"
+                   VerticalOptions="Center" />
+            <Picker Grid.Column="1"
+                    ItemsSource="{Binding Flights}"
+                    SelectedItem="{Binding SelectedFlight}"
+                    TextColor="White"
+                    TitleColor="#78909C"
+                    FontSize="16" />
+        </Grid>
+
+        <!-- The flight this page was opened for -->
+        <Label Grid.Row="2"
+               Text="{Binding FixedFlightText}"
+               IsVisible="{Binding HasFixedFlight}"
+               BackgroundColor="#1E1E1E"
+               TextColor="#BBDEFB"
+               FontSize="16"
+               FontAttributes="Bold"
+               Padding="16,8" />
+
+        <!-- Query box: type the value or scan it (a hardware scanner types it and sends Enter) -->
+        <Grid Grid.Row="3"
+              IsVisible="{Binding HasQuery}"
+              BackgroundColor="#1E1E1E"
+              Padding="12,6"
+              ColumnDefinitions="*,Auto"
+              ColumnSpacing="8">
+            <Entry x:Name="QueryEntry"
+                   Grid.Column="0"
+                   Text="{Binding QueryText}"
+                   Placeholder="{Binding QueryPlaceholder}"
+                   PlaceholderColor="#78909C"
+                   TextColor="White"
+                   FontSize="18"
+                   Keyboard="Plain"
+                   IsTextPredictionEnabled="False"
+                   IsSpellCheckEnabled="False"
+                   ClearButtonVisibility="WhileEditing"
+                   ReturnType="Search"
+                   ReturnCommand="{Binding SearchCommand}"
+                   Focused="OnQueryFocused" />
+            <Button Grid.Column="1"
+                    Text="🔍"
+                    FontSize="20"
+                    BackgroundColor="#1565C0"
+                    TextColor="White"
+                    CornerRadius="6"
+                    WidthRequest="56"
+                    Command="{Binding SearchCommand}" />
+        </Grid>
+
+        <!-- Error -->
+        <Label Grid.Row="4"
+               Text="{Binding Message}"
+               IsVisible="{Binding HasMessage}"
+               BackgroundColor="#B71C1C"
+               TextColor="White"
+               FontSize="14"
+               Padding="16,8" />
+
+        <!-- Confirmation -->
+        <Label Grid.Row="5"
+               Text="{Binding Info}"
+               IsVisible="{Binding HasInfo}"
+               BackgroundColor="#2E7D32"
+               TextColor="White"
+               FontSize="14"
+               FontAttributes="Bold"
+               Padding="16,8" />
+
+        <!-- Data -->
+        <controls:DataGrid x:Name="DataGridView"
+                           Grid.Row="6"
+                           ItemsSource="{Binding Rows}"
+                           SelectedItem="{Binding SelectedRow, Mode=OneWay}"
+                           EmptyText="{Binding EmptyText}" />
+        <ActivityIndicator Grid.Row="6"
+                           IsRunning="{Binding IsBusy}"
+                           IsVisible="{Binding IsBusy}"
+                           Color="#64B5F6"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center" />
+
+        <!-- Action on the selected row (unload, force load) -->
+        <VerticalStackLayout Grid.Row="7"
+                             IsVisible="{Binding HasAction}"
+                             BackgroundColor="#1E1E1E"
+                             Padding="12,8"
+                             Spacing="8">
+            <Label Text="{Binding SelectedText}"
+                   TextColor="#BBDEFB"
+                   FontSize="14"
+                   LineBreakMode="TailTruncation" />
+            <Picker Title="{Binding ReasonTitle}"
+                    IsVisible="{Binding NeedsReason}"
+                    ItemsSource="{Binding Reasons}"
+                    SelectedItem="{Binding SelectedReason}"
+                    TextColor="White"
+                    TitleColor="#78909C"
+                    FontSize="16" />
+            <Button Text="{Binding ActionLabel}"
+                    IsEnabled="{Binding HasSelection}"
+                    Command="{Binding ExecuteActionCommand}"
+                    BackgroundColor="#E65100"
+                    TextColor="White"
+                    FontAttributes="Bold"
+                    FontSize="16"
+                    HeightRequest="50"
+                    CornerRadius="6" />
+        </VerticalStackLayout>
+
+        <!-- Status bar -->
+        <Label Grid.Row="8"
+               Text="{Binding CountText}"
+               BackgroundColor="#1E1E1E"
+               TextColor="#78909C"
+               FontSize="12"
+               Padding="16,6"
+               HorizontalTextAlignment="Center" />
+    </Grid>
+</ContentPage>

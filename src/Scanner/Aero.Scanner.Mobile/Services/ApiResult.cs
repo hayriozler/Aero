@@ -34,6 +34,23 @@ internal static class ApiResponseReader
         return ApiResult<T>.Fail(await ReadErrorAsync(response, ct), status);
     }
 
+    /// <summary>Reads a plain JSON body (no <c>ApiResponse</c> envelope).</summary>
+    public static async Task<ApiResult<T>> ReadPlainAsync<T>(HttpResponseMessage response, CancellationToken ct)
+    {
+        var status = (int)response.StatusCode;
+        if (!response.IsSuccessStatusCode)
+            return ApiResult<T>.Fail(await ReadErrorAsync(response, ct), status);
+        if (status == 204) return ApiResult<T>.Ok(default, status);
+        try
+        {
+            return ApiResult<T>.Ok(await response.Content.ReadFromJsonAsync<T>(Json, ct), status);
+        }
+        catch (JsonException)
+        {
+            return ApiResult<T>.Fail(Strings.ErrorUnexpectedResponse, status);
+        }
+    }
+
     /// <summary>User-facing message for a failed call; 5xx never exposes server details.</summary>
     public static async Task<string> ReadErrorAsync(HttpResponseMessage response, CancellationToken ct)
     {
@@ -45,7 +62,11 @@ internal static class ApiResponseReader
         try
         {
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            if (doc.RootElement.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
+            // Plain endpoints answer 400/409 with a JSON string; 404 has no body.
+            if (doc.RootElement.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(doc.RootElement.GetString()))
+                return doc.RootElement.GetString()!;
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
             {
                 var messages = errors.EnumerateArray()
                     .Select(e => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("message", out var m) ? m.GetString() : null)

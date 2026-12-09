@@ -40,6 +40,9 @@ public sealed class AuthService(IHttpClientFactory httpFactory, ITokenStore stor
             var client = httpFactory.CreateClient(HttpClientName);
             using var response = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(username.Trim(), password), ApiResponseReader.Json, ct);
 
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return ApiResult<LoginResponse>.Fail(Strings.LoginTenantNotFound, 404);
+
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 return ApiResult<LoginResponse>.Fail(Strings.LoginInvalidCredentials, 401);
 

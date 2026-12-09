@@ -1,11 +1,12 @@
 using Aero.Scanner.Mobile.Config;
+using Aero.Scanner.Mobile.Controls;
 using Aero.Scanner.Mobile.Localization;
 using Aero.Scanner.Mobile.Services;
 using Aero.Scanner.Mobile.ViewModels;
 
 namespace Aero.Scanner.Mobile.Pages;
 
-public partial class MainMenuPage : ContentPage
+public partial class MainMenuPage : ContentPage, IKeyNavigable
 {
     private readonly MainMenuPageViewModel _vm;
 
@@ -15,6 +16,8 @@ public partial class MainMenuPage : ContentPage
         _vm = new MainMenuPageViewModel(menuVm, config, auth);
         BindingContext = _vm;
     }
+
+    public bool HandleKey(MenuKey key) => !_vm.IsExitOverlayVisible && MenuKeyboard.Handle(MenuList, key);
 
     protected override bool OnBackButtonPressed()
     {
@@ -26,6 +29,7 @@ public partial class MainMenuPage : ContentPage
     {
         base.OnAppearing();
         Strings.LanguageChanged += RefreshBindings;
+        MenuKeyboard.SelectFirst(MenuList);
     }
 
     protected override void OnDisappearing()

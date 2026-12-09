@@ -1,6 +1,29 @@
+using Aero.Scanner.Mobile.Services;
+using Aero.Scanner.Mobile.ViewModels;
+
 namespace Aero.Scanner.Mobile.Pages;
 
-public partial class AddVehiclePage : StubPage
+// Adds a vehicle (container) to the flight picked in the flight menu.
+public partial class AddVehiclePage : ContentPage, IQueryAttributable
 {
-    public AddVehiclePage() : base("Add Vehicle") => InitializeComponent();
+    private readonly AddVehicleViewModel _vm;
+
+    public AddVehiclePage(ApiClient api)
+    {
+        InitializeComponent();
+        _vm = new AddVehicleViewModel(api);
+        BindingContext = _vm;
+    }
+
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        if (query.TryGetValue("flightId", out var id) && int.TryParse(id?.ToString(), out var flightId))
+            _vm.SetFlight(flightId, query.TryGetValue("label", out var text) ? text?.ToString() ?? string.Empty : string.Empty);
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _vm.InitializeAsync();
+    }
 }

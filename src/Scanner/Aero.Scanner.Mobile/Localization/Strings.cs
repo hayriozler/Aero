@@ -38,7 +38,8 @@ public static class Strings
     public static string MenuVehicleList => T("Vehicle List", "Araç Liste");
     public static string MenuAddVehicle => T("Add Vehicle", "Araç Ekle");
     public static string MenuStatus => T("Status", "Durum");
-    public static string MenuBagActivation => T("Bag Activation Query", "Bagaj Etk. Sorgu");
+    public static string MenuBagActivation => T("Bag Tag Query", "Bagaj Etiket Sorgu");
+    public static string MenuBaggageUnload => T("Baggage Unload", "Bagaj İndirme");
     public static string MenuDownloadBaggage => T("Download Baggage", "Bagaj İndir");
     public static string MenuDepartureStatus => T("Departure Status", "Gidiş Durum");
     public static string MenuForceLoad => T("Force Load", "Zorla Yükle");
@@ -46,16 +47,16 @@ public static class Strings
     public static string MenuBaggageToUnload => T("Baggage to Unload", "İndirilecek Bagaj");
     public static string MenuDeviceQuery => T("Device Query", "Cihaz Sorgu");
     public static string MenuConnectionBaggage => T("Connection Baggage", "Connection Bagaj");
-    public static string MenuFlightList => T("Flight List", "Uçuş Listesi");
-    public static string MenuArrFlightList => T("ARR Flight List", "ARR Uçuş Listesi");
 
     // Sign-in
     public static string LoginTitle => T("Sign in", "Giriş");
     public static string LoginUsername => T("Username", "Kullanıcı adı");
     public static string LoginPassword => T("Password", "Şifre");
     public static string LoginButton => T("SIGN IN", "GİRİŞ");
+    public static string LoginRetry => T("RETRY", "TEKRAR DENE");
     public static string LoginChecking => T("Checking session…", "Oturum kontrol ediliyor…");
     public static string LoginRequired => T("Enter username and password.", "Kullanıcı adı ve şifre girin.");
+    public static string LoginTenantNotFound => T("Unknown airport (tenant) in the device settings.", "Cihaz ayarlarındaki havalimanı (tenant) bulunamadı.");
     public static string LoginInvalidCredentials => T("Incorrect username or password.", "Kullanıcı adı veya şifre hatalı.");
     public static string LogoutButton => T("SIGN OUT", "OTURUMU KAPAT");
 
@@ -66,6 +67,86 @@ public static class Strings
     public static string ErrorForbidden => T("You are not allowed to do this.", "Bu işlem için yetkiniz yok.");
     public static string ErrorRequestFailed => T("The request failed.", "İstek başarısız oldu.");
     public static string ErrorUnexpectedResponse => T("Unexpected response from the server.", "Sunucudan beklenmeyen yanıt alındı.");
+
+    // Grid pages
+    public static string GridFlight => T("Flight", "Uçuş");
+    public static string GridNoRecords => T("No records.", "Kayıt yok.");
+    public static string GridSelectFlight => T("Select a flight.", "Bir uçuş seçin.");
+    public static string GridRecordCount(int count) => T($"{count} records", $"{count} kayıt");
+
+    // Query pages and actions
+    public static string GridReason => T("Reason", "Neden");
+    public static string GridTapRow => T("Tap a row to select it.", "Seçmek için satıra dokunun.");
+    public static string GridSearchHint => T("Type or scan to search.", "Aramak için yazın veya okutun.");
+    public static string GridNoReasons => T("No force load reasons are defined.", "Zorla yükleme nedeni tanımlı değil.");
+    public static string GridSelectReason => T("Select a reason.", "Neden seçin.");
+    public static string QueryBagTagHint => T("Bag tag number", "Bagaj etiket no");
+    public static string QueryPassengerHint => T("Passenger name (3+ letters)", "Yolcu adı (en az 3 harf)");
+    public static string ActionUnload => T("UNLOAD", "İNDİR");
+    public static string ActionForceLoad => T("FORCE LOAD", "ZORLA YÜKLE");
+    public static string BagUnloaded(string tag) => T($"Bag {tag} unloaded.", $"{tag} nolu bagaj indirildi.");
+    public static string BagForceLoaded(string tag) => T($"Bag {tag} force loaded.", $"{tag} nolu bagaj zorla yüklendi.");
+
+    // Add vehicle
+    public static string AddVehicleCode => T("Vehicle code", "Araç kodu");
+    public static string AddVehicleType => T("Type", "Tip");
+    public static string AddVehicleClass => T("Class", "Sınıf");
+    public static string AddVehicleStatus => T("Status", "Durum");
+    public static string AddVehicleDestination => T("Destination", "Varış");
+    public static string AddVehicleSave => T("SAVE", "KAYDET");
+    public static string AddVehicleRequired => T("Fill in all fields.", "Tüm alanları doldurun.");
+    public static string VehicleAdded(string code) => T($"Vehicle {code} added.", $"{code} aracı eklendi.");
+
+    // Grid columns
+    public static string ColBags => T("Bags", "Bagaj");
+    public static string ColFlight => T("Flight", "Uçuş");
+    public static string ColDate => T("Date", "Tarih");
+    public static string ColTime => T("Time", "Saat");
+    public static string ColOrigin => T("From", "Kalkış");
+    public static string ColDestination => T("To", "Varış");
+    public static string ColStatus => T("Status", "Durum");
+    public static string ColRegistration => T("Reg.", "Tescil");
+    public static string ColParking => T("Park", "Park Poz.");
+    public static string ColTerminal => T("Term.", "Ter.");
+    public static string ColGate => T("Gate", "Kapı");
+    public static string ColCheckIn => T("Check-in", "Check-in");
+    public static string ColChute => T("Chute", "Şut");
+    public static string ColBelt => T("Belt", "Bant");
+    public static string ColCompany => T("Company", "Şirket");
+    public static string ColExpected => T("Exp.", "Bek.");
+    public static string ColLoaded => T("Loaded", "Yük.");
+    public static string ColWaiting => T("Wait.", "Bekl.");
+    public static string ColMissing => T("Miss.", "Eksik");
+    public static string ColReconciled => T("Recon.", "Eşl.");
+    public static string ColRush => T("Rush", "Rush");
+    public static string ColPriority => T("Prio.", "Öncl.");
+    public static string ColUnloaded => T("Unl.", "İnd.");
+    public static string ColOnAircraft => T("On A/C", "Uçakta");
+    public static string ColToBelt => T("To belt", "Banta");
+    public static string ColDelivered => T("Deliv.", "Teslim");
+    public static string ColTransfer => T("Trf.", "Trf.");
+    public static string ColUnknown => T("Unk.", "Bilinm.");
+    public static string ColTag => T("Bag tag", "Bagaj etiketi");
+    public static string ColPassenger => T("Passenger", "Yolcu");
+    public static string ColSeq => T("Seq.", "Sıra");
+    public static string ColWeight => T("Kg", "Kg");
+    public static string ColClass => T("Class", "Sınıf");
+    public static string ColDevice => T("Device", "Cihaz");
+    public static string ColName => T("Name", "Ad");
+    public static string ColSerial => T("Serial", "Seri no");
+    public static string ColModel => T("Model", "Model");
+    public static string ColAssigned => T("Assigned", "Atandı");
+    public static string ColCode => T("Code", "Kod");
+    public static string ColType => T("Type", "Tip");
+    public static string ColMetric => T("Item", "Kalem");
+    public static string ColCount => T("Count", "Adet");
+    public static string StatOffloaded => T("Offloaded", "İndirilen");
+    public static string StatToOffload => T("To be offloaded", "İndirilecek");
+    public static string StatForceLoaded => T("Force loaded", "Zorla yüklenen");
+    public static string StatOnward => T("Onward", "Devam eden");
+    public static string StatTransferLoaded => T("Transfer loaded", "Transfer yüklenen");
+    public static string StatTransferMissing => T("Transfer missing", "Transfer eksik");
+    public static string StatNotBoarded => T("Not boarded pax bags", "Binmeyen yolcu bagajı");
 
     // Stub page
     public static string PageNotImplemented => T("This screen is under development.", "Bu ekran geliştirme aşamasındadır.");

@@ -18,6 +18,7 @@
                 <Label Text="{Binding Title}" TextColor="White" FontSize="26" FontAttributes="Bold" />
 
                 <Entry Text="{Binding Username}"
+                       IsVisible="{Binding ShowForm}"
                        Placeholder="{Binding UsernameLabel}"
                        TextColor="White" PlaceholderColor="#78909C"
                        Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
@@ -25,6 +26,7 @@
                        IsEnabled="{Binding IsIdle}" />
 
                 <Entry Text="{Binding Password}"
+                       IsVisible="{Binding ShowForm}"
                        Placeholder="{Binding PasswordLabel}"
                        TextColor="White" PlaceholderColor="#78909C"
                        IsPassword="True"

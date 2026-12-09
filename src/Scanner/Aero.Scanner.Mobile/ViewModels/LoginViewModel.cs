@@ -1,3 +1,4 @@
+using Aero.Scanner.Mobile.Config;
 using Aero.Scanner.Mobile.Localization;
 using Aero.Scanner.Mobile.Services;
 
@@ -6,10 +7,12 @@ namespace Aero.Scanner.Mobile.ViewModels;
 public sealed class LoginViewModel : BaseViewModel
 {
     private readonly AuthService _auth;
+    private readonly AppConfig _config;
 
-    public LoginViewModel(AuthService auth)
+    public LoginViewModel(AuthService auth, AppConfig config)
     {
         _auth = auth;
+        _config = config;
         SignInCommand = new Command(async () => await SignInAsync(), () => !IsBusy);
     }
 
@@ -48,7 +51,11 @@ public sealed class LoginViewModel : BaseViewModel
     public string Title => Strings.LoginTitle;
     public string UsernameLabel => Strings.LoginUsername;
     public string PasswordLabel => Strings.LoginPassword;
-    public string ButtonLabel => Strings.LoginButton;
+    public string ButtonLabel => HasDeviceAccount ? Strings.LoginRetry : Strings.LoginButton;
+
+    /// <summary>The device has its own account in the settings: nobody types a user name or password.</summary>
+    public bool HasDeviceAccount => _config.HasDeviceAccount;
+    public bool ShowForm => !HasDeviceAccount;
 
     /// <summary>On start-up: go straight to the menu when a stored session is still valid.</summary>
     public async Task TryRestoreAsync()
@@ -58,7 +65,13 @@ public sealed class LoginViewModel : BaseViewModel
         try
         {
             if (await _auth.RestoreAsync())
+            {
                 await Shell.Current.GoToAsync("//MainMenu");
+                return;
+            }
+
+            // No usable session: sign in with the device account (the form stays hidden unless that fails).
+            if (HasDeviceAccount) await SignInAsync();
         }
         finally { IsBusy = false; }
     }
@@ -66,7 +79,9 @@ public sealed class LoginViewModel : BaseViewModel
     private async Task SignInAsync()
     {
         Error = string.Empty;
-        if (string.IsNullOrWhiteSpace(Username) || string.IsNullOrEmpty(Password))
+        var username = HasDeviceAccount ? _config.DeviceUsername! : Username;
+        var password = HasDeviceAccount ? _config.DevicePassword! : Password;
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
             Error = Strings.LoginRequired;
             return;
@@ -76,7 +91,7 @@ public sealed class LoginViewModel : BaseViewModel
         BusyText = string.Empty;
         try
         {
-            var result = await _auth.LoginAsync(Username, Password);
+            var result = await _auth.LoginAsync(username, password);
             if (!result.Success)
             {
                 Error = result.Error ?? Strings.ErrorRequestFailed;

@@ -11,6 +11,17 @@ public sealed class ApiClient(HttpClient http)
     public Task<ApiResult<T>> GetAsync<T>(string path, CancellationToken ct = default) =>
         SendAsync<T>(() => http.GetAsync(path, ct), ct);
 
+    /// <summary>
+    /// GET for the Scanner endpoints that return plain JSON (flights, bags, containers, terminals, ...) instead of the
+    /// <c>ApiResponse</c> envelope; see docs/review/scanner-contract.md.
+    /// </summary>
+    public Task<ApiResult<T>> GetPlainAsync<T>(string path, CancellationToken ct = default) =>
+        SendAsync<T>(() => http.GetAsync(path, ct), ct, plain: true);
+
+    /// <summary>POST for the plain-JSON Scanner endpoints (see <see cref="GetPlainAsync{T}"/>).</summary>
+    public Task<ApiResult<T>> PostPlainAsync<T>(string path, object? body, CancellationToken ct = default) =>
+        SendAsync<T>(() => http.PostAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct, plain: true);
+
     public Task<ApiResult<T>> PostAsync<T>(string path, object? body, CancellationToken ct = default) =>
         SendAsync<T>(() => http.PostAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct);
 
@@ -20,12 +31,14 @@ public sealed class ApiClient(HttpClient http)
     public Task<ApiResult<bool>> DeleteAsync(string path, CancellationToken ct = default) =>
         SendAsync<bool>(() => http.DeleteAsync(path, ct), ct);
 
-    private static async Task<ApiResult<T>> SendAsync<T>(Func<Task<HttpResponseMessage>> send, CancellationToken ct)
+    private static async Task<ApiResult<T>> SendAsync<T>(Func<Task<HttpResponseMessage>> send, CancellationToken ct, bool plain = false)
     {
         try
         {
             using var response = await send();
-            return await ApiResponseReader.ReadAsync<T>(response, ct);
+            return plain
+                ? await ApiResponseReader.ReadPlainAsync<T>(response, ct)
+                : await ApiResponseReader.ReadAsync<T>(response, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

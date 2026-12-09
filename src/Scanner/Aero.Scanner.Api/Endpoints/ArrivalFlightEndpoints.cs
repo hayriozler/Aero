@@ -89,7 +89,9 @@ public static class ArrivalFlightEndpoints
         TransferBagCount: row.Recon?.TransferBagCount ?? 0,
         MissingBagCount: row.Recon?.MissingBagCount ?? 0,
         UnknownBagCount: row.Recon?.UnknownBagCount ?? 0,
-        RushBagCount: row.Recon?.RushBagCount ?? 0);
+        RushBagCount: row.Recon?.RushBagCount ?? 0,
+        Registration: row.Registration,
+        ParkingPosition: row.ParkingPosition);
 
     private static async Task<Ok<IReadOnlyList<ArrivalFlightDto>>> ListArrivalFlights(
         IScannerDbContext db,

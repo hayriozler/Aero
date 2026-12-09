@@ -1,6 +1,7 @@
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Domain.Aggregates.Companies;
 using Aero.Scanner.Domain.Aggregates.Containers;
+using Aero.Scanner.Domain.Aggregates.HHTs;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Domain.Aggregates.Settings;
 using Aero.Scanner.Domain.Aggregates.Users;
@@ -130,6 +131,24 @@ public class DataSeedService(
         {
             dataContext.SystemConfigurationSet.Add(SystemConfiguration.Create("CONTAINER_STATUS.CLOSE", "C", "Close"));
         }
+
+        // Force load reasons the handheld offers; the airport operator edits this list in the system configuration.
+        // Key is FORCE_REASON.<code> (25 characters at most), Value the code, Description the text shown to the operator.
+        foreach (var (code, text) in new[]
+        {
+            ("AUTHORITY", "Authority to load missing"),
+            ("TAGDAMAGED", "Bag tag damaged"),
+            ("LATE", "Late bag, flight closing"),
+            ("SECURITY", "Security cleared manually"),
+            ("OTHER", "Other")
+        })
+        {
+            var key = "FORCE_REASON." + code;
+            if (await dataContext.SystemConfigurationSet.FirstOrDefaultAsync(p => p.Key == key) is null)
+            {
+                dataContext.SystemConfigurationSet.Add(SystemConfiguration.Create(key, code, text));
+            }
+        }
         await dataContext.SaveChangesAsync();
 
         if (await dataContext.ResourceStatusMapSet.FirstOrDefaultAsync(p => p.SourceResourceName == "CheckIn" && p.SourceResourceStatus == "Open") is null)
@@ -240,5 +259,36 @@ public class DataSeedService(
             dataContext.UserProfileSet.Add(ScannerUserProfile.Create(user.Id, companyCode, displayName));
             await dataContext.SaveChangesAsync();
         }
+
+        await SeedHandheldTerminalsAsync();
+    }
+
+    // Test handhelds, assigned to every handling company so each company's agents can be tried on their own devices.
+    // Device ids are HHT-{COMPANY}-NN; HhtName in Aero.Scanner.Mobile/appsettings.json must be one of them.
+    private async Task SeedHandheldTerminalsAsync()
+    {
+        const int perCompany = 3;
+
+        var handlingCompanies = await dataContext.CompanySet
+            .Where(c => c.Type == CompanyType.HandlingAgent)
+            .OrderBy(c => c.Code)
+            .Select(c => new { c.Code, c.Name })
+            .ToListAsync();
+
+        foreach (var company in handlingCompanies)
+        {
+            for (var n = 1; n <= perCompany; n++)
+            {
+                var deviceId = $"HHT-{company.Code}-{n:00}";
+                if (await dataContext.HandheldTerminalSet.AnyAsync(h => h.DeviceId == deviceId))
+                    continue;
+
+                var hht = HandheldTerminal.Create(deviceId, $"{company.Name} HHT {n}", null, "Android emulator");
+                hht.AssignToCompany(company.Code);
+                dataContext.HandheldTerminalSet.Add(hht);
+            }
+        }
+
+        await dataContext.SaveChangesAsync();
     }
 }

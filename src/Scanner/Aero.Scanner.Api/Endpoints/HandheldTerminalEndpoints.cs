@@ -57,7 +57,33 @@ public static class HandheldTerminalEndpoints
             .ProducesProblem(403)
             .ProducesProblem(404);
 
+        // Any signed-in role may look up one terminal by its device id (the id the handheld has in its own settings),
+        // so every user can see at least their own device. A handling agent only gets a terminal assigned to its company.
+        app.MapGroup("/api/hht")
+            .RequireAuthorization(ScannerPolicies.AnyRole)
+            .MapGet("/device/{deviceId}", GetByDeviceId)
+            .WithName("GetHhtByDeviceId")
+            .Produces<HandheldTerminalDto>()
+            .ProducesProblem(404);
+
         return app;
+    }
+
+    private static async Task<Results<Ok<HandheldTerminalDto>, NotFound>> GetByDeviceId(
+        string deviceId, HttpContext ctx, IScannerDbContext db, CancellationToken ct)
+    {
+        var (companyCode, isAirport) = ctx.GetCompanyContext();
+        var id = deviceId.Trim().ToUpperInvariant();
+
+        var hht = await db.HandheldTerminalSet
+            .AsNoTracking()
+            .Include(h => h.AssignedCompany)
+            .FirstOrDefaultAsync(h => h.DeviceId == id, ct);
+
+        if (hht is null) return TypedResults.NotFound();
+        if (!isAirport && hht.AssignedCompanyCode != companyCode) return TypedResults.NotFound();
+
+        return TypedResults.Ok(ToDto(hht));
     }
 
     private static async Task<Ok<IReadOnlyList<HandheldTerminalDto>>> GetAll(

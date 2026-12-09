@@ -34,4 +34,6 @@ public sealed record DepartureFlightDto(
     int TransferMissingBagCount,
     int NotBoardedPassengerBagCount,
     int RushBagCount,
-    int PriorityBagCount);
+    int PriorityBagCount,
+    string? Registration = null,
+    string? ParkingPosition = null);

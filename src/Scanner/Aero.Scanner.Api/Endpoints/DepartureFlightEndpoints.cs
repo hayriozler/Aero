@@ -104,7 +104,9 @@ public static class DepartureFlightEndpoints
         TransferMissingBagCount: row.Recon?.TransferMissingBagCount ?? 0,
         NotBoardedPassengerBagCount: row.Recon?.NotBoardedPassengerBagCount ?? 0,
         RushBagCount: row.Recon?.RushBagCount ?? 0,
-        PriorityBagCount: row.Recon?.PriorityBagCount ?? 0);
+        PriorityBagCount: row.Recon?.PriorityBagCount ?? 0,
+        Registration: row.Registration,
+        ParkingPosition: row.ParkingPosition);
     private static async Task<Ok<IReadOnlyList<DepartureFlightDto>>> ListDepartureFlights(
         IScannerDbContext db,
         HttpContext httpContext,

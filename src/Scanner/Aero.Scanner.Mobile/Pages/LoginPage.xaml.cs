@@ -18,7 +18,8 @@ public partial class LoginPage : ContentPage
         base.OnAppearing();
 
         // Only on the first appearance: returning here after a sign-out must show the form.
-        if (_restoreTried) return;
+        // A device with its own account signs in again by itself whenever the session ended.
+        if (_restoreTried && !_vm.HasDeviceAccount) return;
         _restoreTried = true;
         await _vm.TryRestoreAsync();
     }

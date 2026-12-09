@@ -33,19 +33,13 @@ public sealed class MainMenuViewModel : BaseViewModel
         {
             (Strings.MenuArrivalFlights,    nameof(ArrivalFlightsPage)),
             (Strings.MenuDepartureFlights,  nameof(DepartureFlightsPage)),
-            (Strings.MenuVehicleList,       nameof(VehicleListPage)),
-            (Strings.MenuAddVehicle,        nameof(AddVehiclePage)),
             (Strings.MenuStatus,            nameof(StatusPage)),
             (Strings.MenuBagActivation,     nameof(BagActivationQueryPage)),
             (Strings.MenuDownloadBaggage,   nameof(DownloadBaggagePage)),
             (Strings.MenuDepartureStatus,   nameof(DepartureStatusPage)),
-            (Strings.MenuForceLoad,         nameof(ForceLoadPage)),
             (Strings.MenuPassengerQuery,    nameof(PassengerQueryPage)),
-            (Strings.MenuBaggageToUnload,   nameof(BaggageToUnloadPage)),
             (Strings.MenuDeviceQuery,       nameof(DeviceQueryPage)),
             (Strings.MenuConnectionBaggage, nameof(ConnectionBaggagePage)),
-            (Strings.MenuFlightList,        nameof(FlightListPage)),
-            (Strings.MenuArrFlightList,     nameof(ArrFlightListPage)),
         };
 
         var items = new List<MenuItemViewModel>(definitions.Length);

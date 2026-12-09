@@ -26,13 +26,15 @@ public sealed class DepartureBagEvent : Entity<long>, IBagEvent
         long? messageId,
         string eventId,
         int? deviceId = null,
-        string? userName = null) => new()
+        string? userName = null,
+        string? description = null) => new()
         {
             DepartureBag = departureBag,
             MessageId = messageId,
             EventId = eventId,
             DeviceId = deviceId,
             UserName = userName,
+            Description = description,
             EventTime = DateTime.UtcNow
         };
 }

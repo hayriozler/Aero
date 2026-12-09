@@ -12,10 +12,9 @@
         <!-- Header -->
         <Grid Grid.Row="0"
               BackgroundColor="#1565C0"
-              Padding="16,12"
-              ColumnDefinitions="*,Auto,Auto">
+              Padding="16,12">
 
-            <StackLayout Grid.Column="0" Orientation="Vertical" Spacing="2">
+            <StackLayout Orientation="Vertical" Spacing="2">
                 <Label Text="{Binding AppTitle}"
                        TextColor="White"
                        FontSize="22"
@@ -24,51 +23,50 @@
                        TextColor="#BBDEFB"
                        FontSize="14" />
             </StackLayout>
-
-            <Button Grid.Column="1"
-                    Text="{Binding LogoutLabel}"
-                    BackgroundColor="#455A64"
-                    TextColor="White"
-                    FontSize="14"
-                    FontAttributes="Bold"
-                    CornerRadius="6"
-                    Padding="14,10"
-                    Margin="0,0,8,0"
-                    Command="{Binding LogoutCommand}" />
-
-            <Button Grid.Column="2"
-                    Text="{Binding ExitLabel}"
-                    BackgroundColor="#B71C1C"
-                    TextColor="White"
-                    FontSize="16"
-                    FontAttributes="Bold"
-                    CornerRadius="6"
-                    Padding="20,10"
-                    Command="{Binding ShowExitOverlayCommand}" />
         </Grid>
 
-        <!-- Menu grid -->
-        <CollectionView Grid.Row="1"
+        <!-- Menu list -->
+        <CollectionView x:Name="MenuList" Grid.Row="1"
                         ItemsSource="{Binding MenuItems}"
-                        Margin="8">
+                        SelectionMode="Single"
+                        BackgroundColor="#121212">
             <CollectionView.ItemsLayout>
-                <GridItemsLayout Orientation="Vertical"
-                                 Span="3"
-                                 HorizontalItemSpacing="6"
-                                 VerticalItemSpacing="6" />
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="1" />
             </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:MenuItemViewModel">
-                    <Button Text="{Binding Title}"
-                            BackgroundColor="{Binding Background}"
-                            TextColor="White"
-                            FontSize="15"
-                            FontAttributes="Bold"
-                            HeightRequest="90"
-                            CornerRadius="8"
-                            Command="{Binding NavigateCommand}"
-                            CommandParameter="{Binding Route}"
-                            Margin="2" />
+                    <Grid ColumnDefinitions="6,*,Auto"
+                          HeightRequest="64"
+                          Padding="0,0,16,0"
+                          BackgroundColor="#1E1E1E">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup Name="CommonStates">
+                                <VisualState Name="Normal" />
+                                <VisualState Name="Selected">
+                                    <VisualState.Setters>
+                                        <Setter Property="BackgroundColor" Value="#0D47A1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding NavigateCommand}"
+                                                  CommandParameter="{Binding Route}" />
+                        </Grid.GestureRecognizers>
+                        <BoxView Grid.Column="0"
+                                 Color="{Binding Background}" />
+                        <Label Grid.Column="1"
+                               Text="{Binding Title}"
+                               TextColor="White"
+                               FontSize="17"
+                               VerticalOptions="Center"
+                               Margin="16,0,8,0" />
+                        <Label Grid.Column="2"
+                               Text="›"
+                               TextColor="#78909C"
+                               FontSize="26"
+                               VerticalOptions="Center" />
+                    </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>

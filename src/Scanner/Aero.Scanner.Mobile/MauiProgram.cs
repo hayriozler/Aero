@@ -38,7 +38,13 @@ public static class MauiProgram
         builder.Services.AddSingleton<ITokenStore, SecureTokenStore>();
         builder.Services.AddSingleton<AuthService>();
         builder.Services.AddTransient<AuthHandler>();
-        builder.Services.AddHttpClient(AuthService.HttpClientName, c => { c.BaseAddress = gateway; c.Timeout = TimeSpan.FromSeconds(30); });
+        // Login, refresh and logout name the airport in X-Tenant-Id; every other call carries it in the access token.
+        builder.Services.AddHttpClient(AuthService.HttpClientName, c =>
+        {
+            c.BaseAddress = gateway;
+            c.Timeout = TimeSpan.FromSeconds(30);
+            c.DefaultRequestHeaders.Add("X-Tenant-Id", config.Tenant.Trim());
+        });
         builder.Services.AddHttpClient<ApiClient>(c => { c.BaseAddress = gateway; c.Timeout = TimeSpan.FromSeconds(30); })
             .AddHttpMessageHandler<AuthHandler>();
 
@@ -51,6 +57,7 @@ public static class MauiProgram
         builder.Services.AddTransient<DepartureFlightsPage>();
         builder.Services.AddTransient<VehicleListPage>();
         builder.Services.AddTransient<AddVehiclePage>();
+        builder.Services.AddTransient<FlightMenuPage>();
         builder.Services.AddTransient<StatusPage>();
         builder.Services.AddTransient<BagActivationQueryPage>();
         builder.Services.AddTransient<DownloadBaggagePage>();
@@ -60,8 +67,6 @@ public static class MauiProgram
         builder.Services.AddTransient<BaggageToUnloadPage>();
         builder.Services.AddTransient<DeviceQueryPage>();
         builder.Services.AddTransient<ConnectionBaggagePage>();
-        builder.Services.AddTransient<FlightListPage>();
-        builder.Services.AddTransient<ArrFlightListPage>();
 
 #if DEBUG
         builder.Logging.AddDebug();

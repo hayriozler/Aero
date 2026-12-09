@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Aero.Scanner.Mobile.Pages.FlightMenuPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Aero.Scanner.Mobile.ViewModels"
+    Shell.NavBarIsVisible="False"
+    BackgroundColor="#121212">
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <Grid Grid.Row="0"
+              BackgroundColor="#1565C0"
+              Padding="8,8"
+              ColumnDefinitions="Auto,*">
+            <Button Grid.Column="0"
+                    Text="◀"
+                    TextColor="White"
+                    BackgroundColor="Transparent"
+                    FontSize="22"
+                    WidthRequest="50"
+                    Command="{Binding BackCommand}" />
+            <Label Grid.Column="1"
+                   Text="{Binding PageTitle}"
+                   TextColor="White"
+                   FontSize="20"
+                   FontAttributes="Bold"
+                   VerticalOptions="Center" />
+        </Grid>
+
+        <!-- The selected flight -->
+        <Label Grid.Row="1"
+               Text="{Binding FlightText}"
+               BackgroundColor="#1E1E1E"
+               TextColor="#BBDEFB"
+               FontSize="16"
+               FontAttributes="Bold"
+               Padding="16,10" />
+
+        <CollectionView x:Name="MenuList" Grid.Row="2"
+                        ItemsSource="{Binding MenuItems}"
+                        SelectionMode="Single">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="1" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:MenuItemViewModel">
+                    <Grid ColumnDefinitions="6,*,Auto"
+                          HeightRequest="64"
+                          Padding="0,0,16,0"
+                          BackgroundColor="#1E1E1E">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup Name="CommonStates">
+                                <VisualState Name="Normal" />
+                                <VisualState Name="Selected">
+                                    <VisualState.Setters>
+                                        <Setter Property="BackgroundColor" Value="#0D47A1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding NavigateCommand}"
+                                                  CommandParameter="{Binding Route}" />
+                        </Grid.GestureRecognizers>
+                        <BoxView Grid.Column="0"
+                                 Color="{Binding Background}" />
+                        <Label Grid.Column="1"
+                               Text="{Binding Title}"
+                               TextColor="White"
+                               FontSize="17"
+                               VerticalOptions="Center"
+                               Margin="16,0,8,0" />
+                        <Label Grid.Column="2"
+                               Text="›"
+                               TextColor="#78909C"
+                               FontSize="26"
+                               VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>
