@@ -1,16 +1,13 @@
 using Aero.Scanner.Mobile.Pages;
-using Aero.Scanner.Mobile.Services;
 
 namespace Aero.Scanner.Mobile;
 
 public partial class AppShell : Shell
 {
-    public AppShell(AuthService auth)
+    public AppShell()
     {
         InitializeComponent();
 
-        // The refresh token was rejected or the user signed out: back to the login form from anywhere.
-        auth.SessionEnded += async () => await GoToAsync("//Login");
 
         Routing.RegisterRoute(nameof(ArrivalFlightsPage), typeof(ArrivalFlightsPage));
         Routing.RegisterRoute(nameof(DepartureFlightsPage), typeof(DepartureFlightsPage));

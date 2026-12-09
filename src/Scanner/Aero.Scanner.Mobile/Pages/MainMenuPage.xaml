@@ -103,6 +103,8 @@
                            IsPassword="True"
                            PlaceholderColor="#9E9E9E"
                            TextColor="White"
+                           ReturnType="Done"
+                           ReturnCommand="{Binding ConfirmExitCommand}"
                            BackgroundColor="#2C2C2C"
                            FontSize="18"
                            HorizontalTextAlignment="Center" />

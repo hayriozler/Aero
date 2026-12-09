@@ -34,6 +34,7 @@
 
 	<ItemGroup>
 		<EmbeddedResource Include="appsettings.json" />
+		<EmbeddedResource Include="appsettings.device.local.json" Condition="Exists('appsettings.device.local.json')" />
 	</ItemGroup>
 
 	<ItemGroup>

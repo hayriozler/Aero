@@ -22,6 +22,22 @@ public sealed class ApiClient(HttpClient http)
     public Task<ApiResult<T>> PostPlainAsync<T>(string path, object? body, CancellationToken ct = default) =>
         SendAsync<T>(() => http.PostAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct, plain: true);
 
+    /// <summary>Asks the server whether <paramref name="password"/> is the exit password (the ExitPassword setting). True when it is.</summary>
+    public async Task<ApiResult<bool>> CheckExitPasswordAsync(string password, CancellationToken ct = default)
+    {
+        try
+        {
+            using var response = await http.PostAsJsonAsync("api/hht/exit-check", new Aero.Scanner.Contracts.Requests.ExitCheckRequest(password), ApiResponseReader.Json, ct);
+            if (response.IsSuccessStatusCode) return ApiResult<bool>.Ok(true, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden) return ApiResult<bool>.Ok(false, 403);
+            return ApiResult<bool>.Fail(response.StatusCode == System.Net.HttpStatusCode.Unauthorized ? Strings.ErrorUnauthorized : Strings.ErrorRequestFailed, (int)response.StatusCode);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            return ApiResult<bool>.Fail(Strings.ErrorNetwork);
+        }
+    }
+
     public Task<ApiResult<T>> PostAsync<T>(string path, object? body, CancellationToken ct = default) =>
         SendAsync<T>(() => http.PostAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct);
 

@@ -12,6 +12,7 @@ using Aero.Shared.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
 
 namespace Aero.Scanner.Migrations;
 
@@ -130,6 +131,20 @@ public class DataSeedService(
         if (await dataContext.SystemConfigurationSet.FirstOrDefaultAsync(p => p.Key == "CONTAINER_STATUS.CLOSE") is null)
         {
             dataContext.SystemConfigurationSet.Add(SystemConfiguration.Create("CONTAINER_STATUS.CLOSE", "C", "Close"));
+        }
+
+        // Password the handheld asks for before it closes the app. Stored as a hash (the operator changes it by writing the
+        // ExitPassword setting). Seed:ExitPassword sets it; otherwise a random one is generated and logged once.
+        if (await dataContext.SystemConfigurationSet.FirstOrDefaultAsync(p => p.Key == ScannerSettingKeys.ExitPassword) is null)
+        {
+            var exitPassword = configuration["Seed:ExitPassword"];
+            if (string.IsNullOrWhiteSpace(exitPassword))
+            {
+                exitPassword = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                logger.LogWarning("Generated the handheld ExitPassword: {ExitPassword} (shown once; change it in the ExitPassword setting)", exitPassword);
+            }
+            dataContext.SystemConfigurationSet.Add(SystemConfiguration.Create(
+                ScannerSettingKeys.ExitPassword, passwordHasher.Hash(exitPassword), "Handheld exit password (stored hashed)"));
         }
 
         // Force load reasons the handheld offers; the airport operator edits this list in the system configuration.
@@ -261,6 +276,7 @@ public class DataSeedService(
         }
 
         await SeedHandheldTerminalsAsync();
+        await SeedDeviceKeyAsync();
     }
 
     // Test handhelds, assigned to every handling company so each company's agents can be tried on their own devices.
@@ -289,6 +305,26 @@ public class DataSeedService(
             }
         }
 
+        await dataContext.SaveChangesAsync();
+
+    }
+
+    // One key for all handhelds of the tenant, stored hashed in the DeviceKey setting. Seed:DeviceKey sets it
+    // (AppHost passes the key of the mobile app's appsettings.device.local.json); otherwise a random one is generated
+    // and logged once. Change it by writing the DeviceKey setting through the system configuration API.
+    private async Task SeedDeviceKeyAsync()
+    {
+        if (await dataContext.SystemConfigurationSet.AnyAsync(s => s.Key == ScannerSettingKeys.DeviceKey))
+            return;
+
+        var key = configuration["Seed:DeviceKey"];
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+            logger.LogWarning("Generated the handheld DeviceKey: {DeviceKey} (shown once; put it in appsettings.device.local.json)", key);
+        }
+        dataContext.SystemConfigurationSet.Add(SystemConfiguration.Create(
+            ScannerSettingKeys.DeviceKey, passwordHasher.Hash(key), "Key of all handhelds of the tenant (stored hashed)"));
         await dataContext.SaveChangesAsync();
     }
 }

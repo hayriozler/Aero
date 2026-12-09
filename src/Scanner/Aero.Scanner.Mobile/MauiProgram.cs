@@ -28,18 +28,16 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(config);
         builder.Services.AddSingleton<MainMenuViewModel>();
-        builder.Services.AddTransient<LoginViewModel>();
 
-        // Network: "auth" is the plain client for sign-in and refresh; ApiClient adds the bearer token and refreshes on 401.
+        // Network: "auth" is the plain client that asks for the device token; ApiClient adds it and asks again on a 401.
         // An invalid GatewayUrl is reported by App.CreateWindow; the placeholder only keeps DI construction from throwing.
         var gateway = Uri.TryCreate(config.GatewayUrl.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var parsed)
             ? parsed
             : new Uri("http://config.invalid/");
-        builder.Services.AddSingleton<ITokenStore, SecureTokenStore>();
-        builder.Services.AddSingleton<AuthService>();
+        builder.Services.AddSingleton<DeviceAuth>();
         builder.Services.AddTransient<AuthHandler>();
-        // Login, refresh and logout name the airport in X-Tenant-Id; every other call carries it in the access token.
-        builder.Services.AddHttpClient(AuthService.HttpClientName, c =>
+        // The device token request names the airport in X-Tenant-Id; every other call carries it in the access token.
+        builder.Services.AddHttpClient(DeviceAuth.HttpClientName, c =>
         {
             c.BaseAddress = gateway;
             c.Timeout = TimeSpan.FromSeconds(30);
@@ -51,7 +49,6 @@ public static class MauiProgram
         builder.Services.AddSingleton<AppShell>();
 
         // Pages
-        builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<MainMenuPage>();
         builder.Services.AddTransient<ArrivalFlightsPage>();
         builder.Services.AddTransient<DepartureFlightsPage>();

@@ -10,10 +10,10 @@ public partial class MainMenuPage : ContentPage, IKeyNavigable
 {
     private readonly MainMenuPageViewModel _vm;
 
-    public MainMenuPage(MainMenuViewModel menuVm, AppConfig config, AuthService auth)
+    public MainMenuPage(MainMenuViewModel menuVm, AppConfig config, ApiClient api)
     {
         InitializeComponent();
-        _vm = new MainMenuPageViewModel(menuVm, config, auth);
+        _vm = new MainMenuPageViewModel(menuVm, config, api);
         BindingContext = _vm;
     }
 

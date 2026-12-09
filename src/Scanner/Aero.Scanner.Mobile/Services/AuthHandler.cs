@@ -3,8 +3,8 @@ using System.Net.Http.Headers;
 
 namespace Aero.Scanner.Mobile.Services;
 
-/// <summary>Adds the bearer token and, on a 401, refreshes it once and replays the request.</summary>
-public sealed class AuthHandler(AuthService auth) : DelegatingHandler
+/// <summary>Adds the device token and, on a 401, gets a new token once and replays the request.</summary>
+public sealed class AuthHandler(DeviceAuth auth) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -18,14 +18,13 @@ public sealed class AuthHandler(AuthService auth) : DelegatingHandler
         var response = await base.SendAsync(first, ct);
         if (response.StatusCode != HttpStatusCode.Unauthorized || token is null) return response;
 
-        // The token was rejected (expired early, or revoked). Try the refresh token once.
-        var outcome = await auth.RefreshAsync(token, ct);
-        if (outcome != AuthService.RefreshOutcome.Refreshed) return response;
+        // The token was rejected (expired early, or the server key changed). Ask for a new one once.
+        var fresh = await auth.RefreshAsync(token, ct);
+        if (fresh is null || fresh == token) return response;
 
         response.Dispose();
-        var fresh = await auth.GetAccessTokenAsync(ct);
         var retry = await CloneAsync(request, ct);
-        if (fresh is not null) retry.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fresh);
+        retry.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fresh);
         return await base.SendAsync(retry, ct);
     }
 

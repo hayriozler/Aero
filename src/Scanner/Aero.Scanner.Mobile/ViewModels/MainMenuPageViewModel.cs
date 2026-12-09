@@ -4,7 +4,7 @@ using Aero.Scanner.Mobile.Services;
 
 namespace Aero.Scanner.Mobile.ViewModels;
 
-public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig config, AuthService auth) : BaseViewModel
+public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig config, ApiClient api) : BaseViewModel
 {
     private readonly AppConfig _config = config;
 
@@ -44,7 +44,7 @@ public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig co
     public string ConfirmLabel => Strings.ExitConfirm;
     public string CancelLabel => Strings.ExitCancel;
     public string DeviceName => _config.HhtName;
-    public string StatusText => $"{auth.RealName ?? auth.Username} · {_config.GatewayUrl}";
+    public string StatusText => $"{_config.HhtName} · {_config.GatewayUrl}";
 
     public Command ShowExitOverlayCommand => new(() =>
     {
@@ -60,16 +60,27 @@ public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig co
         IsExitOverlayVisible = false;
     });
 
-    public Command ConfirmExitCommand => new(() =>
+    // The password is checked on the server (ExitPassword setting); the app holds no copy of it.
+    public Command ConfirmExitCommand => new(async () =>
     {
-        if (ExitPassword == _config.ExitPassword)
+        if (_checkingExit || string.IsNullOrEmpty(ExitPassword)) return;
+        _checkingExit = true;
+        try
         {
-            Application.Current!.Quit();
-            return;
+            ExitPasswordError = string.Empty;
+            var result = await api.CheckExitPasswordAsync(ExitPassword);
+            if (result is { Success: true, Data: true })
+            {
+                Application.Current!.Quit();
+                return;
+            }
+            ExitPasswordError = result.Success ? Strings.ExitPasswordWrong : result.Error ?? Strings.ErrorRequestFailed;
+            ExitPassword = string.Empty;
         }
-        ExitPasswordError = Strings.ExitPasswordWrong;
-        ExitPassword = string.Empty;
+        finally { _checkingExit = false; }
     });
+
+    private bool _checkingExit;
 
     private readonly MainMenuViewModel _mainVm = mainVm;
 

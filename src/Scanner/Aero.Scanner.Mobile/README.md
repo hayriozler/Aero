@@ -19,9 +19,9 @@ integration, no offline queue, and the Scanner API has no `/api/scans` or reconc
 
 ```
 Config/        AppConfig (appsettings.json, embedded resource) and its validation
-Services/      TokenStore, AuthService, AuthHandler, ApiClient, ApiResult
-ViewModels/    BaseViewModel, LoginViewModel, MainMenuViewModel, MainMenuPageViewModel, MenuItemViewModel
-Pages/         LoginPage, MainMenuPage, StubPage and the 15 stub screens
+Services/      DeviceAuth, AuthHandler, ApiClient, ApiResult
+ViewModels/    BaseViewModel, MainMenuViewModel, MainMenuPageViewModel, MenuItemViewModel
+Pages/         MainMenuPage, StubPage and the 15 stub screens
 Localization/  Strings (en/tr)
 Platforms/Android/  MainActivity (portrait, immersive), MainApplication
 ```
@@ -39,7 +39,6 @@ reference Domain, Application or Infrastructure projects.
   "HhtName": "HHT-CELEBI-01",
   "Tenant": "AYT",
   "GatewayUrl": "http://10.0.2.2:5111",
-  "ExitPassword": "1234",
   "Language": "tr"
 }
 ```
@@ -49,7 +48,6 @@ reference Domain, Application or Infrastructure projects.
 | `HhtName` | Device id. Must match a row in the `HandheldTerminals` table (see Test data). |
 | `Tenant` | Airport id, e.g. `AYT`. Sent as `X-Tenant-Id` on sign-in, refresh and sign-out. |
 | `GatewayUrl` | Gateway base URL. In the Android emulator the host machine is `10.0.2.2`. |
-| `ExitPassword` | Password asked before the app quits. Plain text for now; see Open issues. |
 | `Language` | `tr` or `en`. |
 
 The gateway port comes from `src/Gateway/Aero.Gateway/Properties/launchSettings.json` (`http` profile,
@@ -62,70 +60,24 @@ Debug builds allow plain `http` (`UsesCleartextTraffic` in `MainApplication.cs`)
 The Scanner API pins every request to one tenant database (`ScannerTenantMiddleware`):
 
 - Signed-in calls: the `tenant` claim in the access token.
-- `/api/auth/login`, `/refresh`, `/logout`: the `X-Tenant-Id` header. The app adds it to its auth HTTP client
-  from `Tenant`. Login and refresh without it return 400.
-- An unknown or inactive tenant returns 404. The login screen shows "tenant not found".
+- `/api/auth/device-token`: the `X-Tenant-Id` header. The app adds it to its auth HTTP client
+  from `Tenant`. Without it the call returns 400.
+- An unknown or inactive tenant returns 404. Requests then fail with "tenant not found".
 
 The tenant's `ScannerConnectionString` setting then decides which Scanner database the request uses.
 
-## Sign-in and session
+## Device authentication
 
-- `POST {GatewayUrl}/api/auth/login` with `{ username, password }`. The response is wrapped in `ApiResponse<LoginResponse>`.
-- Tokens are kept in `SecureStorage` (Android Keystore).
-- `AuthHandler` adds the bearer token. On a 401 it refreshes once and replays the request. Refresh runs
-  one at a time because refresh tokens are single use.
-- If the refresh token is rejected, `SessionEnded` fires and the app returns to the login page.
-- A network failure while refreshing keeps the session, so an offline device can still open the menu.
-- Start-up: a stored, still valid session goes straight to the main menu.
+There is no user sign-in. The handheld authenticates as a device:
 
-## Test data
-
-Created by `Aero.Scanner.Migrations` (`DataSeedService`) for every tenant, **only when `Seed:AdminPassword`
-is configured**. The AppHost passes it as the `seed-admin-password` parameter. All accounts share that password.
-Existing accounts are skipped, so changing the password later does not change them.
-
-| Username | Role | Company |
-|---|---|---|
-| `admin` | Admin | APT (airport operator) |
-| `ramCelebiSuperVisor` | RAM Supervisor | CELEBI |
-| `ramTgsSuperVisor` | RAM Supervisor | TGS |
-| `agentCelebi` | Baggage Agent | CELEBI |
-| `agentTgs` | Baggage Agent | TGS |
-
-Handhelds: three per handling company, assigned to it (`AssignedCompanyCode` set):
-`HHT-CELEBI-01..03`, `HHT-TGS-01..03`, `HHT-HAVAS-01..03`. To test as TGS, set `HhtName` to `HHT-TGS-01` and sign
-in as `agentTgs`. Sign-in does not check the `HandheldTerminals` table yet.
-
-## Running it
-
-Backend first (the login screen needs the gateway):
-
-```powershell
-dotnet run --project src/Aspire/Aero.AppHost
-```
-
-Emulator (skip if it is already running):
-
-```powershell
-& "C:\Program Files (x86)\Android\android-sdk\emulator\emulator.exe" -avd pixel_7_-_api_34
-& "C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe" devices   # expect: emulator-5554  device
-```
-
-Build, install and start the app:
-
-```powershell
-dotnet build src/Scanner/Aero.Scanner.Mobile -f net11.0-android -t:Run
-```
-
-With several devices attached add `-p:AdbTarget="-s emulator-5554"`.
-In Visual Studio: pick `Aero.Scanner.Mobile` and `Pixel 7 - API 34`, then F5.
-
-Log:
-
-```powershell
-adb logcat -c
-adb logcat | findstr /i "MonoDroid FATAL XamlParse"
-```
+- `POST {GatewayUrl}/api/auth/device-token` with `{ deviceId, deviceKey }` (`deviceId` is `HhtName`). The API (`DeviceTokenEndpoints`)
+  checks the key against the stored hash and that the device is registered and assigned to a
+  company, then returns a short-lived token carrying that company, so every query is scoped like a user of that company.
+- `DeviceKey` is one key for all handhelds of the tenant: the `DeviceKey` setting in the Scanner settings table (stored hashed, never returned by the settings API; writing the setting hashes it). The seed creates it from `Seed:DeviceKey` (AppHost passes the value of `appsettings.device.local.json`) or generates one and logs it once. The plain key goes in `appsettings.device.local.json` (git-ignored, embedded when present), never in `appsettings.json`.
+- `DeviceAuth` keeps the token in memory. `AuthHandler` adds it and, on a 401, asks for a new one and replays the request once.
+- The only password is the exit password, asked in a small dialog when leaving the app. It is the `ExitPassword` setting in the
+  Scanner settings table (stored hashed, never returned by the settings API; writing the setting hashes it). The app sends the typed
+  password to `POST /api/hht/exit-check` and quits only on success; nothing is kept in the app.
 
 ## Troubleshooting
 
@@ -133,10 +85,10 @@ adb logcat | findstr /i "MonoDroid FATAL XamlParse"
 |---|---|
 | Crash: `No view found for id ... jumpCut` | Stale install or resources after fast deployment. `adb uninstall com.aero.scanner.mobile`, delete `obj` and `bin`, deploy again. |
 | Crash: `StaticResource not found for key X` | `Styles.xaml` is the MAUI template and uses its colour keys. Every key it references must exist in `Resources/Styles/Colors.xaml`. |
-| Red "Configuration Error" screen | `HhtName`, `Tenant` or `GatewayUrl` is empty in `appsettings.json`. |
+| Red "Configuration Error" screen | `HhtName`, `Tenant`, `GatewayUrl` or `DeviceKey` is empty. |
 | "Cannot reach the server" | Aspire is not running, wrong port, or `GatewayUrl` is not `10.0.2.2` in the emulator. |
-| Login says tenant not found | `Tenant` does not match a tenant id (`AYT`, `SAW`) in the tenant catalog, or the tenant is inactive. |
-| Login says wrong username or password | Accounts exist only if `Seed:AdminPassword` was set when the migrations ran. |
+| "Unknown airport" | `Tenant` does not match a tenant id (`AYT`, `SAW`) in the tenant catalog, or the tenant is inactive. |
+| "Device not registered / not assigned" | Register the device (its `DeviceId` equals `HhtName`) and assign it to a company; check `DeviceKey` matches the `DeviceKey` setting of the tenant. |
 | Content looks rotated in the emulator | The app is portrait only. Keep the emulator in portrait. |
 | Build fails on `.exe` copy | A running instance locks the file. Stop it, then build again. |
 
@@ -149,10 +101,8 @@ adb logcat | findstr /i "MonoDroid FATAL XamlParse"
 
 ## Open issues
 
-- `ExitPassword` is plain text in the embedded `appsettings.json` (tracked in `docs/review/scanner-tmp-status.md`, item 24).
-  It should come from per-device or per-tenant configuration.
 - `GatewayUrl`, `Tenant` and `HhtName` are baked into the build. A real rollout needs a way to set them per device.
-- No tests cover the mobile project (Android-only target); `AuthService` refresh and 401 replay logic is untested.
+- No tests cover the mobile project (Android-only target); `DeviceAuth` token renewal and the 401 replay is untested.
 - Not covered by `tests/Aero.Architecture.Tests`.
 
 ## Next steps

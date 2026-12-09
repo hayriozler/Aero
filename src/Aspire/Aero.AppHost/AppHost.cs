@@ -110,6 +110,8 @@ var scannerMigrations = builder.AddDotnetProject(
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Seed__AdminPassword", seedAdminPassword)
+    .WithEnvironment("Seed__DeviceKey", ReadDevDeviceKey())
+    .WithEnvironment("Seed__ExitPassword", builder.Configuration["Seed:ExitPassword"] ?? string.Empty)
     .WaitFor(tenantDb)
     .WaitForCompletion(tenantMigrations);
 
@@ -145,3 +147,13 @@ builder.AddDotnetProject("scanner-webapp", "../../Scanner/Aero.Scanner.WebApp/Ae
     .WaitFor(gateway);
 
 builder.Build().Run();
+
+// Development: the seeded handhelds get the key from the mobile project's git-ignored appsettings.device.local.json,
+// so the emulator and the database agree without copying a key by hand. Empty means the seed generates random keys.
+static string ReadDevDeviceKey()
+{
+    var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Scanner/Aero.Scanner.Mobile/appsettings.device.local.json"));
+    if (!File.Exists(path)) return string.Empty;
+    using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+    return doc.RootElement.TryGetProperty("DeviceKey", out var key) ? key.GetString() ?? string.Empty : string.Empty;
+}

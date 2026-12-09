@@ -8,10 +8,6 @@
     Shell.TabBarIsVisible="False">
 
     <ShellContent
-        Route="Login"
-        ContentTemplate="{DataTemplate pages:LoginPage}" />
-
-    <ShellContent
         Route="MainMenu"
         ContentTemplate="{DataTemplate pages:MainMenuPage}" />
 

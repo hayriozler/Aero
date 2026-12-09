@@ -32,7 +32,8 @@ public sealed class ScannerTenantMiddleware(RequestDelegate next, ILogger<Scanne
             return;
         }
         else if (context.Request.Path.StartsWithSegments("/api/auth/login")
-                 || context.Request.Path.StartsWithSegments("/api/auth/refresh"))
+                 || context.Request.Path.StartsWithSegments("/api/auth/refresh")
+                 || context.Request.Path.StartsWithSegments("/api/auth/device-token"))
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             await context.Response.WriteAsJsonAsync(new { error = $"The {TenantHeader} header is required." }, context.RequestAborted);
