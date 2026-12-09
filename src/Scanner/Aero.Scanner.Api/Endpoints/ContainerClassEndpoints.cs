@@ -5,6 +5,7 @@ using Aero.Scanner.Contracts.Requests;
 using Aero.Scanner.Domain.Aggregates.Containers;
 using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Scanner.Api.Endpoints;
@@ -21,8 +22,8 @@ public static class ContainerClassEndpoints
             .WithName("GetAllContainerClasses")
             .Produces<IReadOnlyList<ContainerClassDto>>();
 
-        group.MapGet("/{typeCode}", GetByTypeCode)
-            .WithName("GetContainerClassByTypeCode")
+        group.MapGet("/{typeCode}", GetByKey)
+            .WithName("GetContainerClass")
             .Produces<ContainerClassDto>()
             .ProducesProblem(404);
 
@@ -61,11 +62,11 @@ public static class ContainerClassEndpoints
         return TypedResults.Ok<IReadOnlyList<ContainerClassDto>>(items);
     }
 
-    private static async Task<Results<Ok<ContainerClassDto>, NotFound>> GetByTypeCode(
-        string typeCode, IScannerDbContext db, CancellationToken ct)
+    private static async Task<Results<Ok<ContainerClassDto>, NotFound>> GetByKey(
+        string typeCode, [FromQuery] string? classCode, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeClassSet.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant(), ct);
+            .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant() && c.ClassCode == (classCode ?? "").ToUpperInvariant().Trim(), ct);
 
         return item is null ? TypedResults.NotFound() : TypedResults.Ok(ToDto(item));
     }
@@ -74,23 +75,24 @@ public static class ContainerClassEndpoints
         CreateContainerClassRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var exists = await db.ContainerTypeClassSet
-            .AnyAsync(c => c.TypeCode == request.ContainerTypeCode.ToUpperInvariant(), ct);
+            .AnyAsync(c => c.TypeCode == request.ContainerTypeCode && c.ClassCode == request.ClassCode.Trim(), ct);
 
         if (exists)
-            return TypedResults.Conflict($"Container class for type '{request.ContainerTypeCode}' already exists.");
+            return TypedResults.Conflict($"Container class '{request.ContainerTypeCode}/{request.ClassCode}' already exists.");
 
         var item = ContainerTypeClass.Create(request.ContainerTypeCode, request.ClassCode, request.Description);
         db.ContainerTypeClassSet.Add(item);
         await db.SaveChangesAsync(ct);
 
-        return TypedResults.Created($"/api/container-classes/{item.TypeCode}", ToDto(item));
+        return TypedResults.Created($"/api/container-classes/{item.TypeCode}?classCode={item.ClassCode}", ToDto(item));
     }
 
     private static async Task<Results<Ok<ContainerClassDto>, NotFound>> Update(
-        string typeCode, UpdateContainerClassRequest request, IScannerDbContext db, CancellationToken ct)
+        string typeCode, [FromQuery] string? classCode,
+        UpdateContainerClassRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeClassSet
-            .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant(), ct);
+            .FirstOrDefaultAsync(c => c.TypeCode == typeCode && c.ClassCode == (classCode ?? "").Trim(), ct);
 
         if (item is null) return TypedResults.NotFound();
 
@@ -101,10 +103,10 @@ public static class ContainerClassEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> Delete(
-        string typeCode, IScannerDbContext db, CancellationToken ct)
+        string typeCode, [FromQuery] string? classCode, IScannerDbContext db, CancellationToken ct)
     {
         var item = await db.ContainerTypeClassSet
-            .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant(), ct);
+            .FirstOrDefaultAsync(c => c.TypeCode == typeCode.ToUpperInvariant() && c.ClassCode == (classCode ?? "").ToUpperInvariant().Trim(), ct);
 
         if (item is null) return TypedResults.NotFound();
 

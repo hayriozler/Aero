@@ -83,7 +83,7 @@
         </section>
     }
 
-    <MudDataGrid T="FlightStatusMapDto" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
+    <MudDataGrid T="FlightStatusMapDto" RowsPerPage="450" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
                  Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
         <Columns>
             <PropertyColumn Property="m => m.Direction" Title="Direction" Sortable="true" />
@@ -122,7 +122,7 @@
             </div>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="FlightStatusMapDto" PageSizeOptions="[15, 30, 50]" />
+            <MudDataGridPager T="FlightStatusMapDto" PageSizeOptions="[15, 30, 50, 450]" />
         </PagerContent>
     </MudDataGrid>
 </div>

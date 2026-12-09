@@ -132,7 +132,7 @@
     }
 
     <!-- Users data grid -->
-    <MudDataGrid T="ScannerUserDto" Items="@_users" SortMode="SortMode.Multiple" Filterable="true"
+    <MudDataGrid T="ScannerUserDto" RowsPerPage="450" Items="@_users" SortMode="SortMode.Multiple" Filterable="true"
                  FilterMode="DataGridFilterMode.ColumnFilterRow" Dense="true" Hover="true"
                  Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
         <Columns>
@@ -214,7 +214,7 @@
             </div>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="ScannerUserDto" PageSizeOptions="[15, 30, 50]" />
+            <MudDataGridPager T="ScannerUserDto" PageSizeOptions="[15, 30, 50, 450]" />
         </PagerContent>
     </MudDataGrid>
 </div>

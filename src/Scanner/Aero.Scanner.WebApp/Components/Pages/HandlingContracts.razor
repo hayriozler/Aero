@@ -179,7 +179,7 @@
     }
 
     <!-- Contracts data grid -->
-    <MudDataGrid T="AirlineHandlingContractDto"
+    <MudDataGrid T="AirlineHandlingContractDto" RowsPerPage="450"
                  Items="@_contracts"
                  SortMode="SortMode.Multiple"
                  Filterable="true"
@@ -291,7 +291,7 @@
         </NoRecordsContent>
 
         <PagerContent>
-            <MudDataGridPager T="AirlineHandlingContractDto" PageSizeOptions="[15, 30, 50]" />
+            <MudDataGridPager T="AirlineHandlingContractDto" PageSizeOptions="[15, 30, 50, 450]" />
         </PagerContent>
 
     </MudDataGrid>

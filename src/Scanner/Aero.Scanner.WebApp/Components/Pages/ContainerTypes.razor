@@ -72,7 +72,7 @@
             </section>
         }
 
-        <MudDataGrid T="ContainerTypeDto" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
+        <MudDataGrid T="ContainerTypeDto" RowsPerPage="450" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
                      Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
             <Columns>
                 <PropertyColumn Property="t => t.Code" Title="Code" Sortable="true">
@@ -121,7 +121,7 @@
                 </div>
             </NoRecordsContent>
             <PagerContent>
-                <MudDataGridPager T="ContainerTypeDto" PageSizeOptions="[15, 30, 50]" />
+                <MudDataGridPager T="ContainerTypeDto" PageSizeOptions="[15, 30, 50, 450]" />
             </PagerContent>
         </MudDataGrid>
 

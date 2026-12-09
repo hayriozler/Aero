@@ -113,7 +113,7 @@
     }
 
     <!-- Terminals grid -->
-    <MudDataGrid T="HandheldTerminalDto" Items="@_terminals" SortMode="SortMode.Multiple" Filterable="true"
+    <MudDataGrid T="HandheldTerminalDto" RowsPerPage="450" Items="@_terminals" SortMode="SortMode.Multiple" Filterable="true"
                  FilterMode="DataGridFilterMode.ColumnFilterRow" Dense="true" Hover="true"
                  Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
         <Columns>
@@ -183,7 +183,7 @@
             </div>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="HandheldTerminalDto" PageSizeOptions="[15, 30, 50]" />
+            <MudDataGridPager T="HandheldTerminalDto" PageSizeOptions="[15, 30, 50, 450]" />
         </PagerContent>
     </MudDataGrid>
 </div>

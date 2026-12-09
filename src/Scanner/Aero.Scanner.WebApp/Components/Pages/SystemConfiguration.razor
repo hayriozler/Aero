@@ -72,7 +72,7 @@
         </section>
     }
 
-    <MudDataGrid T="SystemConfigurationDto" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
+    <MudDataGrid T="SystemConfigurationDto" RowsPerPage="450" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
                  Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
         <Columns>
             <PropertyColumn Property="t => t.Key" Title="@L["SysConfig.ColCode"]" Sortable="true">

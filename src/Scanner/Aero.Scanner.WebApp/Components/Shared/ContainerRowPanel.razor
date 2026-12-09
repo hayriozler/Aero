@@ -66,13 +66,19 @@
                         <option value="">— Select —</option>
                         @foreach (var c in _filteredClasses)
                         {
-                            <option value="@c.ClassCode">@c.ClassCode</option>
+                            <option value="@c.ClassCode">@(string.IsNullOrWhiteSpace(c.Description) ? c.ClassCode : $"{c.ClassCode} – {c.Description}")</option>
                         }
                     </select>
                 </div>
                 <div class="space-y-1 md:col-span-2">
                     <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Destination *</label>
-                    <MudTextField @bind-Value="_form.ContainerDestination" Placeholder="e.g. IST" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="3" />
+                    <select @bind="_form.ContainerDestination" class="brs-select w-full">
+                        <option value="">— Select —</option>
+                        @foreach (var d in DestinationOptions)
+                        {
+                            <option value="@d">@d</option>
+                        }
+                    </select>
                 </div>
             </div>
             <div class="flex items-center gap-3 pt-1">
@@ -179,6 +185,14 @@
 
     private ContainerFormModel _form = new();
 
+    // Flight.Destination is "NEXT" or "NEXT/FINAL"; offer each airport of the flight, plus the current value when editing.
+    private IEnumerable<string> DestinationOptions =>
+        Flight.Destination
+            .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Append(_form.ContainerDestination)
+            .Where(d => !string.IsNullOrWhiteSpace(d))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
     private sealed class ContainerFormModel
     {
         public string ContainerCode { get; set; } = string.Empty;
@@ -229,6 +243,9 @@
     {
         _editId = null;
         _form = new();
+        // A single destination leaves nothing to choose from, so preselect it.
+        if (DestinationOptions.ToList() is [var onlyDestination])
+            _form.ContainerDestination = onlyDestination;
         _filteredClasses = [];
         _formError = string.Empty;
         _formVisible = true;

@@ -88,17 +88,17 @@ public sealed class ContainerApiClient(HttpClient http)
     }
 
     public async Task<(bool Success, ContainerClassDto? Data, string? Error)> UpdateContainerClassAsync(
-        string typeCode, UpdateContainerClassRequest request, CancellationToken ct = default)
+        string typeCode, string classCode, UpdateContainerClassRequest request, CancellationToken ct = default)
     {
-        var response = await http.PutAsJsonAsync($"/api/container-classes/{typeCode}", request, ct);
+        var response = await http.PutAsJsonAsync($"/api/container-classes/{typeCode}?classCode={Uri.EscapeDataString(classCode)}", request, ct);
         if (response.IsSuccessStatusCode)
             return (true, await response.Content.ReadFromJsonAsync<ContainerClassDto>(ct), null);
         return (false, null, await response.ReadApiErrorAsync(ct));
     }
 
-    public async Task<bool> DeleteContainerClassAsync(string typeCode, CancellationToken ct = default)
+    public async Task<bool> DeleteContainerClassAsync(string typeCode, string classCode, CancellationToken ct = default)
     {
-        var response = await http.DeleteAsync($"/api/container-classes/{typeCode}", ct);
+        var response = await http.DeleteAsync($"/api/container-classes/{typeCode}?classCode={Uri.EscapeDataString(classCode)}", ct);
         return response.IsSuccessStatusCode;
     }
 

@@ -84,7 +84,7 @@
     }
 
     <!-- Data Grid -->
-    <MudDataGrid T="CompanyDto" Items="@_companies" SortMode="SortMode.Multiple" Filterable="true"
+    <MudDataGrid T="CompanyDto" RowsPerPage="450" Items="@_companies" SortMode="SortMode.Multiple" Filterable="true"
                  FilterMode="DataGridFilterMode.ColumnFilterRow" Dense="true" Hover="true"
                  Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
         <Columns>
@@ -126,7 +126,7 @@
             </div>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="CompanyDto" PageSizeOptions="[15, 30, 50]" />
+            <MudDataGridPager T="CompanyDto" PageSizeOptions="[15, 30, 50, 450]" />
         </PagerContent>
     </MudDataGrid>
 </div>
