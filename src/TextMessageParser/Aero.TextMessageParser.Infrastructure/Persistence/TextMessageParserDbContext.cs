@@ -14,7 +14,7 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public DbSet<TextMessage> TextMessages => Set<TextMessage>();
     public DbSet<TextMessageError> MessageErrors => Set<TextMessageError>();
     public DbSet<ElementError> ElementErrors => Set<ElementError>();
-    public DbSet<ParsedMessage> ParsedMessages => Set<ParsedMessage>();
+    public DbSet<ParsedOutboundBaggageMessage> ParsedMessages => Set<ParsedOutboundBaggageMessage>();
 
     private const string _claimSql = @"
         UPDATE ""messages"".""TextMessages""

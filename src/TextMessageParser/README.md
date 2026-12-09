@@ -1,0 +1,163 @@
+# TextMessageParser
+
+Parses incoming baggage text messages (BSM, BSM CHG, BSM DEL, BUM, BCM FOM, BCM FCM) and stores the result.
+A background service reads queued messages per tenant, parses them and writes a `ParsedMessage` row.
+Parsing only: nothing here applies bag state. Whoever consumes `ParsedMessages` does that.
+
+## Projects
+
+| Project | Role |
+|---|---|
+| `Aero.TextMessageParser.Domain` | `TextMessage`, element classes (`Elements/`), element validators (`Elements/Validators/`), `Consts`, `ErrorCodes` |
+| `Aero.TextMessageParser.Application` | Message parsers (`Parsers/Messages/`), DTOs, `MessageProcessingService`, `MessageProcessor<T>` |
+| `Aero.TextMessageParser.Infrastructure` | EF context, claim SQL (`TextMessageParserDbContext.ClaimPendingAsync`) |
+| `Aero.TextMessageParser.Api` / `Contracts` | HTTP endpoints and response types |
+
+## How a message is processed
+
+`MessageProcessingService` -> `MessageProcessor<TResult>.ProcessAsync` -> `MessageParserExtensions.ProcessMessage` -> `MessageParser<T>.Parse`.
+
+The processor is picked by the message routing key: `Identifier + SecondaryIdentifier + ChangeOfStatus`
+(`BSM`, `BSMCHG`, `BSMDEL`, `BUM`, `BCMFOM`, `BCMFCM`). Registration is in `Application/DependencyInjection.cs`
+(`AddSingleton<...Parser>`, the handler dictionary and `InstallProcessors`).
+
+`Parse` does the following, in order:
+
+1. **Split into lines** (`ParserExtensions.SplitSpanMessage`). The header line, the secondary / change-of-status line
+   (`FOM`, `CHG`, `DEL`) and the footer are skipped. Every other line is an element. Its identifier is the first 3
+   characters (`.V/`, `.F/`, `.N/`, `.S/`, `.P/` ...) and its fields are the line split on `/`.
+   `ParsedText[0]` is the identifier without the slash, so the first real field is `ParsedText[1]`.
+2. **Validate the structure** (`MessageParser.ValidateMessage`):
+   - the last line must be `END` + the message identifier (`ENDBSM`, `ENDBCM`), else `MessageEndInvalid`
+   - the message must not be empty
+   - every element identifier must be in the parser's element table, else `UNKNOWN_ELEMENT_FOUND`
+   - mandatory elements must be present, else `MessageMissingMandatory`
+   - elements that are not `IsMultiple` must not repeat, else `MessageDuplicate`
+3. **Parse each element** (`MessageParser.ParseElements`). Each line goes to its `Element` class, which runs its
+   validator first. A failed essential element (`Consts.EssentialElements`: V, F, I, O, N, P, S, W) fails the message.
+   A failed non-essential element only adds a warning (stored in `ElementErrors`).
+4. **Cross-element rules** (`ValidateResults`). BSM, BSM CHG and BSM DEL require a destination on the `.F/` element
+   (`FlightRules.RequireOutboundDestination`).
+5. **Map to a DTO** (`Handle`). BSM family: `BsmMapper` + `BsmFields.Read`. BCM: `BcmParserBase.Handle`.
+6. **Store.** `MessageProcessor` adds a `ParsedMessage`; errors go to `MessageErrors` / `ElementErrors`.
+
+The element tables and the DTO per message type:
+
+| Message | Parser | Header lines | Element table | Result |
+|---|---|---|---|---|
+| BSM | `BsmParser` | `BSM` | `BsmParserBase` (V mandatory, N mandatory, rest optional/conditional) | `DepartureBagDto` |
+| BSM CHG | `BsmChgParser` | `BSM`, `CHG` | same as BSM | `DepartureBagDto` |
+| BSM DEL | `BsmDelParser` | `BSM`, `DEL` | same as BSM | `BagRemovalDto` |
+| BUM | `BumParser` | `BUM` | its own table | `BagRemovalDto` |
+| BCM FOM / FCM | `BcmFomParser`, `BcmFcmParser` | `BCM`, `FOM` / `FCM` | `BcmParserBase` (V, F mandatory; H, R optional) | `BcmDto` |
+
+## Walkthrough: a BSM
+
+```
+BSM
+.V/1LLHR
+.F/BA123/10DEC/LAX/Y
+.N/0125123456002
+.P/SMITH/JOHN
+.S/Y/12A/C/001
+ENDBSM
+```
+
+| Line | Element class | What is read |
+|---|---|---|
+| `.V/1LLHR` | `BaggageSourceElement` | data dictionary version `1`, source indicator `L` (valid: L, T, X, R), airport `LHR`. No ack request. |
+| `.F/BA123/10DEC/LAX/Y` | `OutboundFlightElement` | `BA123`: the 3rd character is a digit, so the airline is 2 characters: airline `BA`, flight `123`. Date `10DEC`, destination `LAX`, class `Y`. |
+| `.N/0125123456002` | `BagTagElement` | 13 digits: prefix `0125`, first serial `123456`, `002` consecutive tags. `BsmFields.AddBagTags` expands this into two tags: `0125123456` and `0125123457` (serial modulo 1,000,000). |
+| `.P/SMITH/JOHN` | `PassengerNameElement` | surname `SMITH`, given name `JOHN`. `BsmFields` builds the name as `JOHN SMITH`. |
+| `.S/Y/12A/C/001` | `PassengerStatusElement` | authority to load `Y`, seat `12A`, passenger status `C` (valid: B, C, N, S), sequence `001`. The remaining fields are absent. |
+| `ENDBSM` | footer | matches `END` + `BSM`, so the structure check passes |
+
+Result (`DepartureBagDto`):
+
+| Field | Value |
+|---|---|
+| AckRequest | null |
+| AuthorityToLoad / AuthorityToTransport | true / false |
+| SourceIndicator / SourceAirport | `L` / `LHR` |
+| Airline / Flight number / Flight date / Destination | `BA` / `123` / `10DEC` / `LAX` |
+| BagTagStatus | false (the status field is absent, `A` would make it true) |
+| BagTags | `0125123456`, `0125123457` |
+| Onward flights | none |
+| PassengerStatus / PassengerName | `C` / `JOHN SMITH` |
+| SecurityNumber / SequenceNumber | empty / `001` |
+| PassengerClass | `Y` (from the `.F/` line) |
+| SeatNumber | `12A` |
+| BaggageWeight / ProfileStatus | null / null |
+
+### BSM DEL
+
+```
+BSM
+DEL
+.V/1LLHR
+.F/BA123/10DEC/LAX
+.N/0125123456001
+ENDBSM
+```
+
+The `DEL` line is the change-of-status line and is skipped like the header. The routing key is `BSMDEL`.
+`BsmDelParser` reads the same elements but maps only what a removal needs. Result (`BagRemovalDto`): source
+`L` / `LHR`, flight `BA` `123` `10DEC` to `LAX`, bag tags `0125123456`.
+BSM CHG uses the same layout with a `CHG` line and produces a `DepartureBagDto` like a plain BSM.
+
+### BCM FOM
+
+```
+BCM
+FOM
+.V/1LLHR
+.F/BA123/10DEC
+ENDBCM
+```
+
+`FOM` on the second line is the secondary identifier (routing key `BCMFOM`). The footer is `END` + the primary
+identifier only, so it is `ENDBCM`, not `ENDBCMFOM`. Only `.V/` and `.F/` are mandatory, and the destination on
+`.F/` is optional here. Result (`BcmDto`): sub type `Fom`, source `L` / `LHR`, flight `BA` `123` `10DEC`.
+
+### How it fails
+
+| Change to the BSM above | Outcome |
+|---|---|
+| Last line is `ENDBCM` | message error `MessageEndInvalid`, nothing parsed |
+| An unknown line such as `.Z/ABC` | message error `UNKNOWN_ELEMENT_FOUND` |
+| `.N/` line removed | message error, `.N/` is mandatory |
+| `.N/0125123456000` | element error, at least 001 consecutive tags required |
+| `.F/BA123/10DEC` (no destination) | element error `OUTBOUND_FLIGHT_NOT_CORRECT`, a destination is required for BSM |
+| `.S/X/12A/C/001` | element error, authority to load must be Y or N (`.S/` is essential, so the message fails) |
+
+The walkthrough was derived by reading the parser, element and validator code. It has not been run through the
+service or covered by a test.
+
+## Queue processing rules
+
+Order matters: BSM, BSM CHG and BSM DEL for the same bag must be handled in the order they arrived.
+
+- **Strictly sequential.** `MessageProcessingService.ProcessBatchAsync` handles one message at a time, with no
+  parallelism within or across tenants. `MessageProcessingOptions.MaxParallelism` is no longer used.
+- **Arrival order.** The claim (`ClaimPendingAsync`) picks up to `BatchSize` messages `ORDER BY ReceivedAtUtc` and marks
+  them `PROCESSING` (`FOR UPDATE SKIP LOCKED`). `UPDATE ... RETURNING` does not guarantee row order, so the claimed IDs
+  are re-read ordered by `ReceivedAtUtc, Id` before processing.
+- **Transient failure.** If a message fails with a transient error (`FailureClassifier.IsTransient`: timeout, IO, HTTP, DB)
+  and has attempts left (`MaxAttempts`), it goes back to `NOT_PROCESSED`. The batch stops there and the rest of the
+  claimed messages are returned to the queue untouched (their `AttemptCount` is decremented). The failed message is the
+  oldest, so the next claim picks it up first. The service then waits `PollInterval` before trying again.
+- **Permanent failure.** A non-transient error, or a message out of attempts, is marked `ERROR` and the batch continues.
+  A later message can therefore be processed without the failed one.
+- **Shutdown.** On cancellation, the message in progress and the not yet started ones are returned to the queue
+  immediately (short independent 5 second timeout). If that fails, stale recovery requeues them.
+- **Stale recovery.** Messages stuck in `PROCESSING` longer than `StaleThreshold` (2 minutes) are requeued, or marked
+  `ERROR` when they used all attempts. It runs every `RecoveryInterval` per tenant.
+
+Defaults are in `MessageProcessingOptions` (`BatchSize` 50, `MaxAttempts` 3, `PollInterval` 5 s).
+
+### Limitation: one instance only
+
+Ordering only holds with **one** running instance of the service. Two instances can claim different rows at the same
+time and process them concurrently, so a later message can finish before an earlier one. This is not handled on purpose:
+running more than one instance is not expected. If it ever becomes necessary, the planned fix is a per-database Postgres
+advisory lock around the claim (see GitHub issue #1).

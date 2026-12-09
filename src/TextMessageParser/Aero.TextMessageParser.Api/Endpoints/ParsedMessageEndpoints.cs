@@ -67,7 +67,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
 
     }
 
-    private static ParsedMessageResponse ToResponse(ParsedMessage m) => new(
+    private static ParsedMessageResponse ToResponse(ParsedOutboundBaggageMessage m) => new(
         m.Id, m.TextMessageId, m.MessageType, m.AckRequest, m.SourceIndicator, m.SourceAirport,
         m.AirlineCode, m.FlightNumber, m.FlightDate, m.Destination,
         m.AuthorityToLoad, m.AuthorityToTransport, m.BagTagStatus,

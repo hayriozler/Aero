@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aero.TextMessageParser.Infrastructure.Persistence.Configurations;
 
-internal sealed class ParsedMessageConfiguration : IEntityTypeConfiguration<ParsedMessage>
+internal sealed class ParsedMessageConfiguration : IEntityTypeConfiguration<ParsedOutboundBaggageMessage>
 {
-    public void Configure(EntityTypeBuilder<ParsedMessage> builder)
+    public void Configure(EntityTypeBuilder<ParsedOutboundBaggageMessage> builder)
     {
         builder.ToTable("ParsedMessages", "messages");
         builder.HasKey(e => e.Id).HasName("PK_ParsedMessageId");
@@ -38,7 +38,7 @@ internal sealed class ParsedMessageConfiguration : IEntityTypeConfiguration<Pars
         builder.HasIndex(e => e.TextMessageId).IsUnique();
         builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDate });
 
-        builder.HasOne<TextMessage>().WithOne().HasForeignKey<ParsedMessage>(e => e.TextMessageId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<TextMessage>().WithOne().HasForeignKey<ParsedOutboundBaggageMessage>(e => e.TextMessageId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(e => e.BagTags).WithOne().HasForeignKey(e => e.ParsedMessageId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(e => e.Onwards).WithOne().HasForeignKey(e => e.ParsedMessageId).OnDelete(DeleteBehavior.Cascade);
     }

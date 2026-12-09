@@ -1,8 +1,8 @@
 namespace Aero.TextMessageParser.Domain;
 
-public sealed class ParsedMessage
+public sealed class ParsedOutboundBaggageMessage
 {
-    private ParsedMessage() { }
+    private ParsedOutboundBaggageMessage() { }
 
     public long Id { get; private set; }
     public long TextMessageId { get; private set; }
@@ -39,7 +39,7 @@ public sealed class ParsedMessage
     public List<ParsedBagTag> BagTags { get; private set; } = [];
     public List<ParsedOnwardFlight> Onwards { get; private set; } = [];
 
-    public static ParsedMessage Create(
+    public static ParsedOutboundBaggageMessage Create(
         long textMessageId, string messageType, char? ackRequest, char? sourceIndicator, string sourceAirport,
         string airlineCode, string flightNumber, string flightDate, string? destination,
         IEnumerable<string> bagTags) =>

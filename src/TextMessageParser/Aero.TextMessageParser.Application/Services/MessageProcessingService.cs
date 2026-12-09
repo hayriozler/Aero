@@ -65,7 +65,16 @@ public class MessageProcessingService(
         await using (var scope = CreateTenantScope(tenant))
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<ITextMessageParserDbContext>();
-            claimedIds = await dbContext.ClaimPendingAsync(DateTime.UtcNow, _options.BatchSize, cancellationToken);
+            var claimed = await dbContext.ClaimPendingAsync(DateTime.UtcNow, _options.BatchSize, cancellationToken);
+
+            // UPDATE ... RETURNING does not guarantee row order, so restore the arrival order explicitly.
+            claimedIds = claimed.Count <= 1
+                ? claimed
+                : await dbContext.TextMessages
+                    .Where(m => claimed.Contains(m.Id))
+                    .OrderBy(m => m.ReceivedAtUtc).ThenBy(m => m.Id)
+                    .Select(m => m.Id)
+                    .ToListAsync(cancellationToken);
         }
 
         if (claimedIds.Count == 0)
@@ -76,15 +85,66 @@ public class MessageProcessingService(
 
         logger.LogInformation("Tenant {TenantId}: processing batch of {Count} messages", tenant.Id, claimedIds.Count);
 
-        await Parallel.ForEachAsync(
-            claimedIds,
-            new ParallelOptions { MaxDegreeOfParallelism = _options.MaxParallelism, CancellationToken = cancellationToken },
-            (messageId, ct) => ProcessOneAsync(tenant, messageId, ct));
+        // Strictly sequential, in arrival order: later messages can depend on earlier ones, so no concurrency.
+        var i = 0;
+        try
+        {
+            for (; i < claimedIds.Count; i++)
+            {
+                if (await ProcessOneAsync(tenant, claimedIds[i], cancellationToken))
+                    continue;
+
+                // The message went back to the queue (transient failure). Everything after it must wait for it,
+                // otherwise it would be parsed after its successors. Give the rest of the batch back untouched.
+                var remaining = claimedIds.GetRange(i + 1, claimedIds.Count - i - 1);
+                await ReleaseUnprocessedAsync(tenant, remaining, cancellationToken);
+                logger.LogWarning("Tenant {TenantId}: batch stopped at message {Id}, {Count} later messages returned to the queue to keep arrival order",
+                    tenant.Id, claimedIds[i], remaining.Count);
+
+                // 0 = no "more work" signal, so the next attempt waits for PollInterval instead of hammering a failing dependency.
+                return 0;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutdown: hand the current and the not yet started messages back right away, so they do not sit in
+            // PROCESSING until stale recovery. Messages already completed are untouched (only PROCESSING rows are released).
+            // The stopping token is already cancelled, so use a short independent timeout.
+            using var releaseTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                await ReleaseUnprocessedAsync(tenant, claimedIds.GetRange(i, claimedIds.Count - i), releaseTimeout.Token);
+                logger.LogInformation("Tenant {TenantId}: shutdown, {Count} claimed messages returned to the queue", tenant.Id, claimedIds.Count - i);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Tenant {TenantId}: could not return claimed messages on shutdown; stale recovery will requeue them", tenant.Id);
+            }
+            throw;
+        }
 
         return claimedIds.Count;
     }
 
-    private async ValueTask ProcessOneAsync(TenantInfo tenant, long messageId, CancellationToken cancellationToken)
+    private async Task ReleaseUnprocessedAsync(TenantInfo tenant, List<long> messageIds, CancellationToken cancellationToken)
+    {
+        if (messageIds.Count == 0)
+            return;
+
+        await using var scope = CreateTenantScope(tenant);
+        var dbContext = scope.ServiceProvider.GetRequiredService<ITextMessageParserDbContext>();
+        await dbContext.TextMessages
+            .Where(m => messageIds.Contains(m.Id) && m.Status == TextMessageStatus.Processing)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.Status, TextMessageStatus.NotProcessed)
+                .SetProperty(m => m.ProcessingStartedAt, (DateTime?)null)
+                .SetProperty(m => m.AttemptCount, m => m.AttemptCount - 1), // they were never attempted
+                cancellationToken);
+    }
+
+    // Returns false when the message is not finished (released for retry, or its failure could not be recorded),
+    // which means later messages must not be processed yet.
+    private async Task<bool> ProcessOneAsync(TenantInfo tenant, long messageId, CancellationToken cancellationToken)
     {
         try
         {
@@ -104,15 +164,17 @@ public class MessageProcessingService(
                 logger.LogInformation("Tenant {TenantId}: message {Id} processed with errors", tenant.Id, message.Id);
             }
             await dbContext.SaveChangesAsync(cancellationToken);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Failed to process message {Id} of tenant {TenantId}", messageId, tenant.Id);
-            await RecordFailureAsync(tenant, messageId, ex, cancellationToken);
+            return await RecordFailureAsync(tenant, messageId, ex, cancellationToken);
         }
     }
 
-    private async Task RecordFailureAsync(TenantInfo tenant, long messageId, Exception exception, CancellationToken cancellationToken)
+    // Returns true when the message is finished (marked as error), false when it will be retried or could not be updated.
+    private async Task<bool> RecordFailureAsync(TenantInfo tenant, long messageId, Exception exception, CancellationToken cancellationToken)
     {
         try
         {
@@ -131,10 +193,12 @@ public class MessageProcessingService(
             dbContext.MessageErrors.Add(TextMessageError.Create(
                 messageId, ErrorCodes.UNHANDLED_PROCESSING_ERROR, description));
             await dbContext.SaveChangesAsync(cancellationToken);
+            return !retry;
         }
         catch (Exception recordingFailure) when (recordingFailure is not OperationCanceledException)
         {
             logger.LogError(recordingFailure, "Could not record the failure of message {Id} of tenant {TenantId}", messageId, tenant.Id);
+            return false;
         }
     }
 

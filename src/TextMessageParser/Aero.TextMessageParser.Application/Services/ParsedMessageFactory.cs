@@ -5,27 +5,27 @@ namespace Aero.TextMessageParser.Application.Services;
 
 public static class ParsedMessageFactory
 {
-    public static ParsedMessage? Create(TextMessage message, object result) => result switch
+    public static ParsedOutboundBaggageMessage? Create(TextMessage message, object result) => result switch
     {
         DepartureBagDto r => FromDeparture(message, r.AckRequest, r.AuthorityToLoad, r.AuthorityToTransport,
             r.SourceIndicator, r.SourceAirportCode, r.AirlineCode, r.FlightNumber, r.FlightIataDate, r.Destination,
             r.BagTagStatus, r.BagTags, r.Onwards, r.PassengerStatus, r.PassengerName, r.PassengerSecurityNumber,
             r.PassengerSequenceNumber, r.PassengerClass, r.SeatNumber, r.BaggageWeight, r.PassengerProfileStatus),
-        BagRemovalDto r => ParsedMessage.Create(message.Id, message.Header.RoutingKey, r.AckRequest,
+        BagRemovalDto r => ParsedOutboundBaggageMessage.Create(message.Id, message.Header.RoutingKey, r.AckRequest,
             r.SourceIndicator, r.SourceAirportCode, r.AirlineCode, r.FlightNumber, r.FlightIataDate, r.Destination, r.BagTags),
-        BcmDto r => ParsedMessage.Create(message.Id, message.Header.RoutingKey, r.AckRequest,
+        BcmDto r => ParsedOutboundBaggageMessage.Create(message.Id, message.Header.RoutingKey, r.AckRequest,
             r.SourceIndicator, r.SourceAirportCode, r.AirlineCode, r.FlightNumber, r.FlightIataDate, null, []),
         _ => null
     };
 
-    private static ParsedMessage FromDeparture(
+    private static ParsedOutboundBaggageMessage FromDeparture(
         TextMessage message, char? ackRequest, bool authorityToLoad, bool authorityToTransport, char sourceIndicator,
         string sourceAirport, string airlineCode, string flightNumber, string flightDate, string destination,
         bool bagTagStatus, List<string> bagTags, List<OnwardFlightDto> onwards, char passengerStatus,
         string passengerName, string? securityNumber, string sequenceNumber, char? passengerClass, string? seatNumber,
         BaggageWeightDto? weight, char? profileStatus)
     {
-        var parsed = ParsedMessage.Create(message.Id, message.Header.RoutingKey, ackRequest, sourceIndicator,
+        var parsed = ParsedOutboundBaggageMessage.Create(message.Id, message.Header.RoutingKey, ackRequest, sourceIndicator,
             sourceAirport, airlineCode, flightNumber, flightDate, destination, bagTags);
         parsed.SetAuthorities(authorityToLoad, authorityToTransport, bagTagStatus);
         parsed.SetPassenger(NullIfDefault(passengerStatus), NullIfEmpty(passengerName), NullIfEmpty(sequenceNumber),

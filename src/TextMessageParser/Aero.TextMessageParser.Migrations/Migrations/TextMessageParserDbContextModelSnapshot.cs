@@ -89,7 +89,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ParsedBagTags", "messages");
             });
 
-        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedMessage", b =>
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedOutboundBaggageMessage", b =>
             {
                 var id = b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -371,25 +371,25 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedBagTag", b =>
             {
-                b.HasOne("Aero.TextMessageParser.Domain.ParsedMessage", null)
+                b.HasOne("Aero.TextMessageParser.Domain.ParsedOutboundBaggageMessage", null)
                     .WithMany("BagTags")
                     .HasForeignKey("ParsedMessageId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedMessage", b =>
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedOutboundBaggageMessage", b =>
             {
                 b.HasOne("Aero.TextMessageParser.Domain.TextMessage", null)
                     .WithOne()
-                    .HasForeignKey("Aero.TextMessageParser.Domain.ParsedMessage", "TextMessageId")
+                    .HasForeignKey("Aero.TextMessageParser.Domain.ParsedOutboundBaggageMessage", "TextMessageId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedOnwardFlight", b =>
             {
-                b.HasOne("Aero.TextMessageParser.Domain.ParsedMessage", null)
+                b.HasOne("Aero.TextMessageParser.Domain.ParsedOutboundBaggageMessage", null)
                     .WithMany("Onwards")
                     .HasForeignKey("ParsedMessageId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -464,7 +464,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedMessage", b =>
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedOutboundBaggageMessage", b =>
             {
                 b.Navigation("BagTags");
 
