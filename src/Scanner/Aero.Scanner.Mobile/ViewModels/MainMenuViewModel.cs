@@ -14,31 +14,20 @@ public sealed class MainMenuViewModel : BaseViewModel
         Color.FromArgb("#00695C"), // teal
     ];
 
-    private string _deviceName = string.Empty;
-    public string DeviceName
+    private IReadOnlyList<MenuItemViewModel> _menuItems;
+    public IReadOnlyList<MenuItemViewModel> MenuItems
     {
-        get => _deviceName;
-        set => SetField(ref _deviceName, value);
+        get => _menuItems;
+        private set => SetField(ref _menuItems, value);
     }
-
-    private bool _isExitOverlayVisible;
-    public bool IsExitOverlayVisible
-    {
-        get => _isExitOverlayVisible;
-        set => SetField(ref _isExitOverlayVisible, value);
-    }
-
-    public IReadOnlyList<MenuItemViewModel> MenuItems { get; }
 
     public MainMenuViewModel()
     {
-        MenuItems = BuildMenuItems();
-        Strings.LanguageChanged += Refresh;
+        _menuItems = BuildMenuItems();
+        Strings.LanguageChanged += () => MenuItems = BuildMenuItems();
     }
 
-    private void Refresh() => OnPropertyChanged(nameof(MenuItems));
-
-    private List<MenuItemViewModel> BuildMenuItems()
+    private static List<MenuItemViewModel> BuildMenuItems()
     {
         var definitions = new[]
         {
@@ -63,12 +52,11 @@ public sealed class MainMenuViewModel : BaseViewModel
         for (var i = 0; i < definitions.Length; i++)
         {
             var (title, route) = definitions[i];
-            var color = _palette[i % _palette.Length];
             items.Add(new MenuItemViewModel
             {
                 Title = title,
                 Route = route,
-                Background = color,
+                Background = _palette[i % _palette.Length],
                 NavigateCommand = new Command<string>(static async r =>
                     await Shell.Current.GoToAsync(r))
             });

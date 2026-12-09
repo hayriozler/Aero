@@ -40,6 +40,11 @@
 		<PackageReference Include="Microsoft.Maui.Controls"/>
 		<PackageReference Include="CommunityToolkit.Maui" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+		<PackageReference Include="Microsoft.Extensions.Http" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
 	</ItemGroup>
 
 </Project>

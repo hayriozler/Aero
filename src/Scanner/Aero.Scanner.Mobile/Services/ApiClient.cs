@@ -1,0 +1,40 @@
+using Aero.Scanner.Mobile.Localization;
+
+namespace Aero.Scanner.Mobile.Services;
+
+/// <summary>
+/// Typed access to the gateway. Every call returns an <see cref="ApiResult{T}"/>: failures carry a message fit for the
+/// operator and are never thrown or swallowed.
+/// </summary>
+public sealed class ApiClient(HttpClient http)
+{
+    public Task<ApiResult<T>> GetAsync<T>(string path, CancellationToken ct = default) =>
+        SendAsync<T>(() => http.GetAsync(path, ct), ct);
+
+    public Task<ApiResult<T>> PostAsync<T>(string path, object? body, CancellationToken ct = default) =>
+        SendAsync<T>(() => http.PostAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct);
+
+    public Task<ApiResult<T>> PutAsync<T>(string path, object? body, CancellationToken ct = default) =>
+        SendAsync<T>(() => http.PutAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct);
+
+    public Task<ApiResult<bool>> DeleteAsync(string path, CancellationToken ct = default) =>
+        SendAsync<bool>(() => http.DeleteAsync(path, ct), ct);
+
+    private static async Task<ApiResult<T>> SendAsync<T>(Func<Task<HttpResponseMessage>> send, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await send();
+            return await ApiResponseReader.ReadAsync<T>(response, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            // No route to the gateway, DNS failure, TLS failure or the 30 s timeout.
+            return ApiResult<T>.Fail(Strings.ErrorNetwork);
+        }
+    }
+}

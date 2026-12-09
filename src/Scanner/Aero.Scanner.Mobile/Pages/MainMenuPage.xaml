@@ -13,7 +13,7 @@
         <Grid Grid.Row="0"
               BackgroundColor="#1565C0"
               Padding="16,12"
-              ColumnDefinitions="*,Auto">
+              ColumnDefinitions="*,Auto,Auto">
 
             <StackLayout Grid.Column="0" Orientation="Vertical" Spacing="2">
                 <Label Text="{Binding AppTitle}"
@@ -26,6 +26,17 @@
             </StackLayout>
 
             <Button Grid.Column="1"
+                    Text="{Binding LogoutLabel}"
+                    BackgroundColor="#455A64"
+                    TextColor="White"
+                    FontSize="14"
+                    FontAttributes="Bold"
+                    CornerRadius="6"
+                    Padding="14,10"
+                    Margin="0,0,8,0"
+                    Command="{Binding LogoutCommand}" />
+
+            <Button Grid.Column="2"
                     Text="{Binding ExitLabel}"
                     BackgroundColor="#B71C1C"
                     TextColor="White"

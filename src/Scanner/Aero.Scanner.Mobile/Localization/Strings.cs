@@ -49,6 +49,24 @@ public static class Strings
     public static string MenuFlightList => T("Flight List", "Uçuş Listesi");
     public static string MenuArrFlightList => T("ARR Flight List", "ARR Uçuş Listesi");
 
+    // Sign-in
+    public static string LoginTitle => T("Sign in", "Giriş");
+    public static string LoginUsername => T("Username", "Kullanıcı adı");
+    public static string LoginPassword => T("Password", "Şifre");
+    public static string LoginButton => T("SIGN IN", "GİRİŞ");
+    public static string LoginChecking => T("Checking session…", "Oturum kontrol ediliyor…");
+    public static string LoginRequired => T("Enter username and password.", "Kullanıcı adı ve şifre girin.");
+    public static string LoginInvalidCredentials => T("Incorrect username or password.", "Kullanıcı adı veya şifre hatalı.");
+    public static string LogoutButton => T("SIGN OUT", "OTURUMU KAPAT");
+
+    // Errors
+    public static string ErrorNetwork => T("Cannot reach the server. Check the connection.", "Sunucuya ulaşılamıyor. Bağlantıyı kontrol edin.");
+    public static string ErrorServer => T("Server error. Please try again.", "Sunucu hatası. Lütfen tekrar deneyin.");
+    public static string ErrorUnauthorized => T("Your session has expired. Sign in again.", "Oturum süresi doldu. Tekrar giriş yapın.");
+    public static string ErrorForbidden => T("You are not allowed to do this.", "Bu işlem için yetkiniz yok.");
+    public static string ErrorRequestFailed => T("The request failed.", "İstek başarısız oldu.");
+    public static string ErrorUnexpectedResponse => T("Unexpected response from the server.", "Sunucudan beklenmeyen yanıt alındı.");
+
     // Stub page
     public static string PageNotImplemented => T("This screen is under development.", "Bu ekran geliştirme aşamasındadır.");
     public static string BackButton => T("Back", "Geri");

@@ -1,6 +1,7 @@
 using Aero.Scanner.Mobile.Config;
 using Aero.Scanner.Mobile.Localization;
 using Aero.Scanner.Mobile.Pages;
+using Aero.Scanner.Mobile.Services;
 using Aero.Scanner.Mobile.ViewModels;
 using CommunityToolkit.Maui;
 using Microsoft.Extensions.Logging;
@@ -27,9 +28,24 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(config);
         builder.Services.AddSingleton<MainMenuViewModel>();
-        builder.Services.AddTransient<ExitPasswordViewModel>();
+        builder.Services.AddTransient<LoginViewModel>();
+
+        // Network: "auth" is the plain client for sign-in and refresh; ApiClient adds the bearer token and refreshes on 401.
+        // An invalid GatewayUrl is reported by App.CreateWindow; the placeholder only keeps DI construction from throwing.
+        var gateway = Uri.TryCreate(config.GatewayUrl.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var parsed)
+            ? parsed
+            : new Uri("http://config.invalid/");
+        builder.Services.AddSingleton<ITokenStore, SecureTokenStore>();
+        builder.Services.AddSingleton<AuthService>();
+        builder.Services.AddTransient<AuthHandler>();
+        builder.Services.AddHttpClient(AuthService.HttpClientName, c => { c.BaseAddress = gateway; c.Timeout = TimeSpan.FromSeconds(30); });
+        builder.Services.AddHttpClient<ApiClient>(c => { c.BaseAddress = gateway; c.Timeout = TimeSpan.FromSeconds(30); })
+            .AddHttpMessageHandler<AuthHandler>();
+
+        builder.Services.AddSingleton<AppShell>();
 
         // Pages
+        builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<MainMenuPage>();
         builder.Services.AddTransient<ArrivalFlightsPage>();
         builder.Services.AddTransient<DepartureFlightsPage>();

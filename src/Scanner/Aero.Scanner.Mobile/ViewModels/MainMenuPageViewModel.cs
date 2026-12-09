@@ -1,9 +1,10 @@
 using Aero.Scanner.Mobile.Config;
 using Aero.Scanner.Mobile.Localization;
+using Aero.Scanner.Mobile.Services;
 
 namespace Aero.Scanner.Mobile.ViewModels;
 
-public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig config) : BaseViewModel
+public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig config, AuthService auth) : BaseViewModel
 {
     private readonly AppConfig _config = config;
 
@@ -44,7 +45,10 @@ public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig co
     public string ConfirmLabel => Strings.ExitConfirm;
     public string CancelLabel => Strings.ExitCancel;
     public string DeviceName => _config.HhtName;
-    public string StatusText => $"Gateway: {_config.GatewayUrl}";
+    public string LogoutLabel => Strings.LogoutButton;
+    public string StatusText => $"{auth.RealName ?? auth.Username} · {_config.GatewayUrl}";
+
+    public Command LogoutCommand => new(async () => await auth.LogoutAsync());
 
     public Command ShowExitOverlayCommand => new(() =>
     {
@@ -81,6 +85,7 @@ public sealed class MainMenuPageViewModel(MainMenuViewModel mainVm, AppConfig co
         OnPropertyChanged(nameof(ExitPasswordHint));
         OnPropertyChanged(nameof(ConfirmLabel));
         OnPropertyChanged(nameof(CancelLabel));
+        OnPropertyChanged(nameof(LogoutLabel));
         OnPropertyChanged(nameof(MenuItems));
     }
 }

@@ -6,10 +6,12 @@ namespace Aero.Scanner.Mobile;
 public partial class App : Application
 {
     private readonly AppConfig _config;
+    private readonly IServiceProvider _services;
 
-    public App(AppConfig config)
+    public App(AppConfig config, IServiceProvider services)
     {
         _config = config;
+        _services = services;
         InitializeComponent();
     }
 
@@ -51,6 +53,6 @@ public partial class App : Application
             return new Window(page);
         }
 
-        return new Window(new AppShell());
+        return new Window(_services.GetRequiredService<AppShell>());
     }
 }
