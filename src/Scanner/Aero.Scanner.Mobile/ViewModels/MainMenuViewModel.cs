@@ -35,7 +35,6 @@ public sealed class MainMenuViewModel : BaseViewModel
             (Strings.MenuDepartureFlights,  nameof(DepartureFlightsPage)),
             (Strings.MenuStatus,            nameof(StatusPage)),
             (Strings.MenuBagActivation,     nameof(BagActivationQueryPage)),
-            (Strings.MenuDownloadBaggage,   nameof(DownloadBaggagePage)),
             (Strings.MenuDepartureStatus,   nameof(DepartureStatusPage)),
             (Strings.MenuPassengerQuery,    nameof(PassengerQueryPage)),
             (Strings.MenuDeviceQuery,       nameof(DeviceQueryPage)),
