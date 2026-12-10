@@ -35,7 +35,7 @@
             </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:MenuItemViewModel">
-                    <Grid ColumnDefinitions="6,*,Auto"
+                    <Grid ColumnDefinitions="6,Auto,*,Auto"
                           HeightRequest="64"
                           Padding="0,0,16,0"
                           BackgroundColor="#1E1E1E">
@@ -55,13 +55,16 @@
                         </Grid.GestureRecognizers>
                         <BoxView Grid.Column="0"
                                  Color="{Binding Background}" />
-                        <Label Grid.Column="1"
+                        <Border Grid.Column="1" WidthRequest="44" HeightRequest="44" Margin="12,0,0,0" Padding="0" StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 10" VerticalOptions="Center">
+                            <Image Source="{Binding Icon}" Aspect="AspectFit" />
+                        </Border>
+                        <Label Grid.Column="2"
                                Text="{Binding Title}"
                                TextColor="White"
                                FontSize="17"
                                VerticalOptions="Center"
                                Margin="16,0,8,0" />
-                        <Label Grid.Column="2"
+                        <Label Grid.Column="3"
                                Text="›"
                                TextColor="#78909C"
                                FontSize="26"

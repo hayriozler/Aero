@@ -12,7 +12,16 @@ public partial class ArrivalFlightsPage : GridPage
         GridViewModel.For(Strings.MenuArrivalFlights, api, needsFlight: false,
             (a, _, ct) => a.GetPlainAsync<List<ArrivalFlightDto>>("api/arrival/flights", ct)),
         Columns())
-        => InitializeComponent();
+    {
+        InitializeComponent();
+        // A tap on a flight opens its sub menu (baggage unload).
+        ViewModel.RowTapped = OpenFlightMenuAsync;
+    }
+
+    private static Task OpenFlightMenuAsync(object row) =>
+        row is ArrivalFlightDto f
+            ? Shell.Current.GoToAsync(FlightMenuPage.RouteFor(f))
+            : Task.CompletedTask;
 
     private static IReadOnlyList<GridColumn> Columns() =>
     [

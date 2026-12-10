@@ -39,6 +39,13 @@ public static class DepartureBagEndpoints
             .ProducesProblem(404)
             .ProducesProblem(409);
 
+        bags.MapPost("/{id:long}/load", LoadBag)
+            .RequireAuthorization(ScannerPolicies.AnyRole)
+            .WithName("LoadBag")
+            .Produces<BagSearchResultDto>()
+            .ProducesProblem(404)
+            .ProducesProblem(409);
+
         bags.MapPost("/{id:long}/force-load", ForceLoadBag)
             .RequireAuthorization(ScannerPolicies.AnyRole)
             .AddEndpointFilter<EndPointValidationFilter<ForceLoadBagRequest>>()
@@ -171,6 +178,19 @@ public static class DepartureBagEndpoints
         return TypedResults.Ok(ToSearchResult(bag));
     }
 
+    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> LoadBag(
+        long id, LoadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+    {
+        var bag = await FindOwnedBagAsync(db, ctx, id, ct);
+        if (bag is null) return TypedResults.NotFound();
+        if (!bag.CanLoad)
+            return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be loaded.");
+
+        db.DepartureBagEventSet.Add(bag.Load(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(ToSearchResult(bag));
+    }
+
     private static async Task<Results<Ok<BagSearchResultDto>, NotFound, BadRequest<string>, Conflict<string>>> ForceLoadBag(
         long id, ForceLoadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
     {
@@ -195,7 +215,7 @@ public static class DepartureBagEndpoints
             .Include(b => b.FlightPassenger).ThenInclude(p => p.Flight)
             .FirstOrDefaultAsync(b => b.Id == id, ct);
 
-    private static async Task<int?> FindHhtIdAsync(IScannerDbContext db, string? deviceId, CancellationToken ct)
+    internal static async Task<int?> FindHhtIdAsync(IScannerDbContext db, string? deviceId, CancellationToken ct)
     {
         var device = deviceId?.Trim().ToUpperInvariant();
         if (string.IsNullOrEmpty(device)) return null;
@@ -203,7 +223,7 @@ public static class DepartureBagEndpoints
     }
 
     // The event table keeps the user name in 20 characters.
-    private static string? UserName(HttpContext ctx)
+    internal static string? UserName(HttpContext ctx)
     {
         var name = ctx.User.FindFirst("unique_name")?.Value;
         return name is { Length: > 20 } ? name[..20] : name;

@@ -29,13 +29,74 @@
         </Grid>
 
         <!-- The selected flight -->
-        <Label Grid.Row="1"
-               Text="{Binding FlightText}"
-               BackgroundColor="#1E1E1E"
-               TextColor="#BBDEFB"
-               FontSize="16"
-               FontAttributes="Bold"
-               Padding="16,10" />
+        <Border Grid.Row="1"
+                Margin="12,12,12,8"
+                Padding="0"
+                BackgroundColor="#14213D"
+                Stroke="#2A3B63"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 18">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0" HeightRequest="112">
+                <Border Grid.Column="0"
+                        WidthRequest="84"
+                        BackgroundColor="Transparent"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 18,0,18,0">
+                    <Image Source="aircraft.png" Aspect="AspectFit" />
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1" Padding="14,10" Spacing="4" VerticalOptions="Center">
+                    <Label Text="{Binding Card.Number}"
+                           TextColor="White"
+                           FontSize="26"
+                           FontAttributes="Bold" />
+                    <Label Text="{Binding Card.DateTime}"
+                           TextColor="#9FB0CC"
+                           FontSize="15" />
+                    <Border HorizontalOptions="Start"
+                            Padding="12,4"
+                            BackgroundColor="#1B3A6B"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 8">
+                        <Label Text="{Binding Card.Route}"
+                               TextColor="#BBDEFB"
+                               FontSize="14"
+                               FontAttributes="Bold" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Grid.Column="2" Padding="12,10,14,10" Spacing="10" VerticalOptions="Center">
+                    <Border HorizontalOptions="End"
+                            Padding="10,4"
+                            BackgroundColor="#1B2F3A"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 10">
+                        <HorizontalStackLayout Spacing="6">
+                            <BoxView WidthRequest="9"
+                                     HeightRequest="9"
+                                     CornerRadius="5"
+                                     Color="{Binding Card.StatusColor}"
+                                     VerticalOptions="Center" />
+                            <Label Text="{Binding Card.StatusText}"
+                                   TextColor="{Binding Card.StatusColor}"
+                                   FontSize="13"
+                                   FontAttributes="Bold" />
+                        </HorizontalStackLayout>
+                    </Border>
+                    <VerticalStackLayout HorizontalOptions="End">
+                        <Label Text="{Binding Card.TimeLabel}"
+                               TextColor="#9FB0CC"
+                               FontSize="12"
+                               HorizontalTextAlignment="End" />
+                        <Label Text="{Binding Card.Time}"
+                               TextColor="White"
+                               FontSize="22"
+                               FontAttributes="Bold"
+                               HorizontalTextAlignment="End" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
 
         <CollectionView x:Name="MenuList" Grid.Row="2"
                         ItemsSource="{Binding MenuItems}"
@@ -45,8 +106,8 @@
             </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:MenuItemViewModel">
-                    <Grid ColumnDefinitions="6,*,Auto"
-                          HeightRequest="64"
+                    <Grid ColumnDefinitions="6,Auto,*,Auto"
+                          HeightRequest="68"
                           Padding="0,0,16,0"
                           BackgroundColor="#1E1E1E">
                         <VisualStateManager.VisualStateGroups>
@@ -65,13 +126,16 @@
                         </Grid.GestureRecognizers>
                         <BoxView Grid.Column="0"
                                  Color="{Binding Background}" />
-                        <Label Grid.Column="1"
+                        <Border Grid.Column="1" WidthRequest="44" HeightRequest="44" Margin="12,0,0,0" Padding="0" StrokeThickness="0" BackgroundColor="Transparent" StrokeShape="RoundRectangle 10" VerticalOptions="Center">
+                            <Image Source="{Binding Icon}" Aspect="AspectFit" />
+                        </Border>
+                        <Label Grid.Column="2"
                                Text="{Binding Title}"
                                TextColor="White"
                                FontSize="17"
                                VerticalOptions="Center"
                                Margin="16,0,8,0" />
-                        <Label Grid.Column="2"
+                        <Label Grid.Column="3"
                                Text="›"
                                TextColor="#78909C"
                                FontSize="26"

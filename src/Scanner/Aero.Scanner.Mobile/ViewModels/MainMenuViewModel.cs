@@ -31,25 +31,26 @@ public sealed class MainMenuViewModel : BaseViewModel
     {
         var definitions = new[]
         {
-            (Strings.MenuArrivalFlights,    nameof(ArrivalFlightsPage)),
-            (Strings.MenuDepartureFlights,  nameof(DepartureFlightsPage)),
-            (Strings.MenuStatus,            nameof(StatusPage)),
-            (Strings.MenuBagActivation,     nameof(BagActivationQueryPage)),
-            (Strings.MenuDownloadBaggage,   nameof(DownloadBaggagePage)),
-            (Strings.MenuDepartureStatus,   nameof(DepartureStatusPage)),
-            (Strings.MenuPassengerQuery,    nameof(PassengerQueryPage)),
-            (Strings.MenuDeviceQuery,       nameof(DeviceQueryPage)),
-            (Strings.MenuConnectionBaggage, nameof(ConnectionBaggagePage)),
+            (Strings.MenuArrivalFlights,    nameof(ArrivalFlightsPage),     "arrivalbelt.png"),
+            (Strings.MenuDepartureFlights,  nameof(DepartureFlightsPage),   "departurebelt.png"),
+            (Strings.MenuStatus,            nameof(StatusPage),             "aircraft.png"),
+            (Strings.MenuBagActivation,     nameof(BagActivationQueryPage), "baggage.png"),
+            (Strings.MenuDownloadBaggage,   nameof(DownloadBaggagePage),    "baggage.png"),
+            (Strings.MenuDepartureStatus,   nameof(DepartureStatusPage),    "gate.png"),
+            (Strings.MenuPassengerQuery,    nameof(PassengerQueryPage),     "passenger.png"),
+            (Strings.MenuDeviceQuery,       nameof(DeviceQueryPage),        "counter.png"),
+            (Strings.MenuConnectionBaggage, nameof(ConnectionBaggagePage),  "baggage.png"),
         };
 
         var items = new List<MenuItemViewModel>(definitions.Length);
         for (var i = 0; i < definitions.Length; i++)
         {
-            var (title, route) = definitions[i];
+            var (title, route, icon) = definitions[i];
             items.Add(new MenuItemViewModel
             {
                 Title = title,
                 Route = route,
+                Icon = icon,
                 Background = _palette[i % _palette.Length],
                 NavigateCommand = new Command<string>(static async r =>
                     await Shell.Current.GoToAsync(r))

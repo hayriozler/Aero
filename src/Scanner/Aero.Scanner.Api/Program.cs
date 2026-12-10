@@ -67,6 +67,7 @@ app.MapAuthEndpoints();
 app.MapDeviceTokenEndpoints();
 app.MapAuditEndpoints();
 app.MapDepartureBagEndpoints();
+app.MapArrivalBagEndpoints();
 app.MapDeparturePassengerEndpoints();
 app.MapArrivalFlightEndpoints();
 app.MapDepartureFlightEndpoints();

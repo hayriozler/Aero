@@ -20,7 +20,7 @@ public partial class DepartureFlightsPage : GridPage
 
     private static Task OpenFlightMenuAsync(object row) =>
         row is DepartureFlightDto f
-            ? Shell.Current.GoToAsync($"{nameof(FlightMenuPage)}?flightId={f.Id}&label={Uri.EscapeDataString(FlightChoice.Describe(f))}")
+            ? Shell.Current.GoToAsync(FlightMenuPage.RouteFor(f))
             : Task.CompletedTask;
 
     private static IReadOnlyList<GridColumn> Columns() =>

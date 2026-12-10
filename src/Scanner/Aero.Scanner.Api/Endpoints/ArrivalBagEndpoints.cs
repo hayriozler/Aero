@@ -1,0 +1,87 @@
+using Aero.Scanner.Api.Extensions;
+using Aero.Scanner.Application.Interfaces;
+using Aero.Scanner.Application.Mapping;
+using Aero.Scanner.Contracts.Consts;
+using Aero.Scanner.Contracts.Dtos;
+using Aero.Scanner.Contracts.Requests;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aero.Scanner.Api.Endpoints;
+
+public static class ArrivalBagEndpoints
+{
+    // Maximum rows a tag search returns; a real tag matches a handful of flights at most.
+    private const int _maxSearchRows = 100;
+
+    public static IEndpointRouteBuilder MapArrivalBagEndpoints(this IEndpointRouteBuilder app)
+    {
+        var bags = app.MapGroup("/api/arrival/bags").RequireAuthorization();
+
+        bags.MapGet("/search", SearchBags)
+            .WithName("SearchArrivalBagsByTag")
+            .Produces<IReadOnlyList<ArrivalBagSearchResultDto>>()
+            .ProducesProblem(400);
+
+        bags.MapPost("/{id:long}/unload", UnloadBag)
+            .RequireAuthorization(ScannerPolicies.AnyRole)
+            .WithName("UnloadArrivalBag")
+            .Produces<ArrivalBagSearchResultDto>()
+            .ProducesProblem(404)
+            .ProducesProblem(409);
+
+        return app;
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<ArrivalBagSearchResultDto>>, BadRequest<string>>> SearchBags(
+        string tagNumber,
+        IScannerDbContext db,
+        HttpContext ctx,
+        int? flightId = null,
+        CancellationToken ct = default)
+    {
+        var tag = tagNumber?.Trim();
+        if (string.IsNullOrEmpty(tag))
+            return TypedResults.BadRequest("Bag tag number is required.");
+
+        var query = db.ArrivalBagSet
+            .OwnedBy(ctx.GetCompanyScope())
+            .Where(b => b.TagNumber == tag && !b.IsDeleted);
+        if (flightId is > 0)
+            query = query.Where(b => b.FlightPassenger.FlightId == flightId);
+
+        var rows = await query
+            .OrderByDescending(b => b.FlightPassenger.Flight.ScheduledDateTime)
+            .Take(_maxSearchRows)
+            .Select(b => new ArrivalBagSearchResultDto(
+                b.Id, b.TagNumber, b.FlightPassenger.PassengerName, b.FlightPassenger.FlightId,
+                b.FlightPassenger.Flight.AirlineCode, b.FlightPassenger.Flight.FlightNumber,
+                b.FlightPassenger.Flight.FlightIataDate, b.FlightPassenger.Flight.OriginAirport,
+                b.ArrivalBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract()))
+            .ToListAsync(ct);
+
+        return TypedResults.Ok<IReadOnlyList<ArrivalBagSearchResultDto>>(rows);
+    }
+
+    private static async Task<Results<Ok<ArrivalBagSearchResultDto>, NotFound, Conflict<string>>> UnloadBag(
+        long id, UnloadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+    {
+        var bag = await db.ArrivalBagSet
+            .OwnedBy(ctx.GetCompanyScope())
+            .Include(b => b.FlightPassenger).ThenInclude(p => p.Flight)
+            .FirstOrDefaultAsync(b => b.Id == id, ct);
+        if (bag is null) return TypedResults.NotFound();
+        if (!bag.CanUnload)
+            return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.ArrivalBaggageStatus} and cannot be unloaded.");
+
+        var hhtId = await DepartureBagEndpoints.FindHhtIdAsync(db, request.DeviceId, ct);
+        db.ArrivalBagEventSet.Add(bag.Unload(hhtId, DepartureBagEndpoints.UserName(ctx)));
+        await db.SaveChangesAsync(ct);
+
+        return TypedResults.Ok(new ArrivalBagSearchResultDto(
+            bag.Id, bag.TagNumber, bag.FlightPassenger.PassengerName, bag.FlightPassenger.FlightId,
+            bag.FlightPassenger.Flight.AirlineCode, bag.FlightPassenger.Flight.FlightNumber,
+            bag.FlightPassenger.Flight.FlightIataDate, bag.FlightPassenger.Flight.OriginAirport,
+            bag.ArrivalBaggageStatus.ToContract(), bag.CheckedWeight, bag.Class.ToContract()));
+    }
+}

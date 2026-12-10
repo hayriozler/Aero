@@ -62,6 +62,8 @@ public static class MauiProgram
         builder.Services.AddTransient<ForceLoadPage>();
         builder.Services.AddTransient<PassengerQueryPage>();
         builder.Services.AddTransient<BaggageToUnloadPage>();
+        builder.Services.AddTransient<LoadBaggagePage>();
+        builder.Services.AddTransient<ArrivalBaggageUnloadPage>();
         builder.Services.AddTransient<DeviceQueryPage>();
         builder.Services.AddTransient<ConnectionBaggagePage>();
 

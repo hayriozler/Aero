@@ -21,6 +21,8 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(ForceLoadPage), typeof(ForceLoadPage));
         Routing.RegisterRoute(nameof(PassengerQueryPage), typeof(PassengerQueryPage));
         Routing.RegisterRoute(nameof(BaggageToUnloadPage), typeof(BaggageToUnloadPage));
+        Routing.RegisterRoute(nameof(LoadBaggagePage), typeof(LoadBaggagePage));
+        Routing.RegisterRoute(nameof(ArrivalBaggageUnloadPage), typeof(ArrivalBaggageUnloadPage));
         Routing.RegisterRoute(nameof(DeviceQueryPage), typeof(DeviceQueryPage));
         Routing.RegisterRoute(nameof(ConnectionBaggagePage), typeof(ConnectionBaggagePage));
     }
