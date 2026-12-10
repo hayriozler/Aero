@@ -110,7 +110,7 @@ public static class Strings
     public static string AddVehicleType => T("Type", "Tip");
     public static string AddVehicleClass => T("Class", "Sınıf");
     public static string AddVehicleStatus => T("Status", "Durum");
-    public static string AddVehicleDestination => T("Destination", "Varış");
+    public static string AddVehicleDestination => T("Dest.", "Dest.");
     public static string AddVehicleSave => T("SAVE", "KAYDET");
     public static string AddVehicleRequired => T("Fill in all fields.", "Tüm alanları doldurun.");
     public static string VehicleAdded(string code) => T($"Vehicle {code} added.", $"{code} aracı eklendi.");

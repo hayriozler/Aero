@@ -55,11 +55,19 @@ public sealed class AddVehicleViewModel : BaseViewModel
         set => SetField(ref _containerCode, value ?? string.Empty);
     }
 
-    private string _destination = string.Empty;
-    public string Destination
+    private IReadOnlyList<Choice> _destinations = [];
+    /// <summary>The destinations of the flight: the next airport and the final one when they differ.</summary>
+    public IReadOnlyList<Choice> Destinations
     {
-        get => _destination;
-        set => SetField(ref _destination, value ?? string.Empty);
+        get => _destinations;
+        private set => SetField(ref _destinations, value);
+    }
+
+    private Choice? _selectedDestination;
+    public Choice? SelectedDestination
+    {
+        get => _selectedDestination;
+        set => SetField(ref _selectedDestination, value);
     }
 
     private IReadOnlyList<Choice> _types = [];
@@ -144,15 +152,28 @@ public sealed class AddVehicleViewModel : BaseViewModel
 
     public bool HasInfo => !string.IsNullOrEmpty(_info);
 
-    public void SetFlight(int flightId, string label)
+    /// <param name="airport">The flight's destination text: one airport, or "NEXT/FINAL" for a flight with a stop.</param>
+    public void SetFlight(int flightId, string label, string airport)
     {
         _flightId = flightId;
         FlightText = label;
+        Destinations = airport
+            .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(a => a.ToUpperInvariant())
+            .Distinct()
+            .Select(a => new Choice(a, a))
+            .ToList();
+        SelectAloneDestination();
     }
+
+    // Replacing the list makes the Picker clear its selection, so a single destination is selected afterwards.
+    private void SelectAloneDestination() =>
+        SelectedDestination = Destinations.Count == 1 ? Destinations[0] : null;
 
     /// <summary>Loads the types, classes and statuses once, when the page first appears.</summary>
     public async Task InitializeAsync()
     {
+        if (SelectedDestination is null && Destinations.Count == 1) SelectAloneDestination();
         if (_loaded) return;
         IsBusy = true;
         Message = null;
@@ -189,8 +210,7 @@ public sealed class AddVehicleViewModel : BaseViewModel
         Message = null;
 
         var code = ContainerCode.Trim();
-        var destination = Destination.Trim();
-        if (code.Length == 0 || destination.Length == 0 || _selectedType is null || _selectedClass is null || _selectedStatus is null)
+        if (code.Length == 0 || _selectedDestination is null || _selectedType is null || _selectedClass is null || _selectedStatus is null)
         {
             Message = Strings.AddVehicleRequired;
             return;
@@ -201,7 +221,7 @@ public sealed class AddVehicleViewModel : BaseViewModel
         {
             var result = await _api.PostPlainAsync<ContainerDto>(
                 "api/containers",
-                new CreateContainerRequest(_flightId, code, _selectedType.Code, _selectedStatus.Code, _selectedClass.Code, destination));
+                new CreateContainerRequest(_flightId, code, _selectedType.Code, _selectedStatus.Code, _selectedClass.Code, _selectedDestination.Code));
             if (!result.Success)
             {
                 Message = result.Error ?? Strings.ErrorRequestFailed;

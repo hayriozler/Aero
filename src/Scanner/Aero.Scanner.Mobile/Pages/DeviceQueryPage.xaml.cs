@@ -1,19 +1,43 @@
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Mobile.Config;
-using Aero.Scanner.Mobile.Controls;
 using Aero.Scanner.Mobile.Localization;
 using Aero.Scanner.Mobile.Services;
 using Aero.Scanner.Mobile.ViewModels;
 
 namespace Aero.Scanner.Mobile.Pages;
 
-public partial class DeviceQueryPage : GridPage
+/// <summary>The handheld devices as cards in the style of the flight card, instead of a plain table.</summary>
+public partial class DeviceQueryPage : ContentPage
 {
-    public DeviceQueryPage(ApiClient api, AppConfig config) : base(
-        GridViewModel.For(Strings.MenuDeviceQuery, api, needsFlight: false,
-            (a, _, ct) => LoadAsync(a, config, ct)),
-        Columns())
-        => InitializeComponent();
+    private readonly GridViewModel _vm;
+
+    public DeviceQueryPage(ApiClient api, AppConfig config)
+    {
+        InitializeComponent();
+        _vm = GridViewModel.For(Strings.MenuDeviceQuery, api, needsFlight: false,
+            (a, _, ct) => LoadCardsAsync(a, config, ct));
+        BindingContext = _vm;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _vm.InitializeAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _vm.Cancel();
+    }
+
+    private static async Task<ApiResult<List<DeviceCard>>> LoadCardsAsync(ApiClient api, AppConfig config, CancellationToken ct)
+    {
+        var result = await LoadAsync(api, config, ct);
+        return result.Success
+            ? ApiResult<List<DeviceCard>>.Ok((result.Data ?? []).Select(DeviceCard.From).ToList(), result.StatusCode)
+            : ApiResult<List<DeviceCard>>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);
+    }
 
     // Airport operators and ramp supervisors see every terminal. Everyone else is not allowed to list them (403), so they
     // get their own device: from the server when it is registered for their company, otherwise just the device number
@@ -33,14 +57,22 @@ public partial class DeviceQueryPage : GridPage
         var local = new HandheldTerminalDto(0, config.HhtName.Trim().ToUpperInvariant(), string.Empty, null, null, null, null, null, default);
         return ApiResult<List<HandheldTerminalDto>>.Ok([local]);
     }
+}
 
-    private static IReadOnlyList<GridColumn> Columns() =>
-    [
-        GridColumn.Create<HandheldTerminalDto>(Strings.ColDevice, 130, d => d.DeviceId),
-        GridColumn.Create<HandheldTerminalDto>(Strings.ColName, 150, d => d.Name),
-        GridColumn.Create<HandheldTerminalDto>(Strings.ColSerial, 130, d => d.SerialNumber),
-        GridColumn.Create<HandheldTerminalDto>(Strings.ColModel, 110, d => d.Model),
-        GridColumn.Create<HandheldTerminalDto>(Strings.ColCompany, 150, d => d.AssignedCompanyName ?? d.AssignedCompanyCode),
-        GridColumn.Create<HandheldTerminalDto>(Strings.ColAssigned, 140, d => d.AssignedAt?.ToLocalTime(), "dd.MM.yyyy HH:mm")
-    ];
+/// <summary>What one device card shows. Empty values hide their part of the card.</summary>
+public sealed record DeviceCard(
+    string DeviceId, string Name, string Details, string Company, string AssignedLabel, string Assigned)
+{
+    public bool HasName => Name.Length > 0;
+    public bool HasDetails => Details.Length > 0;
+    public bool HasCompany => Company.Length > 0;
+    public bool HasAssigned => Assigned.Length > 0;
+
+    public static DeviceCard From(HandheldTerminalDto d) => new(
+        d.DeviceId,
+        d.Name,
+        string.Join(" • ", new[] { d.Model, d.SerialNumber }.Where(s => !string.IsNullOrWhiteSpace(s))),
+        d.AssignedCompanyName ?? d.AssignedCompanyCode ?? string.Empty,
+        Strings.ColAssigned,
+        d.AssignedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? string.Empty);
 }

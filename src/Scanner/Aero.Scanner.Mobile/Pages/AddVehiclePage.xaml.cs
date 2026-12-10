@@ -23,7 +23,10 @@ public partial class AddVehiclePage : ContentPage, IQueryAttributable
             FlightCard.Card = card;
             FlightCard.IsVisible = card is not null;
             FlightTextLabel.IsVisible = card is null;
-            _vm.SetFlight(flightId, query.TryGetValue("label", out var text) ? text?.ToString() ?? string.Empty : string.Empty);
+            _vm.SetFlight(
+                flightId,
+                query.TryGetValue("label", out var text) ? text?.ToString() ?? string.Empty : string.Empty,
+                query.TryGetValue("airport", out var airport) ? airport?.ToString() ?? string.Empty : string.Empty);
         }
     }
 
