@@ -1,6 +1,146 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<pages:GridPage
+<ContentPage
     x:Class="Aero.Scanner.Mobile.Pages.DeviceQueryPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:pages="clr-namespace:Aero.Scanner.Mobile.Pages" />
+    xmlns:pages="clr-namespace:Aero.Scanner.Mobile.Pages"
+    Shell.NavBarIsVisible="False"
+    BackgroundColor="#121212">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- Header -->
+        <Grid Grid.Row="0"
+              BackgroundColor="#1565C0"
+              Padding="8,8"
+              ColumnDefinitions="Auto,*,Auto">
+            <Button Grid.Column="0"
+                    Text="◀"
+                    TextColor="White"
+                    BackgroundColor="Transparent"
+                    FontSize="22"
+                    WidthRequest="50"
+                    Command="{Binding BackCommand}" />
+            <Label Grid.Column="1"
+                   Text="{Binding PageTitle}"
+                   TextColor="White"
+                   FontSize="20"
+                   FontAttributes="Bold"
+                   VerticalOptions="Center" />
+            <Button Grid.Column="2"
+                    Text="⟳"
+                    TextColor="White"
+                    BackgroundColor="Transparent"
+                    FontSize="24"
+                    WidthRequest="50"
+                    Command="{Binding RefreshCommand}" />
+        </Grid>
+
+        <!-- Error -->
+        <Label Grid.Row="1"
+               Text="{Binding Message}"
+               IsVisible="{Binding HasMessage}"
+               BackgroundColor="#B71C1C"
+               TextColor="White"
+               FontSize="14"
+               Padding="16,8" />
+
+        <!-- One card per device, in the style of the flight card -->
+        <CollectionView Grid.Row="2"
+                        ItemsSource="{Binding Rows}"
+                        SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="0" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.EmptyView>
+                <Label Text="{Binding EmptyText}"
+                       TextColor="#78909C"
+                       FontSize="16"
+                       HorizontalOptions="Center"
+                       VerticalOptions="Center" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="pages:DeviceCard">
+                    <Border Margin="12,12,12,0"
+                            Padding="0"
+                            BackgroundColor="#14213D"
+                            Stroke="#2A3B63"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 18">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0" MinimumHeightRequest="112">
+                            <Border Grid.Column="0"
+                                    WidthRequest="84"
+                                    BackgroundColor="Transparent"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 18,0,18,0">
+                                <Image Source="counter.png" Aspect="AspectFit" />
+                            </Border>
+
+                            <VerticalStackLayout Grid.Column="1" Padding="14,10" Spacing="4" VerticalOptions="Center">
+                                <Label Text="{Binding DeviceId}"
+                                       TextColor="White"
+                                       FontSize="26"
+                                       FontAttributes="Bold" />
+                                <Label Text="{Binding Name}"
+                                       IsVisible="{Binding HasName}"
+                                       TextColor="#9FB0CC"
+                                       FontSize="15" />
+                                <Border HorizontalOptions="Start"
+                                        IsVisible="{Binding HasDetails}"
+                                        Padding="12,4"
+                                        BackgroundColor="#1B3A6B"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 8">
+                                    <Label Text="{Binding Details}"
+                                           TextColor="#BBDEFB"
+                                           FontSize="14"
+                                           FontAttributes="Bold" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="2" Padding="12,10,14,10" Spacing="10" VerticalOptions="Center">
+                                <Border HorizontalOptions="End"
+                                        IsVisible="{Binding HasCompany}"
+                                        Padding="10,4"
+                                        BackgroundColor="#1B2F3A"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 10">
+                                    <Label Text="{Binding Company}"
+                                           TextColor="#2ECC71"
+                                           FontSize="13"
+                                           FontAttributes="Bold" />
+                                </Border>
+                                <VerticalStackLayout HorizontalOptions="End" IsVisible="{Binding HasAssigned}">
+                                    <Label Text="{Binding AssignedLabel}"
+                                           TextColor="#9FB0CC"
+                                           FontSize="12"
+                                           HorizontalTextAlignment="End" />
+                                    <Label Text="{Binding Assigned}"
+                                           TextColor="White"
+                                           FontSize="16"
+                                           FontAttributes="Bold"
+                                           HorizontalTextAlignment="End" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <ActivityIndicator Grid.Row="2"
+                           IsRunning="{Binding IsBusy}"
+                           IsVisible="{Binding IsBusy}"
+                           Color="#64B5F6"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center" />
+
+        <!-- Status bar -->
+        <Label Grid.Row="3"
+               Text="{Binding CountText}"
+               BackgroundColor="#1E1E1E"
+               TextColor="#78909C"
+               FontSize="12"
+               Padding="16,6"
+               HorizontalTextAlignment="Center" />
+    </Grid>
+</ContentPage>

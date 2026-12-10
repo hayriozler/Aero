@@ -33,9 +33,7 @@ public sealed class MainMenuViewModel : BaseViewModel
         {
             (Strings.MenuArrivalFlights,    nameof(ArrivalFlightsPage),     "arrivalbelt.png"),
             (Strings.MenuDepartureFlights,  nameof(DepartureFlightsPage),   "departurebelt.png"),
-            (Strings.MenuStatus,            nameof(StatusPage),             "aircraft.png"),
             (Strings.MenuBagActivation,     nameof(BagActivationQueryPage), "baggage.png"),
-            (Strings.MenuDownloadBaggage,   nameof(DownloadBaggagePage),    "baggage.png"),
             (Strings.MenuDepartureStatus,   nameof(DepartureStatusPage),    "gate.png"),
             (Strings.MenuPassengerQuery,    nameof(PassengerQueryPage),     "passenger.png"),
             (Strings.MenuDeviceQuery,       nameof(DeviceQueryPage),        "counter.png"),

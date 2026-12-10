@@ -89,14 +89,10 @@
                         FontSize="18" />
 
                 <Label Text="{Binding DestinationLabel}" TextColor="#BBDEFB" FontSize="13" Margin="0,8,0,0" />
-                <Entry Text="{Binding Destination}"
-                       TextColor="White"
-                       FontSize="18"
-                       Keyboard="Plain"
-                       IsTextPredictionEnabled="False"
-                       IsSpellCheckEnabled="False"
-                       TextTransform="Uppercase"
-                       MaxLength="10" />
+                <Picker ItemsSource="{Binding Destinations}"
+                        SelectedItem="{Binding SelectedDestination}"
+                        TextColor="White"
+                        FontSize="18" />
 
                 <Button Text="{Binding SaveLabel}"
                         Command="{Binding SaveCommand}"
