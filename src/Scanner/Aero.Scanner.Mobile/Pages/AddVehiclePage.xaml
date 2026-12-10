@@ -3,6 +3,7 @@
     x:Class="Aero.Scanner.Mobile.Pages.AddVehiclePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Aero.Scanner.Mobile.Controls"
     Shell.NavBarIsVisible="False"
     BackgroundColor="#121212">
 
@@ -27,7 +28,11 @@
                    VerticalOptions="Center" />
         </Grid>
 
-        <Label Grid.Row="1"
+        <controls:FlightCardView x:Name="FlightCard"
+                                 Grid.Row="1"
+                                 IsVisible="False" />
+        <Label x:Name="FlightTextLabel"
+               Grid.Row="1"
                Text="{Binding FlightText}"
                BackgroundColor="#1E1E1E"
                TextColor="#BBDEFB"

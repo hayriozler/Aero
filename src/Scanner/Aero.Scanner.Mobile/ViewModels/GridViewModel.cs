@@ -152,11 +152,16 @@ public sealed class GridViewModel : BaseViewModel
         {
             if (!SetField(ref _fixedFlightText, value)) return;
             OnPropertyChanged(nameof(HasFixedFlight));
+            OnPropertyChanged(nameof(ShowFixedFlightText));
             OnPropertyChanged(nameof(ShowFlightPicker));
         }
     }
 
     public bool HasFixedFlight => _fixedFlightId > 0;
+
+    private bool _hasFlightCard;
+    /// <summary>The flight card shows the flight, so the plain text line is not needed.</summary>
+    public bool ShowFixedFlightText => HasFixedFlight && !_hasFlightCard;
     public bool ShowFlightPicker => UsesFlight && !HasFixedFlight;
 
     private string _queryText = string.Empty;
@@ -242,9 +247,11 @@ public sealed class GridViewModel : BaseViewModel
     }
 
     /// <summary>The page was opened for one flight (from the flight menu): no picker, rows of this flight.</summary>
-    public void SetFlight(int flightId, string label)
+    public void SetFlight(int flightId, string label, bool hasFlightCard = false)
     {
         _fixedFlightId = flightId;
+        _hasFlightCard = hasFlightCard;
+        OnPropertyChanged(nameof(ShowFixedFlightText));
         FixedFlightText = label;
     }
 

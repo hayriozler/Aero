@@ -50,11 +50,8 @@ public partial class FlightMenuPage : ContentPage, IQueryAttributable, IKeyNavig
         if (!query.TryGetValue("flightId", out var id) || !int.TryParse(id?.ToString(), out var flightId))
             return;
 
-        string Text(string key) => query.TryGetValue(key, out var v) ? v?.ToString() ?? string.Empty : string.Empty;
-
-        var label = Text("label");
-        var isDeparture = Text("direction") != "arrival";
-        var suffix = $"?flightId={flightId}&label={Uri.EscapeDataString(label)}";
+        var isDeparture = FlightCardViewModel.IsDeparture(query);
+        var suffix = FlightCardViewModel.Suffix(flightId, query);
 
         (string Title, string Route, string Icon)[] entries = isDeparture
             ?
@@ -83,22 +80,49 @@ public partial class FlightMenuPage : ContentPage, IQueryAttributable, IKeyNavig
             });
         }
 
-        var date = Text("date");
-        var status = Text("status");
-        var card = new FlightCardViewModel(
-            Number: Text("number"),
-            DateTime: $"{(date.Length == 5 ? $"{date[..2]} {date[2..]}" : date)} • {Text("time")}",
-            Route: Text("airport"),
-            StatusText: Strings.FlightStatusText(status),
-            StatusColor: StatusColor(status),
-            TimeLabel: isDeparture ? Strings.FlightDeparture : Strings.FlightArrival,
-            Time: Text("time"));
-
         BindingContext = new FlightMenuViewModel(
-            isDeparture ? Strings.MenuDepartureFlights : Strings.MenuArrivalFlights, card, items);
+            isDeparture ? Strings.MenuDepartureFlights : Strings.MenuArrivalFlights, FlightCardViewModel.FromQuery(query), items);
+    }
+}
+
+/// <summary>What the flight card at the top of the sub menu and of every page opened from it shows.</summary>
+public sealed record FlightCardViewModel(
+    string Number, string DateTime, string Route, string StatusText, Color StatusColor, string TimeLabel, string Time)
+{
+    private static readonly string[] _keys = ["label", "direction", "number", "date", "time", "airport", "status"];
+
+    private static string Text(IDictionary<string, object> query, string key) =>
+        query.TryGetValue(key, out var v) ? v?.ToString() ?? string.Empty : string.Empty;
+
+    public static bool IsDeparture(IDictionary<string, object> query) => Text(query, "direction") != "arrival";
+
+    /// <summary>The query string that opens a page of the flight and carries everything the flight card shows.</summary>
+    public static string Suffix(int flightId, IDictionary<string, object> query) =>
+        $"?flightId={flightId}" + string.Concat(_keys.Select(k => $"&{k}={Uri.EscapeDataString(Text(query, k))}"));
+
+    /// <summary>The card of the flight a page was opened for, or null when the route carries no flight number.</summary>
+    public static FlightCardViewModel? FromQuery(IDictionary<string, object> query)
+    {
+        var number = Text(query, "number");
+        if (number.Length == 0)
+            return null;
+
+        var isDeparture = IsDeparture(query);
+        var date = Text(query, "date");
+        var status = Text(query, "status");
+        var airport = Text(query, "airport");
+        var time = Text(query, "time");
+        return new FlightCardViewModel(
+            Number: number,
+            DateTime: $"{(date.Length == 5 ? $"{date[..2]} {date[2..]}" : date)} • {time}",
+            Route: airport,
+            StatusText: Strings.FlightStatusText(status),
+            StatusColor: StatusColorFor(status),
+            TimeLabel: isDeparture ? Strings.FlightDeparture : Strings.FlightArrival,
+            Time: time);
     }
 
-    private static Color StatusColor(string status) => status switch
+    private static Color StatusColorFor(string status) => status switch
     {
         "Delayed" => Color.FromArgb("#FFB300"),
         "Cancelled" or "Diverted" => Color.FromArgb("#E53935"),
@@ -106,14 +130,10 @@ public partial class FlightMenuPage : ContentPage, IQueryAttributable, IKeyNavig
     };
 }
 
-/// <summary>What the flight card at the top of the sub menu shows.</summary>
-public sealed record FlightCardViewModel(
-    string Number, string DateTime, string Route, string StatusText, Color StatusColor, string TimeLabel, string Time);
-
-public sealed class FlightMenuViewModel(string title, FlightCardViewModel card, IReadOnlyList<MenuItemViewModel> items) : BaseViewModel
+public sealed class FlightMenuViewModel(string title, FlightCardViewModel? card, IReadOnlyList<MenuItemViewModel> items) : BaseViewModel
 {
     public string PageTitle { get; } = title;
-    public FlightCardViewModel Card { get; } = card;
+    public FlightCardViewModel? Card { get; } = card;
     public IReadOnlyList<MenuItemViewModel> MenuItems { get; } = items;
     public Command BackCommand { get; } = new(async () => await Shell.Current.GoToAsync(".."));
 }

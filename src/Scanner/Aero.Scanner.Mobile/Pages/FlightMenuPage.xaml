@@ -3,6 +3,7 @@
     x:Class="Aero.Scanner.Mobile.Pages.FlightMenuPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Aero.Scanner.Mobile.Controls"
     xmlns:vm="clr-namespace:Aero.Scanner.Mobile.ViewModels"
     Shell.NavBarIsVisible="False"
     BackgroundColor="#121212">
@@ -29,74 +30,7 @@
         </Grid>
 
         <!-- The selected flight -->
-        <Border Grid.Row="1"
-                Margin="12,12,12,8"
-                Padding="0"
-                BackgroundColor="#14213D"
-                Stroke="#2A3B63"
-                StrokeThickness="1"
-                StrokeShape="RoundRectangle 18">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0" HeightRequest="112">
-                <Border Grid.Column="0"
-                        WidthRequest="84"
-                        BackgroundColor="Transparent"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 18,0,18,0">
-                    <Image Source="aircraft.png" Aspect="AspectFit" />
-                </Border>
-
-                <VerticalStackLayout Grid.Column="1" Padding="14,10" Spacing="4" VerticalOptions="Center">
-                    <Label Text="{Binding Card.Number}"
-                           TextColor="White"
-                           FontSize="26"
-                           FontAttributes="Bold" />
-                    <Label Text="{Binding Card.DateTime}"
-                           TextColor="#9FB0CC"
-                           FontSize="15" />
-                    <Border HorizontalOptions="Start"
-                            Padding="12,4"
-                            BackgroundColor="#1B3A6B"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 8">
-                        <Label Text="{Binding Card.Route}"
-                               TextColor="#BBDEFB"
-                               FontSize="14"
-                               FontAttributes="Bold" />
-                    </Border>
-                </VerticalStackLayout>
-
-                <VerticalStackLayout Grid.Column="2" Padding="12,10,14,10" Spacing="10" VerticalOptions="Center">
-                    <Border HorizontalOptions="End"
-                            Padding="10,4"
-                            BackgroundColor="#1B2F3A"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 10">
-                        <HorizontalStackLayout Spacing="6">
-                            <BoxView WidthRequest="9"
-                                     HeightRequest="9"
-                                     CornerRadius="5"
-                                     Color="{Binding Card.StatusColor}"
-                                     VerticalOptions="Center" />
-                            <Label Text="{Binding Card.StatusText}"
-                                   TextColor="{Binding Card.StatusColor}"
-                                   FontSize="13"
-                                   FontAttributes="Bold" />
-                        </HorizontalStackLayout>
-                    </Border>
-                    <VerticalStackLayout HorizontalOptions="End">
-                        <Label Text="{Binding Card.TimeLabel}"
-                               TextColor="#9FB0CC"
-                               FontSize="12"
-                               HorizontalTextAlignment="End" />
-                        <Label Text="{Binding Card.Time}"
-                               TextColor="White"
-                               FontSize="22"
-                               FontAttributes="Bold"
-                               HorizontalTextAlignment="End" />
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Grid>
-        </Border>
+        <controls:FlightCardView Grid.Row="1" Card="{Binding Card}" />
 
         <CollectionView x:Name="MenuList" Grid.Row="2"
                         ItemsSource="{Binding MenuItems}"
