@@ -88,7 +88,7 @@ public partial class FlightMenuPage : ContentPage, IQueryAttributable, IKeyNavig
         var card = new FlightCardViewModel(
             Number: Text("number"),
             DateTime: $"{(date.Length == 5 ? $"{date[..2]} {date[2..]}" : date)} • {Text("time")}",
-            Route: isDeparture ? $"→ {Text("airport")}" : $"{Text("airport")} →",
+            Route: Text("airport"),
             StatusText: Strings.FlightStatusText(status),
             StatusColor: StatusColor(status),
             TimeLabel: isDeparture ? Strings.FlightDeparture : Strings.FlightArrival,

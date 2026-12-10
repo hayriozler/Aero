@@ -106,7 +106,7 @@
             </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:MenuItemViewModel">
-                    <Grid ColumnDefinitions="6,Auto,*,Auto"
+                    <Grid ColumnDefinitions="6,Auto,*"
                           HeightRequest="68"
                           Padding="0,0,16,0"
                           BackgroundColor="#1E1E1E">
@@ -135,11 +135,6 @@
                                FontSize="17"
                                VerticalOptions="Center"
                                Margin="16,0,8,0" />
-                        <Label Grid.Column="3"
-                               Text="›"
-                               TextColor="#78909C"
-                               FontSize="26"
-                               VerticalOptions="Center" />
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
