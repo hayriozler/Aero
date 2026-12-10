@@ -57,9 +57,12 @@
         </Grid>
 
         <!-- The flight this page was opened for -->
+        <controls:FlightCardView x:Name="FlightCard"
+                                 Grid.Row="2"
+                                 IsVisible="False" />
         <Label Grid.Row="2"
                Text="{Binding FixedFlightText}"
-               IsVisible="{Binding HasFixedFlight}"
+               IsVisible="{Binding ShowFixedFlightText}"
                BackgroundColor="#1E1E1E"
                TextColor="#BBDEFB"
                FontSize="16"

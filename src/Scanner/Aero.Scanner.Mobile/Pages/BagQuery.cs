@@ -21,6 +21,16 @@ internal static class BagQuery
     public static string Describe(object row) =>
         row is BagSearchResultDto b ? $"{b.TagNumber} · {b.PassengerName} · {b.AirlineCode}{b.FlightNumber} · {b.Status}" : string.Empty;
 
+    public static async Task<ApiResult<string>> LoadAsync(ApiClient api, AppConfig config, object row, CancellationToken ct)
+    {
+        var bag = (BagSearchResultDto)row;
+        var result = await api.PostPlainAsync<BagSearchResultDto>(
+            $"api/departure/bags/{bag.BagId}/load", new LoadBagRequest(config.HhtName.Trim()), ct);
+        return result.Success
+            ? ApiResult<string>.Ok(Strings.BagLoaded(bag.TagNumber), result.StatusCode)
+            : ApiResult<string>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);
+    }
+
     public static async Task<ApiResult<string>> UnloadAsync(ApiClient api, AppConfig config, object row, CancellationToken ct)
     {
         var bag = (BagSearchResultDto)row;

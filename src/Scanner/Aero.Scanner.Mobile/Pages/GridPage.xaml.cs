@@ -28,7 +28,10 @@ public partial class GridPage : ContentPage, IQueryAttributable
         if (query.TryGetValue("flightId", out var id) && int.TryParse(id?.ToString(), out var flightId) && flightId > 0)
         {
             var label = query.TryGetValue("label", out var text) ? text?.ToString() : null;
-            ViewModel.SetFlight(flightId, label ?? string.Empty);
+            var card = FlightCardViewModel.FromQuery(query);
+            FlightCard.Card = card;
+            FlightCard.IsVisible = card is not null;
+            ViewModel.SetFlight(flightId, label ?? string.Empty, hasFlightCard: card is not null);
         }
     }
 

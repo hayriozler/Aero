@@ -40,6 +40,7 @@ public static class Strings
     public static string MenuStatus => T("Status", "Durum");
     public static string MenuBagActivation => T("Bag Tag Query", "Bagaj Etiket Sorgu");
     public static string MenuBaggageUnload => T("Baggage Unload", "Bagaj İndirme");
+    public static string MenuLoadBaggage => T("Load Baggage", "Bagaj Yükle");
     public static string MenuDownloadBaggage => T("Download Baggage", "Bagaj İndir");
     public static string MenuDepartureStatus => T("Departure Status", "Gidiş Durum");
     public static string MenuForceLoad => T("Force Load", "Zorla Yükle");
@@ -74,10 +75,35 @@ public static class Strings
     public static string GridSelectReason => T("Select a reason.", "Neden seçin.");
     public static string QueryBagTagHint => T("Bag tag number", "Bagaj etiket no");
     public static string QueryPassengerHint => T("Passenger name (3+ letters)", "Yolcu adı (en az 3 harf)");
+    public static string ActionLoad => T("LOAD", "YÜKLE");
     public static string ActionUnload => T("UNLOAD", "İNDİR");
     public static string ActionForceLoad => T("FORCE LOAD", "ZORLA YÜKLE");
+    public static string BagLoaded(string tag) => T($"Bag {tag} loaded.", $"{tag} nolu bagaj yüklendi.");
     public static string BagUnloaded(string tag) => T($"Bag {tag} unloaded.", $"{tag} nolu bagaj indirildi.");
     public static string BagForceLoaded(string tag) => T($"Bag {tag} force loaded.", $"{tag} nolu bagaj zorla yüklendi.");
+
+    // Flight card
+    public static string FlightDeparture => T("Departure", "Kalkış");
+    public static string FlightArrival => T("Arrival", "Varış");
+
+    /// <summary>The localized text of a flight status (the enum name the API sends).</summary>
+    public static string FlightStatusText(string status) => status switch
+    {
+        "Scheduled" => T("On time", "Zamanında"),
+        "Estimated" => T("Estimated", "Tahmini"),
+        "Delayed" => T("Delayed", "Rötarlı"),
+        "CheckInOpen" => T("Check-in open", "Check-in açık"),
+        "Boarding" => T("Boarding", "Biniş"),
+        "FinalCall" => T("Final call", "Son çağrı"),
+        "GateClosed" => T("Gate closed", "Kapı kapandı"),
+        "Departed" => T("Departed", "Kalktı"),
+        "Landed" => T("Landed", "İndi"),
+        "Arrived" => T("Arrived", "Geldi"),
+        "Diverted" => T("Diverted", "Yönlendirildi"),
+        "Cancelled" => T("Cancelled", "İptal"),
+        "Completed" => T("Completed", "Tamamlandı"),
+        _ => status
+    };
 
     // Add vehicle
     public static string AddVehicleCode => T("Vehicle code", "Araç kodu");

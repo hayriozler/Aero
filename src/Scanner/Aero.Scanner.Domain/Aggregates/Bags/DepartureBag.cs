@@ -69,6 +69,20 @@ public sealed class DepartureBag : Entity<long>, IBag
     // The event ids and the status values the unload and force load operations write.
     public const string UnloadEventId = "UNLOAD";
     public const string ForceLoadEventId = "FORCE_LOAD";
+    public const string LoadEventId = "LOAD";
+
+    /// <summary>A bag that is not on the aircraft (or was taken off) can be loaded, when it has authority to load.</summary>
+    public bool CanLoad => AuthorityToLoad && CanForceLoad;
+
+    /// <summary>Loads the bag onto the flight. Returns the event to persist; check <see cref="CanLoad"/> first.</summary>
+    public DepartureBagEvent Load(int? hhtId, string? userName)
+    {
+        if (!CanLoad)
+            throw new InvalidOperationException($"Bag {TagNumber} is {DepartureBaggageStatus} and cannot be loaded.");
+        DepartureBaggageStatus = DepartureBaggageStatus.Loaded;
+        Touch(hhtId, userName);
+        return DepartureBagEvent.Create(this, null, LoadEventId, hhtId, userName);
+    }
 
     /// <summary>A bag can be taken off unless it is already off, deleted, cancelled or transferred to another flight.</summary>
     public bool CanUnload => !IsDeleted && DepartureBaggageStatus is not
