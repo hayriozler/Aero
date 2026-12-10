@@ -29,7 +29,7 @@ public partial class ProcessingTests
         var catchStart = source.LastIndexOf("catch (Exception ex)", marker, StringComparison.Ordinal);
         var catchBody = source.Substring(catchStart, marker - catchStart + 300);
         Check.True(catchBody.Contains("RecordFailureAsync"), "The catch block does not call RecordFailureAsync. " + Why);
-        var helperStart = source.IndexOf("private async Task RecordFailureAsync", StringComparison.Ordinal);
+        var helperStart = source.IndexOf("private async Task<bool> RecordFailureAsync", StringComparison.Ordinal);
         Check.True(helperStart > 0, "RecordFailureAsync not found. " + Why);
         var helperBody = source[helperStart..];
         Check.True(helperBody.Contains("MarkFailed") && helperBody.Contains("MessageErrors.Add") && helperBody.Contains("SaveChangesAsync"),
