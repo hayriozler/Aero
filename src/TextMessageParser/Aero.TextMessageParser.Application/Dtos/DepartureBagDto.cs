@@ -20,4 +20,8 @@ public sealed record DepartureBagDto(long Id,
     char? PassengerClass,
     string? SeatNumber,
     BaggageWeightDto? BaggageWeight = null,
-    char? PassengerProfileStatus = null);
+    char? PassengerProfileStatus = null,
+    ProcessingInfoDto? ProcessingInfo = null,
+    List<LoadUnitDto>? LoadUnits = null,
+    List<BagIrregularityDto>? Irregularities = null,
+    List<string>? LoadSequenceNumbers = null);

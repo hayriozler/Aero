@@ -50,7 +50,7 @@ public class Consts
     public static readonly string[] BAG_STATUS_CODE_ARRAY = ["NAL", "OFF", "UNS", "OND", "ONA"];
     public static readonly string[] AUTHORITY_LOAD_ARRAY = ["Y", "N"];
     public static readonly string[] PASSENGER_STATUS_ARRAY = ["B", "C", "N", "S"];
-    public static readonly HashSet<string> EssentialElements = [V, F, I, O, N, P, S, W, H];
+    public static readonly HashSet<string> EssentialElements = [V, F, I, O, N, P, S, W, H, J, U, B, Q];
 
     public static readonly char[] BAG_SOURCE_INDICATOR_ARRAY = ['L', 'T', 'X', 'R'];
     public static readonly string[] PIECE_WEIGHT_ARRAY = ["P", "L", "K"];

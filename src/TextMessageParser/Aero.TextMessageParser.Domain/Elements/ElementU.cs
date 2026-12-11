@@ -21,10 +21,10 @@ public class ElementU(IElementValidator validator) : Element(Consts.U)
         result.StowageDeviceId = parsedText.Length > 1 ? parsedText[1].ToString() : string.Empty;
         result.AircraftCompartmentLocation = parsedText.Length > 2 ? parsedText[2].ToString() : string.Empty;
         result.TypeOfBaggageInContainer = parsedText.Length > 3 ? parsedText[3].ToString() : string.Empty;
-        result.ClassOfTravel = parsedText.Length > 4 ? parsedText[4].Span[0] : default;
+        result.ClassOfTravel = parsedText.Length > 4 && !parsedText[4].IsEmpty ? parsedText[4].Span[0] : default;
         result.DestinationAirport = parsedText.Length > 5 ? parsedText[5].ToString() : string.Empty;
         result.SealedContainerIndicator = parsedText.Length > 6 ? parsedText[6].ToString() : string.Empty;
-        if (parsedText.Length > 7)
+        if (parsedText.Length > 7 && !parsedText[7].IsEmpty)
         {
             int al = GetAirlineLen(parsedText[7].Span[2]);
             result.AirlineCode = parsedText[7][..al].ToString();

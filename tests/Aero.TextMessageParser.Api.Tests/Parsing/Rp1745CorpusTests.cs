@@ -13,8 +13,8 @@ public class Rp1745CorpusTests
 {
     private static readonly string _dir = Path.Combine(AppContext.BaseDirectory, "TestData", "Rp1745");
 
-    // Files 01-12 are RP1745 conformant (expected: accepted), 13-20 are deliberately malformed (expected: rejected).
-    private static bool ExpectedValid(string file) => int.Parse(file[..2]) <= 12;
+    // Files named *_valid are RP1745 conformant (expected: accepted); every other file is deliberately malformed (expected: rejected).
+    private static bool ExpectedValid(string file) => file.EndsWith("_valid", StringComparison.Ordinal);
 
     public static IEnumerable<TheoryDataRow<string>> Files() =>
         Directory.GetFiles(_dir, "*.txt").OrderBy(f => f, StringComparer.Ordinal)

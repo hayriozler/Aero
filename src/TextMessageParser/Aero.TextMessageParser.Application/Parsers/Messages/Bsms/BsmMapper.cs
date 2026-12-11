@@ -17,7 +17,8 @@ internal static class BsmMapper
             fields.BagTagStatus, fields.BagTags,
             fields.Onwards,
             fields.PassengerStatus, fields.PassengerName, fields.PassengerSecurityNumber, fields.PassengerSequenceNumber, fields.PassengerClass,
-            fields.SeatNumber, fields.BaggageWeight, fields.PassengerProfileStatus);
+            fields.SeatNumber, fields.BaggageWeight, fields.PassengerProfileStatus,
+            fields.ProcessingInfo, fields.LoadUnits, fields.Irregularities, fields.LoadSequenceNumbers);
     }
 
     public static BagRemovalDto ToBagRemoval(long messageId, ElementResult[] elementResults, string messageName)

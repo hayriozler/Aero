@@ -14,7 +14,7 @@ public abstract class BsmParserBase<TResult>(
     [
         new(Consts.V, ElementRequirement.Mandatory,   IsMultiple: false, OrderRank: 0),
         new(Consts.I, ElementRequirement.Conditional, IsMultiple: true,  OrderRank: 1),
-        new(Consts.F, ElementRequirement.Mandatory,   IsMultiple: false, OrderRank: 1),
+        new(Consts.F, ElementRequirement.Conditional, IsMultiple: false, OrderRank: 1),
         new(Consts.O, ElementRequirement.Conditional, IsMultiple: true,  OrderRank: 1),
         new(Consts.N, ElementRequirement.Mandatory,   IsMultiple: true,  OrderRank: 2),
         new(Consts.D, ElementRequirement.Optional,    IsMultiple: false),
@@ -33,6 +33,8 @@ public abstract class BsmParserBase<TResult>(
         new(Consts.X, ElementRequirement.Optional,    IsMultiple: false),
     ];
 
+    // RP1745 4.5/4.7.3: .F is mandatory for originating and transfer baggage and is not used for terminating
+    // baggage (source indicator X); 4.8: .I is mandatory for terminating baggage.
     protected override ParseError? ValidateResults(IReadOnlyList<ElementResult> results)
-        => FlightRules.RequireOutboundDestination(results);
+        => FlightRules.RequireOutboundDestination(results) ?? FlightRules.RequireFlightsForSource(results);
 }

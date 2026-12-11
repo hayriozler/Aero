@@ -26,6 +26,10 @@ internal sealed class BsmFields
     public BaggageWeightDto? BaggageWeight { get; private set; }
     public List<OnwardFlightDto> Onwards { get; } = [];
     public List<string> BagTags { get; } = [];
+    public ProcessingInfoDto? ProcessingInfo { get; private set; }
+    public List<LoadUnitDto> LoadUnits { get; } = [];
+    public List<BagIrregularityDto> Irregularities { get; } = [];
+    public List<string> LoadSequenceNumbers { get; } = [];
 
     public static BsmFields Read(IEnumerable<ElementResult> elementResults)
     {
@@ -64,6 +68,23 @@ internal sealed class BsmFields
                     fields.AckRequest = v.AckRequest;
                     fields.SourceIndicator = v.BaggageSourceIndicator;
                     fields.SourceAirport = v.AirportCode;
+                    break;
+                case ElementJ j:
+                    fields.ProcessingInfo = new ProcessingInfoDto(j.SecondaryCode, j.AgentIdentification, j.ScannerIdentification,
+                        j.ProcessDate, j.ProcessTime, j.ReadLocation, j.SendLocation);
+                    break;
+                case ElementU u:
+                    fields.LoadUnits.Add(new LoadUnitDto(u.StowageDeviceId, u.AircraftCompartmentLocation, u.TypeOfBaggageInContainer,
+                        u.ClassOfTravel == default(char) ? null : u.ClassOfTravel, u.DestinationAirport, u.SealedContainerIndicator,
+                        u.AirlineCode, u.FlightNumber, u.ConnectionDepartureDate, u.DestinationTransferAirport));
+                    break;
+                case ElementB b:
+                    fields.Irregularities.Add(new BagIrregularityDto(b.BaggageStatusCode,
+                        b.BaggageTagNumber.Length == 13 ? b.BaggageTagNumber[..10] : b.BaggageTagNumber,
+                        b.BaggageTagNumber.Length == 13 ? b.BaggageTagNumber[10..] : b.BaggageTagConsecutiveTag));
+                    break;
+                case ElementQ q:
+                    fields.LoadSequenceNumbers.Add(q.LoadSequenceNumber);
                     break;
                 case BaggageWeightElement w:
                     fields.BaggageWeight = new BaggageWeightDto(

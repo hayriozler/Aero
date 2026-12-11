@@ -15,6 +15,9 @@ public static class ErrorCodes
     public const string ACK_NAK_VALUE_NOT_CORRECT = "A_01";
     public const string BAG_STATUS_VALUE_NOT_CORRECT = "B_01";
     public const string OUTBOUND_FLIGHT_NOT_CORRECT = "F_01";
+    public const string INBOUND_FLIGHT_MISSING = "I_01";
+    public const string LOAD_SEQUENCE_REQUIRED = "Q_01";
+    public const string BAGGAGE_DETAILS_REQUIRED = "N_01";
 
     public const string PASSENGER_STATUS_VALUE_NOT_CORRECT = "S_01";
     public const string PASSENGER_PROFIL_STATUS_VALUE_NOT_CORRECT = "S_02";

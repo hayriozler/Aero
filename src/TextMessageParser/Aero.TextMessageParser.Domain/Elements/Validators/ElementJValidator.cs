@@ -22,7 +22,7 @@ public class ElementJValidator : IElementValidator
             validationResult.AddError(ErrorCodes.ELEMENT_VALUE_NOT_CORRECT, "ElementJ secondary code invalid");
             return validationResult;
         }
-        if (elementDetail.ParsedText.Length > 2)
+        if (elementDetail.ParsedText.Length > 2 && !elementDetail.ParsedText[2].IsEmpty)
         {
             var a = elementDetail.ParsedText[2];
             if (a.Length < 2 || a.Length > 9)
@@ -31,7 +31,7 @@ public class ElementJValidator : IElementValidator
                 return validationResult;
             }
         }
-        if (elementDetail.ParsedText.Length > 3)
+        if (elementDetail.ParsedText.Length > 3 && !elementDetail.ParsedText[3].IsEmpty)
         {
             var s = elementDetail.ParsedText[3];
             if (s.Length < 2 || s.Length > 8)
@@ -40,12 +40,12 @@ public class ElementJValidator : IElementValidator
                 return validationResult;
             }
         }
-        if (elementDetail.ParsedText.Length > 4 && !ValidationHelper.ValidateIataDate(elementDetail.ParsedText[4]))
+        if (elementDetail.ParsedText.Length > 4 && !elementDetail.ParsedText[4].IsEmpty && !ValidationHelper.ValidateIataDate(elementDetail.ParsedText[4]))
         {
             validationResult.AddError(ErrorCodes.ELEMENT_FORMAT_NOT_CORRECT, "ElementJ date wrong");
             return validationResult;
         }
-        if (elementDetail.ParsedText.Length > 5)
+        if (elementDetail.ParsedText.Length > 5 && !elementDetail.ParsedText[5].IsEmpty)
         {
             var t = elementDetail.ParsedText[5];
             if (t.Length != 5 && t.Length != 7)
@@ -65,19 +65,19 @@ public class ElementJValidator : IElementValidator
                     return validationResult;
                 }
         }
-        if (elementDetail.ParsedText.Length > 6)
+        if (elementDetail.ParsedText.Length > 6 && !elementDetail.ParsedText[6].IsEmpty)
         {
             var rl = elementDetail.ParsedText[6];
-            if (rl.Length < 2 || rl.Length > 8 || !char.IsLetter(rl.Span[0]))
+            if (rl.Length < 1 || rl.Length > 8 || !char.IsLetter(rl.Span[0]))
             {
                 validationResult.AddError(ErrorCodes.ELEMENT_FORMAT_NOT_CORRECT, "ElementJ readLoc wrong");
                 return validationResult;
             }
         }
-        if (elementDetail.ParsedText.Length > 7)
+        if (elementDetail.ParsedText.Length > 7 && !elementDetail.ParsedText[7].IsEmpty)
         {
             var sl = elementDetail.ParsedText[7];
-            if (sl.Length < 2 || sl.Length > 8 || !char.IsLetter(sl.Span[0]))
+            if (sl.Length < 1 || sl.Length > 8 || !char.IsLetter(sl.Span[0]))
             {
                 validationResult.AddError(ErrorCodes.ELEMENT_FORMAT_NOT_CORRECT, "ElementJ sendLoc wrong");
                 return validationResult;
