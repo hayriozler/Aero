@@ -16,7 +16,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211191153_RenameToDeparture";
+    public override string LastMigrationId => "20261211191554_ArrivalBaggageModel";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,100 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ArrivalBaggageEvent", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("BIGINT");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<char?>("AckRequest")
+                    .HasColumnType("character(1)");
+
+                b.Property<string>("AirlineCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<bool>("Applied")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("ConsumedAt")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("EventTimeUtc")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<string>("FlightDate")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("FlightNumber")
+                    .IsRequired()
+                    .HasMaxLength(6)
+                    .HasColumnType("character varying(6)");
+
+                b.Property<bool>("IsConsumed")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("MessageType")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("Origin")
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<long?>("ParsedArrivalBaggageId")
+                    .HasColumnType("BIGINT");
+
+                b.Property<int>("PartNumber")
+                    .HasColumnType("integer");
+
+                b.Property<string>("SourceAirport")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<char?>("SourceIndicator")
+                    .HasColumnType("character(1)");
+
+                b.Property<string>("TagNumber")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<long>("TextMessageId")
+                    .HasColumnType("BIGINT");
+
+                b.HasKey("Id")
+                    .HasName("PK_ArrivalBaggageEventId");
+
+                b.HasIndex("Id")
+                    .HasDatabaseName("IX_ArrivalBaggageEvents_Unconsumed")
+                    .HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+
+                b.HasIndex("ParsedArrivalBaggageId");
+
+                b.HasIndex("TagNumber");
+
+                b.HasIndex("TextMessageId", "TagNumber")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ArrivalBaggageEvents_Message_Tag");
+
+                b.ToTable("ArrivalBaggageEvents", "ops");
+            });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.DepartureBaggageEvent", b =>
             {
@@ -237,6 +331,111 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("MessageId");
 
                 b.ToTable("ElementErrors", "ops");
+            });
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedArrivalBaggage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("BIGINT");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AirlineCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<string>("ArrivalAirport")
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<string>("CheckedBagCount")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("CheckedWeight")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<string>("FlightDate")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("FlightNumber")
+                    .IsRequired()
+                    .HasMaxLength(6)
+                    .HasColumnType("character varying(6)");
+
+                b.Property<char?>("InboundClass")
+                    .HasColumnType("character(1)");
+
+                b.Property<DateTime>("LastMessageAtUtc")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<int>("LastPartNumber")
+                    .HasColumnType("integer");
+
+                b.Property<long>("LastTextMessageId")
+                    .HasColumnType("BIGINT");
+
+                b.Property<string>("OriginAirport")
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<long?>("PassengerId")
+                    .HasColumnType("BIGINT");
+
+                b.Property<string>("ProcessingData")
+                    .HasColumnType("jsonb");
+
+                b.Property<char?>("SourceIndicator")
+                    .HasColumnType("character(1)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<DateTime>("StatusChangedAtUtc")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<string>("TagNumber")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("UncheckedWeight")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<string>("WeightIndicator")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("WeightUnit")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.HasKey("Id")
+                    .HasName("PK_ParsedArrivalBaggageId");
+
+                b.HasIndex("PassengerId");
+
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightDate");
+
+                b.HasIndex("TagNumber", "AirlineCode", "FlightNumber", "FlightDate")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ParsedArrivalBaggages_Tag_Flight");
+
+                b.ToTable("ParsedArrivalBaggages", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedDepartureBaggage", b =>
@@ -710,6 +909,22 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MessageErrors", "ops");
             });
 
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ArrivalBaggageEvent", b =>
+            {
+                b.HasOne("Aero.TextMessageParser.Domain.ParsedArrivalBaggage", "Baggage")
+                    .WithMany()
+                    .HasForeignKey("ParsedArrivalBaggageId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Aero.TextMessageParser.Domain.TextMessage", null)
+                    .WithMany()
+                    .HasForeignKey("TextMessageId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Baggage");
+            });
+
         modelBuilder.Entity("Aero.TextMessageParser.Domain.DepartureBaggageEvent", b =>
             {
                 b.HasOne("Aero.TextMessageParser.Domain.ParsedDepartureBaggage", "Baggage")
@@ -749,6 +964,16 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("MessageId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedArrivalBaggage", b =>
+            {
+                b.HasOne("Aero.TextMessageParser.Domain.ParsedPassenger", "Passenger")
+                    .WithMany()
+                    .HasForeignKey("PassengerId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Passenger");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedDepartureBaggage", b =>

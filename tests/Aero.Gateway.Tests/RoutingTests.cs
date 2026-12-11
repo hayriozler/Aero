@@ -55,6 +55,7 @@ public sealed class RoutingTests : IAsyncLifetime
     [InlineData("/api/textmessages", "textMessagesCluster", "/api/textmessages")]
     [InlineData("/api/parsedmessages/consumed", "textMessagesCluster", "/api/parsedmessages/consumed")]
     [InlineData("/api/parsedflights", "textMessagesCluster", "/api/parsedflights")]
+    [InlineData("/api/arrivalbaggageevents/consumed", "textMessagesCluster", "/api/arrivalbaggageevents/consumed")]
     [InlineData("/api/flightevents/consumed", "textMessagesCluster", "/api/flightevents/consumed")]
     [InlineData("/api/textparser-auth/client-token", "textMessagesCluster", "/api/textparser-auth/client-token")]
     [InlineData("/flight/LTBA/api/flights", "flightCluster", "/LTBA/api/flights")]

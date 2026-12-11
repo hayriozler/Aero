@@ -86,6 +86,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
                 : new ParsedBaggageWeightResponse(data.Weight.Indicator, data.Weight.CheckedBagCount, data.Weight.CheckedWeight,
                     data.Weight.UncheckedWeight, data.Weight.Unit, data.Weight.Length, data.Weight.Width, data.Weight.Height,
                     data.Weight.BaggageTypeCode),
-            e.CreatedAtUtc);
+            e.CreatedAtUtc,
+            data.Inbounds is { Count: > 0 } ? [.. data.Inbounds.Select(i => new ParsedInboundFlightResponse(i.AirlineCode, i.FlightNumber, i.FlightDate, i.Origin, i.Class))] : null);
     }
 }

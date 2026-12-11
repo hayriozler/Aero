@@ -18,15 +18,21 @@ namespace Aero.TextMessageParser.Application.Services;
 /// </remarks>
 public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
 {
-    private const int _maxConsecutiveTags = 999;
     private readonly ParsedFlightWriter _flightWriter = new(db);
+    private readonly ParsedArrivalBaggageWriter _arrivalWriter = new(db);
 
     public async Task ApplyAsync(TextMessage message, object result, CancellationToken cancellationToken)
     {
         switch (result)
         {
+            case DepartureBagDto arrivalBag when BagMessageRouting.SideOf(arrivalBag) == BagSide.Arrival:
+                await _arrivalWriter.ApplyAsync(message, arrivalBag, cancellationToken);
+                break;
             case DepartureBagDto departure:
                 await ApplyDepartureAsync(message, departure, cancellationToken);
+                break;
+            case BagRemovalDto arrivalRemoval when BagMessageRouting.SideOf(arrivalRemoval) == BagSide.Arrival:
+                await _arrivalWriter.ApplyAsync(message, arrivalRemoval, cancellationToken);
                 break;
             case BagRemovalDto removal:
                 await ApplyRemovalAsync(message, removal, cancellationToken);
@@ -48,7 +54,7 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
         var at = message.ReceivedAtUtc;
         var part = ParsePart(d.PartNumber);
         var data = BuildData(d);
-        var tags = TagsOf(d);
+        var tags = BagMessageRouting.TagsOf(d);
 
         if (tags.Count == 0)
         {
@@ -144,19 +150,9 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
     }
 
     private async Task<ParsedPassenger> UpsertPassengerAsync(DepartureBagDto d, CancellationToken cancellationToken)
-    {
-        var key = ParsedPassenger.BuildKey(d.PnrAddress, d.PassengerName, d.AirlineCode, d.FlightNumber, d.FlightIataDate);
-        var passenger = db.ParsedPassengers.Local.FirstOrDefault(p => p.PassengerKey == key)
-            ?? await db.ParsedPassengers.FirstOrDefaultAsync(p => p.PassengerKey == key, cancellationToken);
-        if (passenger is null)
-        {
-            passenger = ParsedPassenger.Create(key, d.PassengerName, d.PnrAddress, d.AirlineCode, d.FlightNumber, d.FlightIataDate);
-            db.ParsedPassengers.Add(passenger);
-        }
-        passenger.Apply(d.PassengerStatus == default ? null : d.PassengerStatus, d.PassengerSequenceNumber, d.PassengerSecurityNumber,
-            d.PassengerClass, d.PassengerProfileStatus, d.SeatNumber);
-        return passenger;
-    }
+        => await PassengerUpsert.UpsertAsync(db, d.PnrAddress, d.PassengerName, d.AirlineCode, d.FlightNumber, d.FlightIataDate,
+            d.PassengerStatus == default ? null : d.PassengerStatus, d.PassengerSequenceNumber, d.PassengerSecurityNumber, d.PassengerClass,
+            d.PassengerProfileStatus, d.SeatNumber, cancellationToken);
 
     private static BaggageEventData BuildData(DepartureBagDto d)
     {
@@ -169,6 +165,7 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
             BagTagStatus = d.BagTagStatus,
             PnrAddress = d.PnrAddress,
             Onwards = [.. d.Onwards.Select(o => new EventOnward(o.AirlineCode, o.FlightNumber, o.FlightIataDate, o.Destination, o.Class))],
+            Inbounds = d.Inbounds is { Count: > 0 } ? [.. d.Inbounds.Select(i => new EventInbound(i.AirlineCode, i.FlightNumber, i.FlightIataDate, i.Origin, i.Class))] : null,
             Passenger = string.IsNullOrWhiteSpace(d.PassengerName) && d.PassengerStatus == default
                 ? null
                 : new EventPassenger(d.PassengerStatus == default ? null : d.PassengerStatus, NullIfEmpty(d.PassengerName),
@@ -189,24 +186,6 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
                     [.. (d.Irregularities ?? []).Select(b => new EventIrregularity(b.StatusCode, b.TagNumber, b.ConsecutiveTags))],
                     [.. d.LoadSequenceNumbers ?? []])
         };
-    }
-
-    // The tags of .N plus the tags of .B (a BPM may name a bag only in .B).
-    private static List<string> TagsOf(DepartureBagDto d)
-    {
-        var tags = new List<string>(d.BagTags);
-        foreach (var b in d.Irregularities ?? [])
-        {
-            if (b.TagNumber.Length == 10 && int.TryParse(b.TagNumber.AsSpan(4), out var serial))
-            {
-                var count = int.TryParse(b.ConsecutiveTags, out var c) ? Math.Clamp(c, 1, _maxConsecutiveTags) : 1;
-                for (var i = 0; i < count; i++)
-                    tags.Add($"{b.TagNumber[..4]}{(serial + i) % Consts.BagTagSerialModulus:D6}");
-            }
-            else if (b.TagNumber.Length > 0)
-                tags.Add(b.TagNumber);
-        }
-        return [.. tags.Distinct()];
     }
 
     private static int ParsePart(string? partNumber) => int.TryParse(partNumber, out var part) ? part : 0;

@@ -20,6 +20,8 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public DbSet<ParsedDepartureFlight> ParsedDepartureFlights => Set<ParsedDepartureFlight>();
     public DbSet<ParsedDepartureFlightDestination> ParsedDepartureFlightDestinations => Set<ParsedDepartureFlightDestination>();
     public DbSet<DepartureFlightEvent> DepartureFlightEvents => Set<DepartureFlightEvent>();
+    public DbSet<ParsedArrivalBaggage> ParsedArrivalBaggages => Set<ParsedArrivalBaggage>();
+    public DbSet<ArrivalBaggageEvent> ArrivalBaggageEvents => Set<ArrivalBaggageEvent>();
 
     private const string _claimSql = @"
         UPDATE ""ops"".""TextMessages""
