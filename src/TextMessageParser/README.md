@@ -1,8 +1,8 @@
 # TextMessageParser
 
 Parses incoming baggage text messages (BSM, BSM CHG, BSM DEL, BPM, BUM, BCM FOM, BCM FCM) and stores the result.
-A background service reads queued messages per tenant, parses them and writes a `ParsedMessage` row.
-Parsing only: nothing here applies bag state. Whoever consumes `ParsedMessages` does that.
+A background service reads queued messages per tenant, parses them and applies them to the bag tables (see "Storage model").
+Nothing is stored per parsed message: a re-sent message is counted, not parsed again, and the bag rows hold the current state.
 
 ## Projects
 
@@ -39,7 +39,7 @@ The processor is picked by the message routing key: `Identifier + SecondaryIdent
 4. **Cross-element rules** (`ValidateResults`). BSM, BSM CHG and BSM DEL require a destination on the `.F/` element
    (`FlightRules.RequireOutboundDestination`).
 5. **Map to a DTO** (`Handle`). BSM family: `BsmMapper` + `BsmFields.Read`. BCM: `BcmParserBase.Handle`.
-6. **Store.** `MessageProcessor` adds a `ParsedMessage`; errors go to `MessageErrors` / `ElementErrors`.
+6. **Store.** `MessageProcessor` hands the result to `ParsedBaggageWriter` (bags, passengers, events); errors go to `MessageErrors` / `ElementErrors`.
 
 The element tables and the DTO per message type:
 
@@ -162,3 +162,45 @@ Ordering only holds with **one** running instance of the service. Two instances 
 time and process them concurrently, so a later message can finish before an earlier one. This is not handled on purpose:
 running more than one instance is not expected. If it ever becomes necessary, the planned fix is a per-database Postgres
 advisory lock around the claim (see GitHub issue #1).
+
+## Storage model
+
+Schema `messages`. The old row per parsed message (`ParsedMessages`, `ParsedBagTags`, `ParsedOnwardFlights`) is gone; the
+same message sent twice used to give two rows.
+
+| Table | One row per | Notes |
+|---|---|---|
+| `TextMessages` | distinct text | Append-only raw log. `SenderKey` (client of the token), `MessageType` (routing key), `TextHash` (SHA-256 of the normalised body), `DuplicateCount`, `LastReceivedAt`. Unique index `UX_TextMessages_Dedup` on (`SenderKey`, `MessageType`, `TextHash`). |
+| `ParsedBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDate`. `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedBaggageOnwards`. |
+| `ParsedPassengers` | passenger | Key (unique): PNR `.L` + name + flight when the message has a `.L`, else name + flight. The name stays in the PNR key because one PNR holds several passengers. Bags point to it (`PassengerId`): one passenger, many bags. |
+| `BaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the feed behind `GET /api/parsedmessages`. |
+
+**Duplicates.** `TextMessageIntake` (called by `POST /api/textmessages`) first looks for the key, otherwise inserts. An insert that
+loses a race fails on the unique index and is then counted as a duplicate of the winner (`UPDATE ... DuplicateCount + 1`, one
+statement, no lost counts). A duplicate answers `200` with `alreadyProcessed: true`, the id of the first copy and the `.V`
+acknowledgement request (`ackRequest`); a new message answers `202`. Normalising: trim, LF only, runs of white space collapsed,
+empty lines dropped; with a transport envelope only the lines from the message identifier to `END...` count. A failed (ERROR)
+message that is sent again is a duplicate too.
+
+**Applying a message** (`ParsedBaggageWriter`, inside the same `SaveChanges` transaction as the message status):
+
+| Message | Effect on the bag (per tag; a tag that is not known yet is created) |
+|---|---|
+| BSM, BSM CHG | create or update flight, authorities, weight, onward flights, passenger; status ACTIVE. A value the message does not carry keeps its value. |
+| BSM DEL | status DELETED (the row stays, as a tombstone) |
+| BUM | status UNLOADED |
+| BPM | create or update like a BSM, keep the status, replace `ProcessingData` with the .J/.U/.B/.Q of the message; `.B` tags count as bags |
+| BCM | event only, no bag |
+
+**Order.** Each bag remembers the key (message time = `TextMessage.ReceivedAtUtc`, `.V` part number, text message id) of the last
+message applied. A message with a smaller key is stored in `BaggageEvents` with `Applied = false` and does not change the bag, so
+an older BSM cannot overwrite a newer BSM CHG or bring back a deleted bag. The unique indexes on bag and passenger are the final
+guard: two writers creating the same bag at once leave one row, the loser fails with a `DbUpdateException` that
+`FailureClassifier` treats as transient, and the message is retried (it then finds the row).
+
+**Feed.** `GET /api/parsedmessages` and `POST /api/parsedmessages/consumed` keep their JSON shape. `id` is now the id of the
+event, `bagTags` holds the one tag of the event (empty for a BCM), and entries with `Applied = false` are not listed.
+
+**Migrations.** `ParsedBaggageModel` adds the columns and tables and converts the old rows (the old tables stay);
+`DropLegacyParsedMessages` checks that every old row has an event and every old bag tag a bag, then drops the old tables.
+Legacy copies of the same text keep a `#<id>` suffix on `TextHash`; the first copy counts them in `DuplicateCount`.

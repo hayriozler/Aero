@@ -9,4 +9,5 @@ public sealed record BagRemovalDto(
     string FlightNumber,
     string FlightIataDate,
     string Destination,
-    List<string> BagTags);
+    List<string> BagTags,
+    string? PartNumber = null);

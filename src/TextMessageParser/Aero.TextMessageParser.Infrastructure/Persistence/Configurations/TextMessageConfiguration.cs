@@ -65,6 +65,18 @@ internal sealed class TextMessageConfiguration : IEntityTypeConfiguration<TextMe
             .HasDefaultValue(0)
             .HasColumnOrder(11);
 
+        builder.Property(e => e.SenderKey).HasMaxLength(100).IsRequired();
+        builder.Property(e => e.MessageType).HasMaxLength(10).IsRequired();
+        // 64 hex characters; a legacy copy that was folded into its first occurrence carries a "#<id>" suffix.
+        builder.Property(e => e.TextHash).HasMaxLength(80).IsRequired();
+        builder.Property(e => e.DuplicateCount).HasDefaultValue(0);
+        builder.Property(e => e.LastReceivedAt).HasColumnType("TIMESTAMPTZ").IsRequired();
+
+        // The final guard of the duplicate check: the same text from the same sender with the same message type is stored once.
+        builder.HasIndex(e => new { e.SenderKey, e.MessageType, e.TextHash })
+            .IsUnique()
+            .HasDatabaseName("UX_TextMessages_Dedup");
+
         builder.Ignore(e => e.Completed);
 
         builder.Property(e => e.ProcessedAtUtc)

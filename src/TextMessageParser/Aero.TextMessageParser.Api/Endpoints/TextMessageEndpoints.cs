@@ -1,5 +1,6 @@
 using Aero.TextMessageParser.Api.Tenancy;
-using Aero.TextMessageParser.Application.Persistence;
+using Aero.TextMessageParser.Api.Auth;
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Contracts.Requests;
 using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
@@ -16,7 +17,8 @@ internal sealed class TextMessageEndpoints : ITenantEndpoints
         group.MapPost("/", async (
             MessageRequest request,
             ILogger<TextMessage> logger,
-            ITextMessageParserDbContext db,
+            ITextMessageIntake intake,
+            System.Security.Claims.ClaimsPrincipal user,
             CancellationToken cancellationToken) =>
         {
             if (request.Message is { Length: > Consts.MaxMessageLength })
@@ -45,15 +47,22 @@ internal sealed class TextMessageEndpoints : ITenantEndpoints
                     detail: $"Message must end with {expectedFooter}");
             }
 
-            var message = TextMessage.Create(request.Message, messageHeader, messageFooter);
-            db.TextMessages.Add(message);
-            await db.SaveChangesAsync(cancellationToken);
-            return Results.Accepted(value: new TextMessageAcceptedResponse(message.Id));
+            // Duplicates are detected per sender: the client of the token, or its subject.
+            var sender = user.FindFirst(ClientTokenHandler.ClientIdClaim)?.Value ?? user.FindFirst("sub")?.Value;
+            var message = TextMessage.Create(request.Message, messageHeader, messageFooter, sender);
+            var stored = await intake.StoreAsync(message, cancellationToken);
+            if (stored.IsDuplicate)
+            {
+                logger.LogInformation("Message {Id} received again, counted as a duplicate", stored.Id);
+                return Results.Ok(new TextMessageAcceptedResponse(stored.Id, AlreadyProcessed: true, stored.AckRequest));
+            }
+            return Results.Accepted(value: new TextMessageAcceptedResponse(stored.Id, AlreadyProcessed: false, stored.AckRequest));
         })
         .WithName("SubmitTextMessage")
         .WithSummary("Accepts a raw IATA baggage text message for asynchronous parsing")
-        .WithDescription("Validates the envelope (3 character header, element lines, matching END line, at most 4000 characters), stores the raw text and returns its id. Parsing happens in the background.")
+        .WithDescription("Validates the envelope (3 character header, element lines, matching END line, at most 4000 characters), stores the raw text and returns its id. Parsing happens in the background. The same text from the same sender and message type is stored once: a resend answers 200 with alreadyProcessed = true and the id of the first copy, and is only counted (duplicateCount); the parsed data is not touched again. ackRequest echoes the acknowledgement request of the .V element.")
         .Produces<TextMessageAcceptedResponse>(StatusCodes.Status202Accepted)
+        .Produces<TextMessageAcceptedResponse>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status413PayloadTooLarge);
     }

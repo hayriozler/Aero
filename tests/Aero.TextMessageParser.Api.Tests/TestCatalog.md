@@ -217,8 +217,8 @@ Not an automated test. On a temporary `postgres:17-alpine` container both migrat
 ## ParsedMessageTests (#14)
 | Test | Scenario | Expected | State |
 |---|---|---|---|
-| Parsed_message_carries_the_parsed_values | BSM with .V .F .N .P mapped by `ParsedMessageFactory` | Airline LH, flight 400, bag tag 0220123456, passenger JOHN DOE, not consumed | Green |
-| Missing_passenger_elements_become_null | BSM without .S and .P | Passenger status, sequence number and seat are null (the default char `'\0'` is rejected by PostgreSQL) | Green |
+| Parsed_message_carries_the_parsed_values | BSM with .V .F .N .P through the pipeline | One bag (LH400, tag 0220123456, passenger JOHN DOE, ACTIVE) and one applied, unconsumed event | Green |
+| Missing_passenger_elements_become_null | BSM without .S and .P | No passenger in the event data and no passenger row (the default char is never stored) | Green |
 | Mark_consumed_sets_flag | `MarkConsumed(at)` | `IsConsumed` true, `ConsumedAt` = at | Green |
 
 ## Manual check of parsed results and read endpoint (2026-11-08)
@@ -261,7 +261,7 @@ Policy: BRS uses the elements V, F, I, O, N, P, S and W (`Consts.EssentialElemen
 | Bum_requires_f | BUM without `.F` | Rejected |
 | Fom_repeats_r | FOM with two `.R` | Parses |
 | Bcm_flight_without_destination | `.F/LH3348/20MAR` in a FOM | Parses, the destination is optional in a BCM |
-| Bcm_is_stored_in_parsed_messages | FOM, FCM, DBM | Stored in ParsedMessages with message type BCMFOM, BCMFCM, BCMDBM |
+| Bcm_is_stored_as_an_event | FOM, FCM, DBM | One bag event without a bag, message type BCMFOM, BCMFCM, BCMDBM |
 | Date_day_range | Day 00 and 32 | Rejected |
 | Flight_number_format | `LH400`, `LH4000`, `LH400A`, `LH40` valid, `LH40000` invalid | As listed |
 | Classless_flights_have_null_class | `.F`, `.I`, `.O` without class | Class is null, not the default char |
@@ -271,3 +271,23 @@ Policy: BRS uses the elements V, F, I, O, N, P, S and W (`Consts.EssentialElemen
 
 ## HTTP file and manual check (2026-11-08)
 `TextMessageParser.http` (next to `Program.cs`) holds 86 POST requests grouped by expected result plus the GET and consumed calls. Every request was sent to the API on a temporary PostgreSQL container: all processed groups ended PROCESSED, all error groups ended ERROR, and the intake rejections returned 400.
+
+## Bag model: duplicates, state, order, PostgreSQL (2026-12-11)
+`TextMessageHashTests`, `DuplicateIntakeTests`, `BaggageStateTests` run on InMemory; `PostgresTests` and `MigrationConversionTests` (trait `Kind=Postgres`) start a throw-away `postgres:17-alpine` container with Testcontainers and skip themselves when Docker is not available.
+
+| Test | Scenario | Expected | State |
+|---|---|---|---|
+| Resending_is_counted_not_stored | Same BSM sent 6 times | One TextMessages row with DuplicateCount 5, one bag, one event, one passenger | Green |
+| Duplicate_returns_the_ack_request, Normalised_text_is_the_same_message, Scope_is_sender_and_message_type | Ack request `A`, CRLF and spaces, other sender or type | Duplicate with ack; layout does not matter; other sender or type is not a duplicate | Green |
+| Endpoint_answers_resend_with_flag | POST twice | 202 then 200 with alreadyProcessed, ackRequest and the first id | Green |
+| Equivalent_texts_have_the_same_hash and 3 more | Line endings, spaces, blank lines, envelope | Same hash; changed value, other hash | Green |
+| Chg_updates_the_bag, Del_marks_the_bag_deleted, Bum_marks_the_bag_unloaded, Newer_bsm_after_del_reactivates | State transitions | Row updated, status and history as listed in the README | Green |
+| Older_bsm_does_not_overwrite_newer_chg, Older_bsm_does_not_undo_del, Part_number_orders_messages_with_the_same_time | Out of order | Newer data stays, the older event has Applied = false | Green |
+| Bpm_adds_processing_data, One_passenger_many_bags, Passenger_key_uses_pnr_then_name, Feed_serves_applied_events | BPM data, passenger links and keys, feed | As listed | Green |
+| Concurrent_duplicate_insert_stores_one_row | 24 parallel identical posts on PostgreSQL | One row, DuplicateCount 23, exactly one new answer | Green |
+| Concurrent_processing_creates_one_bag, Unique_indexes_reject_duplicates | Two writers for one new bag; second row for bag, passenger key, text hash | One bag row (the loser fails and is retried); DbUpdateException | Green |
+| Api_resend_feed_and_acknowledge | 5 posts, process, GET feed, POST consumed on PostgreSQL | 202 + 4x200, DuplicateCount 4, one feed entry, acknowledged entry leaves the feed | Green |
+| Sql_hash_equals_csharp_hash | The normalisation of the migration SQL | Same SHA-256 as `TextMessageHash` | Green |
+| Existing_data_is_converted_without_loss | First migration, 7 text messages (a BSM x3, CHG, DEL, BUM, BCM) and their ParsedMessages rows, then the model migration | 7 messages kept, DuplicateCount 2, 3 bags with the right status, 1 passenger, 10 events with the old ids, consumed state kept, old tables untouched | Green |
+| Legacy_tables_are_dropped_only_when_the_conversion_is_complete | Drop migration with a missing event, then repaired | Refuses and drops nothing; after the repair the old tables are gone | Green |
+| Fresh_database_matches_the_model | All migrations on an empty database | No pending model changes, pipeline works | Green |

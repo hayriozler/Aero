@@ -1,0 +1,108 @@
+using System.Text.Json;
+
+namespace Aero.TextMessageParser.Domain;
+
+/// <summary>
+/// What one message said about one bag (or about a flight, for a BCM). Replaces the old row per parsed message: a message that
+/// is received again never gets here a second time, because the text message itself is de-duplicated first.
+/// </summary>
+public sealed class BaggageEvent
+{
+    private BaggageEvent() { }
+
+    public long Id { get; private set; }
+    public long? ParsedBaggageId { get; private set; }
+    public ParsedBaggage? Baggage { get; private set; }
+    public string? TagNumber { get; private set; }
+    public string MessageType { get; private set; } = null!;
+    public long TextMessageId { get; private set; }
+    public DateTime EventTimeUtc { get; private set; }
+    public int PartNumber { get; private set; }
+    /// <summary>False when a newer message had already been applied to the bag: the event is history only.</summary>
+    public bool Applied { get; private set; }
+    public char? AckRequest { get; private set; }
+    public char? SourceIndicator { get; private set; }
+    public string SourceAirport { get; private set; } = string.Empty;
+    public string AirlineCode { get; private set; } = string.Empty;
+    public string FlightNumber { get; private set; } = string.Empty;
+    public string FlightDate { get; private set; } = string.Empty;
+    public string? Destination { get; private set; }
+    /// <summary>JSON of <see cref="BaggageEventData"/>.</summary>
+    public string Data { get; private set; } = "{}";
+    public DateTime CreatedAtUtc { get; private set; }
+    public bool IsConsumed { get; private set; }
+    public DateTime? ConsumedAt { get; private set; }
+
+    public static BaggageEvent Create(long textMessageId, string messageType, string? tagNumber, ParsedBaggage? baggage,
+        DateTime eventTimeUtc, int partNumber, bool applied, char? ackRequest, char? sourceIndicator, string sourceAirport,
+        string airlineCode, string flightNumber, string flightDate, string? destination, BaggageEventData data) =>
+        new()
+        {
+            TextMessageId = textMessageId,
+            MessageType = messageType,
+            TagNumber = tagNumber,
+            Baggage = baggage,
+            EventTimeUtc = eventTimeUtc,
+            PartNumber = partNumber,
+            Applied = applied,
+            AckRequest = ackRequest,
+            SourceIndicator = sourceIndicator,
+            SourceAirport = sourceAirport,
+            AirlineCode = airlineCode,
+            FlightNumber = flightNumber,
+            FlightDate = flightDate,
+            Destination = string.IsNullOrEmpty(destination) ? null : destination,
+            Data = JsonSerializer.Serialize(data, BaggageEventData.JsonOptions),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+    public BaggageEventData ReadData() =>
+        JsonSerializer.Deserialize<BaggageEventData>(Data, BaggageEventData.JsonOptions) ?? new BaggageEventData();
+
+    public void MarkConsumed(DateTime consumedAtUtc)
+    {
+        IsConsumed = true;
+        ConsumedAt = consumedAtUtc;
+    }
+}
+
+/// <summary>The parsed detail of an event, stored as JSON (camelCase) in <see cref="BaggageEvent.Data"/>.</summary>
+public sealed record BaggageEventData
+{
+    public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
+
+    public bool? AuthorityToLoad { get; init; }
+    public bool? AuthorityToTransport { get; init; }
+    public bool? BagTagStatus { get; init; }
+    public string? PnrAddress { get; init; }
+    public List<EventOnward> Onwards { get; init; } = [];
+    public EventPassenger? Passenger { get; init; }
+    public EventWeight? Weight { get; init; }
+    /// <summary>BPM only: .J, .U, .B and .Q as parsed.</summary>
+    public EventProcessing? Processing { get; init; }
+}
+
+public sealed record EventOnward(string AirlineCode, string FlightNumber, string FlightDate, string Destination, char? Class);
+
+public sealed record EventPassenger(char? Status, string? Name, string? SequenceNumber, string? SecurityNumber, char? Class,
+    char? ProfileStatus, string? SeatNumber);
+
+public sealed record EventWeight(string? Indicator, string? CheckedBagCount, string? CheckedWeight, string? UncheckedWeight,
+    string? Unit, string? Length, string? Width, string? Height, string? BaggageTypeCode);
+
+public sealed record EventProcessing(
+    EventProcessingInfo? Info,
+    List<EventLoadUnit> LoadUnits,
+    List<EventIrregularity> Irregularities,
+    List<string> LoadSequenceNumbers);
+
+public sealed record EventProcessingInfo(string SecondaryCode, string AgentId, string ScannerId, string Date, string Time,
+    string ReadLocation, string SendLocation);
+
+public sealed record EventLoadUnit(string StowageDeviceId, string Compartment, string BagType, char? Class, string Destination,
+    string Sealed, string ConnectionAirline, string ConnectionFlight, string ConnectionDate, string ConnectionDestination);
+
+public sealed record EventIrregularity(string StatusCode, string TagNumber, string ConsecutiveTags);

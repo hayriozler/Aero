@@ -19,7 +19,7 @@ using Microsoft.Extensions.Options;
 
 namespace Aero.TextMessageParser.Api.Tests.Infrastructure;
 
-internal sealed class ApiFactory(bool removeProcessingService) : WebApplicationFactory<Program>
+internal sealed class ApiFactory(bool removeProcessingService, string? postgresConnectionString = null) : WebApplicationFactory<Program>
 {
     public const string TenantId = "test";
     public const string ClientId = "Aero.Test";
@@ -45,8 +45,17 @@ internal sealed class ApiFactory(bool removeProcessingService) : WebApplicationF
             services.RemoveAll<DbContextOptions<TextMessageParserDbContext>>();
             foreach (var d in services.Where(d => d.ServiceType.IsGenericType && d.ServiceType.Name.StartsWith("IDbContextOptionsConfiguration") && d.ServiceType.GenericTypeArguments[0] == typeof(TextMessageParserDbContext)).ToList())
                 services.Remove(d);
-            services.AddSingleton(_ => new DbContextOptionsBuilder<TextMessageParserDbContext>().UseInMemoryDatabase(_dbName).Options);
-            services.AddScoped<TextMessageParserDbContext, TestParserDbContext>();
+            if (postgresConnectionString is null)
+            {
+                services.AddSingleton(_ => new DbContextOptionsBuilder<TextMessageParserDbContext>().UseInMemoryDatabase(_dbName).Options);
+                services.AddScoped<TextMessageParserDbContext, TestParserDbContext>();
+            }
+            else
+            {
+                // The production context on a real PostgreSQL database (tests that need real unique indexes and ExecuteUpdate).
+                services.AddSingleton(_ => new DbContextOptionsBuilder<TextMessageParserDbContext>().UseNpgsql(postgresConnectionString).Options);
+                services.AddScoped<TextMessageParserDbContext>();
+            }
             if (removeProcessingService)
             {
                 foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)

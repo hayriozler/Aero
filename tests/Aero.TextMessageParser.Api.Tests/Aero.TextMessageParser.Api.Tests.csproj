@@ -14,10 +14,13 @@
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Api\Aero.TextMessageParser.Api.csproj" />
+    <!-- The migrations assembly is only loaded by name (MigrationsAssembly); its Program must not clash with the API Program. -->
+    <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Migrations\Aero.TextMessageParser.Migrations.csproj" Aliases="MigrationsProject" />
   </ItemGroup>
 
   <ItemGroup>

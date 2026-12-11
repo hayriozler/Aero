@@ -17,4 +17,15 @@ internal sealed class TestParserDbContext(DbContextOptions<TextMessageParserDbCo
             .ToList();
         foreach (var type in foreign) modelBuilder.Ignore(type);
     }
+
+    // The InMemory provider cannot run ExecuteUpdate; the production statement is covered by the PostgreSQL tests.
+    public override async Task<bool> RegisterDuplicateAsync(long textMessageId, DateTime receivedAtUtc, CancellationToken cancellationToken)
+    {
+        var message = await TextMessages.FirstOrDefaultAsync(m => m.Id == textMessageId, cancellationToken);
+        if (message is null)
+            return false;
+        message.RegisterDuplicate(receivedAtUtc);
+        await SaveChangesAsync(cancellationToken);
+        return true;
+    }
 }

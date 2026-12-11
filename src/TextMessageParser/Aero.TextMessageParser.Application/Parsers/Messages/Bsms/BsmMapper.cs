@@ -18,7 +18,8 @@ internal static class BsmMapper
             fields.Onwards,
             fields.PassengerStatus, fields.PassengerName, fields.PassengerSecurityNumber, fields.PassengerSequenceNumber, fields.PassengerClass,
             fields.SeatNumber, fields.BaggageWeight, fields.PassengerProfileStatus,
-            fields.ProcessingInfo, fields.LoadUnits, fields.Irregularities, fields.LoadSequenceNumbers);
+            fields.ProcessingInfo, fields.LoadUnits, fields.Irregularities, fields.LoadSequenceNumbers,
+            fields.PartNumber, fields.PnrAddress);
     }
 
     public static BagRemovalDto ToBagRemoval(long messageId, ElementResult[] elementResults, string messageName)
@@ -30,7 +31,7 @@ internal static class BsmMapper
             fields.AckRequest,
             sourceIndicator, fields.SourceAirport,
             fields.AirlineCode, fields.FlightNumber, fields.FlightIataDate, fields.Destination,
-            fields.BagTags);
+            fields.BagTags, fields.PartNumber);
     }
 
     private static char RequireSourceIndicator(BsmFields fields, string messageName, long messageId)

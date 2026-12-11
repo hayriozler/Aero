@@ -24,4 +24,6 @@ public sealed record DepartureBagDto(long Id,
     ProcessingInfoDto? ProcessingInfo = null,
     List<LoadUnitDto>? LoadUnits = null,
     List<BagIrregularityDto>? Irregularities = null,
-    List<string>? LoadSequenceNumbers = null);
+    List<string>? LoadSequenceNumbers = null,
+    string? PartNumber = null,
+    string? PnrAddress = null);

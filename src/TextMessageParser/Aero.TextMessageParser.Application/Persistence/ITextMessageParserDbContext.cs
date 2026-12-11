@@ -8,9 +8,17 @@ public interface ITextMessageParserDbContext
     DbSet<TextMessage> TextMessages { get; }
     DbSet<TextMessageError> MessageErrors { get; }
     DbSet<ElementError> ElementErrors { get; }
-    DbSet<ParsedOutboundBaggageMessage> ParsedMessages { get; }
+    DbSet<ParsedBaggage> ParsedBaggages { get; }
+    DbSet<ParsedPassenger> ParsedPassengers { get; }
+    DbSet<BaggageEvent> BaggageEvents { get; }
     /// <summary>Atomically claims up to <paramref name="batchSize"/> unprocessed messages and returns their ids.</summary>
     Task<List<long>> ClaimPendingAsync(DateTime startedAtUtc, int batchSize, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Counts one more receipt of an already stored text message in a single UPDATE (DuplicateCount + 1, LastReceivedAt), so
+    /// concurrent duplicates cannot lose a count. Returns false when the row does not exist any more.
+    /// </summary>
+    Task<bool> RegisterDuplicateAsync(long textMessageId, DateTime receivedAtUtc, CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

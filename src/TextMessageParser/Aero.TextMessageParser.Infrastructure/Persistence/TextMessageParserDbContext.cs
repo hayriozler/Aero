@@ -14,7 +14,9 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public DbSet<TextMessage> TextMessages => Set<TextMessage>();
     public DbSet<TextMessageError> MessageErrors => Set<TextMessageError>();
     public DbSet<ElementError> ElementErrors => Set<ElementError>();
-    public DbSet<ParsedOutboundBaggageMessage> ParsedMessages => Set<ParsedOutboundBaggageMessage>();
+    public DbSet<ParsedBaggage> ParsedBaggages => Set<ParsedBaggage>();
+    public DbSet<ParsedPassenger> ParsedPassengers => Set<ParsedPassenger>();
+    public DbSet<BaggageEvent> BaggageEvents => Set<BaggageEvent>();
 
     private const string _claimSql = @"
         UPDATE ""messages"".""TextMessages""
@@ -30,6 +32,14 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
 
     public Task<List<long>> ClaimPendingAsync(DateTime startedAtUtc, int batchSize, CancellationToken cancellationToken) =>
         Database.SqlQueryRaw<long>(_claimSql, startedAtUtc, batchSize).ToListAsync(cancellationToken);
+
+    public virtual async Task<bool> RegisterDuplicateAsync(long textMessageId, DateTime receivedAtUtc, CancellationToken cancellationToken) =>
+        await TextMessages
+            .Where(m => m.Id == textMessageId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.DuplicateCount, m => m.DuplicateCount + 1)
+                .SetProperty(m => m.LastReceivedAt, m => m.LastReceivedAt < receivedAtUtc ? receivedAtUtc : m.LastReceivedAt),
+                cancellationToken) > 0;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

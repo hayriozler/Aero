@@ -50,14 +50,39 @@ public sealed class TextMessage
     public DateTime? ProcessingStartedAt { get; private set; }
     public int AttemptCount { get; private set; }
 
-    public static TextMessage Create(string textMessage, MessageHeader header, MessageFooter footer) =>
-    new()
+    /// <summary>Who sent the message (the authenticated client). Duplicates are detected per sender.</summary>
+    public string SenderKey { get; private set; } = string.Empty;
+    /// <summary>The routing key (BSM, BSMCHG, BSMDEL, BPM, BUM, BCMFOM ...). Duplicates are detected per message type.</summary>
+    public string MessageType { get; private set; } = string.Empty;
+    /// <summary>SHA-256 (hex) of the normalised body, see <see cref="TextMessageHash"/>.</summary>
+    public string TextHash { get; private set; } = string.Empty;
+    /// <summary>How many times the same text was received again after the first time.</summary>
+    public int DuplicateCount { get; private set; }
+    public DateTime LastReceivedAt { get; private set; }
+
+    public static TextMessage Create(string textMessage, MessageHeader header, MessageFooter footer,
+        string? senderKey = null, DateTime? receivedAtUtc = null)
     {
-        Message = textMessage,
-        Header = header,
-        Footer = footer,
-        ReceivedAtUtc = DateTime.UtcNow
-    };
+        var receivedAt = receivedAtUtc ?? DateTime.UtcNow;
+        return new()
+        {
+            Message = textMessage,
+            Header = header,
+            Footer = footer,
+            SenderKey = senderKey ?? string.Empty,
+            MessageType = header.RoutingKey,
+            TextHash = TextMessageHash.Compute(textMessage, header.Identifier),
+            ReceivedAtUtc = receivedAt,
+            LastReceivedAt = receivedAt
+        };
+    }
+
+    public void RegisterDuplicate(DateTime receivedAtUtc)
+    {
+        DuplicateCount++;
+        if (receivedAtUtc > LastReceivedAt)
+            LastReceivedAt = receivedAtUtc;
+    }
 
     public void MarkProcessed(DateTime processedAtUtc) => Complete(TextMessageStatus.Processed, processedAtUtc);
 

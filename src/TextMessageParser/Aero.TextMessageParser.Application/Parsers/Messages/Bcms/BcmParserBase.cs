@@ -28,6 +28,7 @@ public abstract class BcmParserBase(
         var airlineCode = string.Empty;
         var flightNumber = string.Empty;
         var flightIataDate = string.Empty;
+        string? partNumber = null;
 
         foreach (var result in elementResults)
         {
@@ -42,12 +43,13 @@ public abstract class BcmParserBase(
                     ackRequest = v.AckRequest;
                     sourceIndicator = v.BaggageSourceIndicator;
                     sourceAirport = v.AirportCode;
+                    partNumber = v.PartNumber;
                     break;
             }
         }
 
         return new BcmDto(
             messageId, _subType, ackRequest, sourceIndicator, sourceAirport,
-            airlineCode, flightNumber, flightIataDate);
+            airlineCode, flightNumber, flightIataDate, partNumber);
     }
 }

@@ -30,6 +30,8 @@ internal sealed class BsmFields
     public List<LoadUnitDto> LoadUnits { get; } = [];
     public List<BagIrregularityDto> Irregularities { get; } = [];
     public List<string> LoadSequenceNumbers { get; } = [];
+    public string? PartNumber { get; private set; }
+    public string? PnrAddress { get; private set; }
 
     public static BsmFields Read(IEnumerable<ElementResult> elementResults)
     {
@@ -68,6 +70,7 @@ internal sealed class BsmFields
                     fields.AckRequest = v.AckRequest;
                     fields.SourceIndicator = v.BaggageSourceIndicator;
                     fields.SourceAirport = v.AirportCode;
+                    fields.PartNumber = v.PartNumber;
                     break;
                 case ElementJ j:
                     fields.ProcessingInfo = new ProcessingInfoDto(j.SecondaryCode, j.AgentIdentification, j.ScannerIdentification,
@@ -82,6 +85,9 @@ internal sealed class BsmFields
                     fields.Irregularities.Add(new BagIrregularityDto(b.BaggageStatusCode,
                         b.BaggageTagNumber.Length == 13 ? b.BaggageTagNumber[..10] : b.BaggageTagNumber,
                         b.BaggageTagNumber.Length == 13 ? b.BaggageTagNumber[10..] : b.BaggageTagConsecutiveTag));
+                    break;
+                case ElementL l:
+                    fields.PnrAddress = string.IsNullOrWhiteSpace(l.PnrAddress) ? null : l.PnrAddress;
                     break;
                 case ElementQ q:
                     fields.LoadSequenceNumbers.Add(q.LoadSequenceNumber);

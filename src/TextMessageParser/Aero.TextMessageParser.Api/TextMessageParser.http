@@ -641,7 +641,7 @@ Content-Type: application/json
 
 ### ============ Reading the parsed results ============
 
-### Parsed messages nobody has acknowledged yet
+### Parsed baggage events nobody has acknowledged yet (one entry per bag; a resent message is not listed again)
 GET {{host}}/api/parsedmessages
 Authorization: Bearer {{token}}
 

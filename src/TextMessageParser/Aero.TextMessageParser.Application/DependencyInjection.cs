@@ -13,7 +13,9 @@ namespace Aero.TextMessageParser.Application;
 public static class DependencyInjection
 {
     public static IServiceCollection AddTextMessageParserApplication(this IServiceCollection services)
-        => services.InstallElements().InstallMessages().InstallProcessors();
+        => services.InstallElements().InstallMessages().InstallProcessors()
+            .AddScoped<ParsedBaggageWriter>()
+            .AddScoped<ITextMessageIntake, TextMessageIntake>();
 
     public static IServiceCollection InstallMessages(this IServiceCollection services)
     {
@@ -91,7 +93,8 @@ public static class DependencyInjection
         => services.AddKeyedScoped<IMessageProcessor>(key, (sp, _) =>
             new MessageProcessor<TResult>(
                 sp.GetRequiredService<TParser>(),
-                sp.GetRequiredService<ITextMessageParserDbContext>()));
+                sp.GetRequiredService<ITextMessageParserDbContext>(),
+                sp.GetRequiredService<ParsedBaggageWriter>()));
 
     public static IServiceCollection InstallElements(this IServiceCollection services)
     {

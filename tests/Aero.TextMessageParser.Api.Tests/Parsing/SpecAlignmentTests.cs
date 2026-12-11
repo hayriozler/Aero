@@ -5,6 +5,7 @@ using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Elements.Validators;
+using Microsoft.EntityFrameworkCore;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
@@ -153,28 +154,22 @@ public class SpecAlignmentTests
         Check.True(dto is not null, "The message follows the standard and must parse.");
     }
 
-    [Theory(DisplayName = "BCM: the parsed result is stored as a ParsedMessages row whose message type is the routing key (BCMFOM, BCMFCM, BCMDBM)")]
+    [Theory(DisplayName = "BCM: the parsed result is stored as a bag event without a bag whose message type is the routing key (BCMFOM, BCMFCM, BCMDBM)")]
     [Trait("Bug", "14")]
     [InlineData("FOM", "BCMFOM")]
     [InlineData("FCM", "BCMFCM")]
     [InlineData("DBM", "BCMDBM")]
-    public void Bcm_is_stored_in_parsed_messages(string subType, string expectedType)
+    public async Task Bcm_is_stored_as_an_event(string subType, string expectedType)
     {
-        var map = ElementMapFactory.Create();
-        MessageParser<Application.Dtos.BcmDto> parser = subType switch
-        {
-            "FOM" => new BcmFomParser(map),
-            "FCM" => new BcmFcmParser(map),
-            _ => new BcmDbmParser(map)
-        };
-        var message = TextMessages.From(BcmText(subType, V, ".F/LH400/12NOV/JFK"));
-        var result = parser.Parse(message).Value;
-        var parsed = ParsedMessageFactory.Create(message, result!);
+        using var db = TestDbContextFactory.Create();
+        await MessagePipeline.SendAsync(db, BcmText(subType, V, ".F/LH400/12NOV/JFK"));
 
-        Check.True(parsed is not null, "A BCM result must be mapped.");
-        Check.Equal(expectedType, parsed!.MessageType, "Message type.");
+        var parsed = await db.BaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
+        Check.Equal(expectedType, parsed.MessageType, "Message type.");
         Check.Equal("LH", parsed.AirlineCode, "Airline code.");
         Check.Equal("400", parsed.FlightNumber, "Flight number.");
+        Check.True(parsed.TagNumber is null && parsed.ParsedBaggageId is null, "A BCM names no bag.");
+        Check.True(!await db.ParsedBaggages.AnyAsync(TestContext.Current.CancellationToken), "A BCM creates no bag.");
     }
 
     [Fact(DisplayName = "BRS policy: an invalid element that BRS does not use is skipped with a warning and the message is still processed")]

@@ -6,6 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aero.TextMessageParser.Api.Endpoints;
 
+/// <summary>
+/// The feed of parsed messages for consumers that apply them. It is served from the bag events: one entry per bag a message
+/// named (a BCM has none), in the order they were written. A message that was received again is not in the feed a second
+/// time, and neither is an event that was out of order (an older message than one already applied to the bag).
+/// </summary>
 internal sealed class ParsedMessageEndpoints : ITenantEndpoints
 {
     private const int _defaultLimit = 100;
@@ -22,20 +27,17 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
             long? afterId) =>
         {
             var take = Math.Clamp(limit ?? _defaultLimit, 1, _maxLimit);
-            var rows = await db.ParsedMessages
+            var rows = await db.BaggageEvents
                 .AsNoTracking()
-                .AsSplitQuery()
-                .Include(m => m.BagTags)
-                .Include(m => m.Onwards)
-                .Where(m => !m.IsConsumed && m.Id > (afterId ?? 0))
-                .OrderBy(m => m.Id)
+                .Where(e => !e.IsConsumed && e.Applied && e.Id > (afterId ?? 0))
+                .OrderBy(e => e.Id)
                 .Take(take)
                 .ToListAsync(cancellationToken);
             return Results.Ok(rows.Select(ToResponse).ToList());
         })
         .WithName("GetUnconsumedParsedMessages")
-        .WithSummary("Returns parsed messages that no consumer has acknowledged yet")
-        .WithDescription("Ordered by id, at most 500 per call (default 100). Reading does not change the records; acknowledge them with POST /api/parsedmessages/consumed. Use afterId to page forward without acknowledging.")
+        .WithSummary("Returns parsed baggage events that no consumer has acknowledged yet")
+        .WithDescription("One entry per bag a message named, ordered by id, at most 500 per call (default 100). The id is the id of the event. Reading does not change the records; acknowledge them with POST /api/parsedmessages/consumed. Use afterId to page forward without acknowledging.")
         .Produces<List<ParsedMessageResponse>>();
 
         group.MapPost("/consumed", async (
@@ -51,11 +53,11 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
 
             var now = DateTime.UtcNow;
             var ids = request.Ids.Distinct().ToList();
-            var updated = await db.ParsedMessages
-                .Where(m => ids.Contains(m.Id) && !m.IsConsumed)
+            var updated = await db.BaggageEvents
+                .Where(e => ids.Contains(e.Id) && !e.IsConsumed)
                 .ExecuteUpdateAsync(s => s
-                    .SetProperty(m => m.IsConsumed, true)
-                    .SetProperty(m => m.ConsumedAt, (DateTime?)now),
+                    .SetProperty(e => e.IsConsumed, true)
+                    .SetProperty(e => e.ConsumedAt, (DateTime?)now),
                     cancellationToken);
             return Results.Ok(new ConsumedResponse(updated));
         })
@@ -64,22 +66,26 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
         .WithDescription("Already consumed or unknown ids are ignored. The response tells how many records were changed.")
         .Produces<ConsumedResponse>()
         .ProducesProblem(StatusCodes.Status400BadRequest);
-
     }
 
-    private static ParsedMessageResponse ToResponse(ParsedOutboundBaggageMessage m) => new(
-        m.Id, m.TextMessageId, m.MessageType, m.AckRequest, m.SourceIndicator, m.SourceAirport,
-        m.AirlineCode, m.FlightNumber, m.FlightDate, m.Destination,
-        m.AuthorityToLoad, m.AuthorityToTransport, m.BagTagStatus,
-        [.. m.BagTags.Select(t => t.BagTag)],
-        [.. m.Onwards.Select(o => new ParsedOnwardFlightResponse(o.AirlineCode, o.FlightNumber, o.FlightDate, o.Destination, o.Class))],
-        m.PassengerName is null && m.PassengerStatus is null
-            ? null
-            : new ParsedPassengerResponse(m.PassengerStatus, m.PassengerName, m.PassengerSequenceNumber,
-                m.PassengerSecurityNumber, m.PassengerClass, m.PassengerProfileStatus, m.SeatNumber),
-        m.WeightUnit is null && m.WeightIndicator is null
-            ? null
-            : new ParsedBaggageWeightResponse(m.WeightIndicator, m.CheckedBagCount, m.CheckedWeight,
-                m.UncheckedWeight, m.WeightUnit, m.BagLength, m.BagWidth, m.BagHeight, m.BaggageTypeCode),
-        m.CreatedAtUtc);
+    private static ParsedMessageResponse ToResponse(BaggageEvent e)
+    {
+        var data = e.ReadData();
+        return new(
+            e.Id, e.TextMessageId, e.MessageType, e.AckRequest, e.SourceIndicator, e.SourceAirport,
+            e.AirlineCode, e.FlightNumber, e.FlightDate, e.Destination,
+            data.AuthorityToLoad, data.AuthorityToTransport, data.BagTagStatus,
+            e.TagNumber is null ? [] : [e.TagNumber],
+            [.. data.Onwards.Select(o => new ParsedOnwardFlightResponse(o.AirlineCode, o.FlightNumber, o.FlightDate, o.Destination, o.Class))],
+            data.Passenger is null
+                ? null
+                : new ParsedPassengerResponse(data.Passenger.Status, data.Passenger.Name, data.Passenger.SequenceNumber,
+                    data.Passenger.SecurityNumber, data.Passenger.Class, data.Passenger.ProfileStatus, data.Passenger.SeatNumber),
+            data.Weight is null
+                ? null
+                : new ParsedBaggageWeightResponse(data.Weight.Indicator, data.Weight.CheckedBagCount, data.Weight.CheckedWeight,
+                    data.Weight.UncheckedWeight, data.Weight.Unit, data.Weight.Length, data.Weight.Width, data.Weight.Height,
+                    data.Weight.BaggageTypeCode),
+            e.CreatedAtUtc);
+    }
 }
