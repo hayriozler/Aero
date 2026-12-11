@@ -99,6 +99,20 @@ public class SpecAlignmentTests
         Check.SequenceEqual(["0037336127", "0125886172"], dto!.BagTags, "Both bag tags.");
     }
 
+    [Theory(DisplayName = "Spec 6.5: a BUM with .H, .W or .T is rejected because they are not BUM elements")]
+    [Trait("Kind", "Spec")]
+    [InlineData(".H/T1/B12")]
+    [InlineData(".W/K/001/20")]
+    [InlineData(".T/PRT1")]
+    public void Bum_rejects_elements_outside_the_bum_set(string extra)
+    {
+        using var db = TestDbContextFactory.Create();
+        var text = Build("BUM", null, NativeNewLine, V, ".F/US14/01MAY/MUC/J", N1, extra);
+        var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(text), db);
+        Check.True(dto is null, "A BUM with " + extra[..2] + " must not parse.");
+        Check.True(db.MessageErrors.Local.Any(e => e.ErrorCode == ErrorCodes.UNKNOWN_ELEMENT_FOUND), "UNKNOWN_ELEMENT_FOUND is recorded.");
+    }
+
     [Fact(DisplayName = "Spec 6.5: a BUM without .F is rejected because .F is mandatory")]
     [Trait("Kind", "Spec")]
     public void Bum_requires_f()

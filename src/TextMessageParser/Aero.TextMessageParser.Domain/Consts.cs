@@ -10,7 +10,7 @@ public class Consts
     public const string FCM = "FCM"; // Flight Close Message
     public const string FMM = "FMM"; // Final Match Message
     public const string BMM = "BMM"; // Baggage Manifest Message
-    public const string BNS = "BNS"; // Baggage Not Seend Message
+    public const string BNS = "BNS"; // Baggage Not Seen Message
     public const string BRQ = "BRQ"; // Baggage Request Message
     public const string BSM = "BSM"; // Baggage Source Message
     public const string CHG = "CHG"; // Baggage Source Change Message also can be used for deleting baggage
@@ -19,6 +19,7 @@ public class Consts
     public const string BTM = "BTM"; // Baggage Transfer Message
     public const string BUM = "BUM"; // Baggage Unload Message
     public const string DBM = "DBM"; // Delete Baggage Message
+    public const string BAM = "BAM"; // Baggage Acknowledgement Message
     public const string FOM = "FOM"; // Flight Open Message
     public const string A = ".A/";
     public const string B = ".B/";

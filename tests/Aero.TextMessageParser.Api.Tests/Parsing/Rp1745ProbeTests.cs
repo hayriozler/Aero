@@ -40,6 +40,9 @@ public class Rp1745ProbeTests
         new("empty_N_element_value", BsmText(_v, _f, ".N/", _p), false),
         new("flight_with_operational_suffix", BsmText(_v, ".F/BA123A/10DEC/LAX/Y", _n, _p), true),
         new("bum_without_F", Build("BUM", null, "\n", _v, _n), false),
+        new("bum_with_H", Build("BUM", null, "\n", _v, _f, _n, ".H/T1/B12"), false),
+        new("bum_with_W", Build("BUM", null, "\n", _v, _f, _n, ".W/K/001/20"), false),
+        new("bum_with_T", Build("BUM", null, "\n", _v, _f, _n, ".T/PRT1"), false),
         new("bcm_fom_with_extra_N", Build("BCM", "FOM", "\n", _v, ".F/BA123/10DEC/LAX", _n), false),
         new("bsm_chg_dest_missing_in_chg", ChgText(_v, ".F/BA123/10DEC", _n, _p), false),
     ];
