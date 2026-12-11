@@ -30,7 +30,7 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
             null, _t0);
 
     private static FlightEventResponse Flight(string type, long id, DateTime at, string number = "400") =>
-        new(id, id, type, at, null, 'L', "LH", number, "12NOV", "FRA", at);
+        new(id, id, type, at, null, 'L', "LH", number, "12NOV", "FRA", "JFK", "JFK", "JFK", ["JFK"], at);
 
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ParsedMessageResponse e)
     {
@@ -69,6 +69,30 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
         var flight = await db.DepartureFlightSet.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal("CLOSED", flight.BaggageState);
         Assert.Equal(_t0.AddHours(1), flight.BaggageStateAtUtc);
+    }
+
+    [Fact(DisplayName = "With several BRS flights of the same number and date, a flight event goes to the one that flies to one of its destinations")]
+    public async Task Flight_event_is_matched_by_destination()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        await using (var seed = ScannerPostgresFixture.CreateContext(cs))
+        {
+            seed.DepartureFlightSet.Add(DepartureFlight.Create("R1", "LH", "400", "JFK", "JFK", _t0.AddHours(6), null));
+            seed.DepartureFlightSet.Add(DepartureFlight.Create("R2", "LH", "400", "MUC", "MUC", _t0.AddHours(6), null));
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var e = new FlightEventResponse(1, 1, "FOM", _t0, null, 'L', "LH", "400", "12NOV", "FRA", "EWR", "EWR", "JFK", ["EWR", "JFK"], _t0);
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, e));
+        await using (var db = ScannerPostgresFixture.CreateContext(cs))
+        {
+            var flights = await db.DepartureFlightSet.ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("OPEN", flights.Single(f => f.DestinationAirport == "JFK").BaggageState);
+            Assert.NotEqual("OPEN", flights.Single(f => f.DestinationAirport == "MUC").BaggageState);
+        }
+
+        var none = e with { Id = 2, Destination = "LHR", NextDestination = "LHR", FinalDestination = "LHR", Destinations = ["LHR"] };
+        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, none));
     }
 
     [Fact(DisplayName = "A flight event for a flight the Scanner does not have is deferred; DBM and unknown flights data are skipped")]

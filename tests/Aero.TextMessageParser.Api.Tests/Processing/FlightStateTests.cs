@@ -107,6 +107,46 @@ public class FlightStateTests
         Check.Equal(3, await db.ParsedFlights.CountAsync(TestContext.Current.CancellationToken), "Three keys, three flights.");
     }
 
+    [Fact(DisplayName = "FOM stores the destination of .F on the event and as the first destination of the flight")]
+    public async Task Fom_records_the_destination()
+    {
+        using var db = TestDbContextFactory.Create();
+        await SendAsync(db, Fom(), T0);
+
+        var flight = await db.ParsedFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
+        Check.SequenceEqual(["JFK"], flight.Destinations.Select(d => d.Airport), "One destination.");
+        Check.True(flight.NextDestination == "JFK" && flight.FinalDestination == "JFK", "Next and final are both JFK for a single destination.");
+        Check.Equal("JFK", (await db.FlightEvents.SingleAsync(TestContext.Current.CancellationToken)).Destination, "On the event.");
+    }
+
+    [Fact(DisplayName = "A flight collects several destinations: no duplicate for a repeated one, an older message does not reorder the list, the key stays one row")]
+    public async Task Destinations_are_a_collection()
+    {
+        using var db = TestDbContextFactory.Create();
+        await SendAsync(db, Fom(), T0);                                                              // JFK
+        await SendAsync(db, BcmText("FCM", ".V/2LFRA", ".F/LH400/12NOV/EWR/Y"), T0.AddHours(1));     // EWR
+        await SendAsync(db, BcmText("FOM", ".V/3LFRA", ".F/LH400/12NOV/JFK/J"), T0.AddHours(2));     // JFK again
+        await SendAsync(db, BcmText("FOM", ".V/4LFRA", ".F/LH400/12NOV/BOS/Y"), T0.AddMinutes(-30)); // older message, new destination
+
+        var flight = await db.ParsedFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
+        Check.SequenceEqual(["JFK", "EWR", "BOS"], flight.Destinations.OrderBy(d => d.Sequence).Select(d => d.Airport), "First seen first, no duplicate.");
+        Check.SequenceEqual([1, 2, 3], flight.Destinations.OrderBy(d => d.Sequence).Select(d => d.Sequence), "Sequences are stable.");
+        Check.True(flight.NextDestination == "JFK" && flight.FinalDestination == "BOS", "Next is the first seen, final is the last of the list.");
+        Check.Equal(4, await db.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "Each message has its event with its own destination.");
+    }
+
+    [Fact(DisplayName = "A .F without destination adds no destination row")]
+    public async Task Fom_without_destination()
+    {
+        using var db = TestDbContextFactory.Create();
+        await SendAsync(db, BcmText("FOM", V, ".F/LH400/12NOV"), T0);
+
+        var flight = await db.ParsedFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
+        Check.Equal(0, flight.Destinations.Count, "None.");
+        Check.True(flight.NextDestination is null && flight.FinalDestination is null, "Next and final are null.");
+        Check.True((await db.FlightEvents.SingleAsync(TestContext.Current.CancellationToken)).Destination is null, "Null on the event.");
+    }
+
     [Fact(DisplayName = "DBM is history only: no flight is created and the state of a known flight does not change")]
     public async Task Dbm_is_history_only()
     {
@@ -202,11 +242,17 @@ public class FlightPostgresTests(PostgresFixture postgres) : IClassFixture<Postg
 
         var flights = await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights", TestContext.Current.CancellationToken);
         Check.Equal(2, flights!.Count, "Two flights.");
+        Check.SequenceEqual(["JFK"], flights[0].Destinations, "The destinations list is in the response.");
+        Check.True(flights[0].NextDestination == "JFK" && flights[0].FinalDestination == "JFK", "Next and final destination in the response.");
+        var byDestination = await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights?destination=jfk", TestContext.Current.CancellationToken);
+        Check.Equal(2, byDestination!.Count, "Filter on destination.");
+        Check.Equal(0, (await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights?destination=XXX", TestContext.Current.CancellationToken))!.Count, "No flight to XXX.");
         var closed = await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights?state=closed", TestContext.Current.CancellationToken);
         Check.SequenceEqual(["400"], closed!.Select(f => f.FlightNumber), "Filter on state.");
 
         var feed = await client.GetFromJsonAsync<List<FlightEventResponse>>("/api/flightevents", TestContext.Current.CancellationToken);
         Check.SequenceEqual(["FOM", "FCM", "FOM"], feed!.Select(e => e.MessageType), "Events in id order.");
+        Check.True(feed!.All(e => e.Destination == "JFK" && e.NextDestination == "JFK" && e.FinalDestination == "JFK" && e.Destinations.SequenceEqual(["JFK"])), "Destination and destinations on the events.");
         var page = await client.GetFromJsonAsync<List<FlightEventResponse>>($"/api/flightevents?afterId={feed![0].Id}&limit=1", TestContext.Current.CancellationToken);
         Check.SequenceEqual([feed![1].Id], page!.Select(e => e.Id), "afterId and limit page forward.");
 

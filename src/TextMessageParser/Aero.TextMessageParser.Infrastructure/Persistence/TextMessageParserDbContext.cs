@@ -18,13 +18,14 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public DbSet<ParsedPassenger> ParsedPassengers => Set<ParsedPassenger>();
     public DbSet<BaggageEvent> BaggageEvents => Set<BaggageEvent>();
     public DbSet<ParsedFlight> ParsedFlights => Set<ParsedFlight>();
+    public DbSet<ParsedFlightDestination> ParsedFlightDestinations => Set<ParsedFlightDestination>();
     public DbSet<FlightEvent> FlightEvents => Set<FlightEvent>();
 
     private const string _claimSql = @"
-        UPDATE ""messages"".""TextMessages""
+        UPDATE ""ops"".""TextMessages""
         SET ""Status"" = '" + TextMessageStatusStore.Processing + @"', ""ProcessingStartedAt"" = {0}, ""AttemptCount"" = ""AttemptCount"" + 1
         WHERE ""Id"" IN (
-            SELECT ""Id"" FROM ""messages"".""TextMessages""
+            SELECT ""Id"" FROM ""ops"".""TextMessages""
             WHERE ""Status"" = '" + TextMessageStatusStore.NotProcessed + @"'
             ORDER BY ""ReceivedAtUtc""
             LIMIT {1}

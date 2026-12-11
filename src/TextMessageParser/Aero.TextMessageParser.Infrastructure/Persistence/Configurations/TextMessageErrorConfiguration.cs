@@ -8,7 +8,7 @@ internal sealed class TextMessageErrorConfiguration : IEntityTypeConfiguration<T
 {
     public void Configure(EntityTypeBuilder<TextMessageError> builder)
     {
-        var table = builder.ToTable("MessageErrors", "messages");
+        var table = builder.ToTable("MessageErrors", "ops");
 
         builder.HasKey(e => e.Id).HasName("PK_MessageErrorId");
 

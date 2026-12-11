@@ -8,7 +8,7 @@ internal sealed class ElementErrorConfiguration : IEntityTypeConfiguration<Eleme
 {
     public void Configure(EntityTypeBuilder<ElementError> builder)
     {
-        builder.ToTable("ElementErrors", "messages");
+        builder.ToTable("ElementErrors", "ops");
 
         builder.HasKey(e => e.Id).HasName("PK_ElementErrorId");
 

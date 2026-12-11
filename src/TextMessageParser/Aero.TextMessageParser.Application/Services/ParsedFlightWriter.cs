@@ -26,6 +26,7 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
         var number = bcm.FlightNumber;
         var date = bcm.FlightIataDate;
         var airport = bcm.SourceAirportCode;
+        var destination = bcm.Destination;
 
         var state = type switch
         {
@@ -48,14 +49,18 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
                 flight.Apply(state, at, part, message.Id);
             else
                 applied = false;
+
+            // A destination is a fact of the message, not state: it is recorded even when the message is out of order, and
+            // a known destination is never added twice or moved.
+            flight.AddDestination(destination, message.Id);
         }
 
         db.FlightEvents.Add(FlightEvent.Create(message.Id, type, flight, at, part, applied, bcm.AckRequest, bcm.SourceIndicator,
-            airline, number, date, airport));
+            airline, number, date, airport, destination));
     }
 
     private async Task<ParsedFlight?> FindAsync(string airline, string number, string date, string airport, CancellationToken cancellationToken) =>
         db.ParsedFlights.Local.FirstOrDefault(f => f.AirlineCode == airline && f.FlightNumber == number && f.FlightDate == date && f.Airport == airport)
-        ?? await db.ParsedFlights.FirstOrDefaultAsync(
+        ?? await db.ParsedFlights.Include(f => f.Destinations).FirstOrDefaultAsync(
             f => f.AirlineCode == airline && f.FlightNumber == number && f.FlightDate == date && f.Airport == airport, cancellationToken);
 }

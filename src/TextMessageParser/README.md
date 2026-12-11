@@ -165,7 +165,7 @@ advisory lock around the claim (see GitHub issue #1).
 
 ## Storage model
 
-Schema `messages`. The old row per parsed message (`ParsedMessages`, `ParsedBagTags`, `ParsedOnwardFlights`) is gone; the
+Schema `ops`. The old row per parsed message (`ParsedMessages`, `ParsedBagTags`, `ParsedOnwardFlights`) is gone; the
 same message sent twice used to give two rows.
 
 | Table | One row per | Notes |

@@ -57,6 +57,16 @@ public sealed class ParsedMessageApplier(IScannerDbContext db, ILogger<ParsedMes
         if (flights.Count == 0)
             return ApplyOutcome.Deferred;
 
+        // The same number and date can be flown to more than one destination (multi-sector). When the parser named destinations,
+        // pick the BRS flights that go to any of them (final or next airport); a single flight is applied as it is.
+        var destinations = flightEvent.Destinations.Append(flightEvent.Destination).Where(d => !string.IsNullOrWhiteSpace(d)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (destinations.Count > 0 && flights.Count > 1)
+        {
+            flights = flights.Where(f => destinations.Contains(f.DestinationAirport) || destinations.Contains(f.NextAirport)).ToList();
+            if (flights.Count == 0)
+                return ApplyOutcome.Deferred;
+        }
+
         foreach (var flight in flights)
             flight.SetBaggageState(state, flightEvent.EventTimeUtc);
         await db.SaveChangesAsync(ct);

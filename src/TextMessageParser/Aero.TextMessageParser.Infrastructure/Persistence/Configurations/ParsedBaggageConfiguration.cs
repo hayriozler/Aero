@@ -8,7 +8,7 @@ internal sealed class ParsedBaggageConfiguration : IEntityTypeConfiguration<Pars
 {
     public void Configure(EntityTypeBuilder<ParsedBaggage> builder)
     {
-        builder.ToTable("ParsedBaggages", "messages");
+        builder.ToTable("ParsedBaggages", "ops");
         builder.HasKey(e => e.Id).HasName("PK_ParsedBaggageId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
         builder.Property(e => e.TagNumber).HasMaxLength(10).IsRequired();
@@ -50,7 +50,7 @@ internal sealed class ParsedBaggageOnwardConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<ParsedBaggageOnward> builder)
     {
-        builder.ToTable("ParsedBaggageOnwards", "messages");
+        builder.ToTable("ParsedBaggageOnwards", "ops");
         builder.HasKey(e => e.Id).HasName("PK_ParsedBaggageOnwardId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
         builder.Property(e => e.ParsedBaggageId).HasColumnType("BIGINT");
@@ -66,7 +66,7 @@ internal sealed class ParsedPassengerConfiguration : IEntityTypeConfiguration<Pa
 {
     public void Configure(EntityTypeBuilder<ParsedPassenger> builder)
     {
-        builder.ToTable("ParsedPassengers", "messages");
+        builder.ToTable("ParsedPassengers", "ops");
         builder.HasKey(e => e.Id).HasName("PK_ParsedPassengerId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
         builder.Property(e => e.PassengerKey).HasMaxLength(200).IsRequired();
@@ -89,7 +89,7 @@ internal sealed class BaggageEventConfiguration : IEntityTypeConfiguration<Bagga
 {
     public void Configure(EntityTypeBuilder<BaggageEvent> builder)
     {
-        builder.ToTable("BaggageEvents", "messages");
+        builder.ToTable("BaggageEvents", "ops");
         builder.HasKey(e => e.Id).HasName("PK_BaggageEventId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
         builder.Property(e => e.ParsedBaggageId).HasColumnType("BIGINT");

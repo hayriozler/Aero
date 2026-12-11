@@ -1,6 +1,6 @@
 # Aero.TextMessageParser.Migrations
 
-EF Core migrations for `TextMessageParserDbContext` (schema `messages`: `TextMessages`, `MessageErrors`, `ElementErrors`). The history table is `messages.MigrationsHistory`.
+EF Core migrations for `TextMessageParserDbContext` (schema `ops`: `TextMessages`, `MessageErrors`, `ElementErrors`). The history table stays in schema `messages` (`messages.MigrationHistory`), so databases that already ran the older migrations keep their history.
 
 The project is a console application so that it can both generate migrations (`dotnet ef`) and apply them.
 

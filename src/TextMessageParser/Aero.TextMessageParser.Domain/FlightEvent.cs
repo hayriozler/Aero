@@ -24,13 +24,15 @@ public sealed class FlightEvent
     public string FlightNumber { get; private set; } = string.Empty;
     public string FlightDate { get; private set; } = string.Empty;
     public string Airport { get; private set; } = string.Empty;
+    /// <summary>The destination of the .F element of this message (IATA airport code), null when the message had none.</summary>
+    public string? Destination { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public bool IsConsumed { get; private set; }
     public DateTime? ConsumedAt { get; private set; }
 
     public static FlightEvent Create(long textMessageId, string messageType, ParsedFlight? flight, DateTime eventTimeUtc,
         int partNumber, bool applied, char? ackRequest, char? sourceIndicator, string airlineCode, string flightNumber,
-        string flightDate, string airport) =>
+        string flightDate, string airport, string? destination = null) =>
         new()
         {
             TextMessageId = textMessageId,
@@ -45,6 +47,7 @@ public sealed class FlightEvent
             FlightNumber = flightNumber,
             FlightDate = flightDate,
             Airport = airport,
+            Destination = destination,
             CreatedAtUtc = DateTime.UtcNow
         };
 

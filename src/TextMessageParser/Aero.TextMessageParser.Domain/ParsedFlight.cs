@@ -8,7 +8,8 @@ public static class FlightState
 
 /// <summary>
 /// The current baggage state of one flight at one airport, built from the BCM FOM (flight open) and BCM FCM (flight closed)
-/// messages. One row per airline + flight number + date + airport (unique index). What happened, message by message, is in
+/// messages. One row per airline + flight number + date + airport (unique index). The destination is not part of the key: a flight
+/// can have several (multi-sector or multi-leg), kept in <see cref="Destinations"/>. What happened, message by message, is in
 /// <see cref="FlightEvent"/>.
 /// </summary>
 public sealed class ParsedFlight
@@ -38,6 +39,35 @@ public sealed class ParsedFlight
 
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
+
+    private readonly List<ParsedFlightDestination> _destinations = [];
+    /// <summary>The destinations the BCM messages named for this flight, in the order they were first seen. The source of truth.</summary>
+    public IReadOnlyList<ParsedFlightDestination> Destinations => _destinations;
+
+    /// <summary>The next sector airport: the first of <see cref="Destinations"/>. Null while no message named a destination.</summary>
+    public string? NextDestination { get; private set; }
+    /// <summary>The last airport of the routing: the last of <see cref="Destinations"/>. Equal to <see cref="NextDestination"/> for a single-destination flight.</summary>
+    public string? FinalDestination { get; private set; }
+
+    /// <summary>
+    /// Records a destination from a message. Idempotent: a destination already known is left as it is (no duplicate, no change of
+    /// its sequence), so a repeated or older message cannot reorder the list. NextDestination and FinalDestination follow the list. Returns the new row, or null when nothing was added.
+    /// </summary>
+    public ParsedFlightDestination? AddDestination(string? airport, long textMessageId)
+    {
+        if (string.IsNullOrWhiteSpace(airport))
+            return null;
+        airport = airport.Trim().ToUpperInvariant();
+        if (_destinations.Any(d => d.Airport == airport))
+            return null;
+        var destination = ParsedFlightDestination.Create(airport, _destinations.Count == 0 ? 1 : _destinations.Max(d => d.Sequence) + 1, textMessageId);
+        _destinations.Add(destination);
+        // Derived from the ordered list on every change, so the two columns can never disagree with it. Sequences only grow, so a
+        // late message can move the final destination but never the next one once it is set.
+        NextDestination = _destinations.MinBy(d => d.Sequence)!.Airport;
+        FinalDestination = _destinations.MaxBy(d => d.Sequence)!.Airport;
+        return destination;
+    }
 
     public static string BuildKey(string airlineCode, string flightNumber, string flightDate, string airport) =>
         $"{airlineCode}{flightNumber}/{flightDate}/{airport}";

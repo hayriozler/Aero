@@ -78,7 +78,7 @@ public class ParserFeedPumpTests
     {
         var client = new FakeClient();
         client.Bags.AddRange(Enumerable.Range(1, 5).Select(i => Bag(i)));
-        client.Flights.Add(new FlightEventResponse(1, 1, "FOM", _now, null, 'L', "LH", "400", "12NOV", "FRA", _now));
+        client.Flights.Add(new FlightEventResponse(1, 1, "FOM", _now, null, 'L', "LH", "400", "12NOV", "FRA", null, null, null, [], _now));
         var applier = new FakeApplier(id => id == 2 ? ApplyOutcome.Skipped : ApplyOutcome.Applied);
 
         var result = await Pump().PumpAsync("t", client, Scope(applier), TestContext.Current.CancellationToken);

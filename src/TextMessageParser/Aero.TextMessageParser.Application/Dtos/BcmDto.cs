@@ -9,4 +9,5 @@ public sealed record BcmDto(
     string AirlineCode,
     string FlightNumber,
     string FlightIataDate,
-    string? PartNumber = null);
+    string? PartNumber = null,
+    string? Destination = null);

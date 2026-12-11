@@ -16,7 +16,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211175832_ParsedFlightModel";
+    public override string LastMigrationId => "20261211190127_ParsedFlightDestinations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -117,7 +117,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_BaggageEvents_Message_Tag");
 
-                b.ToTable("BaggageEvents", "messages");
+                b.ToTable("BaggageEvents", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ElementError", b =>
@@ -153,7 +153,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("MessageId");
 
-                b.ToTable("ElementErrors", "messages");
+                b.ToTable("ElementErrors", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.FlightEvent", b =>
@@ -185,6 +185,10 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("CreatedAtUtc")
                     .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<string>("Destination")
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
 
                 b.Property<DateTime>("EventTimeUtc")
                     .HasColumnType("TIMESTAMPTZ");
@@ -232,7 +236,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_FlightEvents_Message");
 
-                b.ToTable("FlightEvents", "messages");
+                b.ToTable("FlightEvents", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedBaggage", b =>
@@ -359,7 +363,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_ParsedBaggages_Tag_Flight");
 
-                b.ToTable("ParsedBaggages", "messages");
+                b.ToTable("ParsedBaggages", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedBaggageOnward", b =>
@@ -401,7 +405,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ParsedBaggageId");
 
-                b.ToTable("ParsedBaggageOnwards", "messages");
+                b.ToTable("ParsedBaggageOnwards", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedFlight", b =>
@@ -428,6 +432,10 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAtUtc")
                     .HasColumnType("TIMESTAMPTZ");
 
+                b.Property<string>("FinalDestination")
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
                 b.Property<string>("FlightDate")
                     .IsRequired()
                     .HasMaxLength(10)
@@ -446,6 +454,10 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long>("LastTextMessageId")
                     .HasColumnType("BIGINT");
+
+                b.Property<string>("NextDestination")
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
 
                 b.Property<DateTime?>("OpenedAtUtc")
                     .HasColumnType("TIMESTAMPTZ");
@@ -468,7 +480,42 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_ParsedFlights_Flight");
 
-                b.ToTable("ParsedFlights", "messages");
+                b.ToTable("ParsedFlights", "ops");
+            });
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedFlightDestination", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("BIGINT");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Airport")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TIMESTAMPTZ");
+
+                b.Property<long>("ParsedFlightId")
+                    .HasColumnType("BIGINT");
+
+                b.Property<int>("Sequence")
+                    .HasColumnType("integer");
+
+                b.Property<long>("TextMessageId")
+                    .HasColumnType("BIGINT");
+
+                b.HasKey("Id")
+                    .HasName("PK_ParsedFlightDestinationId");
+
+                b.HasIndex("ParsedFlightId", "Airport")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ParsedFlightDestinations_Flight_Airport");
+
+                b.ToTable("ParsedFlightDestinations", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedPassenger", b =>
@@ -544,7 +591,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("PnrAddress");
 
-                b.ToTable("ParsedPassengers", "messages");
+                b.ToTable("ParsedPassengers", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.TextMessage", b =>
@@ -624,7 +671,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_TextMessages_Dedup");
 
-                b.ToTable("TextMessages", "messages");
+                b.ToTable("TextMessages", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.TextMessageError", b =>
@@ -660,7 +707,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("MessageId");
 
-                b.ToTable("MessageErrors", "messages");
+                b.ToTable("MessageErrors", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.BaggageEvent", b =>
@@ -723,6 +770,15 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedFlightDestination", b =>
+            {
+                b.HasOne("Aero.TextMessageParser.Domain.ParsedFlight", null)
+                    .WithMany("Destinations")
+                    .HasForeignKey("ParsedFlightId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Aero.TextMessageParser.Domain.TextMessage", b =>
             {
                 b.OwnsOne("Aero.TextMessageParser.Domain.ValueObjects.MessageFooter", "Footer", b1 =>
@@ -738,7 +794,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                         b1.HasKey("TextMessageId");
 
-                        b1.ToTable("TextMessages", "messages");
+                        b1.ToTable("TextMessages", "ops");
 
                         b1.WithOwner()
                             .HasForeignKey("TextMessageId");
@@ -769,7 +825,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                         b1.HasIndex("Identifier", "SecondaryIdentifier", "ChangeOfStatus");
 
-                        b1.ToTable("TextMessages", "messages");
+                        b1.ToTable("TextMessages", "ops");
 
                         b1.WithOwner()
                             .HasForeignKey("TextMessageId");
@@ -794,6 +850,11 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedBaggage", b =>
             {
                 b.Navigation("Onwards");
+            });
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedFlight", b =>
+            {
+                b.Navigation("Destinations");
             });
 #pragma warning restore 612, 618
     }
