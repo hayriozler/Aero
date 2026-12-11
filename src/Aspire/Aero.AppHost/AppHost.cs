@@ -11,13 +11,13 @@ var tenancyEncryptionKey = builder.AddParameter("tenancy-encryption-key", secret
 
 var fidsJwtKey = builder.AddParameter("fids-jwt-key", secret: true);
 var flightJwtKey = builder.AddParameter("flight-jwt-key", secret: true);
-var textParserJwtKey = builder.AddParameter("textparser-jwt-key", secret: true);
+var textMessageParserJwtKey = builder.AddParameter("textmessageparser-jwt-key", secret: true);
 var scannerJwtKey = builder.AddParameter("scanner-jwt-key", secret: true);
 // FIDS logs in to the Flight API as the Aero.Fids client app; the tenant migrations store the hash of this secret.
 var fidsClientSecret = builder.AddParameter("fids-client-secret", secret: true);
 // The Scanner API logs in the same way as Aero.Scanner, to read flights.
 var scannerClientSecret = builder.AddParameter("scanner-client-secret", secret: true);
-
+var textMessageParserClientSecret = builder.AddParameter("textmessageparser-client-secret", secret: true);
 var postgres = builder.AddPostgres("postgres", password: postgresPassword)
     .WithHostPort(5050)
     .WithDataVolume("aeroflight-postgres-data")
@@ -37,6 +37,8 @@ var tenantMigrations = builder.AddDotnetProject(
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("ClientApps__Fids__Secret", fidsClientSecret)
     .WithEnvironment("ClientApps__Scanner__Secret", scannerClientSecret)
+    .WithEnvironment("ClientApps__TextMessageParser__Secret", textMessageParserClientSecret)
+    .WithEnvironment("Jwt__Key", textMessageParserJwtKey)
     .WaitFor(postgres)
     .WithReference(tenantDb)
     .WaitFor(tenantDb);
@@ -56,7 +58,7 @@ var textMessageParserApi = builder.AddDotnetProject(
         "../../TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj")
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
-    .WithEnvironment("Jwt__Key", textParserJwtKey)
+    .WithEnvironment("Jwt__Key", textMessageParserJwtKey)
     .WaitFor(tenantDb)
     .WaitForCompletion(textMessageParserMigrations);
 

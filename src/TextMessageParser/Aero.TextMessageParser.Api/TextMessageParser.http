@@ -1,8 +1,8 @@
 @host = http://localhost:5112
 @tenant = AYT
 # A client app of the tenant (ClientApps table in the tenant catalog, created by the tenant migrations).
-@clientId = Aero.Scanner
-@clientSecret = <secret of the client app>
+@clientId = Aero.TextMessageParser.Client
+@clientSecret = B68j8gpJvnLQfULnsm9aus3002BuRVugm7vFyfITZ1bd0AK1tPa
 
 ### ============ Client token ============
 # Run this first: the other requests send the token it returns. The token carries the tenant.
@@ -23,7 +23,7 @@ POST {{host}}/api/textmessages
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"message":"BSM\n.V/1LZRH////123ABC456Z\n.F/LH400/12NOV/JFK/Y\n.O/LH401/13NOV/MUC/Y\n.N/0220123456001\n.S/Y/12A/B/001/123/Y/N/A\n.W/K/001/20/CM/55/40/20/XYZ\n.P/DOE/JOHN\nENDBSM"}
+{"message":"BSM\n.V/1LLHR\n.F/BA123/10DEC/LAX/Y\n.N/0125123456002\n.P/SMITH/JOHN\n.S/Y/12A/C/001\nENDBSM\n"}
 
 ### BSM: minimum for sortation (V, F, N)
 POST {{host}}/api/textmessages

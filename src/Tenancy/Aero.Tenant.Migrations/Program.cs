@@ -60,6 +60,12 @@ var scannerClientSecret = builder.Configuration["ClientApps:Scanner:Secret"];
 if (string.IsNullOrWhiteSpace(scannerClientSecret))
     logger.LogWarning("ClientApps:Scanner:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.Scanner);
 
+// The Text Message Parser reads messages from the API the same way, as the Aero.TextMessageParser client app.
+// ClientApps__TextMessageParser__Secret
+var textMessageParserClientSecret = builder.Configuration["ClientApps:TextMessageParser:Secret"];
+if (string.IsNullOrWhiteSpace(textMessageParserClientSecret))
+    logger.LogWarning("ClientApps:TextMessageParser:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.TextMessageParser);
+
 await using var seedScope = host.Services.CreateAsyncScope();
 var clientAppSeeder = seedScope.ServiceProvider.GetRequiredService<ClientAppSeeder>();
 // TimeZone: the IANA id of the airport's time zone, from the Timezone table.
@@ -75,6 +81,9 @@ foreach (var (tenantId, name, timeZone) in airports)
 
     if (!string.IsNullOrWhiteSpace(scannerClientSecret))
         await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.Scanner, scannerClientSecret, CancellationToken.None);
+
+    if (!string.IsNullOrWhiteSpace(textMessageParserClientSecret))
+        await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.TextMessageParser, textMessageParserClientSecret, CancellationToken.None);
 }
 
 logger.LogInformation("Done.");
