@@ -22,11 +22,17 @@ public sealed class TextMessageParserClient(HttpClient http, TextMessageParserSe
     public async Task<IReadOnlyList<FlightEventResponse>> GetFlightEventsAsync(string tenantId, long afterId, int limit, CancellationToken ct) =>
         await SendAsync<List<FlightEventResponse>>(tenantId, HttpMethod.Get, $"/api/flightevents?afterId={afterId}&limit={limit}", null, ct) ?? [];
 
+    public async Task<IReadOnlyList<ArrivalBaggageEventResponse>> GetArrivalBagEventsAsync(string tenantId, long afterId, int limit, CancellationToken ct) =>
+        await SendAsync<List<ArrivalBaggageEventResponse>>(tenantId, HttpMethod.Get, $"/api/arrivalbaggageevents?afterId={afterId}&limit={limit}", null, ct) ?? [];
+
     public async Task<int> AcknowledgeBagEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
         ids.Count == 0 ? 0 : (await SendAsync<ConsumedResponse>(tenantId, HttpMethod.Post, "/api/parsedmessages/consumed", new ConsumedRequest([.. ids]), ct))?.Updated ?? 0;
 
     public async Task<int> AcknowledgeFlightEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
         ids.Count == 0 ? 0 : (await SendAsync<ConsumedResponse>(tenantId, HttpMethod.Post, "/api/flightevents/consumed", new ConsumedRequest([.. ids]), ct))?.Updated ?? 0;
+
+    public async Task<int> AcknowledgeArrivalBagEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
+        ids.Count == 0 ? 0 : (await SendAsync<ConsumedResponse>(tenantId, HttpMethod.Post, "/api/arrivalbaggageevents/consumed", new ConsumedRequest([.. ids]), ct))?.Updated ?? 0;
 
     private async Task<T?> SendAsync<T>(string tenantId, HttpMethod method, string url, object? body, CancellationToken ct)
     {

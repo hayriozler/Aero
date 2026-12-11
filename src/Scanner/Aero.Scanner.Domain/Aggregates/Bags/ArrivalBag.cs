@@ -36,6 +36,40 @@ public sealed class ArrivalBag : Entity<long>, IBag
     public IReadOnlyList<IBagEvent> BagEvents => _bagHistory;
     public void SetDelete() => IsDeleted = true;
 
+    public const string BsmEventId = "BSM_RECEIVED";
+    public const string BsmChangeEventId = "BSM_CHG_RECEIVED";
+    public const string BsmDeleteEventId = "BSM_DEL_RECEIVED";
+
+    /// <summary>An inbound-only bag announced by a terminating BSM (text message parser, arrival side).</summary>
+    public static ArrivalBag Create(int flightPassengerId, char sourceIndicator, string? sourceAirportCode, string tagNumber, BaggageClass bagClass) =>
+        new()
+        {
+            FlightPassengerId = flightPassengerId,
+            SourceIndicator = sourceIndicator,
+            SourceAirportCode = sourceAirportCode,
+            TagNumber = tagNumber,
+            Class = bagClass,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+    /// <summary>A BSM or BSM CHG for a bag that exists: takes the new values, and brings a deleted bag back (a newer message wins, as for departures).</summary>
+    public void ApplyBaggageMessage(char? sourceIndicator, string? sourceAirportCode, BaggageClass bagClass)
+    {
+        if (sourceIndicator is { } indicator) SourceIndicator = indicator;
+        if (!string.IsNullOrEmpty(sourceAirportCode)) SourceAirportCode = sourceAirportCode;
+        Class = bagClass;
+        IsDeleted = false;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>A BSM DEL: the bag is no longer expected.</summary>
+    public void ApplyDeleteMessage()
+    {
+        IsDeleted = true;
+        ContainerId = null;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public const string UnloadEventId = "UNLOAD";
 
     /// <summary>A bag that is still on the aircraft can be unloaded.</summary>

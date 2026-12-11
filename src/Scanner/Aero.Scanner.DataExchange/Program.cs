@@ -1,5 +1,4 @@
 using Aero.Scanner.Application;
-using Aero.Scanner.DataExchange;
 using Aero.Scanner.DataExchange.AeroFlightSource;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
 using Aero.Scanner.Infrastructure;
@@ -27,8 +26,6 @@ builder.Services.AddTenant(
 
 builder.Services.AddScannerInfrastructure();
 builder.Services.AddScannerApplication();
-
-builder.Services.AddBaggageMessageHandlers();
 
 // Flights from Aero Flight, for the tenants that use it.
 builder.AddAeroFlightSource();

@@ -35,6 +35,13 @@ public sealed class ArrivalFlightPassenger : Entity, IFlightPassenger
     public string? Seat { get; private set; }
     public string PassengerName { get; private set; } = default!;
     public string Destination { get; private set; } = default!;
+    /// <summary>Takes over what a later bag message says about the passenger; a value it does not carry keeps the current one.</summary>
+    public void ApplyMessage(string? securityNumber, string? sequenceNumber, string? seat)
+    {
+        SecurityNumber = securityNumber ?? SecurityNumber;
+        SequenceNumber = sequenceNumber ?? SequenceNumber;
+        Seat = seat ?? Seat;
+    }
     public void AddBag(IBag bag) => _bags.Add(bag);
     public void AddRangeBag(IBag[] bags) => _bags.AddRange(bags);
     public IReadOnlyList<IBag> Bags => _bags.AsReadOnly();

@@ -36,6 +36,11 @@ public class ParserFeedPumpTests
             Down ? throw new HttpRequestException("parser down")
                  : Task.FromResult<IReadOnlyList<FlightEventResponse>>([.. Flights.Where(f => f.Id > afterId && !AckedFlights.Contains(f.Id)).OrderBy(f => f.Id).Take(limit)]);
 
+        public Task<IReadOnlyList<ArrivalBaggageEventResponse>> GetArrivalBagEventsAsync(string tenantId, long afterId, int limit, CancellationToken ct) =>
+            Down ? throw new HttpRequestException("parser down") : Task.FromResult<IReadOnlyList<ArrivalBaggageEventResponse>>([]);
+
+        public Task<int> AcknowledgeArrivalBagEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct) => Task.FromResult(ids.Count);
+
         public Task<int> AcknowledgeBagEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct)
         {
             AckedBags.AddRange(ids);
@@ -53,6 +58,7 @@ public class ParserFeedPumpTests
     {
         public List<long> Seen { get; } = [];
         public Task<ApplyOutcome> ApplyFlightEventAsync(FlightEventResponse e, CancellationToken ct) => Task.FromResult(ApplyOutcome.Applied);
+        public Task<ApplyOutcome> ApplyArrivalBagEventAsync(ArrivalBaggageEventResponse e, CancellationToken ct) => Task.FromResult(ApplyOutcome.Applied);
         public Task<ApplyOutcome> ApplyBagEventAsync(ParsedMessageResponse e, CancellationToken ct)
         {
             Seen.Add(e.Id);

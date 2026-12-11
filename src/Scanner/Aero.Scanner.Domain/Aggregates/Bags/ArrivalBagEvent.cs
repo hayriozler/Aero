@@ -21,13 +21,13 @@ public sealed class ArrivalBagEvent : Entity<long>, IBagEvent
     public DateTime EventTime { get; private set; }
 
     private ArrivalBagEvent() { }
-    internal static ArrivalBagEvent Create(
+    public static ArrivalBagEvent Create(
         ArrivalBag arrivalBag,
         long? messageId,
         string eventId,
-        string description,
-        int? deviceId,
-        string? userName) => new()
+        string? description = null,
+        int? deviceId = null,
+        string? userName = null) => new()
         {
             ArrivalBag = arrivalBag,
             MessageId = messageId,

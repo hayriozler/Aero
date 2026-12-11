@@ -176,6 +176,10 @@ same message sent twice used to give two rows.
 | `DepartureBaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the feed behind `GET /api/parsedmessages`. |
 | `ParsedDepartureFlights` | flight at an airport | Unique on `AirlineCode` + `FlightNumber` + `FlightDate` + `Airport` (the `.V` station). `State` OPEN / CLOSED, `OpenedAtUtc`, `ClosedAtUtc`, `LastTextMessageId`, the same order key as bags. |
 | `DepartureFlightEvents` | BCM | History of FOM, FCM and DBM: text message id (unique, one event per message), event time, part number, `Applied`, `IsConsumed`. The feed behind `GET /api/flightevents`. |
+| `ParsedArrivalBaggages` | inbound-only (terminating) bag | Unique on `TagNumber` + inbound `AirlineCode` + `FlightNumber` + `FlightDate`; the inbound flight, its origin (.I airport) and class are stored inline, `ArrivalAirport` is the `.V` airport. `Status` ACTIVE / DELETED, the same order key as departure bags, passenger link through `ParsedPassengers`. There are no arrival flight tables: FOM and FCM exist for departures only. |
+| `ArrivalBaggageEvents` | message x arrival bag | History of BSM, BSM CHG, BSM DEL and BPM of terminating bags, unique per text message and tag, `Applied`, `IsConsumed`. The feed behind `GET /api/arrivalbaggageevents`. |
+
+**Departure or arrival?** `BagMessageRouting` is the one place that decides. A bag message with an `.F` and/or `.O` element is on the departure/transfer side (`ParsedDepartureBaggages`; its `.I` is kept as inbound info in the event data). A message with `.I` and neither `.F` nor `.O` (terminating baggage) goes to `ParsedArrivalBaggages`. A message without a bag tag stays departure-side history; a BUM always has `.F`; a BPM on the arrival side only adds processing data and changes no status.
 
 **Duplicates.** `TextMessageIntake` (called by `POST /api/textmessages`) first looks for the key, otherwise inserts. An insert that
 loses a race fails on the unique index and is then counted as a duplicate of the winner (`UPDATE ... DuplicateCount + 1`, one
@@ -223,6 +227,8 @@ Endpoints (all need the client token, like `/api/parsedmessages`):
 | `GET /api/parsedflights` | Current flights. Filters `airline`, `flightNumber`, `date`, `airport`, `state`; `limit` (max 500) and `afterId`. |
 | `GET /api/flightevents` | Feed: unconsumed, applied events in id order. `limit` (max 500, default 100) and `afterId` page forward without acknowledging. |
 | `POST /api/flightevents/consumed` | `{ "ids": [..] }` marks events consumed; unknown or consumed ids are ignored. |
+| `GET /api/arrivalbaggageevents` | Arrival (inbound-only) bag feed: unconsumed, applied events in id order, `limit` and `afterId` as above. |
+| `POST /api/arrivalbaggageevents/consumed` | `{ "ids": [..] }` marks arrival bag events consumed. |
 
 The BCM is still in `GET /api/parsedmessages` too (unchanged for existing consumers). Migration `ParsedFlightModel` only adds the two
 tables; BCMs received before it are not converted.

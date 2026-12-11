@@ -109,7 +109,25 @@ public class TextMessageParserClientTests
         Assert.Contains(handler.Calls, c => c.Method == HttpMethod.Post && c.Url == "/api/flightevents/consumed" && c.Body!.Contains("[3,4]"));
         Assert.Equal(3, handler.Calls.Count); // one login and two posts; no call for the empty list
     }
+    [Fact(DisplayName = "The arrival bag feed is read from /api/arrivalbaggageevents and acknowledged on its consumed endpoint")]
+    public async Task Arrival_feed_and_acknowledge()
+    {
+        var (client, handler) = Create(r => r.RequestUri!.AbsolutePath switch
+        {
+            "/api/textparser-auth/client-token" => Token("tok1"),
+            "/api/arrivalbaggageevents" => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new[] { new { id = 4, messageType = "BSM", tagNumber = "0220123456", airlineCode = "LH" } }) },
+            "/api/arrivalbaggageevents/consumed" => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new ConsumedResponse(1)) },
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        });
+
+        var events = await client.GetArrivalBagEventsAsync("ltba", 3, 20, TestContext.Current.CancellationToken);
+        Assert.Equal("0220123456", events.Single().TagNumber);
+        Assert.Equal(1, await client.AcknowledgeArrivalBagEventsAsync("ltba", [4], TestContext.Current.CancellationToken));
+        Assert.Contains(handler.Calls, c => c.Url == "/api/arrivalbaggageevents?afterId=3&limit=20" && c.Auth == "tok1");
+        Assert.Contains(handler.Calls, c => c.Method == HttpMethod.Post && c.Url == "/api/arrivalbaggageevents/consumed" && c.Body!.Contains("[4]"));
+    }
 }
+
 
 public class TextMessageParserClientRegistrationTests
 {

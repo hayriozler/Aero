@@ -43,7 +43,7 @@ Start `src/Aspire/Aero.AppHost`. It brings up PostgreSQL, RabbitMQ, the migratio
 Scanner and TextMessageParser services, plus the gateway (`api-gateway`) and `scanner-webapp`.
 
 The gateway only routes and rate limits; each service validates its own tokens. `/api/**` goes to `scanner-api`
-(`/api/textmessages`, `/api/parsedmessages`, `/api/parsedflights` and `/api/flightevents` to `textmessageparser-api`), `/flight/**` to `flight-api` and
+(`/api/textmessages`, `/api/parsedmessages`, `/api/parsedflights` and `/api/flightevents` and `/api/arrivalbaggageevents` to `textmessageparser-api`), `/flight/**` to `flight-api` and
 `/fids/**` to `fids-service`, with the prefix removed. Callers of `textmessageparser-api` first get a client token
 from `POST /api/textparser-auth/client-token` (body `clientId` and `clientSecret` of one of the tenant's client apps,
 header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carries the tenant. Its background

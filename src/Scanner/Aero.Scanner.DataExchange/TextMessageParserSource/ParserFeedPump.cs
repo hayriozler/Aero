@@ -9,7 +9,7 @@ internal delegate Task<ApplyOutcome> ApplyInScope(Func<IParsedMessageApplier, Ta
 internal sealed record PumpResult(int Read, int Applied, int Skipped, int Deferred, int Failed, int Expired);
 
 /// <summary>
-/// One poll of one tenant: reads the flight events and then the bag events from the parser with afterId, applies each event and
+/// One poll of one tenant: reads the flight events, then the bag events and then the arrival bag events from the parser with afterId, applies each event and
 /// acknowledges the ones that are done. The order of the feed is kept (id order, and an event is never applied before the one
 /// before it was tried). Delivery is at-least-once: an event is acknowledged only after it was saved, and the applier is idempotent.
 /// </summary>
@@ -36,8 +36,14 @@ internal sealed class ParserFeedPump(IOptions<TextMessageParserSourceOptions> op
             e => e.Id, e => e.CreatedAtUtc,
             e => inScope(a => a.ApplyBagEventAsync(e, ct)), ct);
 
-        return new PumpResult(flights.Read + bags.Read, flights.Applied + bags.Applied, flights.Skipped + bags.Skipped,
-            flights.Deferred + bags.Deferred, flights.Failed + bags.Failed, flights.Expired + bags.Expired);
+        var arrivals = await PumpFeedAsync(tenantId, "arrival bag",
+            (after, limit) => client.GetArrivalBagEventsAsync(tenantId, after, limit, ct),
+            ids => client.AcknowledgeArrivalBagEventsAsync(tenantId, ids, ct),
+            e => e.Id, e => e.CreatedAtUtc,
+            e => inScope(a => a.ApplyArrivalBagEventAsync(e, ct)), ct);
+
+        return new PumpResult(flights.Read + bags.Read + arrivals.Read, flights.Applied + bags.Applied + arrivals.Applied, flights.Skipped + bags.Skipped + arrivals.Skipped,
+            flights.Deferred + bags.Deferred + arrivals.Deferred, flights.Failed + bags.Failed + arrivals.Failed, flights.Expired + bags.Expired + arrivals.Expired);
     }
 
     private async Task<PumpResult> PumpFeedAsync<T>(string tenantId, string feed,
