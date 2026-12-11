@@ -17,21 +17,24 @@ public sealed class Choice(string code, string text)
 /// <summary>Adds a vehicle (container) to the departure flight the page was opened for.</summary>
 public sealed class AddVehicleViewModel : BaseViewModel
 {
-    private const string _statusPrefix = "CONTAINER_STATUS.";
-
     private readonly ApiClient _api;
+    private readonly ContainerLookups _lookups;
     private int _flightId;
+    private int _containerId;
     private List<ContainerClassDto> _allClasses = [];
     private bool _loaded;
 
-    public AddVehicleViewModel(ApiClient api)
+    public AddVehicleViewModel(ApiClient api, ContainerLookups lookups)
     {
         _api = api;
+        _lookups = lookups;
         SaveCommand = new Command(async () => await SaveAsync());
         BackCommand = new Command(async () => await Shell.Current.GoToAsync(".."));
     }
 
-    public string PageTitle => Strings.MenuAddVehicle;
+    /// <summary>True when an existing vehicle is being changed instead of a new one added.</summary>
+    public bool IsEdit => _containerId > 0;
+    public string PageTitle => IsEdit ? Strings.MenuUpdateVehicle : Strings.MenuAddVehicle;
     public string CodeLabel => Strings.AddVehicleCode;
     public string TypeLabel => Strings.AddVehicleType;
     public string ClassLabel => Strings.AddVehicleClass;
@@ -150,6 +153,15 @@ public sealed class AddVehicleViewModel : BaseViewModel
         FlightText = label;
     }
 
+    /// <summary>Switches the page to changing vehicle <paramref name="containerId"/>; the fields fill in once it is loaded.</summary>
+    public void SetContainer(int containerId)
+    {
+        _containerId = containerId;
+        _loaded = false;
+        OnPropertyChanged(nameof(IsEdit));
+        OnPropertyChanged(nameof(PageTitle));
+    }
+
     /// <summary>Loads the types, classes and statuses once, when the page first appears.</summary>
     public async Task InitializeAsync()
     {
@@ -158,23 +170,35 @@ public sealed class AddVehicleViewModel : BaseViewModel
         Message = null;
         try
         {
-            var types = await _api.GetPlainAsync<List<ContainerTypeDto>>("api/container-types");
-            var classes = await _api.GetPlainAsync<List<ContainerClassDto>>("api/container-classes");
-            var configs = await _api.GetPlainAsync<List<SystemConfigurationDto>>("api/system-configs");
-
-            var error = !types.Success ? types.Error : !classes.Success ? classes.Error : !configs.Success ? configs.Error : null;
+            var error = await _lookups.EnsureLoadedAsync();
             if (error is not null)
             {
                 Message = error;
                 return;
             }
 
-            _allClasses = classes.Data ?? [];
-            Types = (types.Data ?? []).Select(t => new Choice(t.Code, t.Description)).ToList();
-            Statuses = (configs.Data ?? [])
-                .Where(c => c.Key.StartsWith(_statusPrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(c => new Choice(c.Value, c.Description ?? c.Value))
-                .ToList();
+            _allClasses = _lookups.Classes.ToList();
+            Types = _lookups.Types.Select(t => new Choice(t.Code, t.Description)).ToList();
+            Statuses = _lookups.Statuses.Select(x => new Choice(x.Code, x.Text)).ToList();
+
+            if (IsEdit)
+            {
+                var current = await _api.GetPlainAsync<ContainerDto>($"api/containers/{_containerId}");
+                if (!current.Success || current.Data is null)
+                {
+                    Message = current.Error ?? Strings.ErrorRequestFailed;
+                    return;
+                }
+
+                var c = current.Data;
+                _flightId = c.FlightId;
+                ContainerCode = c.ContainerCode;
+                Destination = c.ContainerDestination;
+                SelectedType = Types.FirstOrDefault(t => t.Code == c.ContainerTypeCode);
+                SelectedClass = Classes.FirstOrDefault(x => x.Code == c.ContainerClassCode);
+                SelectedStatus = Statuses.FirstOrDefault(x => x.Code == c.ContainerStatusCode);
+            }
+
             _loaded = true;
         }
         finally
@@ -199,12 +223,22 @@ public sealed class AddVehicleViewModel : BaseViewModel
         IsBusy = true;
         try
         {
-            var result = await _api.PostPlainAsync<ContainerDto>(
-                "api/containers",
-                new CreateContainerRequest(_flightId, code, _selectedType.Code, _selectedStatus.Code, _selectedClass.Code, destination));
+            var result = IsEdit
+                ? await _api.PutPlainAsync<ContainerDto>(
+                    $"api/containers/{_containerId}",
+                    new UpdateContainerRequest(code, _selectedType.Code, _selectedStatus.Code, _selectedClass.Code, destination))
+                : await _api.PostPlainAsync<ContainerDto>(
+                    "api/containers",
+                    new CreateContainerRequest(_flightId, code, _selectedType.Code, _selectedStatus.Code, _selectedClass.Code, destination));
             if (!result.Success)
             {
                 Message = result.Error ?? Strings.ErrorRequestFailed;
+                return;
+            }
+
+            if (IsEdit)
+            {
+                Info = Strings.VehicleUpdated(code.ToUpperInvariant());
                 return;
             }
 

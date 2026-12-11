@@ -27,14 +27,14 @@ public sealed class ReasonChoice(string code, string text)
 
 /// <summary>
 /// The button under the grid of a query page: it acts on the selected row (for example unload a bag).
-/// <paramref name="Execute"/> gets the api, the row and the reason code (null unless <paramref name="NeedsReason"/>) and
+/// <paramref name="Execute"/> gets the api, the row, the reason code (null unless <paramref name="NeedsReason"/>), the flight id and
 /// returns the text to show when it worked.
 /// </summary>
 public sealed record GridAction(
     string Label,
     Func<object, string> Describe,
     bool NeedsReason,
-    Func<ApiClient, object, string?, CancellationToken, Task<ApiResult<string>>> Execute);
+    Func<ApiClient, object, string?, int, CancellationToken, Task<ApiResult<string>>> Execute);
 
 /// <summary>
 /// Drives a <see cref="Pages.GridPage"/>: loads rows from the API and keeps the busy / error / empty state.
@@ -402,7 +402,8 @@ public sealed class GridViewModel : BaseViewModel
         var ct = StartOperation();
         try
         {
-            var result = await _action.Execute(_api, row, _selectedReason?.Code, ct);
+            var flightId = _fixedFlightId > 0 ? _fixedFlightId : _selectedFlight?.Id ?? 0;
+            var result = await _action.Execute(_api, row, _selectedReason?.Code, flightId, ct);
             if (ct.IsCancellationRequested) return;
             IsBusy = false;
             if (!result.Success)

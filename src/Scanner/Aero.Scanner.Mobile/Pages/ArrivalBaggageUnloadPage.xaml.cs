@@ -14,7 +14,7 @@ public partial class ArrivalBaggageUnloadPage : GridPage
     public ArrivalBaggageUnloadPage(ApiClient api, AppConfig config) : base(
         GridViewModel.Query(Strings.MenuBaggageUnload, api, Strings.QueryBagTagHint, flightScoped: true, SearchAsync,
             new GridAction(Strings.ActionUnload, Describe, NeedsReason: false,
-                (a, row, _, ct) => UnloadAsync(a, config, row, ct))),
+                (a, row, _, flightId, ct) => UnloadAsync(a, config, row, flightId, ct))),
         Columns())
         => InitializeComponent();
 
@@ -28,11 +28,11 @@ public partial class ArrivalBaggageUnloadPage : GridPage
     private static string Describe(object row) =>
         row is ArrivalBagSearchResultDto b ? $"{b.TagNumber} · {b.PassengerName} · {b.AirlineCode}{b.FlightNumber} · {b.Status}" : string.Empty;
 
-    private static async Task<ApiResult<string>> UnloadAsync(ApiClient api, AppConfig config, object row, CancellationToken ct)
+    private static async Task<ApiResult<string>> UnloadAsync(ApiClient api, AppConfig config, object row, int flightId, CancellationToken ct)
     {
         var bag = (ArrivalBagSearchResultDto)row;
         var result = await api.PostPlainAsync<ArrivalBagSearchResultDto>(
-            $"api/arrival/bags/{bag.BagId}/unload", new UnloadBagRequest(config.HhtName.Trim()), ct);
+            $"api/arrival/bags/{bag.BagId}/unload", new UnloadBagRequest(config.HhtName.Trim(), flightId), ct);
         return result.Success
             ? ApiResult<string>.Ok(Strings.BagUnloaded(bag.TagNumber), result.StatusCode)
             : ApiResult<string>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);

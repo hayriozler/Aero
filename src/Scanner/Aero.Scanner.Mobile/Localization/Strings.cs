@@ -37,6 +37,7 @@ public static class Strings
     public static string MenuDepartureFlights => T("Departure Flights", "Gidiş Uçuşları");
     public static string MenuVehicleList => T("Vehicle List", "Araç Liste");
     public static string MenuAddVehicle => T("Add Vehicle", "Araç Ekle");
+    public static string MenuUpdateVehicle => T("Update Vehicle", "Araç Güncelle");
     public static string MenuStatus => T("Status", "Durum");
     public static string MenuBagActivation => T("Bag Tag Query", "Bagaj Etiket Sorgu");
     public static string MenuBaggageUnload => T("Baggage Unload", "Bagaj İndirme");
@@ -113,6 +114,7 @@ public static class Strings
     public static string AddVehicleDestination => T("Destination", "Varış");
     public static string AddVehicleSave => T("SAVE", "KAYDET");
     public static string AddVehicleRequired => T("Fill in all fields.", "Tüm alanları doldurun.");
+    public static string VehicleUpdated(string code) => T($"Vehicle {code} updated.", $"{code} aracı güncellendi.");
     public static string VehicleAdded(string code) => T($"Vehicle {code} added.", $"{code} aracı eklendi.");
 
     // Grid columns

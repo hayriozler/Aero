@@ -53,6 +53,8 @@ public partial class App : Application
             return new Window(page);
         }
 
+        // Container types, classes and statuses come from the server once at start-up; a failure is retried by the screen that needs them.
+        _ = _services.GetRequiredService<Services.ContainerLookups>().EnsureLoadedAsync();
         return new Window(_services.GetRequiredService<AppShell>());
     }
 }

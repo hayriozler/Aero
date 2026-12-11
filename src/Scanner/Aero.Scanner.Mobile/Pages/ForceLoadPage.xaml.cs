@@ -12,7 +12,7 @@ public partial class ForceLoadPage : GridPage
     public ForceLoadPage(ApiClient api, AppConfig config) : base(
         GridViewModel.Query(Strings.MenuForceLoad, api, Strings.QueryBagTagHint, flightScoped: true, BagQuery.SearchAsync,
             new GridAction(Strings.ActionForceLoad, BagQuery.Describe, NeedsReason: true,
-                (a, row, reason, ct) => BagQuery.ForceLoadAsync(a, config, row, reason, ct))),
+                (a, row, reason, flightId, ct) => BagQuery.ForceLoadAsync(a, config, row, reason, flightId, ct))),
         BagQuery.Columns())
         => InitializeComponent();
 }

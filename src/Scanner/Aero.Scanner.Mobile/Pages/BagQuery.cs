@@ -21,31 +21,31 @@ internal static class BagQuery
     public static string Describe(object row) =>
         row is BagSearchResultDto b ? $"{b.TagNumber} · {b.PassengerName} · {b.AirlineCode}{b.FlightNumber} · {b.Status}" : string.Empty;
 
-    public static async Task<ApiResult<string>> LoadAsync(ApiClient api, AppConfig config, object row, CancellationToken ct)
+    public static async Task<ApiResult<string>> LoadAsync(ApiClient api, AppConfig config, object row, int flightId, CancellationToken ct)
     {
         var bag = (BagSearchResultDto)row;
         var result = await api.PostPlainAsync<BagSearchResultDto>(
-            $"api/departure/bags/{bag.BagId}/load", new LoadBagRequest(config.HhtName.Trim()), ct);
+            $"api/departure/bags/{bag.BagId}/load", new LoadBagRequest(config.HhtName.Trim(), flightId), ct);
         return result.Success
             ? ApiResult<string>.Ok(Strings.BagLoaded(bag.TagNumber), result.StatusCode)
             : ApiResult<string>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);
     }
 
-    public static async Task<ApiResult<string>> UnloadAsync(ApiClient api, AppConfig config, object row, CancellationToken ct)
+    public static async Task<ApiResult<string>> UnloadAsync(ApiClient api, AppConfig config, object row, int flightId, CancellationToken ct)
     {
         var bag = (BagSearchResultDto)row;
         var result = await api.PostPlainAsync<BagSearchResultDto>(
-            $"api/departure/bags/{bag.BagId}/unload", new UnloadBagRequest(config.HhtName.Trim()), ct);
+            $"api/departure/bags/{bag.BagId}/unload", new UnloadBagRequest(config.HhtName.Trim(), flightId), ct);
         return result.Success
             ? ApiResult<string>.Ok(Strings.BagUnloaded(bag.TagNumber), result.StatusCode)
             : ApiResult<string>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);
     }
 
-    public static async Task<ApiResult<string>> ForceLoadAsync(ApiClient api, AppConfig config, object row, string? reasonCode, CancellationToken ct)
+    public static async Task<ApiResult<string>> ForceLoadAsync(ApiClient api, AppConfig config, object row, string? reasonCode, int flightId, CancellationToken ct)
     {
         var bag = (BagSearchResultDto)row;
         var result = await api.PostPlainAsync<BagSearchResultDto>(
-            $"api/departure/bags/{bag.BagId}/force-load", new ForceLoadBagRequest(reasonCode ?? string.Empty, config.HhtName.Trim()), ct);
+            $"api/departure/bags/{bag.BagId}/force-load", new ForceLoadBagRequest(reasonCode ?? string.Empty, config.HhtName.Trim(), flightId), ct);
         return result.Success
             ? ApiResult<string>.Ok(Strings.BagForceLoaded(bag.TagNumber), result.StatusCode)
             : ApiResult<string>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);

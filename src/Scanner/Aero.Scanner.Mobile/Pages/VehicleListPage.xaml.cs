@@ -13,7 +13,22 @@ public partial class VehicleListPage : GridPage
         GridViewModel.For(Strings.MenuVehicleList, api, needsFlight: true,
             (a, flightId, ct) => a.GetPlainAsync<List<ContainerDto>>($"api/containers?flightId={flightId}", ct)),
         Columns())
-        => InitializeComponent();
+    {
+        InitializeComponent();
+        // A tap on a vehicle opens it for changing.
+        ViewModel.RowTapped = row => row is ContainerDto c
+            ? Shell.Current.GoToAsync($"{nameof(AddVehiclePage)}{_suffix}&containerId={c.Id}")
+            : Task.CompletedTask;
+    }
+
+    private string _suffix = string.Empty;
+
+    public override void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        base.ApplyQueryAttributes(query);
+        if (query.TryGetValue("flightId", out var id) && int.TryParse(id?.ToString(), out var flightId))
+            _suffix = FlightCardViewModel.Suffix(flightId, query);
+    }
 
     private static IReadOnlyList<GridColumn> Columns() =>
     [

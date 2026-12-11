@@ -8,15 +8,18 @@ public partial class AddVehiclePage : ContentPage, IQueryAttributable
 {
     private readonly AddVehicleViewModel _vm;
 
-    public AddVehiclePage(ApiClient api)
+    public AddVehiclePage(ApiClient api, ContainerLookups lookups)
     {
         InitializeComponent();
-        _vm = new AddVehicleViewModel(api);
+        _vm = new AddVehicleViewModel(api, lookups);
         BindingContext = _vm;
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
+        if (query.TryGetValue("containerId", out var cid) && int.TryParse(cid?.ToString(), out var containerId))
+            _vm.SetContainer(containerId);
+
         if (query.TryGetValue("flightId", out var id) && int.TryParse(id?.ToString(), out var flightId))
         {
             var card = FlightCardViewModel.FromQuery(query);
