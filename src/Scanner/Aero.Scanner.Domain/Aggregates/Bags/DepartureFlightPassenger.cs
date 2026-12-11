@@ -30,6 +30,19 @@ public sealed class DepartureFlightPassenger : Entity, IFlightPassenger
             PassengerStatus = passengerStatus
         };
 
+    /// <summary>
+    /// Applies what a baggage message says about the passenger. A value the message does not carry keeps the current one, and the
+    /// security and sequence numbers are only filled in while empty, because each is unique within the flight.
+    /// </summary>
+    public void ApplyMessage(string? securityNumber, string? sequenceNumber, string? seat, string destination, bool isOnward)
+    {
+        if (SecurityNumber is null && !string.IsNullOrWhiteSpace(securityNumber)) SecurityNumber = securityNumber;
+        if (SequenceNumber is null && !string.IsNullOrWhiteSpace(sequenceNumber)) SequenceNumber = sequenceNumber;
+        if (!string.IsNullOrWhiteSpace(seat)) Seat = seat;
+        if (!string.IsNullOrWhiteSpace(destination)) Destination = destination;
+        IsOnward = isOnward;
+    }
+
     public int FlightId { get; private set; }
     public string? SecurityNumber { get; private set; }
     public string? SequenceNumber { get; private set; }

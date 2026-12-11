@@ -123,9 +123,12 @@ var scannerApi = builder.AddDotnetProject(
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", scannerJwtKey)
+    .WithReference(textMessageParserApi)
+    .WithEnvironment("TextMessageParser__ClientSecret", scannerClientSecret)
     .WaitForCompletion(scannerMigrations);
 
-// The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and baggage messages go into the BRS database.
+// The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and the baggage and flight events pulled from the
+// Text Message Parser go into the BRS database. The Scanner logs in to the parser as its Aero.Scanner.Client app (same secret as for Flight).
 // It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API and starts without them.
 builder.AddDotnetProject(
         "scanner-data-exchange",
@@ -134,6 +137,8 @@ builder.AddDotnetProject(
     .WithReference(rabbitmq)
     .WithReference(flightApi)
     .WithEnvironment("FlightApi__ClientSecret", scannerClientSecret)
+    .WithReference(textMessageParserApi)
+    .WithEnvironment("TextMessageParser__ClientSecret", scannerClientSecret)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WaitForCompletion(scannerMigrations);
 

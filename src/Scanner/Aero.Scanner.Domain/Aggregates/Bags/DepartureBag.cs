@@ -66,6 +66,55 @@ public sealed class DepartureBag : Entity<long>, IBag
     public IReadOnlyList<IBagEvent> BagEvents => _bagHistory;
     public void SetDelete() => IsDeleted = true;
 
+    // The event ids of the baggage messages (from the text message parser) that were applied to the bag.
+    public const string BsmEventId = "BSM_RECEIVED";
+    public const string BsmChangeEventId = "BSM_CHG_RECEIVED";
+    public const string BsmDeleteEventId = "BSM_DEL_RECEIVED";
+    public const string BumEventId = "BUM_RECEIVED";
+
+    /// <summary>
+    /// Applies a BSM or BSM CHG. The data of the message is set; the operational status (loaded, sorted...) is left as it is, except
+    /// that a bag the message had deleted becomes waiting again. Applying the same message twice gives the same bag.
+    /// </summary>
+    public void ApplyBaggageMessage(char? ackRequest, bool authorityToLoad, bool authorityToTransport, char? sourceIndicator,
+        string? sourceAirportCode, string destination, bool isOnward, BaggageClass bagClass)
+    {
+        AckRequest = ackRequest;
+        AuthorityToLoad = authorityToLoad;
+        AuthorityToTransport = authorityToTransport;
+        if (sourceIndicator is { } indicator) SourceIndicator = indicator;
+        if (!string.IsNullOrEmpty(sourceAirportCode)) SourceAirportCode = sourceAirportCode;
+        if (!string.IsNullOrEmpty(destination)) Destination = destination;
+        IsOnward = isOnward;
+        Class = bagClass;
+        if (IsDeleted || DepartureBaggageStatus == DepartureBaggageStatus.Deleted)
+        {
+            IsDeleted = false;
+            DepartureBaggageStatus = DepartureBaggageStatus.Waiting;
+        }
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Applies a BSM DEL: the bag is deleted.</summary>
+    public void ApplyDeleteMessage()
+    {
+        IsDeleted = true;
+        DepartureBaggageStatus = DepartureBaggageStatus.Deleted;
+        ContainerId = null;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Applies a BUM: the bag is unloaded, unless it is already off, deleted, cancelled or transferred. False when nothing changed.</summary>
+    public bool ApplyUnloadMessage()
+    {
+        if (!CanUnload)
+            return false;
+        DepartureBaggageStatus = DepartureBaggageStatus.UnLoaded;
+        ContainerId = null;
+        UpdatedAt = DateTime.UtcNow;
+        return true;
+    }
+
     // The event ids and the status values the unload and force load operations write.
     public const string UnloadEventId = "UNLOAD";
     public const string ForceLoadEventId = "FORCE_LOAD";

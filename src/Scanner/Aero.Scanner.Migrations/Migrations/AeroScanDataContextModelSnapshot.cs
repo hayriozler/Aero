@@ -16,13 +16,13 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207190131_ResourceStatusVocabulary";
+    public override string LastMigrationId => "20261211180542_DepartureFlightBaggageState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
@@ -635,6 +635,13 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(6)
                     .HasColumnType("citext");
+
+                b.Property<string>("BaggageState")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<DateTime?>("BaggageStateAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("CheckIn")
                     .HasMaxLength(10)

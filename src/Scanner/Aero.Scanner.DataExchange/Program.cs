@@ -1,6 +1,7 @@
 using Aero.Scanner.Application;
 using Aero.Scanner.DataExchange;
 using Aero.Scanner.DataExchange.AeroFlightSource;
+using Aero.Scanner.DataExchange.TextMessageParserSource;
 using Aero.Scanner.Infrastructure;
 using Aero.ServiceDefaults;
 using Aero.Shared.Infrastructure.Diagnostics;
@@ -31,5 +32,8 @@ builder.Services.AddBaggageMessageHandlers();
 
 // Flights from Aero Flight, for the tenants that use it.
 builder.AddAeroFlightSource();
+
+// Baggage and flight events from the Text Message Parser, for the tenants that have the text parser interface.
+builder.AddTextMessageParserSource();
 
 await builder.Build().RunAsync();

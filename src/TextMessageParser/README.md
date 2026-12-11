@@ -174,6 +174,8 @@ same message sent twice used to give two rows.
 | `ParsedBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDate`. `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedBaggageOnwards`. |
 | `ParsedPassengers` | passenger | Key (unique): PNR `.L` + name + flight when the message has a `.L`, else name + flight. The name stays in the PNR key because one PNR holds several passengers. Bags point to it (`PassengerId`): one passenger, many bags. |
 | `BaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the feed behind `GET /api/parsedmessages`. |
+| `ParsedFlights` | flight at an airport | Unique on `AirlineCode` + `FlightNumber` + `FlightDate` + `Airport` (the `.V` station). `State` OPEN / CLOSED, `OpenedAtUtc`, `ClosedAtUtc`, `LastTextMessageId`, the same order key as bags. |
+| `FlightEvents` | BCM | History of FOM, FCM and DBM: text message id (unique, one event per message), event time, part number, `Applied`, `IsConsumed`. The feed behind `GET /api/flightevents`. |
 
 **Duplicates.** `TextMessageIntake` (called by `POST /api/textmessages`) first looks for the key, otherwise inserts. An insert that
 loses a race fails on the unique index and is then counted as a duplicate of the winner (`UPDATE ... DuplicateCount + 1`, one
@@ -190,7 +192,7 @@ message that is sent again is a duplicate too.
 | BSM DEL | status DELETED (the row stays, as a tombstone) |
 | BUM | status UNLOADED |
 | BPM | create or update like a BSM, keep the status, replace `ProcessingData` with the .J/.U/.B/.Q of the message; `.B` tags count as bags |
-| BCM | event only, no bag |
+| BCM FOM, FCM | no bag; a BaggageEvent without tag as before, plus the flight state below |
 
 **Order.** Each bag remembers the key (message time = `TextMessage.ReceivedAtUtc`, `.V` part number, text message id) of the last
 message applied. A message with a smaller key is stored in `BaggageEvents` with `Applied = false` and does not change the bag, so
@@ -204,3 +206,29 @@ event, `bagTags` holds the one tag of the event (empty for a BCM), and entries w
 **Migrations.** `ParsedBaggageModel` adds the columns and tables and converts the old rows (the old tables stay);
 `DropLegacyParsedMessages` checks that every old row has an event and every old bag tag a bag, then drops the old tables.
 Legacy copies of the same text keep a `#<id>` suffix on `TextHash`; the first copy counts them in `DuplicateCount`.
+
+## Flight state (BCM FOM, FCM, DBM)
+
+`ParsedFlightWriter` runs inside the same `SaveChanges` as the bag writer. FOM sets the flight `OPEN`, FCM sets it `CLOSED`; the
+row is created by the first of them. The order rule is the one of the bags: a FOM or FCM older than the last one applied is only
+written to `FlightEvents` (`Applied = false`), so a late FOM cannot reopen a flight a newer FCM closed. A FOM on an open flight
+(another text, same flight) adds an event and leaves the state, and its time, as they are. The same text sent twice never gets
+here (text de-duplication), and the unique index on the flight is the final guard against two writers creating it at once.
+DBM (delete baggage) changes no flight state: it is history only, and creates no flight.
+
+Endpoints (all need the client token, like `/api/parsedmessages`):
+
+| Endpoint | |
+|---|---|
+| `GET /api/parsedflights` | Current flights. Filters `airline`, `flightNumber`, `date`, `airport`, `state`; `limit` (max 500) and `afterId`. |
+| `GET /api/flightevents` | Feed: unconsumed, applied events in id order. `limit` (max 500, default 100) and `afterId` page forward without acknowledging. |
+| `POST /api/flightevents/consumed` | `{ "ids": [..] }` marks events consumed; unknown or consumed ids are ignored. |
+
+The BCM is still in `GET /api/parsedmessages` too (unchanged for existing consumers). Migration `ParsedFlightModel` only adds the two
+tables; BCMs received before it are not converted.
+
+## Consumer: the BRS data exchange
+
+`Aero.Scanner.DataExchange` (`TextMessageParserSyncWorker`) pulls both feeds for every tenant that has the TEXTPARSER and SCANNER
+interfaces and writes them to the BRS (Scanner) database. See `src/Scanner/Aero.Scanner.DataExchange` and the `TextMessageParser`
+and `TextMessageParserSource` configuration sections. The Scanner logs in with its own client app `Aero.Scanner.Client`.

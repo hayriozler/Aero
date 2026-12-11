@@ -45,6 +45,11 @@ public sealed class DepartureFlight : Entity<int>, IFlight
 
     public int TotalPassengers { get; private set; }
 
+    /// <summary>OPEN or CLOSED: the baggage state the text message parser reported (BCM FOM / FCM); null until it reports one.</summary>
+    public string? BaggageState { get; private set; }
+    /// <summary>Time of the message that set <see cref="BaggageState"/>; an older message never replaces a newer one.</summary>
+    public DateTime? BaggageStateAtUtc { get; private set; }
+
     public string? HandlingCompanyCode { get; private set; }
 
     public Company? HandlingCompany { get; private set; }
@@ -72,6 +77,19 @@ public sealed class DepartureFlight : Entity<int>, IFlight
     }
 
     public void SetFlightStatus(DepartureFlightStatus flightStatus) => FlightStatus = flightStatus;
+
+    /// <summary>
+    /// Sets the baggage state from a flight open / close message. Returns false (and changes nothing) when the message is older
+    /// than the one that set the current state, so a message applied again, or late, cannot move the state back.
+    /// </summary>
+    public bool SetBaggageState(string state, DateTime messageAtUtc)
+    {
+        if (BaggageStateAtUtc is { } current && messageAtUtc < current)
+            return false;
+        BaggageState = state;
+        BaggageStateAtUtc = messageAtUtc;
+        return true;
+    }
     public void SetHandlingCompany(string? handlingCode) => HandlingCompanyCode = handlingCode;
     public void SetFlightData(string airlineCode, string flightNumber, DateTime scheduledDateTime)
     {

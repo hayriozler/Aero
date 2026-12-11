@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio">
       <PrivateAssets>all</PrivateAssets>
@@ -22,6 +23,9 @@
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Infrastructure\Aero.Scanner.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Domain\Aero.Scanner.Domain.csproj" />
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
+    <!-- The migrations assembly is only loaded by name (MigrationsAssembly); its Program must not clash with other Programs. -->
+    <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Migrations\Aero.Scanner.Migrations.csproj" Aliases="MigrationsProject" />
+    <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Contracts\Aero.TextMessageParser.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

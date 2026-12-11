@@ -8,6 +8,7 @@ public static class DependencyInjection
     public static IServiceCollection AddScannerApplication(this IServiceCollection services)
     {
         services.AddScoped<HandlingAssignmentService>();
+        services.AddScoped<TextMessages.IParsedMessageApplier, TextMessages.ParsedMessageApplier>();
         services.AddScoped<Flights.IFlightSyncService, Flights.FlightSyncService>();
         services.AddScoped<Dashboard.IDashboardRefreshService, Dashboard.DashboardRefreshService>();
         return services;

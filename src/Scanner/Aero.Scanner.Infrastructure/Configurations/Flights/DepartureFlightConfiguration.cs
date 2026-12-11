@@ -27,6 +27,7 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
         builder.Property(f => f.CheckIn).HasMaxLength(10);
         builder.Property(f => f.CheckInStatus).HasMaxLength(10);
         builder.Property(f => f.Chute).HasMaxLength(30);
+        builder.Property(f => f.BaggageState).HasMaxLength(10);
         builder.Property(f => f.FlightStatus).HasConversion<short>().IsRequired();
 
         builder.HasOne(f => f.HandlingCompany)

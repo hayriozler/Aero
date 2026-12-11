@@ -4,6 +4,7 @@ using Aero.Scanner.Api.Tenancy;
 using Aero.Scanner.Application;
 using Aero.Scanner.Application.Validators;
 using Aero.Scanner.Infrastructure;
+using Aero.Scanner.Infrastructure.TextMessageParser;
 using Aero.ServiceDefaults;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
@@ -24,6 +25,8 @@ builder.Services.Configure<SlowRequestOptions>(
     builder.Configuration.GetSection(SlowRequestOptions.Section));
 
 builder.Services.AddScannerInfrastructure();
+// Typed client for the Text Message Parser API (address and client app from the TextMessageParser section).
+builder.Services.AddTextMessageParserClient(builder.Configuration);
 
 builder.Services.AddTenant(
     builder.Configuration.GetConnectionString("tenant")

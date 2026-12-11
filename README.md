@@ -43,11 +43,16 @@ Start `src/Aspire/Aero.AppHost`. It brings up PostgreSQL, RabbitMQ, the migratio
 Scanner and TextMessageParser services, plus the gateway (`api-gateway`) and `scanner-webapp`.
 
 The gateway only routes and rate limits; each service validates its own tokens. `/api/**` goes to `scanner-api`
-(`/api/textmessages` and `/api/parsedmessages` to `textmessageparser-api`), `/flight/**` to `flight-api` and
+(`/api/textmessages`, `/api/parsedmessages`, `/api/parsedflights` and `/api/flightevents` to `textmessageparser-api`), `/flight/**` to `flight-api` and
 `/fids/**` to `fids-service`, with the prefix removed. Callers of `textmessageparser-api` first get a client token
 from `POST /api/textparser-auth/client-token` (body `clientId` and `clientSecret` of one of the tenant's client apps,
 header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carries the tenant. Its background
 processor works through every active tenant that has a text parser database.
+
+The BRS data exchange (`scanner-data-exchange`) polls `textmessageparser-api` for baggage events and flight events (BCM FOM / FCM) and
+applies them to the BRS database; `scanner-api` has the same typed client registered. Both log in as the `Aero.Scanner.Client` app
+with the AppHost parameter `scanner-client-secret` (`TextMessageParser__ClientSecret`); the address is `TextMessageParser:BaseUrl`
+(default: the Aspire service name). Without the secret the poller stays idle and logs a warning.
 
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
 password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only

@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,6 +18,7 @@
     <ProjectReference Include="..\..\Shared\Aero.Shared.Domain\Aero.Shared.Domain.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Application\Aero.Scanner.Application.csproj" />
+    <ProjectReference Include="..\..\TextMessageParser\Aero.TextMessageParser.Contracts\Aero.TextMessageParser.Contracts.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Domain\Aero.Scanner.Domain.csproj" />
   </ItemGroup>

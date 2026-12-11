@@ -19,6 +19,7 @@ namespace Aero.TextMessageParser.Application.Services;
 public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
 {
     private const int _maxConsecutiveTags = 999;
+    private readonly ParsedFlightWriter _flightWriter = new(db);
 
     public async Task ApplyAsync(TextMessage message, object result, CancellationToken cancellationToken)
     {
@@ -31,6 +32,8 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
                 await ApplyRemovalAsync(message, removal, cancellationToken);
                 break;
             case BcmDto bcm:
+                // The BCM stays in the bag feed (GET /api/parsedmessages) as before; the flight state and its own event feed are new.
+                await _flightWriter.ApplyAsync(message, bcm, cancellationToken);
                 db.BaggageEvents.Add(BaggageEvent.Create(message.Id, message.Header.RoutingKey, null, null,
                     message.ReceivedAtUtc, ParsePart(bcm.PartNumber), true, bcm.AckRequest, bcm.SourceIndicator,
                     bcm.SourceAirportCode, bcm.AirlineCode, bcm.FlightNumber, bcm.FlightIataDate, null, new BaggageEventData()));

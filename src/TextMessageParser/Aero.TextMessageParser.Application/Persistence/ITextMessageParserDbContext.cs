@@ -11,6 +11,8 @@ public interface ITextMessageParserDbContext
     DbSet<ParsedBaggage> ParsedBaggages { get; }
     DbSet<ParsedPassenger> ParsedPassengers { get; }
     DbSet<BaggageEvent> BaggageEvents { get; }
+    DbSet<ParsedFlight> ParsedFlights { get; }
+    DbSet<FlightEvent> FlightEvents { get; }
     /// <summary>Atomically claims up to <paramref name="batchSize"/> unprocessed messages and returns their ids.</summary>
     Task<List<long>> ClaimPendingAsync(DateTime startedAtUtc, int batchSize, CancellationToken cancellationToken);
 
