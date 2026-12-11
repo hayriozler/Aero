@@ -36,6 +36,19 @@ public static class TextMessageStatusStore
     };
 }
 
+/// <summary>
+/// What became of the received text, independent of the queue state (<see cref="TextMessageStatus"/>): RECEIVED (stored, not parsed yet),
+/// PARSED (parsed without errors), FAILED (parsed with errors, or processing failed), DUPLICATE (the same text was received again:
+/// the answer to a resend, and legacy copies folded into a first occurrence; a resend never overwrites the status of the first copy).
+/// </summary>
+public static class TextMessageProcessingStatus
+{
+    public const string Received = "RECEIVED";
+    public const string Parsed = "PARSED";
+    public const string Failed = "FAILED";
+    public const string Duplicate = "DUPLICATE";
+}
+
 public sealed class TextMessage
 {
     private TextMessage() { }
@@ -59,6 +72,14 @@ public sealed class TextMessage
     /// <summary>How many times the same text was received again after the first time.</summary>
     public int DuplicateCount { get; private set; }
     public DateTime LastReceivedAt { get; private set; }
+
+    /// <summary>RECEIVED, PARSED, FAILED or DUPLICATE, see <see cref="TextMessageProcessingStatus"/>.</summary>
+    public string ProcessingStatus { get; private set; } = TextMessageProcessingStatus.Received;
+    /// <summary>
+    /// When the last event this message produced was acknowledged by the consumer. Set once by the consumed endpoints; a resend of
+    /// the same text never touches it. Null while events are outstanding, and for a message that produced none.
+    /// </summary>
+    public DateTime? ConsumedAt { get; private set; }
 
     public static TextMessage Create(string textMessage, MessageHeader header, MessageFooter footer,
         string? senderKey = null, DateTime? receivedAtUtc = null)
@@ -84,9 +105,9 @@ public sealed class TextMessage
             LastReceivedAt = receivedAtUtc;
     }
 
-    public void MarkProcessed(DateTime processedAtUtc) => Complete(TextMessageStatus.Processed, processedAtUtc);
+    public void MarkProcessed(DateTime processedAtUtc) => Complete(TextMessageStatus.Processed, processedAtUtc, TextMessageProcessingStatus.Parsed);
 
-    public void MarkFailed(DateTime processedAtUtc) => Complete(TextMessageStatus.Error, processedAtUtc);
+    public void MarkFailed(DateTime processedAtUtc) => Complete(TextMessageStatus.Error, processedAtUtc, TextMessageProcessingStatus.Failed);
 
     public bool TryRelease(int maxAttempts)
     {
@@ -100,12 +121,13 @@ public sealed class TextMessage
         return true;
     }
 
-    private void Complete(TextMessageStatus status, DateTime processedAtUtc)
+    private void Complete(TextMessageStatus status, DateTime processedAtUtc, string processingStatus)
     {
         if (Status != TextMessageStatus.Processing)
             throw new InvalidOperationException(
                 $"Text message {Id} is {Status}; only a claimed ({TextMessageStatus.Processing}) message can be completed.");
         Status = status;
+        ProcessingStatus = processingStatus;
         ProcessedAtUtc = processedAtUtc;
     }
 }

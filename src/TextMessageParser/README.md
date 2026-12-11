@@ -170,7 +170,7 @@ same message sent twice used to give two rows.
 
 | Table | One row per | Notes |
 |---|---|---|
-| `TextMessages` | distinct text | Append-only raw log. `SenderKey` (client of the token), `MessageType` (routing key), `TextHash` (SHA-256 of the normalised body), `DuplicateCount`, `LastReceivedAt`. Unique index `UX_TextMessages_Dedup` on (`SenderKey`, `MessageType`, `TextHash`). |
+| `TextMessages` | distinct text | Append-only raw log. `SenderKey` (client of the token), `MessageType` (routing key), `TextHash` (SHA-256 of the normalised body), `DuplicateCount`, `LastReceivedAt`, `ProcessingStatus`, `ConsumedAt`. Unique index `UX_TextMessages_Dedup` on (`SenderKey`, `MessageType`, `TextHash`). |
 | `ParsedDepartureBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDate`. `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedDepartureBaggageOnwards`. |
 | `ParsedPassengers` | passenger | Key (unique): PNR `.L` + name + flight when the message has a `.L`, else name + flight. The name stays in the PNR key because one PNR holds several passengers. Bags point to it (`PassengerId`): one passenger, many bags. |
 | `DepartureBaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the feed behind `GET /api/parsedmessages`. |
@@ -210,6 +210,14 @@ event, `bagTags` holds the one tag of the event (empty for a BCM), and entries w
 **Migrations.** `ParsedBaggageModel` adds the columns and tables and converts the old rows (the old tables stay);
 `DropLegacyParsedMessages` checks that every old row has an event and every old bag tag a bag, then drops the old tables.
 Legacy copies of the same text keep a `#<id>` suffix on `TextHash`; the first copy counts them in `DuplicateCount`.
+
+**Delivery status (no message broker).** Parser to BRS delivery stays pull based: the consumer polls the feeds and acknowledges after it
+saved (the polling worker is only in `Aero.Scanner.DataExchange`). `TextMessages.ProcessingStatus` is RECEIVED (stored), PARSED
+(processed without errors) or FAILED (errors, or processing failed); it is set by the intake and by the processing service. DUPLICATE
+is what `POST /api/textmessages` answers for a resend (`processingStatus`) and what legacy folded copies were backfilled with; a resend
+never changes the status of the stored first copy. `ConsumedAt` is set once, by the three `.../consumed` endpoints, when every applied
+event the message produced (departure bag, departure flight, arrival bag events) is acknowledged. It is written only while null, so
+repeated acknowledgements and resends never move or reset it. A message that produced no events keeps it null.
 
 ## Flight state (BCM FOM, FCM, DBM)
 

@@ -70,6 +70,8 @@ internal sealed class TextMessageConfiguration : IEntityTypeConfiguration<TextMe
         // 64 hex characters; a legacy copy that was folded into its first occurrence carries a "#<id>" suffix.
         builder.Property(e => e.TextHash).HasMaxLength(80).IsRequired();
         builder.Property(e => e.DuplicateCount).HasDefaultValue(0);
+        builder.Property(e => e.ProcessingStatus).HasMaxLength(10).IsRequired().HasDefaultValue(TextMessageProcessingStatus.Received);
+        builder.Property(e => e.ConsumedAt).HasColumnType("TIMESTAMPTZ");
         builder.Property(e => e.LastReceivedAt).HasColumnType("TIMESTAMPTZ").IsRequired();
 
         // The final guard of the duplicate check: the same text from the same sender with the same message type is stored once.

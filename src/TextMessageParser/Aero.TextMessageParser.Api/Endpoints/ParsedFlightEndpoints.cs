@@ -1,3 +1,4 @@
+using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Application.Persistence;
 using Aero.TextMessageParser.Contracts.Responses;
@@ -88,6 +89,12 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
                     .SetProperty(e => e.IsConsumed, true)
                     .SetProperty(e => e.ConsumedAt, (DateTime?)now),
                     cancellationToken);
+            var messageIds = await db.DepartureFlightEvents
+                .Where(e => ids.Contains(e.Id))
+                .Select(e => e.TextMessageId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            await TextMessageConsumption.CompleteAsync(db, messageIds, now, cancellationToken);
             return Results.Ok(new ConsumedResponse(updated));
         })
         .WithName("AcknowledgeFlightEvents")

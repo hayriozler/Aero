@@ -16,7 +16,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211191554_ArrivalBaggageModel";
+    public override string LastMigrationId => "20261211192420_TextMessageProcessingStatus";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -808,6 +808,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(0)
                     .HasColumnOrder(11);
 
+                b.Property<DateTime?>("ConsumedAt")
+                    .HasColumnType("TIMESTAMPTZ");
+
                 b.Property<int>("DuplicateCount")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
@@ -834,6 +837,13 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("ProcessingStartedAt")
                     .HasColumnType("TIMESTAMPTZ")
                     .HasColumnOrder(8);
+
+                b.Property<string>("ProcessingStatus")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasDefaultValue("RECEIVED");
 
                 b.Property<DateTime>("ReceivedAtUtc")
                     .HasColumnType("TIMESTAMPTZ")

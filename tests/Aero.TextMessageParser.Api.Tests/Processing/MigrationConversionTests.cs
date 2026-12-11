@@ -33,6 +33,7 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(TextMessageParserDbContext).Assembly);
             foreach (var type in modelBuilder.Model.GetEntityTypes().Where(e => e.ClrType.Assembly != typeof(TextMessage).Assembly).Select(e => e.ClrType).ToList())
                 modelBuilder.Ignore(type);
+            modelBuilder.Entity<TextMessage>().Ignore(nameof(TextMessage.ProcessingStatus)).Ignore(nameof(TextMessage.ConsumedAt)); // added by a later migration
             // Before MoveSchemaToOps the tables are in the messages schema, and before RenameToDeparture they have no Departure prefix.
             foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => e.GetSchema() == "ops"))
             {

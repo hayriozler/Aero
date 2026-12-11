@@ -54,7 +54,7 @@ internal sealed class TextMessageEndpoints : ITenantEndpoints
             if (stored.IsDuplicate)
             {
                 logger.LogInformation("Message {Id} received again, counted as a duplicate", stored.Id);
-                return Results.Ok(new TextMessageAcceptedResponse(stored.Id, AlreadyProcessed: true, stored.AckRequest));
+                return Results.Ok(new TextMessageAcceptedResponse(stored.Id, AlreadyProcessed: true, stored.AckRequest, TextMessageProcessingStatus.Duplicate));
             }
             return Results.Accepted(value: new TextMessageAcceptedResponse(stored.Id, AlreadyProcessed: false, stored.AckRequest));
         })
