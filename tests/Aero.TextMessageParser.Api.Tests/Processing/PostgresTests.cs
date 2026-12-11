@@ -68,17 +68,17 @@ public class PostgresTests(PostgresFixture postgres) : IClassFixture<PostgresFix
             await Retry(cs, idA, idB);
 
         await using var check = PostgresFixture.CreateContext(cs);
-        Check.Equal(1, await check.ParsedBaggages.CountAsync(TestContext.Current.CancellationToken), "One bag row, whatever the interleaving.");
+        Check.Equal(1, await check.ParsedDepartureBaggages.CountAsync(TestContext.Current.CancellationToken), "One bag row, whatever the interleaving.");
         Check.Equal(1, await check.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken), "One passenger row.");
-        Check.Equal(2, await check.BaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Both messages are in the history.");
-        Check.Equal("14C", (await check.ParsedBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken)).Passenger!.SeatNumber, "The newer message wins.");
+        Check.Equal(2, await check.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Both messages are in the history.");
+        Check.Equal("14C", (await check.ParsedDepartureBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken)).Passenger!.SeatNumber, "The newer message wins.");
     }
 
     private static async Task Retry(string cs, long idA, long idB)
     {
         await using var db = PostgresFixture.CreateContext(cs);
         foreach (var id in new[] { idA, idB })
-            if (!await db.BaggageEvents.AnyAsync(e => e.TextMessageId == id, TestContext.Current.CancellationToken))
+            if (!await db.DepartureBaggageEvents.AnyAsync(e => e.TextMessageId == id, TestContext.Current.CancellationToken))
                 await ProcessAsync(db, id);
     }
 
@@ -90,7 +90,7 @@ public class PostgresTests(PostgresFixture postgres) : IClassFixture<PostgresFix
         await SendAsync(db, BsmText(V, F, N1, P), T0);
 
         await using var other = PostgresFixture.CreateContext(cs);
-        other.ParsedBaggages.Add(ParsedBaggage.Create("0220123456", "LH", "400", "12NOV", 99, T0, 0));
+        other.ParsedDepartureBaggages.Add(ParsedDepartureBaggage.Create("0220123456", "LH", "400", "12NOV", 99, T0, 0));
         await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var third = PostgresFixture.CreateContext(cs);

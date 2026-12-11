@@ -29,7 +29,7 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
             int? limit,
             long? afterId) =>
         {
-            var query = db.ParsedFlights.AsNoTracking().Include(f => f.Destinations).Where(f => f.Id > (afterId ?? 0));
+            var query = db.ParsedDepartureFlights.AsNoTracking().Include(f => f.Destinations).Where(f => f.Id > (afterId ?? 0));
             if (!string.IsNullOrWhiteSpace(airline)) query = query.Where(f => f.AirlineCode == airline.ToUpper());
             if (!string.IsNullOrWhiteSpace(flightNumber)) query = query.Where(f => f.FlightNumber == flightNumber);
             if (!string.IsNullOrWhiteSpace(date)) query = query.Where(f => f.FlightDate == date.ToUpper());
@@ -41,13 +41,13 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
             return Results.Ok(rows.Select(f => new ParsedFlightResponse(f.Id, f.AirlineCode, f.FlightNumber, f.FlightDate, f.Airport,
                 f.NextDestination, f.FinalDestination, DestinationsOf(f), f.State, f.StateChangedAtUtc, f.OpenedAtUtc, f.ClosedAtUtc, f.LastTextMessageId, f.UpdatedAtUtc)).ToList());
         })
-        .WithTags("ParsedFlights")
+        .WithTags("ParsedDepartureFlights")
         .WithName("GetParsedFlights")
         .WithSummary("Returns the flights opened or closed by BCM FOM and FCM messages")
         .WithDescription("Current state (OPEN or CLOSED) per airline, flight number, date and airport, ordered by id, at most 500 per call (default 100). A flight has a list of destinations (first seen first); NextDestination is the first and FinalDestination the last. Filter with airline, flightNumber, date (for example 12NOV), airport, destination (any of the flight's destinations) and state.")
         .Produces<List<ParsedFlightResponse>>();
 
-        var events = app.MapGroup("/api/flightevents").WithTags("ParsedFlights");
+        var events = app.MapGroup("/api/flightevents").WithTags("ParsedDepartureFlights");
 
         events.MapGet("/", async (
             ITextMessageParserDbContext db,
@@ -55,7 +55,7 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
             int? limit,
             long? afterId) =>
         {
-            var rows = await db.FlightEvents
+            var rows = await db.DepartureFlightEvents
                 .AsNoTracking()
                 .Include(e => e.Flight).ThenInclude(f => f!.Destinations)
                 .Where(e => !e.IsConsumed && e.Applied && e.Id > (afterId ?? 0))
@@ -82,7 +82,7 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
 
             var now = DateTime.UtcNow;
             var ids = request.Ids.Distinct().ToList();
-            var updated = await db.FlightEvents
+            var updated = await db.DepartureFlightEvents
                 .Where(e => ids.Contains(e.Id) && !e.IsConsumed)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(e => e.IsConsumed, true)
@@ -97,10 +97,10 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest);
     }
 
-    private static FlightEventResponse ToResponse(FlightEvent e) =>
+    private static FlightEventResponse ToResponse(DepartureFlightEvent e) =>
         new(e.Id, e.TextMessageId, e.MessageType, e.EventTimeUtc, e.AckRequest, e.SourceIndicator, e.AirlineCode,
             e.FlightNumber, e.FlightDate, e.Airport, e.Destination,
             e.Flight?.NextDestination, e.Flight?.FinalDestination, e.Flight is null ? (e.Destination is null ? [] : [e.Destination]) : DestinationsOf(e.Flight), e.CreatedAtUtc);
 
-    private static IReadOnlyList<string> DestinationsOf(ParsedFlight f) => [.. f.Destinations.OrderBy(d => d.Sequence).Select(d => d.Airport)];
+    private static IReadOnlyList<string> DestinationsOf(ParsedDepartureFlight f) => [.. f.Destinations.OrderBy(d => d.Sequence).Select(d => d.Airport)];
 }

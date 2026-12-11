@@ -164,12 +164,12 @@ public class SpecAlignmentTests
         using var db = TestDbContextFactory.Create();
         await MessagePipeline.SendAsync(db, BcmText(subType, V, ".F/LH400/12NOV/JFK"));
 
-        var parsed = await db.BaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
+        var parsed = await db.DepartureBaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal(expectedType, parsed.MessageType, "Message type.");
         Check.Equal("LH", parsed.AirlineCode, "Airline code.");
         Check.Equal("400", parsed.FlightNumber, "Flight number.");
-        Check.True(parsed.TagNumber is null && parsed.ParsedBaggageId is null, "A BCM names no bag.");
-        Check.True(!await db.ParsedBaggages.AnyAsync(TestContext.Current.CancellationToken), "A BCM creates no bag.");
+        Check.True(parsed.TagNumber is null && parsed.ParsedDepartureBaggageId is null, "A BCM names no bag.");
+        Check.True(!await db.ParsedDepartureBaggages.AnyAsync(TestContext.Current.CancellationToken), "A BCM creates no bag.");
     }
 
     [Fact(DisplayName = "BRS policy: an invalid element that BRS does not use is skipped with a warning and the message is still processed")]

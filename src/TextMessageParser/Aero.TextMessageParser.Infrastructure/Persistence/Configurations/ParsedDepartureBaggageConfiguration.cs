@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aero.TextMessageParser.Infrastructure.Persistence.Configurations;
 
-internal sealed class ParsedBaggageConfiguration : IEntityTypeConfiguration<ParsedBaggage>
+internal sealed class ParsedDepartureBaggageConfiguration : IEntityTypeConfiguration<ParsedDepartureBaggage>
 {
-    public void Configure(EntityTypeBuilder<ParsedBaggage> builder)
+    public void Configure(EntityTypeBuilder<ParsedDepartureBaggage> builder)
     {
-        builder.ToTable("ParsedBaggages", "ops");
-        builder.HasKey(e => e.Id).HasName("PK_ParsedBaggageId");
+        builder.ToTable("ParsedDepartureBaggages", "ops");
+        builder.HasKey(e => e.Id).HasName("PK_ParsedDepartureBaggageId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
         builder.Property(e => e.TagNumber).HasMaxLength(10).IsRequired();
         builder.Property(e => e.AirlineCode).HasMaxLength(3).IsRequired();
@@ -37,28 +37,28 @@ internal sealed class ParsedBaggageConfiguration : IEntityTypeConfiguration<Pars
         // The final guard: one row per bag on a flight, whatever the processing order or concurrency.
         builder.HasIndex(e => new { e.TagNumber, e.AirlineCode, e.FlightNumber, e.FlightDate })
             .IsUnique()
-            .HasDatabaseName("UX_ParsedBaggages_Tag_Flight");
+            .HasDatabaseName("UX_ParsedDepartureBaggages_Tag_Flight");
         builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDate });
         builder.HasIndex(e => e.PassengerId);
 
         builder.HasOne(e => e.Passenger).WithMany().HasForeignKey(e => e.PassengerId).OnDelete(DeleteBehavior.SetNull);
-        builder.HasMany(e => e.Onwards).WithOne().HasForeignKey(e => e.ParsedBaggageId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(e => e.Onwards).WithOne().HasForeignKey(e => e.ParsedDepartureBaggageId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-internal sealed class ParsedBaggageOnwardConfiguration : IEntityTypeConfiguration<ParsedBaggageOnward>
+internal sealed class ParsedDepartureBaggageOnwardConfiguration : IEntityTypeConfiguration<ParsedDepartureBaggageOnward>
 {
-    public void Configure(EntityTypeBuilder<ParsedBaggageOnward> builder)
+    public void Configure(EntityTypeBuilder<ParsedDepartureBaggageOnward> builder)
     {
-        builder.ToTable("ParsedBaggageOnwards", "ops");
-        builder.HasKey(e => e.Id).HasName("PK_ParsedBaggageOnwardId");
+        builder.ToTable("ParsedDepartureBaggageOnwards", "ops");
+        builder.HasKey(e => e.Id).HasName("PK_ParsedDepartureBaggageOnwardId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
-        builder.Property(e => e.ParsedBaggageId).HasColumnType("BIGINT");
+        builder.Property(e => e.ParsedDepartureBaggageId).HasColumnType("BIGINT");
         builder.Property(e => e.AirlineCode).HasMaxLength(3).IsRequired();
         builder.Property(e => e.FlightNumber).HasMaxLength(6).IsRequired();
         builder.Property(e => e.FlightDate).HasMaxLength(10).IsRequired();
         builder.Property(e => e.Destination).HasMaxLength(3).IsRequired();
-        builder.HasIndex(e => e.ParsedBaggageId);
+        builder.HasIndex(e => e.ParsedDepartureBaggageId);
     }
 }
 
@@ -85,14 +85,14 @@ internal sealed class ParsedPassengerConfiguration : IEntityTypeConfiguration<Pa
     }
 }
 
-internal sealed class BaggageEventConfiguration : IEntityTypeConfiguration<BaggageEvent>
+internal sealed class DepartureBaggageEventConfiguration : IEntityTypeConfiguration<DepartureBaggageEvent>
 {
-    public void Configure(EntityTypeBuilder<BaggageEvent> builder)
+    public void Configure(EntityTypeBuilder<DepartureBaggageEvent> builder)
     {
-        builder.ToTable("BaggageEvents", "ops");
-        builder.HasKey(e => e.Id).HasName("PK_BaggageEventId");
+        builder.ToTable("DepartureBaggageEvents", "ops");
+        builder.HasKey(e => e.Id).HasName("PK_DepartureBaggageEventId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
-        builder.Property(e => e.ParsedBaggageId).HasColumnType("BIGINT");
+        builder.Property(e => e.ParsedDepartureBaggageId).HasColumnType("BIGINT");
         builder.Property(e => e.TagNumber).HasMaxLength(10);
         builder.Property(e => e.MessageType).HasMaxLength(10).IsRequired();
         builder.Property(e => e.TextMessageId).HasColumnType("BIGINT");
@@ -107,13 +107,13 @@ internal sealed class BaggageEventConfiguration : IEntityTypeConfiguration<Bagga
         builder.Property(e => e.ConsumedAt).HasColumnType("TIMESTAMPTZ");
 
         // The feed (GET /api/parsedmessages): events nobody has acknowledged yet.
-        builder.HasIndex(e => e.Id).HasDatabaseName("IX_BaggageEvents_Unconsumed").HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
-        builder.HasIndex(e => e.ParsedBaggageId);
+        builder.HasIndex(e => e.Id).HasDatabaseName("IX_DepartureBaggageEvents_Unconsumed").HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+        builder.HasIndex(e => e.ParsedDepartureBaggageId);
         builder.HasIndex(e => e.TagNumber);
         // A text message is processed once: one event per bag. (A NULL tag, a BCM, is never equal to another NULL.)
-        builder.HasIndex(e => new { e.TextMessageId, e.TagNumber }).IsUnique().HasDatabaseName("UX_BaggageEvents_Message_Tag");
+        builder.HasIndex(e => new { e.TextMessageId, e.TagNumber }).IsUnique().HasDatabaseName("UX_DepartureBaggageEvents_Message_Tag");
 
-        builder.HasOne(e => e.Baggage).WithMany().HasForeignKey(e => e.ParsedBaggageId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(e => e.Baggage).WithMany().HasForeignKey(e => e.ParsedDepartureBaggageId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<TextMessage>().WithMany().HasForeignKey(e => e.TextMessageId).OnDelete(DeleteBehavior.Cascade);
     }
 }

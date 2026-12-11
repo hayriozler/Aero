@@ -10,4 +10,6 @@ public sealed record BagRemovalDto(
     string FlightIataDate,
     string Destination,
     List<string> BagTags,
-    string? PartNumber = null);
+    string? PartNumber = null,
+    List<OnwardFlightDto>? Onwards = null,
+    List<InboundFlightDto>? Inbounds = null);

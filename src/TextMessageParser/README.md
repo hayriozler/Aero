@@ -171,11 +171,11 @@ same message sent twice used to give two rows.
 | Table | One row per | Notes |
 |---|---|---|
 | `TextMessages` | distinct text | Append-only raw log. `SenderKey` (client of the token), `MessageType` (routing key), `TextHash` (SHA-256 of the normalised body), `DuplicateCount`, `LastReceivedAt`. Unique index `UX_TextMessages_Dedup` on (`SenderKey`, `MessageType`, `TextHash`). |
-| `ParsedBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDate`. `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedBaggageOnwards`. |
+| `ParsedDepartureBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDate`. `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedDepartureBaggageOnwards`. |
 | `ParsedPassengers` | passenger | Key (unique): PNR `.L` + name + flight when the message has a `.L`, else name + flight. The name stays in the PNR key because one PNR holds several passengers. Bags point to it (`PassengerId`): one passenger, many bags. |
-| `BaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the feed behind `GET /api/parsedmessages`. |
-| `ParsedFlights` | flight at an airport | Unique on `AirlineCode` + `FlightNumber` + `FlightDate` + `Airport` (the `.V` station). `State` OPEN / CLOSED, `OpenedAtUtc`, `ClosedAtUtc`, `LastTextMessageId`, the same order key as bags. |
-| `FlightEvents` | BCM | History of FOM, FCM and DBM: text message id (unique, one event per message), event time, part number, `Applied`, `IsConsumed`. The feed behind `GET /api/flightevents`. |
+| `DepartureBaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the feed behind `GET /api/parsedmessages`. |
+| `ParsedDepartureFlights` | flight at an airport | Unique on `AirlineCode` + `FlightNumber` + `FlightDate` + `Airport` (the `.V` station). `State` OPEN / CLOSED, `OpenedAtUtc`, `ClosedAtUtc`, `LastTextMessageId`, the same order key as bags. |
+| `DepartureFlightEvents` | BCM | History of FOM, FCM and DBM: text message id (unique, one event per message), event time, part number, `Applied`, `IsConsumed`. The feed behind `GET /api/flightevents`. |
 
 **Duplicates.** `TextMessageIntake` (called by `POST /api/textmessages`) first looks for the key, otherwise inserts. An insert that
 loses a race fails on the unique index and is then counted as a duplicate of the winner (`UPDATE ... DuplicateCount + 1`, one
@@ -192,10 +192,10 @@ message that is sent again is a duplicate too.
 | BSM DEL | status DELETED (the row stays, as a tombstone) |
 | BUM | status UNLOADED |
 | BPM | create or update like a BSM, keep the status, replace `ProcessingData` with the .J/.U/.B/.Q of the message; `.B` tags count as bags |
-| BCM FOM, FCM | no bag; a BaggageEvent without tag as before, plus the flight state below |
+| BCM FOM, FCM | no bag; a DepartureBaggageEvent without tag as before, plus the flight state below |
 
 **Order.** Each bag remembers the key (message time = `TextMessage.ReceivedAtUtc`, `.V` part number, text message id) of the last
-message applied. A message with a smaller key is stored in `BaggageEvents` with `Applied = false` and does not change the bag, so
+message applied. A message with a smaller key is stored in `DepartureBaggageEvents` with `Applied = false` and does not change the bag, so
 an older BSM cannot overwrite a newer BSM CHG or bring back a deleted bag. The unique indexes on bag and passenger are the final
 guard: two writers creating the same bag at once leave one row, the loser fails with a `DbUpdateException` that
 `FailureClassifier` treats as transient, and the message is retried (it then finds the row).
@@ -211,7 +211,7 @@ Legacy copies of the same text keep a `#<id>` suffix on `TextHash`; the first co
 
 `ParsedFlightWriter` runs inside the same `SaveChanges` as the bag writer. FOM sets the flight `OPEN`, FCM sets it `CLOSED`; the
 row is created by the first of them. The order rule is the one of the bags: a FOM or FCM older than the last one applied is only
-written to `FlightEvents` (`Applied = false`), so a late FOM cannot reopen a flight a newer FCM closed. A FOM on an open flight
+written to `DepartureFlightEvents` (`Applied = false`), so a late FOM cannot reopen a flight a newer FCM closed. A FOM on an open flight
 (another text, same flight) adds an event and leaves the state, and its time, as they are. The same text sent twice never gets
 here (text de-duplication), and the unique index on the flight is the final guard against two writers creating it at once.
 DBM (delete baggage) changes no flight state: it is history only, and creates no flight.

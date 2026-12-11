@@ -8,12 +8,12 @@ public interface ITextMessageParserDbContext
     DbSet<TextMessage> TextMessages { get; }
     DbSet<TextMessageError> MessageErrors { get; }
     DbSet<ElementError> ElementErrors { get; }
-    DbSet<ParsedBaggage> ParsedBaggages { get; }
+    DbSet<ParsedDepartureBaggage> ParsedDepartureBaggages { get; }
     DbSet<ParsedPassenger> ParsedPassengers { get; }
-    DbSet<BaggageEvent> BaggageEvents { get; }
-    DbSet<ParsedFlight> ParsedFlights { get; }
-    DbSet<ParsedFlightDestination> ParsedFlightDestinations { get; }
-    DbSet<FlightEvent> FlightEvents { get; }
+    DbSet<DepartureBaggageEvent> DepartureBaggageEvents { get; }
+    DbSet<ParsedDepartureFlight> ParsedDepartureFlights { get; }
+    DbSet<ParsedDepartureFlightDestination> ParsedDepartureFlightDestinations { get; }
+    DbSet<DepartureFlightEvent> DepartureFlightEvents { get; }
     /// <summary>Atomically claims up to <paramref name="batchSize"/> unprocessed messages and returns their ids.</summary>
     Task<List<long>> ClaimPendingAsync(DateTime startedAtUtc, int batchSize, CancellationToken cancellationToken);
 

@@ -15,13 +15,13 @@ public class ParsedMessageTests
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, BsmText(V, F, N1, P));
 
-        var bag = await db.ParsedBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken);
+        var bag = await db.ParsedDepartureBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal("0220123456", bag.TagNumber, "Bag tag.");
         Check.Equal("LH", bag.AirlineCode, "Airline code.");
         Check.Equal("400", bag.FlightNumber, "Flight number.");
         Check.Equal("JOHN DOE", bag.Passenger?.Name, "Passenger name.");
         Check.Equal(BaggageStatus.Active, bag.Status, "A BSM makes the bag active.");
-        var ev = await db.BaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
+        var ev = await db.DepartureBaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
         Check.True(!ev.IsConsumed && ev.Applied, "A new event is applied and not consumed.");
     }
 
@@ -32,7 +32,7 @@ public class ParsedMessageTests
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, BsmText(V, F, N1));
 
-        var data = (await db.BaggageEvents.SingleAsync(TestContext.Current.CancellationToken)).ReadData();
+        var data = (await db.DepartureBaggageEvents.SingleAsync(TestContext.Current.CancellationToken)).ReadData();
         Check.True(data.Passenger is null, "Without .S and .P there is no passenger, not a passenger with '\\0' and empty strings.");
         Check.True(await db.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken) == 0, "No passenger row.");
     }
@@ -43,7 +43,7 @@ public class ParsedMessageTests
     {
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, BsmText(V, F, N1));
-        var ev = await db.BaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
+        var ev = await db.DepartureBaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
         var at = new DateTime(2026, 11, 8, 12, 0, 0, DateTimeKind.Utc);
 
         ev.MarkConsumed(at);

@@ -27,7 +27,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
             long? afterId) =>
         {
             var take = Math.Clamp(limit ?? _defaultLimit, 1, _maxLimit);
-            var rows = await db.BaggageEvents
+            var rows = await db.DepartureBaggageEvents
                 .AsNoTracking()
                 .Where(e => !e.IsConsumed && e.Applied && e.Id > (afterId ?? 0))
                 .OrderBy(e => e.Id)
@@ -53,7 +53,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
 
             var now = DateTime.UtcNow;
             var ids = request.Ids.Distinct().ToList();
-            var updated = await db.BaggageEvents
+            var updated = await db.DepartureBaggageEvents
                 .Where(e => ids.Contains(e.Id) && !e.IsConsumed)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(e => e.IsConsumed, true)
@@ -68,7 +68,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest);
     }
 
-    private static ParsedMessageResponse ToResponse(BaggageEvent e)
+    private static ParsedMessageResponse ToResponse(DepartureBaggageEvent e)
     {
         var data = e.ReadData();
         return new(

@@ -13,8 +13,8 @@ public class BaggageStateTests
     private const string _seat14C = ".S/Y/14C/C/001";
     private const string _flightToLhr = ".F/LH400/12NOV/LHR/Y";
 
-    private static Task<ParsedBaggage> OnlyBagAsync(Aero.TextMessageParser.Infrastructure.Persistence.TextMessageParserDbContext db) =>
-        db.ParsedBaggages.Include(b => b.Passenger).Include(b => b.Onwards).SingleAsync(TestContext.Current.CancellationToken);
+    private static Task<ParsedDepartureBaggage> OnlyBagAsync(Aero.TextMessageParser.Infrastructure.Persistence.TextMessageParserDbContext db) =>
+        db.ParsedDepartureBaggages.Include(b => b.Passenger).Include(b => b.Onwards).SingleAsync(TestContext.Current.CancellationToken);
 
     [Fact(DisplayName = "BSM CHG: updates the bag (destination) and the passenger (seat) instead of adding a row")]
     public async Task Chg_updates_the_bag()
@@ -28,7 +28,7 @@ public class BaggageStateTests
         Check.Equal("14C", bag.Passenger!.SeatNumber, "Seat follows the CHG.");
         Check.Equal(BaggageStatus.Active, bag.Status, "Still active.");
         Check.Equal(1, await db.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken), "The passenger is updated, not added.");
-        Check.Equal(2, await db.BaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Both messages are in the history.");
+        Check.Equal(2, await db.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Both messages are in the history.");
     }
 
     [Fact(DisplayName = "BSM DEL: marks the bag deleted and keeps the row and its history")]
@@ -41,7 +41,7 @@ public class BaggageStateTests
         var bag = await OnlyBagAsync(db);
         Check.Equal(BaggageStatus.Deleted, bag.Status, "Deleted.");
         Check.True(bag.StatusChangedAtUtc == T0.AddMinutes(5), "Status time is the message time.");
-        Check.Equal(2, await db.BaggageEvents.CountAsync(TestContext.Current.CancellationToken), "History keeps both.");
+        Check.Equal(2, await db.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "History keeps both.");
     }
 
     [Fact(DisplayName = "BUM: marks the bag unloaded")]
@@ -77,7 +77,7 @@ public class BaggageStateTests
         var bag = await OnlyBagAsync(db);
         Check.Equal("LHR", bag.Destination, "Destination of the newer CHG stays.");
         Check.Equal("14C", bag.Passenger!.SeatNumber, "Seat of the newer CHG stays.");
-        var events = await db.BaggageEvents.OrderBy(e => e.Id).ToListAsync(TestContext.Current.CancellationToken);
+        var events = await db.DepartureBaggageEvents.OrderBy(e => e.Id).ToListAsync(TestContext.Current.CancellationToken);
         Check.SequenceEqual([true, false], events.Select(e => e.Applied), "The older message is history only.");
         Check.True(bag.LastMessageAtUtc == T0.AddMinutes(10), "The bag keeps the newest message time.");
     }
@@ -117,7 +117,7 @@ public class BaggageStateTests
             "The scanner and the load unit of the BPM are on the bag.");
         Check.Equal(BaggageStatus.Active, bag.Status, "A BPM does not change the status.");
         Check.Equal("JOHN DOE", bag.Passenger!.Name, "The BSM data stays.");
-        Check.Equal(2, await db.BaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Both are in the history.");
+        Check.Equal(2, await db.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Both are in the history.");
     }
 
     [Fact(DisplayName = "Bags link to passengers: one passenger, many bags")]
@@ -127,7 +127,7 @@ public class BaggageStateTests
         await SendAsync(db, BsmText(V, F, ".N/0220123456002", P, _seat12A), T0);
         await SendAsync(db, BsmText(V, F, N3, P, _seat12A), T0.AddMinutes(1));
 
-        var bags = await db.ParsedBaggages.ToListAsync(TestContext.Current.CancellationToken);
+        var bags = await db.ParsedDepartureBaggages.ToListAsync(TestContext.Current.CancellationToken);
         Check.Equal(3, bags.Count, "Two tags of .N plus the second message.");
         Check.Equal(1, bags.Select(b => b.PassengerId).Distinct().Count(), "All bags point to the same passenger.");
         Check.Equal(1, await db.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken), "One passenger row.");

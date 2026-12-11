@@ -21,14 +21,14 @@ public class FlightStateTests
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, Fom(), T0);
 
-        var flight = await db.ParsedFlights.SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal("LH", flight.AirlineCode, "Airline.");
         Check.Equal("400", flight.FlightNumber, "Number.");
         Check.Equal("12NOV", flight.FlightDate, "Date.");
         Check.Equal("FRA", flight.Airport, "The airport of .V.");
         Check.Equal(FlightState.Open, flight.State, "Open.");
         Check.True(flight.OpenedAtUtc == T0 && flight.ClosedAtUtc is null, "Opened at the message time, not closed.");
-        var ev = await db.FlightEvents.SingleAsync(TestContext.Current.CancellationToken);
+        var ev = await db.DepartureFlightEvents.SingleAsync(TestContext.Current.CancellationToken);
         Check.True(ev.Applied && !ev.IsConsumed && ev.MessageType == "FOM", "An applied, unconsumed FOM event.");
     }
 
@@ -39,10 +39,10 @@ public class FlightStateTests
         await SendAsync(db, Fom(), T0);
         await SendAsync(db, Fcm(), T0.AddHours(1));
 
-        var flight = await db.ParsedFlights.SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal(FlightState.Closed, flight.State, "Closed.");
         Check.True(flight.ClosedAtUtc == T0.AddHours(1) && flight.StateChangedAtUtc == T0.AddHours(1), "Close time is the message time.");
-        Check.Equal(2, await db.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "Both are in the history.");
+        Check.Equal(2, await db.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "Both are in the history.");
     }
 
     [Fact(DisplayName = "A repeated FOM (different text, same flight) adds an event but no flight row and no state change")]
@@ -52,10 +52,10 @@ public class FlightStateTests
         await SendAsync(db, Fom(), T0);
         await SendAsync(db, BcmText("FOM", ".V/1LFRA", F), T0.AddMinutes(5));
 
-        var flight = await db.ParsedFlights.SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal(FlightState.Open, flight.State, "Still open.");
         Check.True(flight.StateChangedAtUtc == T0, "The state did not change, so neither does its time.");
-        Check.Equal(2, await db.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "Each message is one event.");
+        Check.Equal(2, await db.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "Each message is one event.");
     }
 
     [Fact(DisplayName = "The same FOM text received again is a duplicate: no second event")]
@@ -66,7 +66,7 @@ public class FlightStateTests
         var second = await SendAsync(db, Fom(), T0.AddMinutes(1));
 
         Check.True(second.IsDuplicate, "Duplicate.");
-        Check.Equal(1, await db.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "One event.");
+        Check.Equal(1, await db.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "One event.");
     }
 
     [Fact(DisplayName = "Out of order: an older FOM cannot reopen a flight a newer FCM closed; it is history only")]
@@ -76,10 +76,10 @@ public class FlightStateTests
         await SendAsync(db, Fcm(), T0.AddHours(1));
         await SendAsync(db, Fom(), T0);
 
-        var flight = await db.ParsedFlights.SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal(FlightState.Closed, flight.State, "Stays closed.");
         Check.True(flight.OpenedAtUtc is null, "The older FOM did not touch the flight.");
-        var events = await db.FlightEvents.OrderBy(e => e.Id).ToListAsync(TestContext.Current.CancellationToken);
+        var events = await db.DepartureFlightEvents.OrderBy(e => e.Id).ToListAsync(TestContext.Current.CancellationToken);
         Check.SequenceEqual([true, false], events.Select(e => e.Applied), "The older one is not applied.");
     }
 
@@ -91,7 +91,7 @@ public class FlightStateTests
         await SendAsync(db, Fcm(), T0.AddHours(1));
         await SendAsync(db, BcmText("FOM", ".V/2LFRA", F), T0.AddHours(2));
 
-        var flight = await db.ParsedFlights.SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal(FlightState.Open, flight.State, "Open again.");
         Check.True(flight.OpenedAtUtc == T0.AddHours(2), "Reopened at the new time.");
     }
@@ -104,7 +104,7 @@ public class FlightStateTests
         await SendAsync(db, BcmText("FOM", ".V/7LMUC", F), T0);
         await SendAsync(db, BcmText("FOM", V, ".F/LH400/13NOV/JFK/Y"), T0);
 
-        Check.Equal(3, await db.ParsedFlights.CountAsync(TestContext.Current.CancellationToken), "Three keys, three flights.");
+        Check.Equal(3, await db.ParsedDepartureFlights.CountAsync(TestContext.Current.CancellationToken), "Three keys, three flights.");
     }
 
     [Fact(DisplayName = "FOM stores the destination of .F on the event and as the first destination of the flight")]
@@ -113,10 +113,10 @@ public class FlightStateTests
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, Fom(), T0);
 
-        var flight = await db.ParsedFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
         Check.SequenceEqual(["JFK"], flight.Destinations.Select(d => d.Airport), "One destination.");
         Check.True(flight.NextDestination == "JFK" && flight.FinalDestination == "JFK", "Next and final are both JFK for a single destination.");
-        Check.Equal("JFK", (await db.FlightEvents.SingleAsync(TestContext.Current.CancellationToken)).Destination, "On the event.");
+        Check.Equal("JFK", (await db.DepartureFlightEvents.SingleAsync(TestContext.Current.CancellationToken)).Destination, "On the event.");
     }
 
     [Fact(DisplayName = "A flight collects several destinations: no duplicate for a repeated one, an older message does not reorder the list, the key stays one row")]
@@ -128,11 +128,11 @@ public class FlightStateTests
         await SendAsync(db, BcmText("FOM", ".V/3LFRA", ".F/LH400/12NOV/JFK/J"), T0.AddHours(2));     // JFK again
         await SendAsync(db, BcmText("FOM", ".V/4LFRA", ".F/LH400/12NOV/BOS/Y"), T0.AddMinutes(-30)); // older message, new destination
 
-        var flight = await db.ParsedFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
         Check.SequenceEqual(["JFK", "EWR", "BOS"], flight.Destinations.OrderBy(d => d.Sequence).Select(d => d.Airport), "First seen first, no duplicate.");
         Check.SequenceEqual([1, 2, 3], flight.Destinations.OrderBy(d => d.Sequence).Select(d => d.Sequence), "Sequences are stable.");
         Check.True(flight.NextDestination == "JFK" && flight.FinalDestination == "BOS", "Next is the first seen, final is the last of the list.");
-        Check.Equal(4, await db.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "Each message has its event with its own destination.");
+        Check.Equal(4, await db.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "Each message has its event with its own destination.");
     }
 
     [Fact(DisplayName = "A .F without destination adds no destination row")]
@@ -141,10 +141,10 @@ public class FlightStateTests
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, BcmText("FOM", V, ".F/LH400/12NOV"), T0);
 
-        var flight = await db.ParsedFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.Include(f => f.Destinations).SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal(0, flight.Destinations.Count, "None.");
         Check.True(flight.NextDestination is null && flight.FinalDestination is null, "Next and final are null.");
-        Check.True((await db.FlightEvents.SingleAsync(TestContext.Current.CancellationToken)).Destination is null, "Null on the event.");
+        Check.True((await db.DepartureFlightEvents.SingleAsync(TestContext.Current.CancellationToken)).Destination is null, "Null on the event.");
     }
 
     [Fact(DisplayName = "DBM is history only: no flight is created and the state of a known flight does not change")]
@@ -152,13 +152,13 @@ public class FlightStateTests
     {
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, BcmText("DBM", V, F), T0);
-        Check.Equal(0, await db.ParsedFlights.CountAsync(TestContext.Current.CancellationToken), "No flight from a DBM alone.");
+        Check.Equal(0, await db.ParsedDepartureFlights.CountAsync(TestContext.Current.CancellationToken), "No flight from a DBM alone.");
 
         await SendAsync(db, Fom(), T0.AddMinutes(1));
         await SendAsync(db, BcmText("DBM", ".V/2LFRA", F), T0.AddMinutes(2));
-        var flight = await db.ParsedFlights.SingleAsync(TestContext.Current.CancellationToken);
+        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
         Check.Equal(FlightState.Open, flight.State, "State unchanged by a DBM.");
-        Check.Equal(3, await db.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "All three are history.");
+        Check.Equal(3, await db.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "All three are history.");
     }
 
     [Fact(DisplayName = "A BCM is still in the bag feed (no change for existing consumers) and also in the flight feed")]
@@ -167,8 +167,8 @@ public class FlightStateTests
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, Fom(), T0);
 
-        Check.Equal(1, await db.BaggageEvents.CountAsync(e => e.MessageType == "BCMFOM", TestContext.Current.CancellationToken), "Bag event kept.");
-        Check.Equal(1, await db.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "Flight event added.");
+        Check.Equal(1, await db.DepartureBaggageEvents.CountAsync(e => e.MessageType == "BCMFOM", TestContext.Current.CancellationToken), "Bag event kept.");
+        Check.Equal(1, await db.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "Flight event added.");
     }
 }
 
@@ -184,7 +184,7 @@ public class FlightPostgresTests(PostgresFixture postgres) : IClassFixture<Postg
         await SendAsync(db, BcmText("FOM", V, F), T0);
 
         await using var other = PostgresFixture.CreateContext(cs);
-        other.ParsedFlights.Add(ParsedFlight.Create("LH", "400", "12NOV", "FRA", 99, T0, 0));
+        other.ParsedDepartureFlights.Add(ParsedDepartureFlight.Create("LH", "400", "12NOV", "FRA", 99, T0, 0));
         await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
@@ -215,14 +215,14 @@ public class FlightPostgresTests(PostgresFixture postgres) : IClassFixture<Postg
         {
             await using var db = PostgresFixture.CreateContext(cs);
             foreach (var id in new[] { idA, idB })
-                if (!await db.FlightEvents.AnyAsync(e => e.TextMessageId == id, TestContext.Current.CancellationToken))
+                if (!await db.DepartureFlightEvents.AnyAsync(e => e.TextMessageId == id, TestContext.Current.CancellationToken))
                     await ProcessAsync(db, id);
         }
 
         await using var check = PostgresFixture.CreateContext(cs);
-        Check.Equal(1, await check.ParsedFlights.CountAsync(TestContext.Current.CancellationToken), "One flight row.");
-        Check.Equal(2, await check.FlightEvents.CountAsync(TestContext.Current.CancellationToken), "Both are in the history.");
-        Check.Equal(FlightState.Closed, (await check.ParsedFlights.SingleAsync(TestContext.Current.CancellationToken)).State, "The newer FCM wins.");
+        Check.Equal(1, await check.ParsedDepartureFlights.CountAsync(TestContext.Current.CancellationToken), "One flight row.");
+        Check.Equal(2, await check.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "Both are in the history.");
+        Check.Equal(FlightState.Closed, (await check.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken)).State, "The newer FCM wins.");
     }
 
     [Fact(DisplayName = "Postgres: the flight and flight event endpoints list, page, filter and acknowledge")]

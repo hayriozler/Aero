@@ -26,8 +26,8 @@ public class DuplicateIntakeTests
         Check.True(message.LastReceivedAt == T0.AddMinutes(N - 1), "The last receipt time follows the resends.");
         Check.True(!results[0].IsDuplicate && results.Skip(1).All(r => r.IsDuplicate), "Only the first is new.");
         Check.True(results.All(r => r.Id == message.Id), "Every answer carries the id of the first copy.");
-        Check.Equal(1, await db.ParsedBaggages.CountAsync(TestContext.Current.CancellationToken), "One bag row.");
-        Check.Equal(1, await db.BaggageEvents.CountAsync(TestContext.Current.CancellationToken), "One event: a duplicate does not touch the parsed tables.");
+        Check.Equal(1, await db.ParsedDepartureBaggages.CountAsync(TestContext.Current.CancellationToken), "One bag row.");
+        Check.Equal(1, await db.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "One event: a duplicate does not touch the parsed tables.");
         Check.Equal(1, await db.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken), "One passenger row.");
     }
 

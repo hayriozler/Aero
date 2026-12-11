@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.TextMessageParser.Application.Services;
 
 /// <summary>
-/// Turns a parsed BCM into flight state: one <see cref="ParsedFlight"/> per airline + number + date + airport (created or
-/// updated by FOM and FCM) and one <see cref="FlightEvent"/> per message as history. Nothing is saved here; the processor saves
+/// Turns a parsed BCM into flight state: one <see cref="ParsedDepartureFlight"/> per airline + number + date + airport (created or
+/// updated by FOM and FCM) and one <see cref="DepartureFlightEvent"/> per message as history. Nothing is saved here; the processor saves
 /// everything with the text message status in one transaction and the unique index on the flight is the final guard.
 /// </summary>
 /// <remarks>
@@ -41,9 +41,9 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
         {
             if (flight is null)
             {
-                flight = ParsedFlight.Create(airline, number, date, airport, message.Id, at, part);
+                flight = ParsedDepartureFlight.Create(airline, number, date, airport, message.Id, at, part);
                 flight.Apply(state, at, part, message.Id);
-                db.ParsedFlights.Add(flight);
+                db.ParsedDepartureFlights.Add(flight);
             }
             else if (flight.IsNewerOrSame(at, part, message.Id))
                 flight.Apply(state, at, part, message.Id);
@@ -55,12 +55,12 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
             flight.AddDestination(destination, message.Id);
         }
 
-        db.FlightEvents.Add(FlightEvent.Create(message.Id, type, flight, at, part, applied, bcm.AckRequest, bcm.SourceIndicator,
+        db.DepartureFlightEvents.Add(DepartureFlightEvent.Create(message.Id, type, flight, at, part, applied, bcm.AckRequest, bcm.SourceIndicator,
             airline, number, date, airport, destination));
     }
 
-    private async Task<ParsedFlight?> FindAsync(string airline, string number, string date, string airport, CancellationToken cancellationToken) =>
-        db.ParsedFlights.Local.FirstOrDefault(f => f.AirlineCode == airline && f.FlightNumber == number && f.FlightDate == date && f.Airport == airport)
-        ?? await db.ParsedFlights.Include(f => f.Destinations).FirstOrDefaultAsync(
+    private async Task<ParsedDepartureFlight?> FindAsync(string airline, string number, string date, string airport, CancellationToken cancellationToken) =>
+        db.ParsedDepartureFlights.Local.FirstOrDefault(f => f.AirlineCode == airline && f.FlightNumber == number && f.FlightDate == date && f.Airport == airport)
+        ?? await db.ParsedDepartureFlights.Include(f => f.Destinations).FirstOrDefaultAsync(
             f => f.AirlineCode == airline && f.FlightNumber == number && f.FlightDate == date && f.Airport == airport, cancellationToken);
 }

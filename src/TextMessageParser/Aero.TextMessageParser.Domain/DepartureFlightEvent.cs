@@ -2,15 +2,15 @@ namespace Aero.TextMessageParser.Domain;
 
 /// <summary>
 /// What one BCM said about one flight: FOM (open), FCM (close) or DBM (delete baggage, history only). The same shape as
-/// <see cref="BaggageEvent"/>; a consumer reads the unconsumed, applied ones in id order and acknowledges them.
+/// <see cref="DepartureBaggageEvent"/>; a consumer reads the unconsumed, applied ones in id order and acknowledges them.
 /// </summary>
-public sealed class FlightEvent
+public sealed class DepartureFlightEvent
 {
-    private FlightEvent() { }
+    private DepartureFlightEvent() { }
 
     public long Id { get; private set; }
-    public long? ParsedFlightId { get; private set; }
-    public ParsedFlight? Flight { get; private set; }
+    public long? ParsedDepartureFlightId { get; private set; }
+    public ParsedDepartureFlight? Flight { get; private set; }
     /// <summary>FOM, FCM or DBM.</summary>
     public string MessageType { get; private set; } = null!;
     public long TextMessageId { get; private set; }
@@ -30,7 +30,7 @@ public sealed class FlightEvent
     public bool IsConsumed { get; private set; }
     public DateTime? ConsumedAt { get; private set; }
 
-    public static FlightEvent Create(long textMessageId, string messageType, ParsedFlight? flight, DateTime eventTimeUtc,
+    public static DepartureFlightEvent Create(long textMessageId, string messageType, ParsedDepartureFlight? flight, DateTime eventTimeUtc,
         int partNumber, bool applied, char? ackRequest, char? sourceIndicator, string airlineCode, string flightNumber,
         string flightDate, string airport, string? destination = null) =>
         new()

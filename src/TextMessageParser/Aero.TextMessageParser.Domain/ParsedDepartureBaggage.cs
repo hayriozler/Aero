@@ -9,11 +9,11 @@ public static class BaggageStatus
 
 /// <summary>
 /// The current state of one bag on one flight, built from every BSM, BSM CHG, BSM DEL, BPM and BUM that mentioned it.
-/// One row per tag number + flight + date (unique index). What happened, message by message, is in <see cref="BaggageEvent"/>.
+/// One row per tag number + flight + date (unique index). What happened, message by message, is in <see cref="DepartureBaggageEvent"/>.
 /// </summary>
-public sealed class ParsedBaggage
+public sealed class ParsedDepartureBaggage
 {
-    private ParsedBaggage() { }
+    private ParsedDepartureBaggage() { }
 
     public long Id { get; private set; }
     public string TagNumber { get; private set; } = null!;
@@ -54,9 +54,9 @@ public sealed class ParsedBaggage
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 
-    public List<ParsedBaggageOnward> Onwards { get; private set; } = [];
+    public List<ParsedDepartureBaggageOnward> Onwards { get; private set; } = [];
 
-    public static ParsedBaggage Create(string tagNumber, string airlineCode, string flightNumber, string flightDate,
+    public static ParsedDepartureBaggage Create(string tagNumber, string airlineCode, string flightNumber, string flightDate,
         long textMessageId, DateTime messageAtUtc, int partNumber) =>
         new()
         {
@@ -128,7 +128,7 @@ public sealed class ParsedBaggage
         BaggageTypeCode = NullIfEmpty(baggageTypeCode);
     }
 
-    public void ReplaceOnwards(IEnumerable<ParsedBaggageOnward> onwards)
+    public void ReplaceOnwards(IEnumerable<ParsedDepartureBaggageOnward> onwards)
     {
         Onwards.Clear();
         Onwards.AddRange(onwards);
@@ -141,17 +141,17 @@ public sealed class ParsedBaggage
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }
 
-public sealed class ParsedBaggageOnward
+public sealed class ParsedDepartureBaggageOnward
 {
-    private ParsedBaggageOnward() { }
+    private ParsedDepartureBaggageOnward() { }
     public long Id { get; private set; }
-    public long ParsedBaggageId { get; private set; }
+    public long ParsedDepartureBaggageId { get; private set; }
     public string AirlineCode { get; private set; } = null!;
     public string FlightNumber { get; private set; } = null!;
     public string FlightDate { get; private set; } = null!;
     public string Destination { get; private set; } = null!;
     public char? Class { get; private set; }
 
-    public static ParsedBaggageOnward Create(string airlineCode, string flightNumber, string flightDate, string destination, char? flightClass) =>
+    public static ParsedDepartureBaggageOnward Create(string airlineCode, string flightNumber, string flightDate, string destination, char? flightClass) =>
         new() { AirlineCode = airlineCode, FlightNumber = flightNumber, FlightDate = flightDate, Destination = destination, Class = flightClass };
 }

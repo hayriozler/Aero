@@ -6,13 +6,13 @@ namespace Aero.TextMessageParser.Domain;
 /// What one message said about one bag (or about a flight, for a BCM). Replaces the old row per parsed message: a message that
 /// is received again never gets here a second time, because the text message itself is de-duplicated first.
 /// </summary>
-public sealed class BaggageEvent
+public sealed class DepartureBaggageEvent
 {
-    private BaggageEvent() { }
+    private DepartureBaggageEvent() { }
 
     public long Id { get; private set; }
-    public long? ParsedBaggageId { get; private set; }
-    public ParsedBaggage? Baggage { get; private set; }
+    public long? ParsedDepartureBaggageId { get; private set; }
+    public ParsedDepartureBaggage? Baggage { get; private set; }
     public string? TagNumber { get; private set; }
     public string MessageType { get; private set; } = null!;
     public long TextMessageId { get; private set; }
@@ -33,7 +33,7 @@ public sealed class BaggageEvent
     public bool IsConsumed { get; private set; }
     public DateTime? ConsumedAt { get; private set; }
 
-    public static BaggageEvent Create(long textMessageId, string messageType, string? tagNumber, ParsedBaggage? baggage,
+    public static DepartureBaggageEvent Create(long textMessageId, string messageType, string? tagNumber, ParsedDepartureBaggage? baggage,
         DateTime eventTimeUtc, int partNumber, bool applied, char? ackRequest, char? sourceIndicator, string sourceAirport,
         string airlineCode, string flightNumber, string flightDate, string? destination, BaggageEventData data) =>
         new()
@@ -66,7 +66,7 @@ public sealed class BaggageEvent
     }
 }
 
-/// <summary>The parsed detail of an event, stored as JSON (camelCase) in <see cref="BaggageEvent.Data"/>.</summary>
+/// <summary>The parsed detail of an event, stored as JSON (camelCase) in <see cref="DepartureBaggageEvent.Data"/>.</summary>
 public sealed record BaggageEventData
 {
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -81,6 +81,8 @@ public sealed record BaggageEventData
     public List<EventOnward> Onwards { get; init; } = [];
     public EventPassenger? Passenger { get; init; }
     public EventWeight? Weight { get; init; }
+    /// <summary>The .I elements of the message, kept as inbound information of the departure or transfer bag (null when there were none).</summary>
+    public List<EventInbound>? Inbounds { get; init; }
     /// <summary>BPM only: .J, .U, .B and .Q as parsed.</summary>
     public EventProcessing? Processing { get; init; }
 }
@@ -106,3 +108,6 @@ public sealed record EventLoadUnit(string StowageDeviceId, string Compartment, s
     string Sealed, string ConnectionAirline, string ConnectionFlight, string ConnectionDate, string ConnectionDestination);
 
 public sealed record EventIrregularity(string StatusCode, string TagNumber, string ConsecutiveTags);
+
+/// <summary>An .I element: the inbound flight of a bag and the airport it boarded at.</summary>
+public sealed record EventInbound(string AirlineCode, string FlightNumber, string FlightDate, string Origin, char? Class);

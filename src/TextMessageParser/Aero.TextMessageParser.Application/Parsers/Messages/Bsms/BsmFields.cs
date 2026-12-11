@@ -25,6 +25,7 @@ internal sealed class BsmFields
     public bool BagTagStatus { get; private set; }
     public BaggageWeightDto? BaggageWeight { get; private set; }
     public List<OnwardFlightDto> Onwards { get; } = [];
+    public List<InboundFlightDto> Inbounds { get; } = [];
     public List<string> BagTags { get; } = [];
     public ProcessingInfoDto? ProcessingInfo { get; private set; }
     public List<LoadUnitDto> LoadUnits { get; } = [];
@@ -52,6 +53,9 @@ internal sealed class BsmFields
                     break;
                 case OnwardFlightElement o:
                     fields.Onwards.Add(new OnwardFlightDto(o.AirlineCode, o.FlightNumber, o.FlightDate, o.Destination, o.Class));
+                    break;
+                case InboundFlightElement i:
+                    fields.Inbounds.Add(new InboundFlightDto(i.AirlineCode, i.FlightNumber, i.FlightDate, i.Destination, i.Class));
                     break;
                 case PassengerNameElement p:
                     fields.PassengerName = $"{p.PassengerGivenName} {p.PassengerSurname}";

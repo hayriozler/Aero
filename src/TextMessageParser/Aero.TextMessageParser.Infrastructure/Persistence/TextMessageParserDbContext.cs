@@ -14,12 +14,12 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public DbSet<TextMessage> TextMessages => Set<TextMessage>();
     public DbSet<TextMessageError> MessageErrors => Set<TextMessageError>();
     public DbSet<ElementError> ElementErrors => Set<ElementError>();
-    public DbSet<ParsedBaggage> ParsedBaggages => Set<ParsedBaggage>();
+    public DbSet<ParsedDepartureBaggage> ParsedDepartureBaggages => Set<ParsedDepartureBaggage>();
     public DbSet<ParsedPassenger> ParsedPassengers => Set<ParsedPassenger>();
-    public DbSet<BaggageEvent> BaggageEvents => Set<BaggageEvent>();
-    public DbSet<ParsedFlight> ParsedFlights => Set<ParsedFlight>();
-    public DbSet<ParsedFlightDestination> ParsedFlightDestinations => Set<ParsedFlightDestination>();
-    public DbSet<FlightEvent> FlightEvents => Set<FlightEvent>();
+    public DbSet<DepartureBaggageEvent> DepartureBaggageEvents => Set<DepartureBaggageEvent>();
+    public DbSet<ParsedDepartureFlight> ParsedDepartureFlights => Set<ParsedDepartureFlight>();
+    public DbSet<ParsedDepartureFlightDestination> ParsedDepartureFlightDestinations => Set<ParsedDepartureFlightDestination>();
+    public DbSet<DepartureFlightEvent> DepartureFlightEvents => Set<DepartureFlightEvent>();
 
     private const string _claimSql = @"
         UPDATE ""ops"".""TextMessages""
