@@ -1,5 +1,3 @@
-using Aero.TextMessageParser.Domain.Extensions;
-
 namespace Aero.TextMessageParser.Domain.Elements.Validators;
 
 /// <summary>
@@ -7,6 +5,13 @@ namespace Aero.TextMessageParser.Domain.Elements.Validators;
 /// </summary>
 public static class ValidationHelper
 {
+    // February allows 29: the IATA date carries no year.
+    private static readonly int[] _daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+    private static bool IsAsciiDigit(char c) => c is >= '0' and <= '9';
+
+    private static bool IsAsciiUpper(char c) => c is >= 'A' and <= 'Z';
+
     public static bool ValidateAirlineFlightNumber(ReadOnlyMemory<char> airlineFlightNumberValue, out int airlineLength)
     {
         airlineLength = 0;
@@ -39,16 +44,17 @@ public static class ValidationHelper
     {
         if (iataDateValue.Length != 5) return false;
         var span = iataDateValue.Span;
-        if (!char.IsDigit(span[0]) || !char.IsDigit(span[1])) return false;
+        if (!IsAsciiDigit(span[0]) || !IsAsciiDigit(span[1])) return false;
         var day = (span[0] - '0') * 10 + (span[1] - '0');
-        if (day < 1 || day > 31) return false;
-        return Consts.ValidMonths.ContainsSpan(span.Slice(2, 3));
+        var month = Array.IndexOf(Consts.ValidMonths, span.Slice(2, 3).ToString());
+        if (month < 0) return false;
+        return day >= 1 && day <= _daysInMonth[month];
     }
 
     public static bool ValidateAirportCode(ReadOnlyMemory<char> airportCodeValue)
     {
         if (airportCodeValue.Length != 3) return false;
         var span = airportCodeValue.Span;
-        return char.IsLetter(span[0]) && char.IsLetter(span[1]) && char.IsLetter(span[2]);
+        return IsAsciiUpper(span[0]) && IsAsciiUpper(span[1]) && IsAsciiUpper(span[2]);
     }
 }

@@ -16,13 +16,6 @@ public class Rp1745CorpusTests
     // Files 01-12 are RP1745 conformant (expected: accepted), 13-20 are deliberately malformed (expected: rejected).
     private static bool ExpectedValid(string file) => int.Parse(file[..2]) <= 12;
 
-    // Known deviations from the expected result (see report). The test records them but does not fail on them.
-    private static readonly Dictionary<string, string> _knownGaps = new()
-    {
-        ["12_bpm_unsupported_type"] = "BPM is an RP1745 message type but no parser is registered",
-        ["19_bad_wrong_order"] = "Element order is not enforced",
-    };
-
     public static IEnumerable<TheoryDataRow<string>> Files() =>
         Directory.GetFiles(_dir, "*.txt").OrderBy(f => f, StringComparer.Ordinal)
             .Select(f => new TheoryDataRow<string>(Path.GetFileNameWithoutExtension(f)));
@@ -39,6 +32,7 @@ public class Rp1745CorpusTests
             parsed = header.RoutingKey switch
             {
                 "BSM" => new BsmParser(map).ProcessMessage(msg, db),
+                "BPM" => new BpmParser(map).ProcessMessage(msg, db),
                 "BSMCHG" => new BsmChgParser(map).ProcessMessage(msg, db),
                 "BSMDEL" => new BsmDelParser(map).ProcessMessage(msg, db),
                 "BUM" => new BumParser(map).ProcessMessage(msg, db),
@@ -72,11 +66,6 @@ public class Rp1745CorpusTests
         TestContext.Current.SendDiagnosticMessage(line);
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "rp1745-corpus-results.tsv"), line + Environment.NewLine, Encoding.UTF8);
 
-        if (_knownGaps.TryGetValue(name, out var gap))
-        {
-            Check.True(actual != expected, $"Known gap ({gap}) no longer reproduces; remove it from _knownGaps. Detail: {detail}");
-            return;
-        }
         Check.Equal(expected, actual, $"{name}: {detail}");
     }
 }

@@ -5,23 +5,23 @@ using Aero.TextMessageParser.Domain.ValueObjects;
 namespace Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 
 public abstract class BsmParserBase<TResult>(
-    string? changeOfStatus,
+    MessageHeader header,
     IReadOnlyDictionary<string, Element> elementMap)
-    : MessageParser<TResult>(new MessageHeader(Consts.BSM, null, changeOfStatus), elementMap)
+    : MessageParser<TResult>(header, elementMap)
     where TResult : class
 {
     public override IReadOnlyList<ElementSequence> ElementSequences { get; } =
     [
-        new(Consts.V, ElementRequirement.Mandatory,   IsMultiple: false),
-        new(Consts.F, ElementRequirement.Conditional, IsMultiple: false),
-        new(Consts.I, ElementRequirement.Conditional, IsMultiple: true),
-        new(Consts.O, ElementRequirement.Conditional, IsMultiple: true),
-        new(Consts.N, ElementRequirement.Mandatory,   IsMultiple: true),
+        new(Consts.V, ElementRequirement.Mandatory,   IsMultiple: false, OrderRank: 0),
+        new(Consts.I, ElementRequirement.Conditional, IsMultiple: true,  OrderRank: 1),
+        new(Consts.F, ElementRequirement.Mandatory,   IsMultiple: false, OrderRank: 1),
+        new(Consts.O, ElementRequirement.Conditional, IsMultiple: true,  OrderRank: 1),
+        new(Consts.N, ElementRequirement.Mandatory,   IsMultiple: true,  OrderRank: 2),
         new(Consts.D, ElementRequirement.Optional,    IsMultiple: false),
-        new(Consts.S, ElementRequirement.Conditional, IsMultiple: false),
-        new(Consts.H, ElementRequirement.Optional,    IsMultiple: false),
-        new(Consts.W, ElementRequirement.Optional,    IsMultiple: false),
         new(Consts.P, ElementRequirement.Conditional, IsMultiple: true),
+        new(Consts.S, ElementRequirement.Conditional, IsMultiple: false),
+        new(Consts.W, ElementRequirement.Optional,    IsMultiple: false),
+        new(Consts.H, ElementRequirement.Optional,    IsMultiple: false),
         new(Consts.G, ElementRequirement.Optional,    IsMultiple: true),
         new(Consts.Y, ElementRequirement.Optional,    IsMultiple: false),
         new(Consts.C, ElementRequirement.Optional,    IsMultiple: false),

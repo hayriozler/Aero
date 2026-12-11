@@ -48,6 +48,7 @@ public static class DependencyInjection
             });
 
         services.AddSingleton<BsmParser>();
+        services.AddSingleton<BpmParser>();
         services.AddSingleton<BsmChgParser>();
         services.AddSingleton<BsmDelParser>();
         services.AddSingleton<BumParser>();
@@ -58,6 +59,7 @@ public static class DependencyInjection
             new Dictionary<string, IMessageHandler>
             {
                 [Consts.BSM] = sp.GetRequiredService<BsmParser>(),
+                [Consts.BPM] = sp.GetRequiredService<BpmParser>(),
                 [Consts.BSM + Consts.CHG] = sp.GetRequiredService<BsmChgParser>(),
                 [Consts.BSM + Consts.DEL] = sp.GetRequiredService<BsmDelParser>(),
                 [Consts.BUM] = sp.GetRequiredService<BumParser>(),
@@ -72,6 +74,7 @@ public static class DependencyInjection
     public static IServiceCollection InstallProcessors(this IServiceCollection services)
     {
         services.AddProcessor<BsmParser, DepartureBagDto>(Consts.BSM);
+        services.AddProcessor<BpmParser, DepartureBagDto>(Consts.BPM);
         services.AddProcessor<BsmChgParser, DepartureBagDto>(Consts.BSM + Consts.CHG);
         services.AddProcessor<BsmDelParser, BagRemovalDto>(Consts.BSM + Consts.DEL);
         services.AddProcessor<BumParser, BagRemovalDto>(Consts.BUM);

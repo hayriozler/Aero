@@ -11,9 +11,9 @@ public sealed class BumParser(IReadOnlyDictionary<string, Element> elementMap)
 {
     public override IReadOnlyList<ElementSequence> ElementSequences { get; } =
     [
-        new(Consts.V, ElementRequirement.Mandatory,   IsMultiple: false),
-        new(Consts.K, ElementRequirement.Optional,    IsMultiple: false),
-        new(Consts.F, ElementRequirement.Mandatory, IsMultiple: false),
+        new(Consts.V, ElementRequirement.Mandatory,   IsMultiple: false, OrderRank: 0),
+        new(Consts.K, ElementRequirement.Optional,    IsMultiple: false, OrderRank: 1),
+        new(Consts.F, ElementRequirement.Mandatory, IsMultiple: false, OrderRank: 1),
         new(Consts.U, ElementRequirement.Optional,    IsMultiple: true),
         new(Consts.N, ElementRequirement.Mandatory,   IsMultiple: true),
         new(Consts.I, ElementRequirement.Optional, IsMultiple: false),

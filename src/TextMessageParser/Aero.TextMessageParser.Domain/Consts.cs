@@ -15,6 +15,7 @@ public class Consts
     public const string BSM = "BSM"; // Baggage Source Message
     public const string CHG = "CHG"; // Baggage Source Change Message also can be used for deleting baggage
     public const string DEL = "DEL"; // Baggage Source Delete Message
+    public const string BPM = "BPM"; // Baggage Processed Message
     public const string BTM = "BTM"; // Baggage Transfer Message
     public const string BUM = "BUM"; // Baggage Unload Message
     public const string DBM = "DBM"; // Delete Baggage Message
@@ -48,7 +49,7 @@ public class Consts
     public static readonly string[] BAG_STATUS_CODE_ARRAY = ["NAL", "OFF", "UNS", "OND", "ONA"];
     public static readonly string[] AUTHORITY_LOAD_ARRAY = ["Y", "N"];
     public static readonly string[] PASSENGER_STATUS_ARRAY = ["B", "C", "N", "S"];
-    public static readonly HashSet<string> EssentialElements = [V, F, I, O, N, P, S, W];
+    public static readonly HashSet<string> EssentialElements = [V, F, I, O, N, P, S, W, H];
 
     public static readonly char[] BAG_SOURCE_INDICATOR_ARRAY = ['L', 'T', 'X', 'R'];
     public static readonly string[] PIECE_WEIGHT_ARRAY = ["P", "L", "K"];

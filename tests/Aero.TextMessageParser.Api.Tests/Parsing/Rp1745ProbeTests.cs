@@ -1,3 +1,4 @@
+using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Parsing;
@@ -20,6 +21,13 @@ public class Rp1745ProbeTests
         new("missing_F_in_BSM", BsmText(_v, _n, _p), false),
         new("missing_P_in_BSM", BsmText(_v, _f, _n), true),
         new("duplicate_H", BsmText(_v, _f, _n, _p, ".H/T1/B12", ".H/T2/B13"), false),
+        new("wrong_order_N_before_F", BsmText(_v, _n, _f, _p), false),
+        new("F_before_I_any_order", BsmText(_v, _f, ".I/AF1234/09DEC/CDG/Y", _n, _p), true),
+        new("P_after_S_W_accepted", BsmText(_v, _f, _n, ".S/Y", ".W/K/001/20", _p), true),
+        new("bpm_valid", Build("BPM", null, "\n", _v, _f, _n, _p), true),
+        new("feb29_accepted", BsmText(_v, ".F/BA123/29FEB/LAX/Y", _n, _p), true),
+        new("30FEB_rejected", BsmText(_v, ".F/BA123/30FEB/LAX/Y", _n, _p), false),
+        new("31APR_rejected", BsmText(_v, ".F/BA123/31APR/LAX/Y", _n, _p), false),
         new("malformed_H_nonessential", BsmText(_v, _f, _n, _p, ".H/T1/B12!!"), false),
         new("malformed_W_dims", BsmText(_v, _f, _n, _p, ".W/K/001/20/CM/ABC"), false),
         new("duplicate_V", BsmText(_v, _v, _f, _n, _p), false),
@@ -44,5 +52,6 @@ public class Rp1745ProbeTests
         var line = $"PROBE {name}\tshouldAccept={conformant}\tactualAccept={ok}\t{(ok == conformant ? "MATCH" : "MISMATCH")}\t{detail}";
         TestContext.Current.SendDiagnosticMessage(line);
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "rp1745-probe-results.tsv"), line + Environment.NewLine);
+        Check.Equal(conformant, ok, $"{name}: {detail}");
     }
 }

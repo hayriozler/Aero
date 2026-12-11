@@ -1,6 +1,6 @@
 # TextMessageParser
 
-Parses incoming baggage text messages (BSM, BSM CHG, BSM DEL, BUM, BCM FOM, BCM FCM) and stores the result.
+Parses incoming baggage text messages (BSM, BSM CHG, BSM DEL, BPM, BUM, BCM FOM, BCM FCM) and stores the result.
 A background service reads queued messages per tenant, parses them and writes a `ParsedMessage` row.
 Parsing only: nothing here applies bag state. Whoever consumes `ParsedMessages` does that.
 
@@ -46,6 +46,7 @@ The element tables and the DTO per message type:
 | Message | Parser | Header lines | Element table | Result |
 |---|---|---|---|---|
 | BSM | `BsmParser` | `BSM` | `BsmParserBase` (V mandatory, N mandatory, rest optional/conditional) | `DepartureBagDto` |
+| BPM | `BpmParser` | `BPM` | same as BSM | `DepartureBagDto` |
 | BSM CHG | `BsmChgParser` | `BSM`, `CHG` | same as BSM | `DepartureBagDto` |
 | BSM DEL | `BsmDelParser` | `BSM`, `DEL` | same as BSM | `BagRemovalDto` |
 | BUM | `BumParser` | `BUM` | its own table | `BagRemovalDto` |

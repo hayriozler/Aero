@@ -163,6 +163,21 @@ public abstract class MessageParser<TResult>(
             }
         }
 
+        var lastRank = -1;
+        var lastIdx = 0;
+        foreach (var element in message.Elements)
+        {
+            var idx = indexByKey[ElementKey(element.Identifier.Span)];
+            if (ElementSequences[idx].OrderRank < lastRank)
+            {
+                result.AddError(ErrorCodes.MessageOutOfOrder(MessageName),
+                    $"Element {ElementSequences[idx].ElementName} is out of order, it must come before {ElementSequences[lastIdx].ElementName}");
+                return result;
+            }
+            lastRank = ElementSequences[idx].OrderRank;
+            lastIdx = idx;
+        }
+
         return result;
     }
 
