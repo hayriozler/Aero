@@ -170,6 +170,7 @@ public static class DepartureBagEndpoints
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
+        if (WrongFlight(bag, request.FlightId) is { } wrong) return TypedResults.Conflict(wrong);
         if (!bag.CanUnload)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be unloaded.");
 
@@ -183,6 +184,7 @@ public static class DepartureBagEndpoints
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
+        if (WrongFlight(bag, request.FlightId) is { } wrong) return TypedResults.Conflict(wrong);
         if (!bag.CanLoad)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be loaded.");
 
@@ -198,6 +200,10 @@ public static class DepartureBagEndpoints
         if (bag is null) return TypedResults.NotFound();
 
         // Only a reason the operator has defined is accepted, so the history never carries free text.
+        if (request.FlightId <= 0)
+            return TypedResults.BadRequest("Flight id is required for a force load.");
+        if (WrongFlight(bag, request.FlightId) is { } wrong) return TypedResults.Conflict(wrong);
+
         var reasonCode = request.ReasonCode.Trim().ToUpperInvariant();
         if (!await db.SystemConfigurationSet.AnyAsync(s => s.Key == ForceReasonPrefix + reasonCode, ct))
             return TypedResults.BadRequest($"Unknown force load reason '{reasonCode}'.");
@@ -208,6 +214,12 @@ public static class DepartureBagEndpoints
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToSearchResult(bag));
     }
+
+    /// <summary>The conflict text when the bag does not belong to the flight the operator works on; null when it does or no flight was sent.</summary>
+    internal static string? WrongFlight(DepartureBag bag, int? flightId) =>
+        flightId is > 0 && bag.FlightPassenger.FlightId != flightId
+            ? $"Bag {bag.TagNumber} does not belong to this flight."
+            : null;
 
     private static Task<DepartureBag?> FindOwnedBagAsync(IScannerDbContext db, HttpContext ctx, long id, CancellationToken ct) =>
         db.DepartureBagSet

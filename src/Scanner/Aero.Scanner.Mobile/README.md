@@ -5,15 +5,18 @@ It talks to the Scanner API through the gateway.
 
 ## Status
 
-Working:
+Working (against the Scanner API through the gateway):
 
-- Sign-in (username/password), stored session, silent token refresh, sign-out.
-- Main menu with 15 tiles, exit password, Turkish/English strings.
-- API client that returns errors instead of swallowing them.
+- Device sign-in, token renewal with one replay on 401, exit password checked on the server.
+- Main menu with 15 tiles, Turkish/English strings (`Localization/Strings.cs`).
+- Departure and arrival flight lists. A tap opens the flight menu.
+- Flight menu: vehicles (tap to update), add vehicle, baggage load, departure unload, arrival unload, force load with a reason
+  from the `FORCE_REASON.*` settings. These use `/api/departure/bags/*` and `/api/arrival/bags/*`.
+- Bag, bag activation, passenger and device queries.
 
-Not built yet: every menu screen is a `StubPage` ("under development"). There is no barcode scanner
-integration, no offline queue, and the Scanner API has no `/api/scans` or reconciliation endpoints yet
-(they are commented out in `ScanEndpoints.cs` and `ReconciliationEndpoints.cs`).
+Not built yet (see Roadmap): ULD screens, departure flight report, connection baggage query (`ConnectionBaggagePage`
+and `StatusPage` are stubs), more languages, barcode scanner integration, offline queue. `/api/scans` and the
+reconciliation endpoints are still commented out in the API; the load and unload screens do not need them.
 
 ## Layout
 
@@ -21,7 +24,8 @@ integration, no offline queue, and the Scanner API has no `/api/scans` or reconc
 Config/        AppConfig (appsettings.json, embedded resource) and its validation
 Services/      DeviceAuth, AuthHandler, ApiClient, ApiResult
 ViewModels/    BaseViewModel, MainMenuViewModel, MainMenuPageViewModel, MenuItemViewModel
-Pages/         MainMenuPage, StubPage and the 15 stub screens
+Pages/         one page per menu screen, most are a GridPage over a GridViewModel; StubPage is the placeholder
+Controls/      DataGrid, GridColumn, FlightCardView, MenuKeyboard
 Localization/  Strings (en/tr)
 Platforms/Android/  MainActivity (portrait, immersive), MainApplication
 ```
@@ -105,10 +109,18 @@ There is no user sign-in. The handheld authenticates as a device:
 - No tests cover the mobile project (Android-only target); `DeviceAuth` token renewal and the 401 replay is untested.
 - Not covered by `tests/Aero.Architecture.Tests`.
 
-## Next steps
+## Roadmap (issue #5, in this order)
 
-1. Departure and arrival flight lists with real data.
-2. `/api/scans` endpoints in the Scanner API, then the load, force load and unload screens.
-3. Barcode scanner integration for the target HHT model.
-4. Decide on offline behaviour (local queue and sync).
-5. Remaining menu screens (queries, vehicles, status).
+1. [x] Review departure flight list, load, unload and force load (see Review notes).
+2. [x] ULD (called vehicle in the app): add to flight, update by tapping a row in the vehicle list. Container types, classes and statuses load once at start-up (`Services/ContainerLookups`) and are retried by the screen if that failed.
+3. [ ] Departure flight report.
+4. [ ] Connection flight query.
+5. [ ] Multilanguage clean-up (all new strings in `Strings.cs`, language choice).
+6. [ ] Barcode scanner integration, offline behaviour.
+
+## Review notes
+
+- Load, unload and force load search by tag (scoped to the picked flight), then post to `/{id}/load|unload|force-load`.
+  The API re-checks the bag state (`CanLoad`, `CanUnload`, `CanForceLoad`) and returns 409 with the reason.
+- Load, unload and force load post the flight the operator picked (`FlightId`). The API answers 409 when the bag belongs to
+  another flight. `FlightId` is required for force load (400 without it) and checked when sent for load and unload.

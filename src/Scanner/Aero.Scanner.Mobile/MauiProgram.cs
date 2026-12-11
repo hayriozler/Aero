@@ -46,6 +46,7 @@ public static class MauiProgram
         builder.Services.AddHttpClient<ApiClient>(c => { c.BaseAddress = gateway; c.Timeout = TimeSpan.FromSeconds(30); })
             .AddHttpMessageHandler<AuthHandler>();
 
+        builder.Services.AddSingleton<ContainerLookups>();
         builder.Services.AddSingleton<AppShell>();
 
         // Pages

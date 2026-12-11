@@ -71,6 +71,8 @@ public static class ArrivalBagEndpoints
             .Include(b => b.FlightPassenger).ThenInclude(p => p.Flight)
             .FirstOrDefaultAsync(b => b.Id == id, ct);
         if (bag is null) return TypedResults.NotFound();
+        if (request.FlightId is > 0 && bag.FlightPassenger.FlightId != request.FlightId)
+            return TypedResults.Conflict($"Bag {bag.TagNumber} does not belong to this flight.");
         if (!bag.CanUnload)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.ArrivalBaggageStatus} and cannot be unloaded.");
 

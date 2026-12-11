@@ -39,16 +39,17 @@ public static class ContainerEndpoints
             .ProducesProblem(400)
             .ProducesProblem(404);
 
-        // Modify/delete — airport operator only
-        var editGroup = app.MapGroup("/api/containers")
-            .RequireAuthorization(ScannerPolicies.AirportOperator);
-
-        editGroup.MapPut("/{id:int}", Update)
+        // Add and change — airport operator or ramp agent
+        createGroup.MapPut("/{id:int}", Update)
             .WithName("UpdateContainer")
             .AddEndpointFilter<EndPointValidationFilter<UpdateContainerRequest>>()
             .Produces<ContainerDto>()
             .ProducesProblem(400)
             .ProducesProblem(404);
+
+        // Changing a vehicle is open to ramp agents like adding one; only deleting stays with the airport operator.
+        var editGroup = app.MapGroup("/api/containers")
+            .RequireAuthorization(ScannerPolicies.AirportOperator);
 
         editGroup.MapDelete("/{id:int}", Delete)
             .WithName("DeleteContainer")

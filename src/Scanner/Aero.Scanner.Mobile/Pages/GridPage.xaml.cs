@@ -23,7 +23,7 @@ public partial class GridPage : ContentPage, IQueryAttributable
     }
 
     /// <summary>The flight menu opens these pages with <c>flightId</c> and <c>label</c> of the selected flight.</summary>
-    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    public virtual void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         if (query.TryGetValue("flightId", out var id) && int.TryParse(id?.ToString(), out var flightId) && flightId > 0)
         {

@@ -22,6 +22,10 @@ public sealed class ApiClient(HttpClient http)
     public Task<ApiResult<T>> PostPlainAsync<T>(string path, object? body, CancellationToken ct = default) =>
         SendAsync<T>(() => http.PostAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct, plain: true);
 
+    /// <summary>PUT for the plain-JSON Scanner endpoints (see <see cref="GetPlainAsync{T}"/>).</summary>
+    public Task<ApiResult<T>> PutPlainAsync<T>(string path, object? body, CancellationToken ct = default) =>
+        SendAsync<T>(() => http.PutAsJsonAsync(path, body, ApiResponseReader.Json, ct), ct, plain: true);
+
     /// <summary>Asks the server whether <paramref name="password"/> is the exit password (the ExitPassword setting). True when it is.</summary>
     public async Task<ApiResult<bool>> CheckExitPasswordAsync(string password, CancellationToken ct = default)
     {

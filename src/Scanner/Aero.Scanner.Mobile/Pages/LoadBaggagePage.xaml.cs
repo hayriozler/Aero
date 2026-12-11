@@ -11,7 +11,7 @@ public partial class LoadBaggagePage : GridPage
     public LoadBaggagePage(ApiClient api, AppConfig config) : base(
         GridViewModel.Query(Strings.MenuLoadBaggage, api, Strings.QueryBagTagHint, flightScoped: true, BagQuery.SearchAsync,
             new GridAction(Strings.ActionLoad, BagQuery.Describe, NeedsReason: false,
-                (a, row, _, ct) => BagQuery.LoadAsync(a, config, row, ct))),
+                (a, row, _, flightId, ct) => BagQuery.LoadAsync(a, config, row, flightId, ct))),
         BagQuery.Columns())
         => InitializeComponent();
 }
