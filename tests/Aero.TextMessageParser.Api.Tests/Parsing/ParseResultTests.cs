@@ -42,8 +42,8 @@ public class ParseResultTests
         const string S = ".S/Y/12A/B/001/123/Y/N/A";
         const string W = ".W/K/001/20";
         var map = ElementMapFactory.Create();
-        var create = new BsmParser(map).Parse(TextMessages.From(BsmText(V, F, N1, N2, ".O/EW9021/14NOV/BER/C", S, W, P))).Value;
-        var change = new BsmChgParser(map).Parse(TextMessages.From(ChgText(V, F, N1, N2, ".O/EW9021/14NOV/BER/C", S, W, P))).Value;
+        var create = new BsmParser(map).Parse(TextMessages.From(BsmText(V, F, ".O/EW9021/14NOV/BER/C", N1, N2, S, W, P))).Value;
+        var change = new BsmChgParser(map).Parse(TextMessages.From(ChgText(V, F, ".O/EW9021/14NOV/BER/C", N1, N2, S, W, P))).Value;
         Check.True(create is not null && change is not null, "Both messages must parse.");
         Check.Equal(JsonSerializer.Serialize(create), JsonSerializer.Serialize(change), "BSM and BSM CHG DTOs must carry identical data for identical elements.");
         Check.SequenceEqual(["0220123456", "0220123457"], create!.BagTags, "Both bag tags.");

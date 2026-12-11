@@ -31,5 +31,7 @@ public static class ErrorCodes
 
     public static string MessageMissingMandatory(string messageName) => $"MSG_{messageName}_MISSING_MANDATORY";
 
+    public static string MessageOutOfOrder(string messageName) => $"MSG_{messageName}_ORDER";
+
     public static string MessageDuplicate(string messageName) => $"MSG_{messageName}_DUPLICATE";
 }

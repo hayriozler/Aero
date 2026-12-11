@@ -30,7 +30,7 @@ public class PassengerNameElementValidator : IElementValidator
             return validationResult;
         }
         foreach (var c in surname.Span)
-            if (!char.IsLetter(c))
+            if (!char.IsLetter(c) && c != '\'' && c != '-')
             {
                 validationResult.AddError(ErrorCodes.ELEMENT_FORMAT_NOT_CORRECT, "PassengerNameElement surname must be letters");
                 return validationResult;
