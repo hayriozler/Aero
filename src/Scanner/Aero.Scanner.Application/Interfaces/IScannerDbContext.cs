@@ -10,6 +10,7 @@ using Aero.Scanner.Domain.Aggregates.Settings;
 using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Domain.Audits;
 using Aero.Shared.Application.Persistence;
+using Aero.Shared.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -27,6 +28,9 @@ public interface IScannerDbContext : IDataStoreContext
     EntityEntry<TEntity> Remove<TEntity>(TEntity entity) where TEntity : class;
     void AddRange(IEnumerable<object> entities);
     void RemoveRange(IEnumerable<object> entities);
+
+    /// <summary>Messages received from other services. Written through <see cref="IInboxStore"/>.</summary>
+    DbSet<InboxMessage> InboxMessageSet { get; }
 
     DbSet<ArrivalBag> ArrivalBagSet { get; }
     DbSet<ArrivalBagEvent> ArrivalBagEventSet { get; }

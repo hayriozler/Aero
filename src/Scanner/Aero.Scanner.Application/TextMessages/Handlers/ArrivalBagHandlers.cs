@@ -151,7 +151,7 @@ public sealed class ArrivalBsmDelHandler(BrsOperations ops) : ArrivalBagHandler(
         for (var i = 0; i < flights.Count && bag is not { IsDeleted: false }; i++)
             bag = await FindBagAsync(tag, flights[i].Id, ct) is { } found && (bag is null || !found.IsDeleted) ? found : bag;
         if (bag is null)
-            return ApplyOutcome.Deferred;
+            return match.Flights.Count == 0 ? ApplyOutcome.Deferred : ApplyOutcome.DeferredForBag;
         bag.ApplyDeleteMessage();
         await Ops.AddArrivalHistoryAsync(bag, e.TextMessageId, ArrivalBag.BsmDeleteEventId, ct);
         await Ops.Db.SaveChangesAsync(ct);

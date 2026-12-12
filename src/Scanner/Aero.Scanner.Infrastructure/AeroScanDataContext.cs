@@ -12,6 +12,8 @@ using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Domain.Audits;
 using Aero.Shared.Infrastructure.Persistence;
 using Aero.Shared.Infrastructure.Persistence.Configuration;
+using Aero.Shared.Messaging;
+using Aero.Shared.Messaging.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Scanner.Infrastructure;
@@ -19,6 +21,9 @@ namespace Aero.Scanner.Infrastructure;
 public class AeroScanDataContext(DbContextOptions<AeroScanDataContext> options)
     : DataStoreContext(options), IScannerDbContext
 {
+
+    // Messages from other services
+    public DbSet<InboxMessage> InboxMessageSet => Set<InboxMessage>();
 
     // Baggages
     public DbSet<ArrivalBag> ArrivalBagSet => Set<ArrivalBag>();
@@ -78,6 +83,7 @@ public class AeroScanDataContext(DbContextOptions<AeroScanDataContext> options)
     {
         modelBuilder.HasPostgresExtension("citext");
         base.OnModelCreating(modelBuilder);
+        modelBuilder.AddInbox();
         // The user, role and permission audit tables are mapped in the shared project.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BaseAuditConfiguration<>).Assembly);
     }

@@ -14,7 +14,7 @@ src/
   Aspire/        Aero.AppHost, Aero.ServiceDefaults
   Gateway/       Aero.Gateway                     YARP reverse proxy in front of the APIs
   Shared/        Aero.Shared.{Domain,Contracts,Application,Infrastructure,WebUtilities}
-                 Aero.Shared.Messaging{,.Infrastructure}: message inbox, not used by a service yet
+                 Aero.Shared.Messaging{,.Infrastructure}: message inbox, used by the BRS
   Flight/        Aero.Flight.{Domain,Contracts,Application,Infrastructure,Api,Web,Migrations}
   Fids/          Aero.Fids.{Domain,Contracts,Application,Infrastructure,Web,Migrations}
   Scanner/       Aero.Scanner.{Domain,Contracts,Api,WebApp,Mobile,Migrations}
@@ -52,9 +52,16 @@ header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carrie
 processor works through every active tenant that has a text parser database.
 
 The BRS data exchange (`scanner-data-exchange`) polls `textmessageparser-api` for baggage events and flight events (BCM FOM / FCM) and
-applies them to the BRS database; `scanner-api` has the same typed client registered. Both log in as the `Aero.Scanner.Client` app
+brings them into the BRS database; `scanner-api` has the same typed client registered. Both log in as the `Aero.Scanner.Client` app
 with the AppHost parameter `scanner-client-secret` (`TextMessageParser__ClientSecret`); the address is `TextMessageParser:BaseUrl`
 (default: the Aspire service name). Without the secret the poller stays idle and logs a warning.
+
+An event is first stored in the inbox of the tenant's BRS database (`messaging.InboxMessages`) and then acknowledged, so
+`ConsumedAt` at the parser means "accepted by the BRS". The data exchange applies the inbox in order, per flight and date. An event
+whose flight or bag is missing waits for it and expires 7 days after the flight date; one that fails 8 times is marked Dead.
+Settings are in the section `Inbox` (processed and skipped messages are deleted after 30 days, expired after 30, dead after 90;
+the payloads hold passenger names). `TextMessageParserSource:UseInbox = false` goes back to applying events directly, where a
+missing flight or bag drops an event after 24 hours. Run `Aero.Scanner.Migrations` before starting `scanner-api` or the data exchange.
 
 A BRS flight date is the date at the station, in the tenant setting `SCANNER.TimeZone`, else `FLIGHT.TimeZone`, else UTC with a
 warning. Set it before `Aero.Scanner.Migrations` runs: it gives old flights their date once and does not redo it. Events of the
@@ -102,6 +109,7 @@ dotnet test --project tests/Aero.Fids.Tests
 dotnet test --project tests/Aero.Scanner.Tests
 dotnet test --project tests/Aero.Gateway.Tests
 dotnet test --project tests/Aero.TextMessageParser.Api.Tests
+dotnet test --project tests/Aero.Shared.Messaging.Tests
 ```
 
 ## Known issues

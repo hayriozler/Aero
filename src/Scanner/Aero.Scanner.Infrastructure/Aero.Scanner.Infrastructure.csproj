@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Domain\Aero.Shared.Domain.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Messaging.Infrastructure\Aero.Shared.Messaging.Infrastructure.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Application\Aero.Scanner.Application.csproj" />
     <ProjectReference Include="..\..\TextMessageParser\Aero.TextMessageParser.Contracts\Aero.TextMessageParser.Contracts.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />

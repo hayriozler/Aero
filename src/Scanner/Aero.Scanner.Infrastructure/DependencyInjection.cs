@@ -5,6 +5,7 @@ using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
 using Aero.Shared.Infrastructure.Interceptors;
 using Aero.Shared.Infrastructure.Persistence;
+using Aero.Shared.Messaging.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -43,6 +44,9 @@ public static class DependencyInjection
             options.EnableSensitiveDataLogging();
 #endif
         });
+
+        // The inbox of the same tenant database; a host that processes it adds its handlers.
+        services.AddInbox<AeroScanDataContext>();
 
         services.AddScoped<IScannerDbContext>(sp => sp.GetRequiredService<AeroScanDataContext>());
         services.AddScoped<IDataStoreContext>(sp => sp.GetRequiredService<AeroScanDataContext>());

@@ -1,5 +1,8 @@
 using Aero.Scanner.Infrastructure;
+using Aero.Shared.Messaging;
+using Aero.Shared.Messaging.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -48,6 +51,10 @@ public sealed class ScannerPostgresFixture : IAsyncLifetime
         await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
         return cs;
     }
+
+    /// <summary>The inbox store on a context of <see cref="CreateContext"/>.</summary>
+    public static IInboxStore Inbox(AeroScanDataContext db) =>
+        new ServiceCollection().AddSingleton(db).AddInbox<AeroScanDataContext>().BuildServiceProvider().GetRequiredService<IInboxStore>();
 
     public static AeroScanDataContext CreateContext(string connectionString) =>
         new(new DbContextOptionsBuilder<AeroScanDataContext>()

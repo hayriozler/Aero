@@ -1,12 +1,13 @@
 using Aero.Scanner.Application.TextMessages;
 using Aero.Scanner.Infrastructure.TextMessageParser;
+using Aero.Shared.Messaging;
 using Microsoft.Extensions.Options;
 
 namespace Aero.Scanner.DataExchange.TextMessageParserSource;
 
 /// <summary>
 /// Pulls the baggage and flight events of every tenant that has the text parser and scanner interfaces from the Text Message Parser
-/// and applies them to the BRS database (see <see cref="ParserFeedPump"/>). Polls on a timer, tenants are looked at again each round,
+/// into the BRS inbox of the tenant, or with UseInbox = false applies them directly (see <see cref="ParserFeedPump"/>). Polls on a timer, tenants are looked at again each round,
 /// and a parser that is down makes the poll wait longer (doubling up to the configured maximum) instead of failing the service.
 /// </summary>
 internal sealed class TextMessageParserSyncWorker(
@@ -70,6 +71,9 @@ internal sealed class TextMessageParserSyncWorker(
                 return true;
 
             var client = scope.ServiceProvider.GetRequiredService<ITextMessageParserClient>();
+            if (sourceOptions.Value.UseInbox)
+                return await PollIntoInboxAsync(tenantId, client, ct);
+
             var result = await pump.PumpAsync(tenantId, client, async apply =>
             {
                 // A scope per event: a failed save leaves nothing behind for the next one.
@@ -89,5 +93,20 @@ internal sealed class TextMessageParserSyncWorker(
             logger.LogWarning(ex, "Polling the Text Message Parser for tenant {TenantId} failed; it is tried again.", tenantId);
             return false;
         }
+    }
+
+    private async Task<bool> PollIntoInboxAsync(string tenantId, ITextMessageParserClient client, CancellationToken ct)
+    {
+        var result = await pump.PumpToInboxAsync(tenantId, client, async message =>
+        {
+            await using var eventScope = await scopes.CreateAsync(tenantId, ct) ?? throw new InvalidOperationException($"Tenant {tenantId} is no longer polled.");
+            return await eventScope.ServiceProvider.GetRequiredService<IInboxStore>().AcceptAsync(ParserEnvelopes.Source, message, ct);
+        }, ct);
+
+        if (result.Read > 0)
+            logger.LogInformation(
+                "Tenant {TenantId}: read {Read} events from the Text Message Parser: {Accepted} stored in the inbox, {Duplicates} there already, {Failed} failed.",
+                tenantId, result.Read, result.Accepted, result.Duplicates, result.Failed);
+        return result.Failed == 0;
     }
 }

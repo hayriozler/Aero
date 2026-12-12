@@ -120,7 +120,7 @@ public sealed class BsmDelHandler(BrsOperations ops) : DepartureBagHandler(ops, 
         }
 
         if (!any)
-            return ApplyOutcome.Deferred;
+            return ApplyOutcome.DeferredForBag;
         await Ops.Db.SaveChangesAsync(ct);
         return ApplyOutcome.Applied;
     }
@@ -143,7 +143,7 @@ public sealed class BumHandler(BrsOperations ops) : DepartureBagHandler(ops, "BU
         }
 
         if (!any)
-            return ApplyOutcome.Deferred;
+            return ApplyOutcome.DeferredForBag;
         await Ops.Db.SaveChangesAsync(ct);
         return ApplyOutcome.Applied;
     }

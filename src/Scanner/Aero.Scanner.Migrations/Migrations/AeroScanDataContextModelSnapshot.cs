@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212181433_ArrivalDayOffsets";
+    public override string LastMigrationId => "20261212190209_Inbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2157,6 +2157,90 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("RoleName");
 
                 b.ToTable("UserRole", "identity");
+            });
+
+        modelBuilder.Entity("Aero.Shared.Messaging.InboxMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("BlocksKey")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("NextAttemptAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("OccurredAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("OrderingKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset?>("ProcessedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ReceivedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Replay")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<string>("WaitingFor")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("WaitingFor")
+                    .HasFilter("\"Status\" = 'Waiting'");
+
+                b.HasIndex("Source", "MessageId")
+                    .IsUnique();
+
+                b.HasIndex(new[] { "Id" }, "IX_InboxMessages_Open")
+                    .HasFilter("\"Status\" IN ('Pending', 'Waiting')");
+
+                b.HasIndex(new[] { "OrderingKey", "Id" }, "IX_InboxMessages_Open_OrderingKey")
+                    .HasFilter("\"Status\" IN ('Pending', 'Waiting')");
+
+                b.ToTable("InboxMessages", "messaging");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.ArrivalBag", b =>

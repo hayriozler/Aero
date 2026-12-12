@@ -115,7 +115,7 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
         Assert.NotNull(flights);
 
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        await new FlightSyncService(db, new UtcStation()).ApplyAsync(flights, Ct);
+        await new FlightSyncService(db, new UtcStation(), ScannerPostgresFixture.Inbox(db)).ApplyAsync(flights, Ct);
     }
 
     private sealed class FlightApi(PagedResult<MergedFlightRow> rows) : HttpMessageHandler, IHttpClientFactory

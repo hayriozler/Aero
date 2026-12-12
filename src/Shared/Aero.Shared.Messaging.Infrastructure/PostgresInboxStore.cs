@@ -44,12 +44,16 @@ internal sealed class PostgresInboxStore(DbContext db, IOptions<InboxOptions> op
             .SetProperty(m => m.ProcessedAtUtc, message.ProcessedAtUtc)
             .SetProperty(m => m.LastError, message.LastError), ct);
 
-    public Task<int> WakeAsync(string key, CancellationToken ct) =>
-        Messages.Where(m => m.Status == InboxStatus.Waiting && m.WaitingFor == key).ExecuteUpdateAsync(set => set
-            .SetProperty(m => m.Status, InboxStatus.Pending)
-            .SetProperty(m => m.WaitingFor, (string?)null)
-            .SetProperty(m => m.BlocksKey, false)
-            .SetProperty(m => m.NextAttemptAtUtc, (DateTimeOffset?)null), ct);
+    public Task<int> WakeAsync(string key, CancellationToken ct) => WakeAsync([key], ct);
+
+    public Task<int> WakeAsync(IReadOnlyCollection<string> keys, CancellationToken ct) =>
+        keys.Count == 0
+            ? Task.FromResult(0)
+            : Messages.Where(m => m.Status == InboxStatus.Waiting && keys.Contains(m.WaitingFor!)).ExecuteUpdateAsync(set => set
+                .SetProperty(m => m.Status, InboxStatus.Pending)
+                .SetProperty(m => m.WaitingFor, (string?)null)
+                .SetProperty(m => m.BlocksKey, false)
+                .SetProperty(m => m.NextAttemptAtUtc, (DateTimeOffset?)null), ct);
 
     public Task<int> RequeueAsync(IReadOnlyCollection<long> ids, CancellationToken ct) =>
         Messages.Where(m => ids.Contains(m.Id)

@@ -51,7 +51,7 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
     private static async Task SyncAsync(string cs, ITenantTimeZone zone, params SyncedFlight[] flights)
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        await new FlightSyncService(db, zone).ApplyAsync(flights, Ct);
+        await new FlightSyncService(db, zone, ScannerPostgresFixture.Inbox(db)).ApplyAsync(flights, Ct);
     }
 
     private static SyncedFlight Synced(string direction, string remoteId, DateTime scheduledUtc, string number) =>

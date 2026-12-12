@@ -171,8 +171,8 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await SeedFlightAsync(cs);
 
-        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Bag("BSMDEL", 1, 10)));
-        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Bag("BUM", 2, 11)));
+        Assert.Equal(ApplyOutcome.DeferredForBag, await ApplyAsync(cs, Bag("BSMDEL", 1, 10)));
+        Assert.Equal(ApplyOutcome.DeferredForBag, await ApplyAsync(cs, Bag("BUM", 2, 11)));
         Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Bag("BPM", 3, 12)));
         Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Bag("BCMFOM", 4, 13, tags: [])));
         await using var db = ScannerPostgresFixture.CreateContext(cs);

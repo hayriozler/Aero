@@ -12,8 +12,10 @@ public enum ApplyOutcome
     Applied,
     /// <summary>The Scanner has nothing to do with it (a message type it does not store, or data it cannot use). Acknowledge it.</summary>
     Skipped,
-    /// <summary>The flight or bag it is about is not in the Scanner yet. Do not acknowledge it; it is offered again.</summary>
-    Deferred
+    /// <summary>The flight it is about is not in the Scanner yet. It has to be applied again once that flight is there.</summary>
+    Deferred,
+    /// <summary>Its flight is there, the bag it is about is not yet. It has to be applied again once that bag is there.</summary>
+    DeferredForBag
 }
 
 public interface IParsedMessageApplier

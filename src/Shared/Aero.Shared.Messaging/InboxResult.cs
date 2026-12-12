@@ -11,7 +11,7 @@ public abstract record InboxResult
     public static InboxResult Skipped { get; } = new SkippedResult();
 
     /// <summary>Something the message needs is not there yet.</summary>
-    /// <param name="key">What is missing; <see cref="IInboxStore.WakeAsync"/> with the same key makes the message due again.</param>
+    /// <param name="key">What is missing; <see cref="IInboxStore.WakeAsync(string, CancellationToken)"/> with the same key makes the message due again.</param>
     /// <param name="blocksOrderingKey">
     /// True when later messages of the same ordering key must not be handled before this one. False when one of them may be
     /// what this one waits for.

@@ -29,6 +29,9 @@ public interface IInboxStore
     /// <summary>Makes the messages waiting for <paramref name="key"/> due at once; returns how many.</summary>
     Task<int> WakeAsync(string key, CancellationToken ct);
 
+    /// <summary>As <see cref="WakeAsync(string, CancellationToken)"/>, for several keys in one statement.</summary>
+    Task<int> WakeAsync(IReadOnlyCollection<string> keys, CancellationToken ct);
+
     /// <summary>Puts skipped, dead or expired messages back with no attempts counted; returns how many.</summary>
     Task<int> RequeueAsync(IReadOnlyCollection<long> ids, CancellationToken ct);
 

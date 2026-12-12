@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.WebUtilities\Aero.Shared.WebUtilities.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Messaging\Aero.Shared.Messaging.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Application\Aero.Scanner.Application.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Infrastructure\Aero.Scanner.Infrastructure.csproj" />
     <ProjectReference Include="..\Aero.Scanner.Contracts\Aero.Scanner.Contracts.csproj" />

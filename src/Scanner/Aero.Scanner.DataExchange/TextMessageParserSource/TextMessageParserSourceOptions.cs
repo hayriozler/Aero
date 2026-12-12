@@ -24,10 +24,10 @@ public sealed class TextMessageParserSourceOptions
     public int MaxPagesPerPoll { get; set; } = 20;
 
     /// <summary>
-    /// How long an event whose flight or bag the Scanner does not have yet is kept for another try. After that it is acknowledged
-    /// and logged, so a flight that never arrives does not hold the feed forever.
+    /// Events are stored in the BRS inbox, acknowledged and applied from there. False applies them directly and drops an event
+    /// whose flight or bag is still missing after 24 hours, as before the inbox; kept for one release as the way back.
     /// </summary>
-    public int DeferredMaxAgeHours { get; set; } = 24;
+    public bool UseInbox { get; set; } = true;
 
     /// <summary>A tenant is polled when its catalog entry has both the text parser and the scanner interface.</summary>
     public static bool IsEnabledFor(TenantInfo tenant)
