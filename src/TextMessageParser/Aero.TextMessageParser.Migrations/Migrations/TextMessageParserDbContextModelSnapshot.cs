@@ -16,7 +16,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211192420_TextMessageProcessingStatus";
+    public override string LastMigrationId => "20261212180224_TextMessageDuplicateWindow";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -811,6 +811,11 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("ConsumedAt")
                     .HasColumnType("TIMESTAMPTZ");
 
+                b.Property<int>("DedupSequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
                 b.Property<int>("DuplicateCount")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
@@ -876,7 +881,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_TextMessages_Pending")
                     .HasFilter("\"Status\" = 'NOT_PROCESSED'");
 
-                b.HasIndex("SenderKey", "MessageType", "TextHash")
+                b.HasIndex("SenderKey", "MessageType", "TextHash", "DedupSequence")
                     .IsUnique()
                     .HasDatabaseName("UX_TextMessages_Dedup");
 

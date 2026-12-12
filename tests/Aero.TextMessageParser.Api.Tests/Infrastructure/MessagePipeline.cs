@@ -7,6 +7,7 @@ using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Aero.TextMessageParser.Api.Tests.Infrastructure;
 
@@ -16,11 +17,14 @@ internal static class MessagePipeline
     public static readonly DateTime T0 = new(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc);
 
     public static async Task<TextMessageIntakeResult> ReceiveAsync(ITextMessageParserDbContext db, string raw,
-        DateTime? receivedAtUtc = null, string sender = "client-a")
+        DateTime? receivedAtUtc = null, string sender = "client-a", TimeSpan? window = null)
     {
         var (header, footer) = raw.GetMessageIdentifier();
         var message = TextMessage.Create(raw, header, footer, sender, receivedAtUtc);
-        return await new TextMessageIntake(db).StoreAsync(message, TestContext.Current.CancellationToken);
+        var options = new DuplicateDetectionOptions();
+        if (window is not null)
+            options.Window = window.Value;
+        return await new TextMessageIntake(db, Options.Create(options)).StoreAsync(message, TestContext.Current.CancellationToken);
     }
 
     /// <summary>Receives the text and, unless it is a duplicate, processes it like the background service.</summary>

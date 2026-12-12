@@ -71,6 +71,11 @@ public sealed class TextMessage
     public string TextHash { get; private set; } = string.Empty;
     /// <summary>How many times the same text was received again after the first time.</summary>
     public int DuplicateCount { get; private set; }
+    /// <summary>
+    /// 0 for the first row of a text from this sender and message type; one more each time the text comes back after the
+    /// duplicate window and is stored as a new message.
+    /// </summary>
+    public int DedupSequence { get; private set; }
     public DateTime LastReceivedAt { get; private set; }
 
     /// <summary>RECEIVED, PARSED, FAILED or DUPLICATE, see <see cref="TextMessageProcessingStatus"/>.</summary>
@@ -97,6 +102,8 @@ public sealed class TextMessage
             LastReceivedAt = receivedAt
         };
     }
+
+    public void FollowsEarlierText(int earlierSequence) => DedupSequence = earlierSequence + 1;
 
     public void RegisterDuplicate(DateTime receivedAtUtc)
     {
