@@ -35,8 +35,10 @@ internal sealed class ParsedDepartureBaggageConfiguration : IEntityTypeConfigura
         builder.Property(e => e.UpdatedAtUtc).HasColumnType("TIMESTAMPTZ").IsRequired();
 
         // The final guard: one row per bag on a flight, whatever the processing order or concurrency.
-        builder.HasIndex(e => new { e.TagNumber, e.AirlineCode, e.FlightNumber, e.FlightDate })
+        // FlightDay tells the years apart. The text is in the key for the rows without a full date, which NULLS NOT DISTINCT keeps unique.
+        builder.HasIndex(e => new { e.TagNumber, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate })
             .IsUnique()
+            .AreNullsDistinct(false)
             .HasDatabaseName("UX_ParsedDepartureBaggages_Tag_Flight");
         builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDate });
         builder.HasIndex(e => e.PassengerId);

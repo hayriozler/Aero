@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Aero.TextMessageParser.Domain;
 
 /// <summary>One passenger; the bags of the passenger point to it (one passenger, many bags).</summary>
@@ -14,6 +16,8 @@ public sealed class ParsedPassenger
     public string AirlineCode { get; private set; } = string.Empty;
     public string FlightNumber { get; private set; } = string.Empty;
     public string FlightDate { get; private set; } = string.Empty;
+    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
+    public DateOnly? FlightDay { get; private set; }
     public char? Status { get; private set; }
     public string? SequenceNumber { get; private set; }
     public string? SecurityNumber { get; private set; }
@@ -26,17 +30,21 @@ public sealed class ParsedPassenger
     /// <summary>
     /// A passenger is keyed on the PNR (.L) when the message has one, otherwise on name + flight. The name and the flight are
     /// part of the PNR key as well, because one PNR can hold several passengers (a family) and they must not be merged.
+    /// The flight date in the key is the full date (2026-11-12), or the message text when it has no full date.
     /// </summary>
-    public static string BuildKey(string? pnrAddress, string name, string airlineCode, string flightNumber, string flightDate)
+    public static string BuildKey(string? pnrAddress, string name, string airlineCode, string flightNumber, string flightDate,
+        DateOnly? flightDay)
     {
-        var flight = $"{airlineCode}{flightNumber}/{flightDate}";
+        var date = flightDay?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? flightDate;
+        var flight = $"{airlineCode}{flightNumber}/{date}";
         var normalizedName = name.Trim().ToUpperInvariant();
         return string.IsNullOrWhiteSpace(pnrAddress)
             ? $"N|{normalizedName}|{flight}"
             : $"P|{pnrAddress.Trim().ToUpperInvariant()}|{normalizedName}|{flight}";
     }
 
-    public static ParsedPassenger Create(string key, string name, string? pnrAddress, string airlineCode, string flightNumber, string flightDate) =>
+    public static ParsedPassenger Create(string key, string name, string? pnrAddress, string airlineCode, string flightNumber, string flightDate,
+        DateOnly? flightDay) =>
         new()
         {
             PassengerKey = key,
@@ -45,6 +53,7 @@ public sealed class ParsedPassenger
             AirlineCode = airlineCode,
             FlightNumber = flightNumber,
             FlightDate = flightDate,
+            FlightDay = flightDay,
             CreatedAtUtc = DateTime.UtcNow,
             UpdatedAtUtc = DateTime.UtcNow
         };

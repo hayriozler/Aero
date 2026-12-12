@@ -90,11 +90,11 @@ public class PostgresTests(PostgresFixture postgres) : IClassFixture<PostgresFix
         await SendAsync(db, BsmText(V, F, N1, P), T0);
 
         await using var other = PostgresFixture.CreateContext(cs);
-        other.ParsedDepartureBaggages.Add(ParsedDepartureBaggage.Create("0220123456", "LH", "400", "12NOV", 99, T0, 0));
+        other.ParsedDepartureBaggages.Add(ParsedDepartureBaggage.Create("0220123456", "LH", "400", "12NOV", new DateOnly(2026, 11, 12), 99, T0, 0));
         await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var third = PostgresFixture.CreateContext(cs);
-        third.ParsedPassengers.Add(ParsedPassenger.Create(ParsedPassenger.BuildKey(null, "JOHN DOE", "LH", "400", "12NOV"), "JOHN DOE", null, "LH", "400", "12NOV"));
+        third.ParsedPassengers.Add(ParsedPassenger.Create(ParsedPassenger.BuildKey(null, "JOHN DOE", "LH", "400", "12NOV", new DateOnly(2026, 11, 12)), "JOHN DOE", null, "LH", "400", "12NOV", new DateOnly(2026, 11, 12)));
         await Assert.ThrowsAsync<DbUpdateException>(() => third.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         var (header, footer) = BsmText(V, F, N1, P).GetMessageIdentifier();

@@ -20,6 +20,8 @@ public sealed class ParsedDepartureBaggage
     public string AirlineCode { get; private set; } = string.Empty;
     public string FlightNumber { get; private set; } = string.Empty;
     public string FlightDate { get; private set; } = string.Empty;
+    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
+    public DateOnly? FlightDay { get; private set; }
     public string? Destination { get; private set; }
     public char? SourceIndicator { get; private set; }
     public string? SourceAirport { get; private set; }
@@ -57,13 +59,14 @@ public sealed class ParsedDepartureBaggage
     public List<ParsedDepartureBaggageOnward> Onwards { get; private set; } = [];
 
     public static ParsedDepartureBaggage Create(string tagNumber, string airlineCode, string flightNumber, string flightDate,
-        long textMessageId, DateTime messageAtUtc, int partNumber) =>
+        DateOnly? flightDay, long textMessageId, DateTime messageAtUtc, int partNumber) =>
         new()
         {
             TagNumber = tagNumber,
             AirlineCode = airlineCode,
             FlightNumber = flightNumber,
             FlightDate = flightDate,
+            FlightDay = flightDay,
             LastTextMessageId = textMessageId,
             LastMessageAtUtc = messageAtUtc,
             LastPartNumber = partNumber,
@@ -95,12 +98,16 @@ public sealed class ParsedDepartureBaggage
     }
 
     /// <summary>Applies the values a BSM, BSM CHG or BPM carries. A value the message does not carry keeps its current value.</summary>
-    public void ApplyDeparture(string airlineCode, string flightNumber, string flightDate, string? destination,
+    public void ApplyDeparture(string airlineCode, string flightNumber, string flightDate, DateOnly? flightDay, string? destination,
         char? sourceIndicator, string? sourceAirport, bool authorityToLoad, bool authorityToTransport, bool bagTagStatus)
     {
         if (!string.IsNullOrEmpty(airlineCode)) AirlineCode = airlineCode;
         if (!string.IsNullOrEmpty(flightNumber)) FlightNumber = flightNumber;
-        if (!string.IsNullOrEmpty(flightDate)) FlightDate = flightDate;
+        if (!string.IsNullOrEmpty(flightDate))
+        {
+            FlightDate = flightDate;
+            FlightDay = flightDay;
+        }
         ApplySource(destination, sourceIndicator, sourceAirport);
         AuthorityToLoad = authorityToLoad;
         AuthorityToTransport = authorityToTransport;
@@ -149,9 +156,12 @@ public sealed class ParsedDepartureBaggageOnward
     public string AirlineCode { get; private set; } = null!;
     public string FlightNumber { get; private set; } = null!;
     public string FlightDate { get; private set; } = null!;
+    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
+    public DateOnly? FlightDay { get; private set; }
     public string Destination { get; private set; } = null!;
     public char? Class { get; private set; }
 
-    public static ParsedDepartureBaggageOnward Create(string airlineCode, string flightNumber, string flightDate, string destination, char? flightClass) =>
-        new() { AirlineCode = airlineCode, FlightNumber = flightNumber, FlightDate = flightDate, Destination = destination, Class = flightClass };
+    public static ParsedDepartureBaggageOnward Create(string airlineCode, string flightNumber, string flightDate, DateOnly? flightDay,
+        string destination, char? flightClass) =>
+        new() { AirlineCode = airlineCode, FlightNumber = flightNumber, FlightDate = flightDate, FlightDay = flightDay, Destination = destination, Class = flightClass };
 }

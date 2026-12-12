@@ -91,6 +91,6 @@ internal sealed class ArrivalBaggageEndpoints : ITenantEndpoints
                 : new ParsedBaggageWeightResponse(data.Weight.Indicator, data.Weight.CheckedBagCount, data.Weight.CheckedWeight,
                     data.Weight.UncheckedWeight, data.Weight.Unit, data.Weight.Length, data.Weight.Width, data.Weight.Height,
                     data.Weight.BaggageTypeCode),
-            e.CreatedAtUtc);
+            e.CreatedAtUtc, e.FlightDay);
     }
 }

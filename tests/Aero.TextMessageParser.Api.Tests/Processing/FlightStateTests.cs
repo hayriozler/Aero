@@ -184,7 +184,7 @@ public class FlightPostgresTests(PostgresFixture postgres) : IClassFixture<Postg
         await SendAsync(db, BcmText("FOM", V, F), T0);
 
         await using var other = PostgresFixture.CreateContext(cs);
-        other.ParsedDepartureFlights.Add(ParsedDepartureFlight.Create("LH", "400", "12NOV", "FRA", 99, T0, 0));
+        other.ParsedDepartureFlights.Add(ParsedDepartureFlight.Create("LH", "400", "12NOV", new DateOnly(2026, 11, 12), "FRA", 99, T0, 0));
         await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
