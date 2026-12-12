@@ -98,6 +98,7 @@ public sealed class TrackingHistoryCopy(AeroScanDataContext db)
             SELECT m.*,
                 CASE WHEN m."Source" IN ('Bsm', 'Bum') AND m."MessageId" IS NOT NULL
                     THEN m."MessageId" || ':' || m."TagNumber" || ':' || m."EventType"
+                        || COALESCE(':D' || m."DepartureFlightId", ':A' || m."ArrivalFlightId", '')
                 END AS "MessageKey"
             FROM mapped m
         ),
@@ -105,8 +106,8 @@ public sealed class TrackingHistoryCopy(AeroScanDataContext db)
             SELECT k.*,
                 row_number() OVER (PARTITION BY k."Source", k."MessageKey" ORDER BY k."EventTime", k."Id")
                 + (SELECT count(*) FROM ops."BagTrackingEvents" t
-                   WHERE t."TagNumber" = k."TagNumber" AND t."TextMessageId" = k."MessageId"
-                       AND t."Source" = k."Source" AND t."EventType" = k."EventType") AS "Twin"
+                   WHERE t."TagNumber" = k."TagNumber" AND t."TextMessageId" = k."MessageId" AND t."Source" = k."Source"
+                       AND (t."SourceKey" = k."MessageKey" OR starts_with(t."SourceKey", k."MessageKey" || ':'))) AS "Twin"
             FROM keyed k
         )
         INSERT INTO ops."BagTrackingEvents" (

@@ -1,9 +1,11 @@
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Application.Mapping;
+using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,7 +66,7 @@ public static class ArrivalBagEndpoints
     }
 
     private static async Task<Results<Ok<ArrivalBagSearchResultDto>, NotFound, Conflict<string>>> UnloadBag(
-        long id, UnloadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+        long id, UnloadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, HttpContext ctx, CancellationToken ct)
     {
         var bag = await db.ArrivalBagSet
             .OwnedBy(ctx.GetCompanyScope())
@@ -77,7 +79,13 @@ public static class ArrivalBagEndpoints
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.ArrivalBaggageStatus} and cannot be unloaded.");
 
         var hhtId = await DepartureBagEndpoints.FindHhtIdAsync(db, request.DeviceId, ct);
-        db.ArrivalBagEventSet.Add(bag.Unload(hhtId, DepartureBagEndpoints.UserName(ctx)));
+        bag.Unload(hhtId, DepartureBagEndpoints.UserName(ctx));
+        await recorder.RecordAsync(
+            TrackingFact.Of(bag, bag.FlightPassenger.Flight, TrackingSource.Scan, TrackingEventType.UnloadedFromAircraft) with
+            {
+                HandheldTerminalId = bag.HhtId,
+                UserName = bag.UserName
+            }, ct);
         await db.SaveChangesAsync(ct);
 
         return TypedResults.Ok(new ArrivalBagSearchResultDto(

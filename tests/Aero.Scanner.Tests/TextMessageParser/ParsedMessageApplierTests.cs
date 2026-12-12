@@ -1,9 +1,9 @@
 using Aero.Scanner.Application.TextMessages;
 using Aero.Scanner.Domain.Aggregates.Flights;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aero.Scanner.Tests.TextMessageParser;
 
@@ -14,7 +14,7 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
     private static readonly DateTime _t0 = new(2026, 11, 12, 8, 0, 0, DateTimeKind.Utc);
     private const string _tag = "0220123456";
 
-    private static ParsedMessageApplier Applier(Aero.Scanner.Infrastructure.AeroScanDataContext db) => new(db, NullLogger<ParsedMessageApplier>.Instance);
+    private static ParsedMessageApplier Applier(Aero.Scanner.Infrastructure.AeroScanDataContext db) => ScannerPostgresFixture.Applier(db);
 
     private static async Task SeedFlightAsync(string cs, string number = "400")
     {
@@ -122,9 +122,9 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
         Assert.Equal("DOE/JOHN", bag.FlightPassenger.PassengerName);
         Assert.Equal(DepartureBaggageStatus.Waiting, bag.DepartureBaggageStatus);
         Assert.Equal(1, await db.DepartureFlightPassengerSet.CountAsync(TestContext.Current.CancellationToken));
-        var history = await db.DepartureBagEventSet.OrderBy(h => h.Id).Select(h => new { h.MessageId, h.EventId }).ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(["BSM_RECEIVED", "BSM_CHG_RECEIVED"], history.Select(h => h.EventId));
-        Assert.Equal([10L, 11L], history.Select(h => h.MessageId ?? 0));
+        var history = await db.BagTrackingEventSet.OrderBy(h => h.Id).Select(h => new { h.TextMessageId, h.EventType }).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.BsmChanged], history.Select(h => h.EventType));
+        Assert.Equal([10L, 11L], history.Select(h => h.TextMessageId ?? 0));
     }
 
     [Fact(DisplayName = "BSM DEL deletes the bag, a newer BSM brings it back, BUM unloads it; the operational status of a loaded bag survives a BSM CHG")]
@@ -161,7 +161,7 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
         await using (var db = ScannerPostgresFixture.CreateContext(cs))
         {
             Assert.Equal(DepartureBaggageStatus.UnLoaded, (await db.DepartureBagSet.SingleAsync(TestContext.Current.CancellationToken)).DepartureBaggageStatus);
-            Assert.Equal(1, await db.DepartureBagEventSet.CountAsync(h => h.EventId == "BUM_RECEIVED", TestContext.Current.CancellationToken));
+            Assert.Equal(1, await db.BagTrackingEventSet.CountAsync(h => h.EventType == TrackingEventType.UnloadRequested, TestContext.Current.CancellationToken));
         }
     }
 

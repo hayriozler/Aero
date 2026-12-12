@@ -1,6 +1,7 @@
 using System.Text;
 using Aero.Scanner.Application.Flights;
 using Aero.Scanner.DataExchange.AeroFlightSource;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Shared.Contracts.Messaging;
 using Aero.Shared.Messaging;
 using DotNet.Testcontainers.Builders;
@@ -92,7 +93,7 @@ public partial class ScannerInboxTests
         await host.ProcessAsync();
 
         Assert.All(await host.StatusesAsync(), s => Assert.Equal(InboxStatus.Processed, s));
-        Assert.Equal(["BSM_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "A delete from the flight system removes the flight")]

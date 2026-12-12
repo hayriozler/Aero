@@ -127,6 +127,7 @@ public class TrackingHistoryCopyTests(ScannerPostgresFixture postgres) : IClassF
 
         await MigrateAsync(cs, null);
         Assert.Empty(await EventsAsync(cs));
+        var (dep, arr) = ($":D{seed.DepartureFlight}", $":A{seed.ArrivalFlight}");
         Assert.Equal(12, await CopyAsync(cs, batchSize));
 
         var events = await EventsAsync(cs);
@@ -137,23 +138,24 @@ public class TrackingHistoryCopyTests(ScannerPostgresFixture postgres) : IClassF
                 (TrackingEventType.LoadedOnAircraft, TrackingSource.Scan, $"legacy:dep:{load}"),
                 (TrackingEventType.LoadedOnAircraft, TrackingSource.Scan, $"legacy:dep:{force}"),
                 (TrackingEventType.Offloaded, TrackingSource.Scan, $"legacy:dep:{unload}"),
-                (TrackingEventType.BsmReceived, TrackingSource.Bsm, $"11:{_tag}:BsmReceived"),
-                (TrackingEventType.BsmChanged, TrackingSource.Bsm, $"12:{_tag}:BsmChanged"),
-                (TrackingEventType.BsmDeleted, TrackingSource.Bsm, $"13:{_tag}:BsmDeleted"),
-                (TrackingEventType.UnloadRequested, TrackingSource.Bum, $"14:{_tag}:UnloadRequested"),
+                (TrackingEventType.BsmReceived, TrackingSource.Bsm, $"11:{_tag}:BsmReceived{dep}"),
+                (TrackingEventType.BsmChanged, TrackingSource.Bsm, $"12:{_tag}:BsmChanged{dep}"),
+                (TrackingEventType.BsmDeleted, TrackingSource.Bsm, $"13:{_tag}:BsmDeleted{dep}"),
+                (TrackingEventType.UnloadRequested, TrackingSource.Bum, $"14:{_tag}:UnloadRequested{dep}"),
                 (TrackingEventType.Seen, TrackingSource.System, $"legacy:dep:{unknown}")
             ],
             departures.Select(e => (e.EventType, e.Source, e.SourceKey)));
         Assert.Equal(
             [
                 (TrackingEventType.UnloadedFromAircraft, TrackingSource.Scan, $"legacy:arr:{arrivalUnload}"),
-                (TrackingEventType.BsmReceived, TrackingSource.Bsm, $"21:{_arrivalTag}:BsmReceived"),
-                (TrackingEventType.BsmChanged, TrackingSource.Bsm, $"22:{_arrivalTag}:BsmChanged"),
-                (TrackingEventType.BsmDeleted, TrackingSource.Bsm, $"23:{_arrivalTag}:BsmDeleted")
+                (TrackingEventType.BsmReceived, TrackingSource.Bsm, $"21:{_arrivalTag}:BsmReceived{arr}"),
+                (TrackingEventType.BsmChanged, TrackingSource.Bsm, $"22:{_arrivalTag}:BsmChanged{arr}"),
+                (TrackingEventType.BsmDeleted, TrackingSource.Bsm, $"23:{_arrivalTag}:BsmDeleted{arr}")
             ],
             arrivals.Select(e => (e.EventType, e.Source, e.SourceKey)));
         // The key is the one the live recorder builds.
-        Assert.Equal(BagTrackingEvent.MessageSourceKey(14, _tag, TrackingEventType.UnloadRequested), departures[6].SourceKey);
+        Assert.Equal(BagTrackingEvent.MessageSourceKey(14, _tag, TrackingEventType.UnloadRequested, TrackingDirection.Departure, seed.DepartureFlight),
+            departures[6].SourceKey);
 
         Assert.Equal([null, "Forced", null, null, null, null, null, null], departures.Select(e => e.ResultCode));
         Assert.Equal([null, "LATE", null, null, null, null, null, "SORTED_BY_HAND"], departures.Select(e => e.ReasonCode));
@@ -216,9 +218,39 @@ public class TrackingHistoryCopyTests(ScannerPostgresFixture postgres) : IClassF
 
         var events = await EventsAsync(cs);
         Assert.Equal(
-            [$"11:{_tag}:BsmReceived", $"11:{_tag}:BsmReceived:2", $"11:{_tag}:BsmReceived:3"],
+            [$"11:{_tag}:BsmReceived:D{seed.DepartureFlight}", $"11:{_tag}:BsmReceived:D{seed.DepartureFlight}:2", $"11:{_tag}:BsmReceived:D{seed.DepartureFlight}:3"],
             events.Where(e => e.EventType == TrackingEventType.BsmReceived).Select(e => e.SourceKey));
         Assert.Equal(6, events.Count);
+    }
+
+    [Fact(DisplayName = "The same message about one tag on two flights gives two keys, not a numbered twin")]
+    public async Task One_message_on_two_flights()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        var seed = await SeedBagsAsync(cs);
+        long otherBag;
+        int otherFlight;
+        await using (var db = ScannerPostgresFixture.CreateContext(cs))
+        {
+            var flight = ArrivalFlight.Create("A2", "LH", "100", "FRA", "FRA", _eventTime, _arrivalDay.AddDays(1), null);
+            db.ArrivalFlightSet.Add(flight);
+            await db.SaveChangesAsync(Ct);
+            var passenger = ArrivalFlightPassenger.Create(flight.Id, "ROE/JANE", "002", "124", "AYT", false, "12B");
+            db.ArrivalFlightPassengerSet.Add(passenger);
+            await db.SaveChangesAsync(Ct);
+            var bag = ArrivalBag.Create(passenger.Id, 'X', "AYT", _arrivalTag, BaggageClass.Economy);
+            db.ArrivalBagSet.Add(bag);
+            await db.SaveChangesAsync(Ct);
+            (otherBag, otherFlight) = (bag.Id, flight.Id);
+        }
+        await OldArrivalEventAsync(cs, seed.ArrivalBag, 1, "BSM_DEL_RECEIVED", 23);
+        await OldArrivalEventAsync(cs, otherBag, 1, "BSM_DEL_RECEIVED", 23);
+
+        Assert.Equal(2, await CopyAsync(cs));
+
+        Assert.Equal(
+            [$"23:{_arrivalTag}:BsmDeleted:A{seed.ArrivalFlight}", $"23:{_arrivalTag}:BsmDeleted:A{otherFlight}"],
+            (await EventsAsync(cs)).Select(e => e.SourceKey).Order(StringComparer.Ordinal));
     }
 
     [Fact(DisplayName = "A message the recorder already wrote is not copied again")]
@@ -228,7 +260,8 @@ public class TrackingHistoryCopyTests(ScannerPostgresFixture postgres) : IClassF
         var seed = await SeedBagsAsync(cs);
         await using (var db = ScannerPostgresFixture.CreateContext(cs))
         {
-            db.BagTrackingEventSet.Add(Live(TrackingSource.Bsm, BagTrackingEvent.MessageSourceKey(11, _tag, TrackingEventType.BsmReceived), textMessageId: 11));
+            db.BagTrackingEventSet.Add(Live(TrackingSource.Bsm, BagTrackingEvent.MessageSourceKey(11, _tag, TrackingEventType.BsmReceived, TrackingDirection.Departure,
+                seed.DepartureFlight), textMessageId: 11));
             await db.SaveChangesAsync(Ct);
         }
         await OldDepartureEventAsync(cs, seed.DepartureBag, 1, "BSM_RECEIVED", 11);

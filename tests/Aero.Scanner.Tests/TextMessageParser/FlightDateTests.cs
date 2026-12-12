@@ -39,13 +39,13 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ParsedMessageResponse e)
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        return await new ParsedMessageApplier(db, NullLogger<ParsedMessageApplier>.Instance).ApplyBagEventAsync(e, Ct);
+        return await ScannerPostgresFixture.Applier(db).ApplyBagEventAsync(e, Ct);
     }
 
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ArrivalBaggageEventResponse e)
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        return await new ParsedMessageApplier(db, NullLogger<ParsedMessageApplier>.Instance).ApplyArrivalBagEventAsync(e, Ct);
+        return await ScannerPostgresFixture.Applier(db).ApplyArrivalBagEventAsync(e, Ct);
     }
 
     private static async Task SyncAsync(string cs, ITenantTimeZone zone, params SyncedFlight[] flights)
@@ -124,7 +124,7 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
 
         var flightOpen = new FlightEventResponse(1, 1, "FOM", _received, null, 'L', "TK", "400", "12NOV", "IST", "JFK", "JFK", "JFK", ["JFK"], _received, _day);
         await using (var db = ScannerPostgresFixture.CreateContext(cs))
-            await new ParsedMessageApplier(db, NullLogger<ParsedMessageApplier>.Instance).ApplyFlightEventAsync(flightOpen, Ct);
+            await ScannerPostgresFixture.Applier(db).ApplyFlightEventAsync(flightOpen, Ct);
 
         await using var check = ScannerPostgresFixture.CreateContext(cs);
         Assert.Equal(["DAY12"], await check.DepartureFlightSet.Where(f => f.BaggageState == "OPEN").Select(f => f.RemoteSystemId).ToListAsync(Ct));

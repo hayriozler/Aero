@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
+using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Domain.Aggregates.Bags;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.Mappings;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
@@ -41,12 +43,21 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
 
     protected abstract Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, ArrivalMatch match, CancellationToken ct);
 
+    // What the message said about the bag. The message time is when the parser received it, not when it is applied here.
+    protected Task RecordAsync(ArrivalBaggageEventResponse e, ArrivalBag bag, ArrivalFlight flight, TrackingEventType eventType,
+        CancellationToken ct) =>
+        Ops.Tracking.RecordAsync(TrackingFact.Of(bag, flight, TrackingSource.Bsm, eventType) with
+        {
+            TextMessageId = e.TextMessageId,
+            OccurredAtUtc = e.CreatedAtUtc
+        }, ct);
+
     protected Task<ArrivalBag?> FindBagAsync(string tag, int flightId, CancellationToken ct) =>
         Ops.Db.ArrivalBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == flightId, ct);
 }
 
 /// <summary>BSM (terminating bag) and BSM CHG: creates or updates the arrival bag and its passenger on the arrival flight; a CHG or a newer BSM brings a deleted bag back.</summary>
-public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, string eventId) : ArrivalBagHandler(ops, messageType)
+public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, TrackingEventType eventType) : ArrivalBagHandler(ops, messageType)
 {
     protected override async Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, ArrivalMatch match, CancellationToken ct)
     {
@@ -101,16 +112,19 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, s
         }
         else
             bag.ApplyBaggageMessage(e.SourceIndicator, e.ArrivalAirport, bagClass);
-        await Ops.AddArrivalHistoryAsync(bag, e.TextMessageId, eventId, ct);
 
         // The expectation on the other day is withdrawn, so that the bag is not counted as missing there.
         foreach (var stale in elsewhere)
         {
             stale.ApplyDeleteMessage();
-            await Ops.AddArrivalHistoryAsync(stale, e.TextMessageId, ArrivalBag.BsmDeleteEventId, ct);
+            var staleFlight = match.Nearby.First(f => f.Id == stale.FlightPassenger.FlightId);
+            await RecordAsync(e, stale, staleFlight, TrackingEventType.BsmDeleted, ct);
             Ops.Logger.LogInformation("Arrival bag {Tag} of {Airline}{Flight} moved to the arrival of its configured day.", tag, e.AirlineCode, e.FlightNumber);
         }
 
+        await db.SaveChangesAsync(ct); // the event needs the id of a new bag
+        await Ops.Tracking.LinkAsync(TrackingDirection.Arrival, tag, flight.Id, bag.Id, ct);
+        await RecordAsync(e, bag, flight, eventType, ct);
         await db.SaveChangesAsync(ct);
         return ApplyOutcome.Applied;
     }
@@ -133,10 +147,10 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, s
 }
 
 /// <summary>Arrival BSM: a terminating bag.</summary>
-public sealed class ArrivalBsmMessageHandler(BrsOperations ops) : ArrivalBsmHandler(ops, "BSM", ArrivalBag.BsmEventId);
+public sealed class ArrivalBsmMessageHandler(BrsOperations ops) : ArrivalBsmHandler(ops, "BSM", TrackingEventType.BsmReceived);
 
 /// <summary>Arrival BSM CHG: a change to a terminating bag.</summary>
-public sealed class ArrivalBsmChgHandler(BrsOperations ops) : ArrivalBsmHandler(ops, "BSMCHG", ArrivalBag.BsmChangeEventId);
+public sealed class ArrivalBsmChgHandler(BrsOperations ops) : ArrivalBsmHandler(ops, "BSMCHG", TrackingEventType.BsmChanged);
 
 /// <summary>Arrival BSM DEL: the terminating bag is no longer expected. A bag the BRS does not know yet defers the event.</summary>
 public sealed class ArrivalBsmDelHandler(BrsOperations ops) : ArrivalBagHandler(ops, "BSMDEL")
@@ -148,12 +162,16 @@ public sealed class ArrivalBsmDelHandler(BrsOperations ops) : ArrivalBagHandler(
         var tag = BrsOperations.Trim(e.TagNumber, BrsOperations.TagLength)!;
         var flights = match.Flights.Concat(match.Nearby.Except(match.Flights)).ToList();
         ArrivalBag? bag = null;
+        ArrivalFlight? flight = null;
         for (var i = 0; i < flights.Count && bag is not { IsDeleted: false }; i++)
-            bag = await FindBagAsync(tag, flights[i].Id, ct) is { } found && (bag is null || !found.IsDeleted) ? found : bag;
-        if (bag is null)
+        {
+            if (await FindBagAsync(tag, flights[i].Id, ct) is { } found && (bag is null || !found.IsDeleted))
+                (bag, flight) = (found, flights[i]);
+        }
+        if (bag is null || flight is null)
             return match.Flights.Count == 0 ? ApplyOutcome.Deferred : ApplyOutcome.DeferredForBag;
         bag.ApplyDeleteMessage();
-        await Ops.AddArrivalHistoryAsync(bag, e.TextMessageId, ArrivalBag.BsmDeleteEventId, ct);
+        await RecordAsync(e, bag, flight, TrackingEventType.BsmDeleted, ct);
         await Ops.Db.SaveChangesAsync(ct);
         return ApplyOutcome.Applied;
     }

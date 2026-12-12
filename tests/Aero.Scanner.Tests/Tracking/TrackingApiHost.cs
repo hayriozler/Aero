@@ -1,0 +1,99 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Aero.Scanner.Api.Extensions;
+using Aero.Scanner.Application;
+using Aero.Scanner.Application.Validators;
+using Aero.Scanner.Contracts.Consts;
+using Aero.Scanner.Domain.Enums;
+using Aero.Scanner.Infrastructure;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Tenancy;
+using Aero.Shared.Domain;
+using Aero.Shared.Infrastructure.Diagnostics;
+using FluentValidation;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Aero.Scanner.Tests.Tracking;
+
+/// <summary>Scanner endpoints with the real policies, validators and database wiring. Headers stand in for the token.</summary>
+internal static class TrackingApiHost
+{
+    private const string _roleHeader = "X-Test-Role";
+    private const string _companyHeader = "X-Test-Company";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public static async Task<WebApplication> StartAsync(string cs, Action<WebApplication> map)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Jwt:Key"] = new string('k', 64) });
+        var tenant = new FixedTenant(cs);
+        builder.Services.AddSingleton<ITenantContext>(tenant);
+        builder.Services.AddSingleton<ITenantStore>(tenant);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<QueryCollector>();
+        builder.Services.AddScannerInfrastructure();
+        builder.Services.AddScannerApplication();
+        builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+        builder.Services.AddAeroScanJwtAuth(builder.Configuration);
+        // The caller is named by a header instead of a token; the policies are the real ones.
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>("test", _ => { });
+
+        var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        map(app);
+        await app.StartAsync(Ct);
+        return app;
+    }
+
+    public static HttpClient Client(WebApplication app, string? role, string? company = null)
+    {
+        var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        if (role is not null)
+            client.DefaultRequestHeaders.Add(_roleHeader, role);
+        if (company is not null)
+            client.DefaultRequestHeaders.Add(_companyHeader, company);
+        return client;
+    }
+
+    private sealed class HeaderAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var role = Request.Headers[_roleHeader].ToString();
+            if (role.Length == 0)
+                return Task.FromResult(AuthenticateResult.NoResult());
+            List<Claim> claims =
+                [new(ClaimTypes.Role, role), new(ScannerClaimTypes.CompanyType, nameof(CompanyType.HandlingAgent)), new("unique_name", "agent")];
+            if (Request.Headers[_companyHeader].ToString() is { Length: > 0 } company)
+                claims.Add(new(ScannerClaimTypes.CompanyCode, company));
+            var identity = new ClaimsIdentity(claims, Scheme.Name);
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
+        }
+    }
+
+    private sealed class FixedTenant(string connectionString) : ITenantContext, ITenantStore
+    {
+        private readonly TenantInfo _tenant = new("AYT", "AYT", "AYT", true, []);
+
+        public string TenantId => _tenant.Id;
+        public bool IsResolved => true;
+        public string? GetSettingValue(string key) => key == TenantInterfaceSettingConst.ScannerConnectionStringKey ? connectionString : null;
+        public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult(GetSettingValue(key));
+        public void Set(TenantInfo tenant) => throw new NotSupportedException();
+        public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) => Task.FromResult<TenantInfo?>(_tenant);
+        public Task<IReadOnlyList<TenantInfo>> GetActiveTenantsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<TenantInfo>>([_tenant]);
+        public void Invalidate() { }
+    }
+}

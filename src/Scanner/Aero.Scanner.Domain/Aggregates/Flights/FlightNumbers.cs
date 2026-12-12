@@ -33,6 +33,14 @@ public static partial class FlightNumbers
             : text;
     }
 
+    /// <summary>
+    /// True for a stored number that earlier versions may have cut: they kept five characters with the airline code in front, so
+    /// "TK 100" became "TK 10".
+    /// </summary>
+    public static bool MayBeCut(string airlineCode, string flightNumber) =>
+        flightNumber.Length >= MaxLength && !IsBareNumber(flightNumber)
+        && flightNumber.StartsWith(airlineCode, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when the text is more than a number, as in "TK 100": it starts with an airline code or is not a flight number.</summary>
     public static bool IsBareNumber(string flightNumber) => Number().IsMatch(flightNumber.Trim().ToUpperInvariant());
 

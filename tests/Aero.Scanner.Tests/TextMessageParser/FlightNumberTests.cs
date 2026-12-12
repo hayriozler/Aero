@@ -9,7 +9,6 @@ using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Domain.Enums;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using FlightNumberRepair = MigrationsProject::Aero.Scanner.Migrations.FlightNumberRepair;
 
 namespace Aero.Scanner.Tests.TextMessageParser;
@@ -65,13 +64,13 @@ public class FlightNumberTests(ScannerPostgresFixture postgres) : IClassFixture<
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ParsedMessageResponse e)
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        return await new ParsedMessageApplier(db, NullLogger<ParsedMessageApplier>.Instance).ApplyBagEventAsync(e, Ct);
+        return await ScannerPostgresFixture.Applier(db).ApplyBagEventAsync(e, Ct);
     }
 
     private static async Task<ApplyOutcome> ApplyAsync(string cs, FlightEventResponse e)
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        return await new ParsedMessageApplier(db, NullLogger<ParsedMessageApplier>.Instance).ApplyFlightEventAsync(e, Ct);
+        return await ScannerPostgresFixture.Applier(db).ApplyFlightEventAsync(e, Ct);
     }
 
     [Fact(DisplayName = "BSM, BUM, BSM DEL, FOM and FCM find a flight whatever leading zeros either side uses")]
@@ -117,7 +116,7 @@ public class FlightNumberTests(ScannerPostgresFixture postgres) : IClassFixture<
         var message = new ArrivalBaggageEventResponse(1, 1, "BSM", _t0, null, 'X', "IST", "TK", sent, "12NOV", "JFK", 'Y', _tag, null, [],
             new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _t0, _day);
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        var applier = new ParsedMessageApplier(db, NullLogger<ParsedMessageApplier>.Instance);
+        var applier = ScannerPostgresFixture.Applier(db);
         // The only arrival lands on the departure date, not the day after.
         Assert.Equal(ApplyOutcome.Deferred, await applier.ApplyArrivalBagEventAsync(message, Ct));
         Assert.Equal(ApplyOutcome.Applied, await applier.ApplyArrivalBagEventAsync(message with { FlightDay = _day.AddDays(-1) }, Ct));

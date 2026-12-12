@@ -4,6 +4,7 @@ using Aero.Scanner.Application.Flights;
 using Aero.Scanner.DataExchange.AeroFlightSource;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
 using Aero.Scanner.Domain.Aggregates.Mappings;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Infrastructure;
 using Aero.Shared.Application.Tenancy;
@@ -176,8 +177,8 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
 
         public async Task<List<InboxStatus>> StatusesAsync() => [.. (await RowsAsync()).Select(r => r.Status)];
 
-        public Task<List<string>> HistoryAsync() =>
-            QueryAsync(db => db.DepartureBagEventSet.OrderBy(h => h.Id).Select(h => h.EventId).ToListAsync(Ct));
+        public Task<List<TrackingEventType>> HistoryAsync() =>
+            QueryAsync(db => db.BagTrackingEventSet.OrderBy(h => h.Id).Select(h => h.EventType).ToListAsync(Ct));
     }
 
     private async Task<Host> HostAsync(bool transientFault = false) => new(await postgres.CreateMigratedDatabaseAsync(), transientFault);
@@ -224,7 +225,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         Assert.Equal(InboxStatus.Processed, row.Status);
         Assert.Equal(MessageIds.For(_tenant, MessageStreams.Departure, 1), row.MessageId);
         Assert.Equal("departure:TK400:2026-11-12", row.OrderingKey);
-        Assert.Equal(["BSM_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "A stop between storing and acknowledging applies the event once")]
@@ -242,7 +243,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
 
         Assert.Equal([1L], client.AckedBags);
         Assert.Equal([InboxStatus.Processed], await host.StatusesAsync());
-        Assert.Equal(["BSM_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "A BSM before its flight waits and holds back its change; the flight sync wakes it and both are applied in order")]
@@ -264,7 +265,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         await host.ProcessAsync();
 
         Assert.All(await host.StatusesAsync(), s => Assert.Equal(InboxStatus.Processed, s));
-        Assert.Equal(["BSM_RECEIVED", "BSM_CHG_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.BsmChanged], await host.HistoryAsync());
         await host.QueryAsync(async db =>
         {
             Assert.Equal("14C", (await db.DepartureFlightPassengerSet.SingleAsync(Ct)).Seat);
@@ -286,7 +287,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         await host.SyncAsync(Departure());
         await host.ProcessAsync();
 
-        Assert.Equal(["BSM_RECEIVED", "BSM_DEL_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.BsmDeleted], await host.HistoryAsync());
         Assert.True(await host.QueryAsync(db => db.DepartureBagSet.Select(b => b.IsDeleted).SingleAsync(Ct)));
     }
 
@@ -316,7 +317,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         await host.ProcessAsync();
 
         Assert.All(await host.StatusesAsync(), s => Assert.Equal(InboxStatus.Processed, s));
-        Assert.Equal(["BSM_RECEIVED", "BUM_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.UnloadRequested], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "An arrival BSM DEL for a bag not there yet waits for it, and the arrival BSM wakes it")]
@@ -411,7 +412,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         var rows = await host.RowsAsync();
         Assert.Equal([InboxStatus.Dead, InboxStatus.Processed], rows.Select(r => r.Status));
         Assert.NotNull(rows[0].LastError);
-        Assert.Equal(["BSM_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "Two processors on one database never apply a message twice")]
@@ -449,7 +450,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         Assert.Equal((1, 0), (run.Processed, run.Failed));
         Assert.Equal(2, host.Faults.Calls);
         Assert.Equal(0, Assert.Single(await host.RowsAsync()).Attempts);
-        Assert.Equal(["BSM_RECEIVED"], await host.HistoryAsync());
+        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "A waiting message expires seven days after the flight date, releases the ones behind it and is purged later")]

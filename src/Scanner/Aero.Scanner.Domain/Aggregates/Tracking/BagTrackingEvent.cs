@@ -48,8 +48,15 @@ public sealed class BagTrackingEvent : Entity<long>
 
     /// <summary>
     /// The source key of an event a text message caused. The history copy writes the same form, so applying a message again does
-    /// not add a second event.
+    /// not add a second event. The flight is part of it because one message can say the same about a tag on two flights (an arrival
+    /// bag moved to its configured day); it, not the bag, because an event can be recorded before its bag is known.
     /// </summary>
-    public static string MessageSourceKey(long textMessageId, string tagNumber, TrackingEventType eventType) =>
-        string.Create(CultureInfo.InvariantCulture, $"{textMessageId}:{tagNumber}:{eventType}");
+    public static string MessageSourceKey(long textMessageId, string tagNumber, TrackingEventType eventType,
+        TrackingDirection direction, int? flightId)
+    {
+        var key = string.Create(CultureInfo.InvariantCulture, $"{textMessageId}:{tagNumber}:{eventType}");
+        return flightId is { } flight
+            ? string.Create(CultureInfo.InvariantCulture, $"{key}:{(direction == TrackingDirection.Departure ? 'D' : 'A')}{flight}")
+            : key;
+    }
 }

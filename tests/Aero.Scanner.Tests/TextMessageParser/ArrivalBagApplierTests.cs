@@ -1,6 +1,7 @@
 using Aero.Scanner.Application.TextMessages;
 using Aero.Scanner.Application.TextMessages.Handlers;
 using Aero.Scanner.Domain.Aggregates.Flights;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
     private static readonly DateTime _t0 = new(2026, 11, 11, 8, 0, 0, DateTimeKind.Utc);
     private const string _tag = "0220123456";
 
-    private static ParsedMessageApplier Applier(Aero.Scanner.Infrastructure.AeroScanDataContext db) => new(db, NullLogger<ParsedMessageApplier>.Instance);
+    private static ParsedMessageApplier Applier(Aero.Scanner.Infrastructure.AeroScanDataContext db) => ScannerPostgresFixture.Applier(db);
 
     private static async Task SeedArrivalFlightAsync(string cs, string number = "100", string origin = "JFK")
     {
@@ -56,9 +57,9 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
         Assert.Equal(ArrivalBaggageStatus.Waiting, bag.ArrivalBaggageStatus);
         Assert.Equal(1, await db.ArrivalFlightPassengerSet.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, await db.ArrivalFlightSet.CountAsync(TestContext.Current.CancellationToken)); // no flight was created
-        var history = await db.ArrivalBagEventSet.OrderBy(h => h.Id).Select(h => new { h.MessageId, h.EventId }).ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(["BSM_RECEIVED", "BSM_CHG_RECEIVED"], history.Select(h => h.EventId));
-        Assert.Equal([10L, 11L], history.Select(h => h.MessageId ?? 0));
+        var history = await db.BagTrackingEventSet.OrderBy(h => h.Id).Select(h => new { h.TextMessageId, h.EventType }).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.BsmChanged], history.Select(h => h.EventType));
+        Assert.Equal([10L, 11L], history.Select(h => h.TextMessageId ?? 0));
         Assert.Equal(0, await db.DepartureBagSet.CountAsync(TestContext.Current.CancellationToken));
     }
 
@@ -74,7 +75,7 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
         await using (var db = ScannerPostgresFixture.CreateContext(cs))
         {
             Assert.True((await db.ArrivalBagSet.SingleAsync(TestContext.Current.CancellationToken)).IsDeleted);
-            Assert.Equal(1, await db.ArrivalBagEventSet.CountAsync(h => h.EventId == "BSM_DEL_RECEIVED", TestContext.Current.CancellationToken));
+            Assert.Equal(1, await db.BagTrackingEventSet.CountAsync(h => h.EventType == TrackingEventType.BsmDeleted, TestContext.Current.CancellationToken));
         }
 
         await ApplyAsync(cs, Bag("BSM", 3, 12, seat: "16F"));
@@ -82,8 +83,7 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
         {
             var bag = await db.ArrivalBagSet.SingleAsync(TestContext.Current.CancellationToken);
             Assert.False(bag.IsDeleted);
-            var unload = bag.Unload(null, "ops");
-            db.ArrivalBagEventSet.Add(unload);
+            bag.Unload(null, "ops");
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -124,7 +124,7 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        var handlers = new ParserHandlers(new BrsOperations(db, NullLogger.Instance));
+        var handlers = new ParserHandlers(new BrsOperations(db, ScannerPostgresFixture.Recorder(db), NullLogger.Instance));
 
         Assert.Equal(["BCMDBM", "BCMFCM", "BCMFOM", "BPM", "BSM", "BSMCHG", "BSMDEL", "BUM"], handlers.Bag.Keys.Order());
         Assert.Equal(["DBM", "FCM", "FOM"], handlers.Flight.Keys.Order());

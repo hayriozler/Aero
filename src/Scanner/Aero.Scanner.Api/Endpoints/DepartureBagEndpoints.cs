@@ -1,10 +1,12 @@
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Application.Mapping;
 using Aero.Scanner.Application.Interfaces;
+using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
 using Aero.Scanner.Domain.Aggregates.Bags;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -166,7 +168,7 @@ public static class DepartureBagEndpoints
     }
 
     private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> UnloadBag(
-        long id, UnloadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+        long id, UnloadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, HttpContext ctx, CancellationToken ct)
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
@@ -174,13 +176,14 @@ public static class DepartureBagEndpoints
         if (!bag.CanUnload)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be unloaded.");
 
-        db.DepartureBagEventSet.Add(bag.Unload(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        bag.Unload(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx));
+        await recorder.RecordAsync(Scan(bag, TrackingEventType.Offloaded), ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToSearchResult(bag));
     }
 
     private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> LoadBag(
-        long id, LoadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+        long id, LoadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, HttpContext ctx, CancellationToken ct)
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
@@ -188,13 +191,14 @@ public static class DepartureBagEndpoints
         if (!bag.CanLoad)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be loaded.");
 
-        db.DepartureBagEventSet.Add(bag.Load(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        bag.Load(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx));
+        await recorder.RecordAsync(Scan(bag, TrackingEventType.LoadedOnAircraft), ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToSearchResult(bag));
     }
 
     private static async Task<Results<Ok<BagSearchResultDto>, NotFound, BadRequest<string>, Conflict<string>>> ForceLoadBag(
-        long id, ForceLoadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+        long id, ForceLoadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, HttpContext ctx, CancellationToken ct)
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
@@ -210,10 +214,23 @@ public static class DepartureBagEndpoints
         if (!bag.CanForceLoad)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be force loaded.");
 
-        db.DepartureBagEventSet.Add(bag.ForceLoad(reasonCode, await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        bag.ForceLoad(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx));
+        await recorder.RecordAsync(Scan(bag, TrackingEventType.LoadedOnAircraft) with
+        {
+            ResultCode = BagTrackingEvent.ForcedResult,
+            ReasonCode = reasonCode
+        }, ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToSearchResult(bag));
     }
+
+    // The bag holds the handheld and user of the operation that was just applied to it.
+    private static TrackingFact Scan(DepartureBag bag, TrackingEventType eventType) =>
+        TrackingFact.Of(bag, bag.FlightPassenger.Flight, TrackingSource.Scan, eventType) with
+        {
+            HandheldTerminalId = bag.HhtId,
+            UserName = bag.UserName
+        };
 
     /// <summary>The conflict text when the bag does not belong to the flight the operator works on; null when it does or no flight was sent.</summary>
     internal static string? WrongFlight(DepartureBag bag, int? flightId) =>
@@ -234,7 +251,7 @@ public static class DepartureBagEndpoints
         return await db.HandheldTerminalSet.Where(h => h.DeviceId == device).Select(h => (int?)h.Id).FirstOrDefaultAsync(ct);
     }
 
-    // The event table keeps the user name in 20 characters.
+    // The tracking events keep the user name in 20 characters.
     internal static string? UserName(HttpContext ctx)
     {
         var name = ctx.User.FindFirst("unique_name")?.Value;

@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
+using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Domain.Aggregates.Bags;
 using Aero.Scanner.Domain.Aggregates.Flights;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,11 +31,20 @@ public abstract class DepartureBagHandler(BrsOperations ops, string messageType)
     protected Task<DepartureBag?> FindBagAsync(string tag, int flightId, CancellationToken ct) =>
         Ops.Db.DepartureBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == flightId, ct);
 
+    // What the message said about the bag. The message time is when the parser received it, not when it is applied here.
+    protected Task RecordAsync(ParsedMessageResponse e, DepartureBag bag, DepartureFlight flight, TrackingSource source,
+        TrackingEventType eventType, CancellationToken ct) =>
+        Ops.Tracking.RecordAsync(TrackingFact.Of(bag, flight, source, eventType) with
+        {
+            TextMessageId = e.TextMessageId,
+            OccurredAtUtc = e.CreatedAtUtc
+        }, ct);
+
     protected static IEnumerable<string> TagsOf(ParsedMessageResponse e) => e.BagTags.Select(t => BrsOperations.Trim(t, BrsOperations.TagLength)!).Distinct();
 }
 
 /// <summary>BSM (new bag, departure or transfer side) and BSM CHG (change): creates or updates the bag and its passenger on the departure flight.</summary>
-public abstract class DepartureBsmHandler(BrsOperations ops, string messageType, string eventId) : DepartureBagHandler(ops, messageType)
+public abstract class DepartureBsmHandler(BrsOperations ops, string messageType, TrackingEventType eventType) : DepartureBagHandler(ops, messageType)
 {
     protected override async Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight flight, CancellationToken ct)
     {
@@ -60,6 +71,7 @@ public abstract class DepartureBsmHandler(BrsOperations ops, string messageType,
             passenger.ApplyMessage(security, sequence, BrsOperations.Trim(p.SeatNumber, 8), destination, isOnward);
 
         var bagClass = await Ops.ClassOfAsync(e.AirlineCode, p.Class, ct);
+        List<DepartureBag> bags = [];
         foreach (var tag in TagsOf(e))
         {
             var bag = await FindBagAsync(tag, flight.Id, ct);
@@ -72,9 +84,15 @@ public abstract class DepartureBsmHandler(BrsOperations ops, string messageType,
             else
                 bag.ApplyBaggageMessage(e.AckRequest, e.AuthorityToLoad ?? bag.AuthorityToLoad, e.AuthorityToTransport ?? bag.AuthorityToTransport,
                     e.SourceIndicator, e.SourceAirport, destination, isOnward, bagClass);
-            await Ops.AddDepartureHistoryAsync(bag, e.TextMessageId, eventId, ct);
+            bags.Add(bag);
         }
 
+        await db.SaveChangesAsync(ct); // the events need the ids of the new bags
+        foreach (var bag in bags)
+        {
+            await Ops.Tracking.LinkAsync(TrackingDirection.Departure, bag.TagNumber, flight.Id, bag.Id, ct);
+            await RecordAsync(e, bag, flight, TrackingSource.Bsm, eventType, ct);
+        }
         await db.SaveChangesAsync(ct);
         return ApplyOutcome.Applied;
     }
@@ -98,10 +116,10 @@ public abstract class DepartureBsmHandler(BrsOperations ops, string messageType,
 }
 
 /// <summary>BSM: a new bag on a departure flight.</summary>
-public sealed class BsmHandler(BrsOperations ops) : DepartureBsmHandler(ops, "BSM", DepartureBag.BsmEventId);
+public sealed class BsmHandler(BrsOperations ops) : DepartureBsmHandler(ops, "BSM", TrackingEventType.BsmReceived);
 
 /// <summary>BSM CHG: a change to a bag on a departure flight.</summary>
-public sealed class BsmChgHandler(BrsOperations ops) : DepartureBsmHandler(ops, "BSMCHG", DepartureBag.BsmChangeEventId);
+public sealed class BsmChgHandler(BrsOperations ops) : DepartureBsmHandler(ops, "BSMCHG", TrackingEventType.BsmChanged);
 
 /// <summary>BSM DEL: the bag is deleted on the departure flight. A bag the BRS does not know yet defers the event.</summary>
 public sealed class BsmDelHandler(BrsOperations ops) : DepartureBagHandler(ops, "BSMDEL")
@@ -116,7 +134,7 @@ public sealed class BsmDelHandler(BrsOperations ops) : DepartureBagHandler(ops, 
                 continue;
             any = true;
             bag.ApplyDeleteMessage();
-            await Ops.AddDepartureHistoryAsync(bag, e.TextMessageId, DepartureBag.BsmDeleteEventId, ct);
+            await RecordAsync(e, bag, flight, TrackingSource.Bsm, TrackingEventType.BsmDeleted, ct);
         }
 
         if (!any)
@@ -139,7 +157,7 @@ public sealed class BumHandler(BrsOperations ops) : DepartureBagHandler(ops, "BU
                 continue;
             any = true;
             if (bag.ApplyUnloadMessage())
-                await Ops.AddDepartureHistoryAsync(bag, e.TextMessageId, DepartureBag.BumEventId, ct);
+                await RecordAsync(e, bag, flight, TrackingSource.Bum, TrackingEventType.UnloadRequested, ct);
         }
 
         if (!any)

@@ -1,8 +1,13 @@
+using Aero.Scanner.Application.TextMessages;
+using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Infrastructure;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Messaging;
 using Aero.Shared.Messaging.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -55,6 +60,30 @@ public sealed class ScannerPostgresFixture : IAsyncLifetime
     /// <summary>The inbox store on a context of <see cref="CreateContext"/>.</summary>
     public static IInboxStore Inbox(AeroScanDataContext db) =>
         new ServiceCollection().AddSingleton(db).AddInbox<AeroScanDataContext>().BuildServiceProvider().GetRequiredService<IInboxStore>();
+
+    /// <summary>The recorder of a tenant at this home airport.</summary>
+    public static TrackingRecorder Recorder(AeroScanDataContext db, string homeAirport = "AYT", TimeProvider? clock = null)
+    {
+        var tenant = new StationTenant(homeAirport);
+        return new(db, tenant, tenant, clock ?? TimeProvider.System, NullLogger<TrackingRecorder>.Instance);
+    }
+
+    public static ParsedMessageApplier Applier(AeroScanDataContext db) =>
+        new(db, Recorder(db), NullLogger<ParsedMessageApplier>.Instance);
+
+    private sealed class StationTenant(string homeAirport) : ITenantContext, ITenantStore
+    {
+        private readonly TenantInfo _tenant = new("AYT", "AYT", homeAirport, true, []);
+
+        public string TenantId => _tenant.Id;
+        public bool IsResolved => true;
+        public string? GetSettingValue(string key) => null;
+        public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public void Set(TenantInfo tenant) => throw new NotSupportedException();
+        public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) => Task.FromResult<TenantInfo?>(_tenant);
+        public Task<IReadOnlyList<TenantInfo>> GetActiveTenantsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<TenantInfo>>([_tenant]);
+        public void Invalidate() { }
+    }
 
     public static AeroScanDataContext CreateContext(string connectionString) =>
         new(new DbContextOptionsBuilder<AeroScanDataContext>()

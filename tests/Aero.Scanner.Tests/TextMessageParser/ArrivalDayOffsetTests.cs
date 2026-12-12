@@ -5,7 +5,6 @@ using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aero.Scanner.Tests.TextMessageParser;
 
@@ -31,7 +30,7 @@ public class ArrivalDayOffsetTests(ScannerPostgresFixture postgres) : IClassFixt
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ArrivalBaggageEventResponse e)
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        return await new ParsedMessageApplier(db, NullLogger<ParsedMessageApplier>.Instance).ApplyArrivalBagEventAsync(e, Ct);
+        return await ScannerPostgresFixture.Applier(db).ApplyArrivalBagEventAsync(e, Ct);
     }
 
     // An arrival of TK100 the given number of days after 12 November; its remote id is that number.
