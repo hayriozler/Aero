@@ -50,16 +50,20 @@ public static class BagMessageRouting
     {
         var tags = new List<string>(d.BagTags);
         foreach (var b in d.Irregularities ?? [])
-        {
-            if (b.TagNumber.Length == 10 && int.TryParse(b.TagNumber.AsSpan(4), out var serial))
-            {
-                var count = int.TryParse(b.ConsecutiveTags, out var c) ? Math.Clamp(c, 1, _maxConsecutiveTags) : 1;
-                for (var i = 0; i < count; i++)
-                    tags.Add($"{b.TagNumber[..4]}{(serial + i) % Consts.BagTagSerialModulus:D6}");
-            }
-            else if (b.TagNumber.Length > 0)
-                tags.Add(b.TagNumber);
-        }
+            tags.AddRange(TagsOf(b));
         return [.. tags.Distinct()];
+    }
+
+    /// <summary>The tags one .B element names: its tag and the consecutive ones.</summary>
+    public static IEnumerable<string> TagsOf(BagIrregularityDto b)
+    {
+        if (b.TagNumber.Length == 10 && int.TryParse(b.TagNumber.AsSpan(4), out var serial))
+        {
+            var count = int.TryParse(b.ConsecutiveTags, out var c) ? Math.Clamp(c, 1, _maxConsecutiveTags) : 1;
+            for (var i = 0; i < count; i++)
+                yield return $"{b.TagNumber[..4]}{(serial + i) % Consts.BagTagSerialModulus:D6}";
+        }
+        else if (b.TagNumber.Length > 0)
+            yield return b.TagNumber;
     }
 }

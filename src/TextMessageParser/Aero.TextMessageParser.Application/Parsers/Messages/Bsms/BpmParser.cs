@@ -37,7 +37,11 @@ public sealed class BpmParser(IReadOnlyDictionary<string, Element> elementMap)
     ];
 
     protected override DepartureBagDto Handle(long messageId, ElementResult[] elementResults)
-        => BsmMapper.ToDepartureBag(messageId, elementResults, "BPM");
+    {
+        ElementResult[] inMessageOrder = [.. elementResults.OrderBy(r => r.Position)];
+        // The outer values describe the message as a whole; what is stored comes from Bags.
+        return BsmMapper.ToDepartureBag(messageId, inMessageOrder, "BPM") with { Bags = BpmGroups.Split(messageId, inMessageOrder) };
+    }
 
     // 5.7.4: either .N or .B must be included (5.9.4 container-to-container moves carry only .U elements).
     // 5.7.5: .Q is mandatory if .U is present (the spec's own examples 5.9.3 and 5.9.8-5.9.10 omit it; the text wins).

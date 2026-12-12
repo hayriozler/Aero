@@ -16,7 +16,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212175213_ParsedFlightDay";
+    public override string LastMigrationId => "20261212181235_BpmFeed";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -111,13 +111,13 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Id")
                     .HasDatabaseName("IX_ArrivalBaggageEvents_Unconsumed")
-                    .HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+                    .HasFilter("\"IsConsumed\" = false AND (\"Applied\" = true OR \"MessageType\" = 'BPM')");
 
                 b.HasIndex("ParsedArrivalBaggageId");
 
                 b.HasIndex("TagNumber");
 
-                b.HasIndex("TextMessageId", "TagNumber")
+                b.HasIndex("TextMessageId", "TagNumber", "AirlineCode", "FlightNumber", "FlightDate")
                     .IsUnique()
                     .HasDatabaseName("UX_ArrivalBaggageEvents_Message_Tag");
 
@@ -207,13 +207,13 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Id")
                     .HasDatabaseName("IX_DepartureBaggageEvents_Unconsumed")
-                    .HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+                    .HasFilter("\"IsConsumed\" = false AND (\"Applied\" = true OR \"MessageType\" = 'BPM')");
 
                 b.HasIndex("ParsedDepartureBaggageId");
 
                 b.HasIndex("TagNumber");
 
-                b.HasIndex("TextMessageId", "TagNumber")
+                b.HasIndex("TextMessageId", "TagNumber", "AirlineCode", "FlightNumber", "FlightDate")
                     .IsUnique()
                     .HasDatabaseName("UX_DepartureBaggageEvents_Message_Tag");
 

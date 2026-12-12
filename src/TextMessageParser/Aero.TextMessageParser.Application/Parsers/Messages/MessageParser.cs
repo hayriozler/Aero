@@ -8,9 +8,17 @@ namespace Aero.TextMessageParser.Application.Parsers.Messages;
 public abstract class MessageParser<TResult>(
     MessageHeader header,
     IReadOnlyDictionary<string, Element> elementMap)
-    : IMessageHandler
+    : IRawMessageHandler
     where TResult : class
 {
+    ParseResult<object> IRawMessageHandler.ParseRaw(TextMessage message)
+    {
+        var result = Parse(message);
+        return result.Value is { } value
+            ? ParseResult<object>.Success(value, result.Warnings)
+            : ParseResult<object>.Failure(result.Errors[0]);
+    }
+
     public string EndIdentifier => $"END{header.Identifier}";
     public string RoutingKey => header.RoutingKey;
     public string MessageName
@@ -189,8 +197,9 @@ public abstract class MessageParser<TResult>(
         var indexByKey = SeqIndexByKey;
         var elementByKey = ElementByKey;
 
-        foreach (var detail in elementDetails)
+        for (var position = 0; position < elementDetails.Count; position++)
         {
+            var detail = elementDetails[position];
             var key = ElementKey(detail.Identifier.Span);
 
             if (!indexByKey.TryGetValue(key, out var idx)) continue;
@@ -201,7 +210,7 @@ public abstract class MessageParser<TResult>(
 
             if (!parsed.TryGetValue(seq.ElementName, out var list))
                 parsed[seq.ElementName] = list = [];
-            var elementResult = el.Parse(detail);
+            var elementResult = el.Parse(detail) with { Position = position };
             if (elementResult.ValidationResult is { IsValid: false } failed
                 && !Consts.EssentialElements.Contains(seq.ElementName))
             {

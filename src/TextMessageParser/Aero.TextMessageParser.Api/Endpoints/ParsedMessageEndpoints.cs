@@ -10,7 +10,8 @@ namespace Aero.TextMessageParser.Api.Endpoints;
 /// <summary>
 /// The feed of parsed messages for consumers that apply them. It is served from the bag events: one entry per bag a message
 /// named (a BCM has none), in the order they were written. A message that was received again is not in the feed a second
-/// time, and neither is an event that was out of order (an older message than one already applied to the bag).
+/// time, and neither is an event that was out of order (an older message than one already applied to the bag), except a
+/// BPM: it records what happened to a bag, so a late one is delivered with Applied = false.
 /// </summary>
 internal sealed class ParsedMessageEndpoints : ITenantEndpoints
 {
@@ -30,7 +31,7 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
             var take = Math.Clamp(limit ?? _defaultLimit, 1, _maxLimit);
             var rows = await db.DepartureBaggageEvents
                 .AsNoTracking()
-                .Where(e => !e.IsConsumed && e.Applied && e.Id > (afterId ?? 0))
+                .Where(e => !e.IsConsumed && (e.Applied || e.MessageType == Consts.BPM) && e.Id > (afterId ?? 0))
                 .OrderBy(e => e.Id)
                 .Take(take)
                 .ToListAsync(cancellationToken);
@@ -95,6 +96,9 @@ internal sealed class ParsedMessageEndpoints : ITenantEndpoints
                     data.Weight.BaggageTypeCode),
             e.CreatedAtUtc,
             data.Inbounds is { Count: > 0 } ? [.. data.Inbounds.Select(i => new ParsedInboundFlightResponse(i.AirlineCode, i.FlightNumber, i.FlightDate, i.Origin, i.Class))] : null,
-            e.FlightDay);
+            e.FlightDay,
+            e.EventTimeUtc,
+            e.Applied,
+            ProcessingResponses.From(data.Processing, data.Tag));
     }
 }

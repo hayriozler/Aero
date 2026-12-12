@@ -10,7 +10,8 @@ namespace Aero.TextMessageParser.Api.Endpoints;
 /// <summary>
 /// The feed of arrival (inbound-only) bag events for consumers that apply them, the counterpart of <c>/api/parsedmessages</c> for
 /// the departure and transfer side. It works the same way: unconsumed and applied events in id order, afterId to page, a consumed call to
-/// acknowledge. An event that was out of order (older than one already applied to the bag) is not in the feed.
+/// acknowledge. An event that was out of order (older than one already applied to the bag) is not in the feed, except a BPM, which is
+/// delivered with Applied = false.
 /// </summary>
 internal sealed class ArrivalBaggageEndpoints : ITenantEndpoints
 {
@@ -30,7 +31,7 @@ internal sealed class ArrivalBaggageEndpoints : ITenantEndpoints
             var rows = await db.ArrivalBaggageEvents
                 .AsNoTracking()
                 .Include(e => e.Baggage)
-                .Where(e => !e.IsConsumed && e.Applied && e.Id > (afterId ?? 0))
+                .Where(e => !e.IsConsumed && (e.Applied || e.MessageType == Consts.BPM) && e.Id > (afterId ?? 0))
                 .OrderBy(e => e.Id)
                 .Take(Math.Clamp(limit ?? _defaultLimit, 1, _maxLimit))
                 .ToListAsync(cancellationToken);
@@ -91,6 +92,7 @@ internal sealed class ArrivalBaggageEndpoints : ITenantEndpoints
                 : new ParsedBaggageWeightResponse(data.Weight.Indicator, data.Weight.CheckedBagCount, data.Weight.CheckedWeight,
                     data.Weight.UncheckedWeight, data.Weight.Unit, data.Weight.Length, data.Weight.Width, data.Weight.Height,
                     data.Weight.BaggageTypeCode),
-            e.CreatedAtUtc, e.FlightDay);
+            e.CreatedAtUtc, e.FlightDay, e.Applied,
+            ProcessingResponses.From(data.Processing, data.Tag));
     }
 }
