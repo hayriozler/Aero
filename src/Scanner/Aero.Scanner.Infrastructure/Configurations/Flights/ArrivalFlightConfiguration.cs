@@ -19,6 +19,7 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
         builder.Property(f => f.FlightNumber).HasMaxLength(7).HasColumnType("citext").IsRequired();
         builder.Property(f => f.FlightIataDate).HasMaxLength(5).HasColumnType("citext").IsRequired();
         builder.Property(f => f.ScheduledDateTime).IsRequired();
+        builder.Property(f => f.FlightLocalDate);
         builder.Property(f => f.EstimatedDateTime);
         builder.Property(f => f.OriginAirport).HasMaxLength(3).IsRequired();
         builder.Property(f => f.PreviousAirport).HasMaxLength(3).IsRequired();
@@ -44,6 +45,7 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
         builder.HasIndex(f => f.RemoteSystemId).IsUnique();
         builder.HasIndex(f => new { f.ScheduledDateTime, f.HandlingCompanyCode, f.FlightStatus });
         builder.HasIndex(f => new { f.AirlineCode, f.FlightNumber, f.FlightIataDate });
+        builder.HasIndex(f => new { f.AirlineCode, f.FlightNumber, f.FlightLocalDate });
         builder.HasIndex(f => f.HandlingCompanyCode);
 
         builder.Ignore(p => p.Destination);

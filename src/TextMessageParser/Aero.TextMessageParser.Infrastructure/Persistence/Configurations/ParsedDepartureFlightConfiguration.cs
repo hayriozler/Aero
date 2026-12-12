@@ -27,8 +27,10 @@ internal sealed class ParsedDepartureFlightConfiguration : IEntityTypeConfigurat
         builder.Property(e => e.UpdatedAtUtc).HasColumnType("TIMESTAMPTZ").IsRequired();
 
         // The final guard: one row per flight at an airport, whatever the processing order or concurrency.
-        builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDate, e.Airport })
+        // FlightDay tells the years apart. The text is in the key for the rows without a full date, which NULLS NOT DISTINCT keeps unique.
+        builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate, e.Airport })
             .IsUnique()
+            .AreNullsDistinct(false)
             .HasDatabaseName("UX_ParsedDepartureFlights_Flight");
 
         // The destinations are a collection (a flight can have several), never part of the key.

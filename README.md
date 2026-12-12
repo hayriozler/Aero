@@ -54,6 +54,10 @@ applies them to the BRS database; `scanner-api` has the same typed client regist
 with the AppHost parameter `scanner-client-secret` (`TextMessageParser__ClientSecret`); the address is `TextMessageParser:BaseUrl`
 (default: the Aspire service name). Without the secret the poller stays idle and logs a warning.
 
+A BRS flight date is the date at the station, in the tenant setting `SCANNER.TimeZone`, else `FLIGHT.TimeZone`, else UTC with a
+warning. Set it before `Aero.Scanner.Migrations` runs: it gives old flights their date once and does not redo it. Events of the
+parser find departures by that date; an arrival can be from one day before the departure date at its origin to two days after.
+
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
 password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only
 `Aero.Fids` (FIDS calling the Flight API), from the AppHost parameter `fids-client-secret`. For an external system,

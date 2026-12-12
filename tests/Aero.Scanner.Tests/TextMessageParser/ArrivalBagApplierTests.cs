@@ -20,7 +20,7 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
     private static async Task SeedArrivalFlightAsync(string cs, string number = "100", string origin = "JFK")
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        db.ArrivalFlightSet.Add(ArrivalFlight.Create("A" + number + origin, "LH", number, origin, origin, _t0.AddHours(6), null));
+        db.ArrivalFlightSet.Add(ArrivalFlight.Create("A" + number + origin, "LH", number, origin, origin, _t0.AddHours(6), DateOnly.FromDateTime(_t0), null));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

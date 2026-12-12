@@ -40,7 +40,7 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
 
             var rows = await query.OrderBy(f => f.Id).Take(Math.Clamp(limit ?? _defaultLimit, 1, _maxLimit)).ToListAsync(cancellationToken);
             return Results.Ok(rows.Select(f => new ParsedFlightResponse(f.Id, f.AirlineCode, f.FlightNumber, f.FlightDate, f.Airport,
-                f.NextDestination, f.FinalDestination, DestinationsOf(f), f.State, f.StateChangedAtUtc, f.OpenedAtUtc, f.ClosedAtUtc, f.LastTextMessageId, f.UpdatedAtUtc)).ToList());
+                f.NextDestination, f.FinalDestination, DestinationsOf(f), f.State, f.StateChangedAtUtc, f.OpenedAtUtc, f.ClosedAtUtc, f.LastTextMessageId, f.UpdatedAtUtc, f.FlightDay)).ToList());
         })
         .WithTags("ParsedDepartureFlights")
         .WithName("GetParsedFlights")
@@ -107,7 +107,7 @@ internal sealed class ParsedFlightEndpoints : ITenantEndpoints
     private static FlightEventResponse ToResponse(DepartureFlightEvent e) =>
         new(e.Id, e.TextMessageId, e.MessageType, e.EventTimeUtc, e.AckRequest, e.SourceIndicator, e.AirlineCode,
             e.FlightNumber, e.FlightDate, e.Airport, e.Destination,
-            e.Flight?.NextDestination, e.Flight?.FinalDestination, e.Flight is null ? (e.Destination is null ? [] : [e.Destination]) : DestinationsOf(e.Flight), e.CreatedAtUtc);
+            e.Flight?.NextDestination, e.Flight?.FinalDestination, e.Flight is null ? (e.Destination is null ? [] : [e.Destination]) : DestinationsOf(e.Flight), e.CreatedAtUtc, e.FlightDay);
 
     private static IReadOnlyList<string> DestinationsOf(ParsedDepartureFlight f) => [.. f.Destinations.OrderBy(d => d.Sequence).Select(d => d.Airport)];
 }

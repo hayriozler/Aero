@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211180542_DepartureFlightBaggageState";
+    public override string LastMigrationId => "20261212181433_ArrivalDayOffsets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -527,6 +527,9 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5)
                     .HasColumnType("citext");
 
+                b.Property<DateOnly?>("FlightLocalDate")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(7)
@@ -576,6 +579,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightIataDate");
+
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightLocalDate");
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
@@ -672,6 +677,9 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5)
                     .HasColumnType("citext");
 
+                b.Property<DateOnly?>("FlightLocalDate")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(5)
@@ -725,6 +733,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightIataDate");
+
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightLocalDate");
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
@@ -907,6 +917,40 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "TargetClass" });
 
                 b.ToTable("AirlineClassMap", "references");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.ArrivalDayOffset", b =>
+            {
+                b.Property<string>("AirlineCode")
+                    .HasMaxLength(5)
+                    .HasColumnType("citext");
+
+                b.Property<string>("FlightNumber")
+                    .HasMaxLength(7)
+                    .HasColumnType("citext");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<int>("DaysAfterDeparture")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("AirlineCode", "FlightNumber");
+
+                b.ToTable("ArrivalDayOffsets", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.FlightStatusMap", b =>
@@ -1296,6 +1340,42 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("AirlineHandlingContractLog", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Audits.ArrivalDayOffsetLog", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("ArrivalDayOffsetLog", "audits");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Audits.ArrivalFlightLog", b =>

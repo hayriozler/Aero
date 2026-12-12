@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddScoped<HandlingAssignmentService>();
         services.AddScoped<TextMessages.IParsedMessageApplier, TextMessages.ParsedMessageApplier>();
+        services.AddScoped<Flights.ITenantTimeZone, Flights.TenantTimeZone>();
         services.AddScoped<Flights.IFlightSyncService, Flights.FlightSyncService>();
         services.AddScoped<Dashboard.IDashboardRefreshService, Dashboard.DashboardRefreshService>();
         return services;

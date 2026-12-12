@@ -22,4 +22,6 @@ public static class TenantInterfaceSettingConst
     // time. Each system's migrations copy it into its own settings: Flight's Display.TimeZone, FIDS's Display.TimeZone.
     public const string FlightTimeZoneKey = "FLIGHT.TimeZone";
     public const string FidsTimeZoneKey = "FIDS.TimeZone";
+    // Read by the Scanner as it is (not copied): the local date of a flight is its date in this zone. Without it, FLIGHT.TimeZone.
+    public const string ScannerTimeZoneKey = "SCANNER.TimeZone";
 }

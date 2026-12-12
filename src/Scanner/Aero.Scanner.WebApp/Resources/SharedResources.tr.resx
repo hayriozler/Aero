@@ -669,4 +669,10 @@
   <data name="SysConfig.Value" xml:space="preserve">
     <value>Değer</value>
   </data>
+  <data name="Nav.ArrivalDayOffsets" xml:space="preserve">
+    <value>Varış Gün Farkları</value>
+  </data>
+  <data name="Validation.Required.FlightNumber" xml:space="preserve">
+    <value>Uçuş numarası gereklidir.</value>
+  </data>
 </root>

@@ -42,7 +42,8 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
                 await _flightWriter.ApplyAsync(message, bcm, cancellationToken);
                 db.DepartureBaggageEvents.Add(DepartureBaggageEvent.Create(message.Id, message.Header.RoutingKey, null, null,
                     message.ReceivedAtUtc, ParsePart(bcm.PartNumber), true, bcm.AckRequest, bcm.SourceIndicator,
-                    bcm.SourceAirportCode, bcm.AirlineCode, bcm.FlightNumber, bcm.FlightIataDate, null, new BaggageEventData()));
+                    bcm.SourceAirportCode, bcm.AirlineCode, bcm.FlightNumber, bcm.FlightIataDate,
+                    FlightDateResolver.Resolve(bcm.FlightIataDate, message.ReceivedAtUtc), null, new BaggageEventData()));
                 break;
         }
     }
@@ -55,29 +56,31 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
         var part = ParsePart(d.PartNumber);
         var data = BuildData(d);
         var tags = BagMessageRouting.TagsOf(d);
+        var day = FlightDateResolver.Resolve(d.FlightIataDate, at);
 
         if (tags.Count == 0)
         {
             // A container move (.U only) names no bag. Keep it as history.
             db.DepartureBaggageEvents.Add(NewEvent(message, type, null, null, true, part, d.AckRequest, d.SourceIndicator, d.SourceAirportCode,
-                d.AirlineCode, d.FlightNumber, d.FlightIataDate, d.Destination, data));
+                d.AirlineCode, d.FlightNumber, d.FlightIataDate, day, d.Destination, data));
             return;
         }
 
         ParsedPassenger? passenger = null;
         foreach (var tag in tags)
         {
-            var (bag, isNew) = await FindOrCreateAsync(tag, d.AirlineCode, d.FlightNumber, d.FlightIataDate, message, part, cancellationToken);
+            var (bag, isNew) = await FindOrCreateAsync(tag, d.AirlineCode, d.FlightNumber, d.FlightIataDate, day, message, part, cancellationToken);
             var applied = isNew || bag.IsNewerOrSame(at, part, message.Id);
             if (applied)
             {
-                bag.ApplyDeparture(d.AirlineCode, d.FlightNumber, d.FlightIataDate, d.Destination, d.SourceIndicator,
+                bag.ApplyDeparture(d.AirlineCode, d.FlightNumber, d.FlightIataDate, day, d.Destination, d.SourceIndicator,
                     d.SourceAirportCode, d.AuthorityToLoad, d.AuthorityToTransport, d.BagTagStatus);
                 if (d.BaggageWeight is { } w)
                     bag.ApplyWeight(w.PiecesWeightIndicator, w.NumberOfCheckedBag, w.CheckedWeight, w.UncheckedWeight, w.Unit,
                         w.LengthOfBag, w.WidthOfBag, w.HeightOfBag, w.BaggageTypeCode);
                 if (d.Onwards.Count > 0)
-                    bag.ReplaceOnwards(d.Onwards.Select(o => ParsedDepartureBaggageOnward.Create(o.AirlineCode, o.FlightNumber, o.FlightIataDate, o.Destination, o.Class)));
+                    bag.ReplaceOnwards(d.Onwards.Select(o => ParsedDepartureBaggageOnward.Create(o.AirlineCode, o.FlightNumber, o.FlightIataDate,
+                        FlightDateResolver.Resolve(o.FlightIataDate, at), o.Destination, o.Class)));
                 // A BPM only adds processing data. A BSM or BSM CHG states the bag is on the flight (again).
                 if (type != Consts.BPM)
                     bag.SetStatus(BaggageStatus.Active, at);
@@ -85,13 +88,13 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
                     bag.SetProcessingData(JsonSerializer.Serialize(data.Processing, BaggageEventData.JsonOptions));
                 if (!string.IsNullOrWhiteSpace(d.PassengerName))
                 {
-                    passenger ??= await UpsertPassengerAsync(d, cancellationToken);
+                    passenger ??= await UpsertPassengerAsync(d, day, cancellationToken);
                     bag.LinkPassenger(passenger);
                 }
                 bag.Stamp(at, part, message.Id);
             }
             db.DepartureBaggageEvents.Add(NewEvent(message, type, tag, bag, applied, part, d.AckRequest, d.SourceIndicator, d.SourceAirportCode,
-                d.AirlineCode, d.FlightNumber, d.FlightIataDate, d.Destination, data));
+                d.AirlineCode, d.FlightNumber, d.FlightIataDate, day, d.Destination, data));
         }
     }
 
@@ -103,10 +106,11 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
         var status = type == Consts.BUM ? BaggageStatus.Unloaded : BaggageStatus.Deleted;
         var at = message.ReceivedAtUtc;
         var part = ParsePart(r.PartNumber);
+        var day = FlightDateResolver.Resolve(r.FlightIataDate, at);
 
         foreach (var tag in r.BagTags.Distinct())
         {
-            var (bag, isNew) = await FindOrCreateAsync(tag, r.AirlineCode, r.FlightNumber, r.FlightIataDate, message, part, cancellationToken);
+            var (bag, isNew) = await FindOrCreateAsync(tag, r.AirlineCode, r.FlightNumber, r.FlightIataDate, day, message, part, cancellationToken);
             var applied = isNew || bag.IsNewerOrSame(at, part, message.Id);
             if (applied)
             {
@@ -115,42 +119,42 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
                 bag.Stamp(at, part, message.Id);
             }
             db.DepartureBaggageEvents.Add(NewEvent(message, type, tag, bag, applied, part, r.AckRequest, r.SourceIndicator, r.SourceAirportCode,
-                r.AirlineCode, r.FlightNumber, r.FlightIataDate, r.Destination, new BaggageEventData()));
+                r.AirlineCode, r.FlightNumber, r.FlightIataDate, day, r.Destination, new BaggageEventData()));
         }
     }
 
     private DepartureBaggageEvent NewEvent(TextMessage message, string type, string? tag, ParsedDepartureBaggage? bag, bool applied, int part,
         char? ackRequest, char? sourceIndicator, string sourceAirport, string airline, string flight, string date,
-        string? destination, BaggageEventData data) =>
+        DateOnly? day, string? destination, BaggageEventData data) =>
         DepartureBaggageEvent.Create(message.Id, type, tag, bag, message.ReceivedAtUtc, part, applied, ackRequest, sourceIndicator,
-            sourceAirport, airline, flight, date, destination, data);
+            sourceAirport, airline, flight, date, day, destination, data);
 
     private async Task<(ParsedDepartureBaggage Bag, bool IsNew)> FindOrCreateAsync(string tag, string airline, string flight, string date,
-        TextMessage message, int part, CancellationToken cancellationToken)
+        DateOnly? day, TextMessage message, int part, CancellationToken cancellationToken)
     {
         var flightKnown = !string.IsNullOrEmpty(airline) && !string.IsNullOrEmpty(flight);
         bool Matches(ParsedDepartureBaggage b) => b.TagNumber == tag && (!flightKnown ||
-            (b.AirlineCode == airline && b.FlightNumber == flight && b.FlightDate == date));
+            (b.AirlineCode == airline && b.FlightNumber == flight && b.FlightDay == day && b.FlightDate == date));
 
         var bag = db.ParsedDepartureBaggages.Local.FirstOrDefault(Matches);
         if (bag is null)
         {
             var query = db.ParsedDepartureBaggages.Include(b => b.Onwards).Where(b => b.TagNumber == tag);
             if (flightKnown)
-                query = query.Where(b => b.AirlineCode == airline && b.FlightNumber == flight && b.FlightDate == date);
+                query = query.Where(b => b.AirlineCode == airline && b.FlightNumber == flight && b.FlightDay == day && b.FlightDate == date);
             // A message without a flight (a BPM with only .B) belongs to the bag that was touched last.
             bag = await query.OrderByDescending(b => b.UpdatedAtUtc).FirstOrDefaultAsync(cancellationToken);
         }
         if (bag is not null)
             return (bag, false);
 
-        bag = ParsedDepartureBaggage.Create(tag, airline, flight, date, message.Id, message.ReceivedAtUtc, part);
+        bag = ParsedDepartureBaggage.Create(tag, airline, flight, date, day, message.Id, message.ReceivedAtUtc, part);
         db.ParsedDepartureBaggages.Add(bag);
         return (bag, true);
     }
 
-    private async Task<ParsedPassenger> UpsertPassengerAsync(DepartureBagDto d, CancellationToken cancellationToken)
-        => await PassengerUpsert.UpsertAsync(db, d.PnrAddress, d.PassengerName, d.AirlineCode, d.FlightNumber, d.FlightIataDate,
+    private async Task<ParsedPassenger> UpsertPassengerAsync(DepartureBagDto d, DateOnly? day, CancellationToken cancellationToken)
+        => await PassengerUpsert.UpsertAsync(db, d.PnrAddress, d.PassengerName, d.AirlineCode, d.FlightNumber, d.FlightIataDate, day,
             d.PassengerStatus == default ? null : d.PassengerStatus, d.PassengerSequenceNumber, d.PassengerSecurityNumber, d.PassengerClass,
             d.PassengerProfileStatus, d.SeatNumber, cancellationToken);
 

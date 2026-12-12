@@ -17,6 +17,7 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
         builder.Property(f => f.FlightNumber).HasMaxLength(5).HasColumnType("citext").IsRequired();
         builder.Property(f => f.FlightIataDate).HasMaxLength(5).HasColumnType("citext").IsRequired();
         builder.Property(f => f.ScheduledDateTime).IsRequired();
+        builder.Property(f => f.FlightLocalDate);
         builder.Property(f => f.EstimatedDateTime);
         builder.Property(f => f.NextAirport).HasMaxLength(3).IsRequired();
         builder.Property(f => f.DestinationAirport).HasMaxLength(3).IsRequired();
@@ -46,6 +47,7 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
         builder.HasIndex(f => f.RemoteSystemId).IsUnique();
         builder.HasIndex(f => new { f.ScheduledDateTime, f.HandlingCompanyCode, f.FlightStatus });
         builder.HasIndex(f => new { f.AirlineCode, f.FlightNumber, f.FlightIataDate });
+        builder.HasIndex(f => new { f.AirlineCode, f.FlightNumber, f.FlightLocalDate });
         builder.HasIndex(f => f.HandlingCompanyCode);
 
         builder.IgnoreAudit(p => p.Destination);

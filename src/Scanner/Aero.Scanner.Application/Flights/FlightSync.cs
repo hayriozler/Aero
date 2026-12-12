@@ -29,7 +29,7 @@ public interface IFlightSyncService
     Task<bool> RemoveAsync(string direction, string remoteId, CancellationToken ct);
 }
 
-public sealed class FlightSyncService(IScannerDbContext db) : IFlightSyncService
+public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone timeZone) : IFlightSyncService
 {
     public async Task ApplyAsync(IReadOnlyList<SyncedFlight> flights, CancellationToken ct)
     {
@@ -120,15 +120,16 @@ public sealed class FlightSyncService(IScannerDbContext db) : IFlightSyncService
         {
             var airport = Airport(row.OtherAirport);
             var status = Translate(maps, row, out ArrivalFlightStatus mapped) ? mapped : (ArrivalFlightStatus?)null;
+            var localDate = timeZone.LocalDate(row.ScheduledUtc);
             if (!existing.TryGetValue(row.RemoteId, out var flight))
             {
-                flight = ArrivalFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), airport, airport, row.ScheduledUtc, row.EstimatedUtc);
+                flight = ArrivalFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
                 db.ArrivalFlightSet.Add(flight);
             }
             else
             {
-                flight.SetFlightData(Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), row.ScheduledUtc);
-                flight.SetOperationsDateTime(row.ScheduledUtc, row.EstimatedUtc);
+                flight.SetFlightData(Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5));
+                flight.SetOperationsDateTime(row.ScheduledUtc, localDate, row.EstimatedUtc);
                 flight.SetRoute(airport, airport);
             }
 
@@ -154,15 +155,16 @@ public sealed class FlightSyncService(IScannerDbContext db) : IFlightSyncService
         {
             var airport = Airport(row.OtherAirport);
             var status = Translate(maps, row, out DepartureFlightStatus mapped) ? mapped : (DepartureFlightStatus?)null;
+            var localDate = timeZone.LocalDate(row.ScheduledUtc);
             if (!existing.TryGetValue(row.RemoteId, out var flight))
             {
-                flight = DepartureFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), airport, airport, row.ScheduledUtc, row.EstimatedUtc);
+                flight = DepartureFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
                 db.DepartureFlightSet.Add(flight);
             }
             else
             {
-                flight.SetFlightData(Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), row.ScheduledUtc);
-                flight.SetOperationsDateTime(row.ScheduledUtc, row.EstimatedUtc);
+                flight.SetFlightData(Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5));
+                flight.SetOperationsDateTime(row.ScheduledUtc, localDate, row.EstimatedUtc);
                 flight.SetRoute(airport, airport);
             }
 

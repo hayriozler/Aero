@@ -86,6 +86,7 @@ app.MapContainerClassEndpoints();
 app.MapAirlineClassMapEndpoints();
 app.MapResourceStatusMapEndpoints();
 app.MapFlightStatusMapEndpoints();
+app.MapArrivalDayOffsetEndpoints();
 app.MapFlightInterfaceEndpoints();
 app.MapSystemConfigurationEndpoints();
 

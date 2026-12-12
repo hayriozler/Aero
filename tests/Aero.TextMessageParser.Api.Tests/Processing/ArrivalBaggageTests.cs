@@ -193,7 +193,7 @@ public class ArrivalBaggageTests(PostgresFixture postgres) : IClassFixture<Postg
         Check.Equal("14C", (await check.ParsedArrivalBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken)).Passenger!.SeatNumber, "The newer message wins.");
 
         await using var other = PostgresFixture.CreateContext(cs);
-        other.ParsedArrivalBaggages.Add(ParsedArrivalBaggage.Create("0220123456", "LH", "100", "11NOV", 99, T0, 0));
+        other.ParsedArrivalBaggages.Add(ParsedArrivalBaggage.Create("0220123456", "LH", "100", "11NOV", new DateOnly(2026, 11, 11), 99, T0, 0));
         await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 }

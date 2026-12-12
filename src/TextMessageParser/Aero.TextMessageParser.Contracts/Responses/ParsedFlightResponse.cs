@@ -20,4 +20,5 @@ public sealed record ParsedFlightResponse(
     DateTime? OpenedAtUtc,
     DateTime? ClosedAtUtc,
     long LastTextMessageId,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    DateOnly? FlightDay = null);

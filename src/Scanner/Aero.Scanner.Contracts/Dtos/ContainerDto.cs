@@ -34,3 +34,8 @@ public sealed record ResourceStatusMapDto(
     string SourceResourceName,
     string SourceResourceStatus,
     string TargetResourceStatus);
+
+public sealed record ArrivalDayOffsetDto(
+    string AirlineCode,
+    string FlightNumber,
+    int DaysAfterDeparture);

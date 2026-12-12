@@ -19,4 +19,5 @@ public sealed record ParsedMessageResponse(
     ParsedPassengerResponse? Passenger,
     ParsedBaggageWeightResponse? Weight,
     DateTime CreatedAtUtc,
-    List<ParsedInboundFlightResponse>? Inbounds = null);
+    List<ParsedInboundFlightResponse>? Inbounds = null,
+    DateOnly? FlightDay = null);

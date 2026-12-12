@@ -34,6 +34,9 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
             foreach (var type in modelBuilder.Model.GetEntityTypes().Where(e => e.ClrType.Assembly != typeof(TextMessage).Assembly).Select(e => e.ClrType).ToList())
                 modelBuilder.Ignore(type);
             modelBuilder.Entity<TextMessage>().Ignore(nameof(TextMessage.ProcessingStatus)).Ignore(nameof(TextMessage.ConsumedAt)); // added by a later migration
+            // The full flight date is added by a later migration.
+            foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => e.FindProperty("FlightDay") is not null).Select(e => e.ClrType).ToList())
+                modelBuilder.Entity(entity).Ignore("FlightDay");
             // Before MoveSchemaToOps the tables are in the messages schema, and before RenameToDeparture they have no Departure prefix.
             foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => e.GetSchema() == "ops"))
             {
@@ -161,9 +164,10 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
         // The old tables are untouched.
         Check.Equal(7, await legacy.Database.SqlQuery<int>($"""SELECT COUNT(*)::int AS "Value" FROM messages."ParsedMessages" """).SingleAsync(TestContext.Current.CancellationToken), "Old rows stay until the drop migration.");
 
-        // New rows after the conversion: the event sequence continues after the kept ids.
-        await SendAsync(legacy, BsmText(V, F, ".N/0220555555001", P), T0.AddDays(1));
-        Check.True((await legacy.DepartureBaggageEvents.MaxAsync(e => e.Id, TestContext.Current.CancellationToken)) > 10, "New events get ids after the converted ones.");
+        // New rows after the conversion: the event sequence continues after the kept ids. The pipeline needs the latest schema.
+        await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        await SendAsync(db, BsmText(V, F, ".N/0220555555001", P), T0.AddDays(1));
+        Check.True((await db.DepartureBaggageEvents.MaxAsync(e => e.Id, TestContext.Current.CancellationToken)) > 10, "New events get ids after the converted ones.");
     }
 
     [Fact(DisplayName = "Migration: the drop migration removes the old tables after the conversion, and refuses when an old row has no event")]
