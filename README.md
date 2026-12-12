@@ -14,6 +14,7 @@ src/
   Aspire/        Aero.AppHost, Aero.ServiceDefaults
   Gateway/       Aero.Gateway                     YARP reverse proxy in front of the APIs
   Shared/        Aero.Shared.{Domain,Contracts,Application,Infrastructure,WebUtilities}
+                 Aero.Shared.Messaging{,.Infrastructure}: message inbox, not used by a service yet
   Flight/        Aero.Flight.{Domain,Contracts,Application,Infrastructure,Api,Web,Migrations}
   Fids/          Aero.Fids.{Domain,Contracts,Application,Infrastructure,Web,Migrations}
   Scanner/       Aero.Scanner.{Domain,Contracts,Api,WebApp,Mobile,Migrations}
@@ -22,6 +23,7 @@ src/
 tests/
   Aero.Architecture.Tests   layering rules, read from the .csproj reference graph
   Aero.Flight.Tests  Aero.Fids.Tests  Aero.Scanner.Tests  Aero.Gateway.Tests  Aero.TextMessageParser.Api.Tests
+  Aero.Shared.Messaging.Tests
 ```
 
 ## Layering
