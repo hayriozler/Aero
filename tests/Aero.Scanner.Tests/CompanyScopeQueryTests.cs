@@ -42,7 +42,7 @@ public class CompanyScopeQueryTests
         var dep = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc);
         DepartureFlight Flight(string number, string? company)
         {
-            var f = DepartureFlight.Create("R" + number, "TK", number, "LHR", "LHR", dep, null);
+            var f = DepartureFlight.Create("R" + number, "TK", number, "LHR", "LHR", dep, DateOnly.FromDateTime(dep), null);
             f.SetCountryType("D");
             if (company is not null) f.SetHandlingCompany(company);
             return f;
@@ -53,10 +53,10 @@ public class CompanyScopeQueryTests
         var none = Flight("3", null);
         db.Flights.AddRange(celebi, havas, none);
 
-        var arrCelebi = ArrivalFlight.Create("A1", "TK", "10", "LHR", "LHR", dep, null);
+        var arrCelebi = ArrivalFlight.Create("A1", "TK", "10", "LHR", "LHR", dep, DateOnly.FromDateTime(dep), null);
         arrCelebi.SetCountryType("D");
         arrCelebi.SetHandlingCompany("CLB");
-        var arrHavas = ArrivalFlight.Create("A2", "TK", "11", "LHR", "LHR", dep, null);
+        var arrHavas = ArrivalFlight.Create("A2", "TK", "11", "LHR", "LHR", dep, DateOnly.FromDateTime(dep), null);
         arrHavas.SetCountryType("D");
         arrHavas.SetHandlingCompany("HVS");
         db.ArrivalFlights.AddRange(arrCelebi, arrHavas);

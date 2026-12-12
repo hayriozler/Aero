@@ -16,6 +16,10 @@ public interface IFlight
 
     DateTime? ActualDateTime { get; }
 
+    /// <summary>The date of <see cref="ScheduledDateTime"/> at the station, the date messages carry; null only on a row not yet backfilled.</summary>
+    DateOnly? FlightLocalDate { get; }
+
+    /// <summary><see cref="FlightLocalDate"/> as ddMMM, for example 12NOV.</summary>
     string FlightIataDate { get; }
 
     string? CountryType { get; }
@@ -33,9 +37,10 @@ public interface IFlight
     Company? HandlingCompany { get; }
 
     void SetHandlingCompany(string handlingCode);
-    void SetFlightData(string airlineCode, string flightNumber, DateTime scheduledDateTime);
+    void SetFlightData(string airlineCode, string flightNumber);
     void SetRemoteSystemId(string remoteSystemId);
-    void SetOperationsDateTime(DateTime scheduledDeparture, DateTime? estimatedDateTime);
+    void SetOperationsDateTime(DateTime scheduledDateTime, DateOnly flightLocalDate, DateTime? estimatedDateTime);
+    void SetFlightLocalDate(DateOnly flightLocalDate);
     void SetParkingPosition(string parkingPosition);
     void SetRegistration(string registration);
     void SetCountryType(string? countryType);

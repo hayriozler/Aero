@@ -8,9 +8,9 @@ namespace Aero.Scanner.Application.TextMessages.Handlers;
 
 /// <summary>
 /// Arrival (inbound-only) bag events from the parser's arrival feed. The BRS arrival flight comes from the flight system, so the bag is
-/// attached to the existing <see cref="ArrivalFlight"/> that matches the inbound airline, number and date (ddMMM); when several share
-/// them, the one whose origin or previous airport is the inbound origin. No arrival flight is ever created here: an event whose flight
-/// is not in the BRS yet is deferred and offered again.
+/// attached to an existing <see cref="ArrivalFlight"/> that matches the inbound airline, number and date
+/// (<see cref="FlightMatching.ArrivingAsync"/>). No arrival flight is ever created here: an event whose flight is not in the BRS yet is
+/// deferred and offered again.
 /// </summary>
 public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) : IParserEventHandler<ArrivalBaggageEventResponse>
 {
@@ -22,20 +22,12 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
         if (e.TagNumber.Length == 0 || e.AirlineCode.Length == 0 || e.FlightNumber.Length == 0 || e.FlightDate.Length == 0)
             return ApplyOutcome.Skipped;
 
-        var flights = await Ops.Db.ArrivalFlightSet
-            .Where(f => f.AirlineCode == e.AirlineCode && f.FlightNumber == e.FlightNumber && f.FlightIataDate == e.FlightDate)
-            .ToListAsync(ct);
-        if (flights.Count > 1 && !string.IsNullOrWhiteSpace(e.Origin))
-        {
-            var byOrigin = flights.Where(f => string.Equals(f.OriginAirport, e.Origin, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(f.PreviousAirport, e.Origin, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (byOrigin.Count > 0)
-                flights = byOrigin;
-        }
-        return flights.Count == 0 ? ApplyOutcome.Deferred : await ApplyAsync(e, flights[0], ct);
+        var flights = await Ops.Db.ArrivalFlightSet.ArrivingAsync(e, ct);
+        return flights.Count == 0 ? ApplyOutcome.Deferred : await ApplyAsync(e, flights, ct);
     }
 
-    protected abstract Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, ArrivalFlight flight, CancellationToken ct);
+    // The flights the event can be about, the best match first; never empty.
+    protected abstract Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, IReadOnlyList<ArrivalFlight> flights, CancellationToken ct);
 
     protected Task<ArrivalBag?> FindBagAsync(string tag, int flightId, CancellationToken ct) =>
         Ops.Db.ArrivalBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == flightId, ct);
@@ -44,8 +36,9 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
 /// <summary>BSM (terminating bag) and BSM CHG: creates or updates the arrival bag and its passenger on the arrival flight; a CHG or a newer BSM brings a deleted bag back.</summary>
 public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, string eventId) : ArrivalBagHandler(ops, messageType)
 {
-    protected override async Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, ArrivalFlight flight, CancellationToken ct)
+    protected override async Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, IReadOnlyList<ArrivalFlight> flights, CancellationToken ct)
     {
+        var flight = flights[0];
         if (e.Passenger is not { Name: { Length: > 0 } name } p)
         {
             Ops.Logger.LogWarning("Arrival {Type} for bag {Tag} on {Airline}{Flight} has no passenger name; the BRS cannot store a bag without a passenger.",
@@ -110,9 +103,13 @@ public sealed class ArrivalBsmChgHandler(BrsOperations ops) : ArrivalBsmHandler(
 /// <summary>Arrival BSM DEL: the terminating bag is no longer expected. A bag the BRS does not know yet defers the event.</summary>
 public sealed class ArrivalBsmDelHandler(BrsOperations ops) : ArrivalBagHandler(ops, "BSMDEL")
 {
-    protected override async Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, ArrivalFlight flight, CancellationToken ct)
+    protected override async Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, IReadOnlyList<ArrivalFlight> flights, CancellationToken ct)
     {
-        var bag = await FindBagAsync(BrsOperations.Trim(e.TagNumber, BrsOperations.TagLength)!, flight.Id, ct);
+        // The bag may sit on a later match than the first: a nearer flight can have reached the BRS after the bag did.
+        var tag = BrsOperations.Trim(e.TagNumber, BrsOperations.TagLength)!;
+        ArrivalBag? bag = null;
+        for (var i = 0; bag is null && i < flights.Count; i++)
+            bag = await FindBagAsync(tag, flights[i].Id, ct);
         if (bag is null)
             return ApplyOutcome.Deferred;
         bag.ApplyDeleteMessage();

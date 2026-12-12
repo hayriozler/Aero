@@ -1,3 +1,4 @@
+using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Migrations;
 using Aero.Shared.Application.Tenancy;
@@ -29,6 +30,8 @@ builder.Services.AddScoped(sp =>
     return new AeroScanDataContext(options.Options);
 });
 
+builder.Services.AddScoped<ITenantTimeZone, TenantTimeZone>();
+builder.Services.AddScoped<FlightLocalDateBackfill>();
 builder.Services.AddScoped<DataSeedService>();
 builder.Services.AddScoped<DataSeedFakerService>();
 
@@ -61,6 +64,10 @@ foreach (var tenant in tenants)
     logger.LogInformation("Tenant {TenantId}: applying {Count} migration(s).", tenant.Id, pending.Count);
     // MigrateAsync also creates the database when it does not exist yet.
     await db.Database.MigrateAsync(ct);
+
+    // Needs the tenant's time zone, so it is done here and not in the migration.
+    var filled = await services.GetRequiredService<FlightLocalDateBackfill>().RunAsync(ct);
+    logger.LogInformation("Tenant {TenantId}: local date filled on {Count} flight(s).", tenant.Id, filled);
     logger.LogInformation("Tenant {TenantId} done.", tenant.Id);
 
     // Reference data and roles are seeded on every run. Initial users need Seed:AdminPassword (the AppHost passes it as `Seed__AdminPassword`).

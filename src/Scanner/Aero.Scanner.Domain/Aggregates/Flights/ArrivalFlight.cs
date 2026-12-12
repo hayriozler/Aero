@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aero.Scanner.Domain.Aggregates.Companies;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
 using Aero.Scanner.Domain.Enums;
@@ -29,6 +30,8 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
 
     public DateTime? ActualDateTime { get; private set; }
 
+    public DateOnly? FlightLocalDate { get; private set; }
+
     public string FlightIataDate { get; private set; } = default!;
 
     // Domestic, international or another type of the route, worked out by the flight system from the routing; null until it says.
@@ -54,6 +57,7 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
         string previousAirport,
         string originAirport,
         DateTime scheduledDateTime,
+        DateOnly flightLocalDate,
         DateTime? estimatedDateTime)
     {
         ArrivalFlight arrivalFlight = new()
@@ -62,8 +66,8 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
             OriginAirport = originAirport
         };
         arrivalFlight.SetRemoteSystemId(remoteSystemId);
-        arrivalFlight.SetFlightData(airlineCode, flightNumber, scheduledDateTime);
-        arrivalFlight.SetOperationsDateTime(scheduledDateTime, estimatedDateTime);
+        arrivalFlight.SetFlightData(airlineCode, flightNumber);
+        arrivalFlight.SetOperationsDateTime(scheduledDateTime, flightLocalDate, estimatedDateTime);
         arrivalFlight.SetFlightStatus(ArrivalFlightStatus.Scheduled);
         return arrivalFlight;
     }
@@ -78,19 +82,22 @@ public sealed class ArrivalFlight : Entity<int>, IFlight
         OriginAirport = originAirport;
     }
     public void SetHandlingCompany(string? handlingCode) => HandlingCompanyCode = handlingCode;
-    public void SetFlightData(string airlineCode, string flightNumber, DateTime scheduledDateTime)
+    public void SetFlightData(string airlineCode, string flightNumber)
     {
         AirlineCode = airlineCode;
         FlightNumber = flightNumber;
-        ScheduledDateTime = scheduledDateTime;
-        FlightIataDate = scheduledDateTime.ToString("ddMMM").ToUpperInvariant();
     }
     public void SetRemoteSystemId(string remoteSystemId) => RemoteSystemId = remoteSystemId;
-    public void SetOperationsDateTime(DateTime scheduledDeparture, DateTime? estimatedDateTime)
+    public void SetOperationsDateTime(DateTime scheduledDateTime, DateOnly flightLocalDate, DateTime? estimatedDateTime)
     {
-        ScheduledDateTime = scheduledDeparture;
-        FlightIataDate = scheduledDeparture.ToString("ddMMM").ToUpperInvariant();
+        ScheduledDateTime = scheduledDateTime;
+        SetFlightLocalDate(flightLocalDate);
         EstimatedDateTime = estimatedDateTime;
+    }
+    public void SetFlightLocalDate(DateOnly flightLocalDate)
+    {
+        FlightLocalDate = flightLocalDate;
+        FlightIataDate = flightLocalDate.ToString("ddMMM", CultureInfo.InvariantCulture).ToUpperInvariant();
     }
     public void SetParkingPosition(string parkingPosition) => ParkingPosition = parkingPosition;
     public void SetRegistration(string registration) => Registration = registration;

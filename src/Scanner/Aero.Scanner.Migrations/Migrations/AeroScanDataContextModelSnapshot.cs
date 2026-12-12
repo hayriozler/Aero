@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211180542_DepartureFlightBaggageState";
+    public override string LastMigrationId => "20261212180257_FlightLocalDate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -527,6 +527,9 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5)
                     .HasColumnType("citext");
 
+                b.Property<DateOnly?>("FlightLocalDate")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(7)
@@ -576,6 +579,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightIataDate");
+
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightLocalDate");
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
@@ -672,6 +677,9 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5)
                     .HasColumnType("citext");
 
+                b.Property<DateOnly?>("FlightLocalDate")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(5)
@@ -725,6 +733,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightIataDate");
+
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightLocalDate");
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 

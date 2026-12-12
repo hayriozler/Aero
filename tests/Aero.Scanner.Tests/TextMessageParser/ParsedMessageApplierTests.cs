@@ -19,7 +19,7 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
     private static async Task SeedFlightAsync(string cs, string number = "400")
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        db.DepartureFlightSet.Add(DepartureFlight.Create("R" + number, "LH", number, "JFK", "JFK", _t0.AddHours(6), null));
+        db.DepartureFlightSet.Add(DepartureFlight.Create("R" + number, "LH", number, "JFK", "JFK", _t0.AddHours(6), DateOnly.FromDateTime(_t0), null));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
@@ -77,8 +77,8 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await using (var seed = ScannerPostgresFixture.CreateContext(cs))
         {
-            seed.DepartureFlightSet.Add(DepartureFlight.Create("R1", "LH", "400", "JFK", "JFK", _t0.AddHours(6), null));
-            seed.DepartureFlightSet.Add(DepartureFlight.Create("R2", "LH", "400", "MUC", "MUC", _t0.AddHours(6), null));
+            seed.DepartureFlightSet.Add(DepartureFlight.Create("R1", "LH", "400", "JFK", "JFK", _t0.AddHours(6), DateOnly.FromDateTime(_t0), null));
+            seed.DepartureFlightSet.Add(DepartureFlight.Create("R2", "LH", "400", "MUC", "MUC", _t0.AddHours(6), DateOnly.FromDateTime(_t0), null));
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 

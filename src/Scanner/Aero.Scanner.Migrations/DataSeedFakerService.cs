@@ -1,3 +1,4 @@
+using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Infrastructure;
 using Aero.Scanner.Domain.Aggregates.Flights;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Scanner.Migrations;
 
-public class DataSeedFakerService(AeroScanDataContext dataContext)
+public class DataSeedFakerService(AeroScanDataContext dataContext, ITenantTimeZone timeZone)
 {
     private static readonly string[] _airlineCodes =
         ["KL", "BA", "LH", "AF", "EK", "QR", "TK", "UA", "DL", "AA", "AC", "IB", "AZ", "OS", "SN", "SK", "AY", "LO", "LX", "TP", "EI", "FR", "U2"];
@@ -38,7 +39,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
         ArrivalFlightStatus.Cancelled
     ];
 
-    private static List<DepartureFlight> BuildDepartureFlights(Faker f, int count)
+    private List<DepartureFlight> BuildDepartureFlights(Faker f, int count)
     {
         var result = new List<DepartureFlight>(count);
         for (var i = 0; i < count; i++)
@@ -67,6 +68,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
                 nextAirport,
                 destination,
                 scheduled,
+                timeZone.LocalDate(scheduled),
                 estimated);
 
             flight.SetFlightStatus(status);
@@ -95,7 +97,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
         return result;
     }
 
-    private static List<ArrivalFlight> BuildArrivalFlights(Faker f, int count)
+    private List<ArrivalFlight> BuildArrivalFlights(Faker f, int count)
     {
         var result = new List<ArrivalFlight>(count);
         for (var i = 0; i < count; i++)
@@ -124,6 +126,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext)
                 previousAirport,
                 origin,
                 scheduled,
+                timeZone.LocalDate(scheduled),
                 estimated);
 
             flight.SetFlightStatus(status);
