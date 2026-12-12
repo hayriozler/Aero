@@ -52,6 +52,7 @@ public interface IScannerDbContext : IDataStoreContext
     DbSet<AirlineClassMap> AirlineClassMapSet { get; }
     DbSet<ResourceStatusMap> ResourceStatusMapSet { get; }
     DbSet<FlightStatusMap> FlightStatusMapSet { get; }
+    DbSet<ArrivalDayOffset> ArrivalDayOffsetSet { get; }
     DbSet<SystemConfiguration> SystemConfigurationSet { get; }
     DbSet<AirlineClassMapLog> AirlineClassLogMapSet { get; }
     DbSet<AirlineHandlingContractFlightNumberLog> AirlineHandlingContractFlightNumberLogSet { get; }
@@ -63,5 +64,6 @@ public interface IScannerDbContext : IDataStoreContext
     DbSet<HandheldTerminalLog> HandheldTerminalLogSet { get; }
     DbSet<ResourceStatusMapLog> ResourceStatusMapLogSet { get; }
     DbSet<FlightStatusMapLog> FlightStatusMapLogSet { get; }
+    DbSet<ArrivalDayOffsetLog> ArrivalDayOffsetLogSet { get; }
     DbSet<SystemConfigurationLog> SystemConfigurationLogSet { get; }
 }

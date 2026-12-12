@@ -131,6 +131,26 @@ public sealed class ContainerApiClient(HttpClient http)
         return response.IsSuccessStatusCode;
     }
 
+    // ── Arrival Day Offsets ───────────────────────────────────────────────
+
+    public async Task<IReadOnlyList<ArrivalDayOffsetDto>> GetArrivalDayOffsetsAsync(CancellationToken ct = default) =>
+        await http.GetFromJsonAsync<List<ArrivalDayOffsetDto>>("/api/arrival-day-offsets", ct) ?? [];
+
+    public async Task<(bool Success, string? Error)> SaveArrivalDayOffsetAsync(
+        string airlineCode, string flightNumber, int daysAfterDeparture, bool isNew, CancellationToken ct = default)
+    {
+        var response = isNew
+            ? await http.PostAsJsonAsync("/api/arrival-day-offsets", new CreateArrivalDayOffsetRequest(airlineCode, flightNumber, daysAfterDeparture), ct)
+            : await http.PutAsJsonAsync($"/api/arrival-day-offsets/{airlineCode}/{flightNumber}", new UpdateArrivalDayOffsetRequest(daysAfterDeparture), ct);
+        return response.IsSuccessStatusCode ? (true, null) : (false, await response.ReadApiErrorAsync(ct));
+    }
+
+    public async Task<bool> DeleteArrivalDayOffsetAsync(string airlineCode, string flightNumber, CancellationToken ct = default)
+    {
+        var response = await http.DeleteAsync($"/api/arrival-day-offsets/{airlineCode}/{flightNumber}", ct);
+        return response.IsSuccessStatusCode;
+    }
+
     // ── Flight Status Maps ────────────────────────────────────────────────
 
     public async Task<IReadOnlyList<FlightStatusMapDto>> GetFlightStatusMapsAsync(CancellationToken ct = default) =>

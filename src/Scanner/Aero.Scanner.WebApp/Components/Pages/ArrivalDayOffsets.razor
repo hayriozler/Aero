@@ -1,0 +1,237 @@
+@page "/arrival-day-offsets"
+@attribute [Authorize]
+@inject ContainerApiClient Api
+@inject ISnackbar Snackbar
+@inject IStringLocalizer<SharedResources> L
+@using System.Text.Json
+@using Aero.Scanner.Contracts.Consts
+@using Aero.Scanner.Contracts.Dtos
+@using Aero.Scanner.WebApp.Resources
+
+<PageTitle>AeroScan BRS · Arrival Day Offsets</PageTitle>
+
+<div class="p-6 space-y-6">
+
+    @if (!_isAirportOperator)
+    {
+        <div class="bg-secondary/10 border border-secondary/30 p-6 text-center">
+            <span class="material-symbols-outlined text-secondary text-4xl block mb-2">block</span>
+            <p class="text-secondary font-headline uppercase tracking-widest text-sm font-bold">Access Restricted</p>
+            <p class="text-on-surface-variant text-xs mt-1">This page is only accessible to Airport Operator personnel.</p>
+        </div>
+        return;
+    }
+
+    <header class="flex justify-between items-end flex-wrap gap-4">
+        <div>
+            <h1 class="text-4xl font-extrabold tracking-tighter text-on-surface uppercase font-headline">Arrival Day Offsets</h1>
+            <p class="text-on-surface-variant text-sm font-body">
+                How many days after its departure date (local time at the origin) a flight arrives here (local time). 1 for a flight
+                that lands the next day, -1 for one that lands the day before (date line). A flight that is not listed is matched
+                to the nearest date.
+            </p>
+        </div>
+        <button @onclick="OpenAddForm"
+                class="flex items-center gap-2 px-4 py-2 bg-primary-container text-on-primary font-headline text-xs uppercase tracking-widest transition-colors hover:opacity-90">
+            <span class="material-symbols-outlined text-sm">add</span>
+            Add Offset
+        </button>
+    </header>
+
+    @if (_formVisible)
+    {
+        <section class="bg-surface-container p-6 space-y-4 border border-outline-variant/40">
+            <h2 class="text-xs font-bold uppercase tracking-widest text-on-surface-variant font-headline">
+                @(_isEdit ? "Edit Offset" : "New Offset")
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="space-y-1">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Airline Code *</label>
+                    <MudTextField @bind-Value="_airline" Placeholder="e.g. TK" Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" MaxLength="3" Disabled="_isEdit" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Flight number (without airline code) *</label>
+                    <MudTextField @bind-Value="_flightNumber" Placeholder="e.g. 1234" Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" MaxLength="6" Disabled="_isEdit" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-headline uppercase tracking-widest text-on-surface-variant">Arrives after departure *</label>
+                    <MudSelect T="int" @bind-Value="_days" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        <MudSelectItem T="int" Value="-1">-1 day</MudSelectItem>
+                        <MudSelectItem T="int" Value="0">Same day</MudSelectItem>
+                        <MudSelectItem T="int" Value="1">+1 day</MudSelectItem>
+                        <MudSelectItem T="int" Value="2">+2 days</MudSelectItem>
+                    </MudSelect>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 pt-2">
+                <button @onclick="SaveAsync" disabled="@_saving"
+                        class="px-6 py-2 bg-primary-container text-on-primary font-headline text-xs uppercase tracking-widest transition-colors hover:opacity-90 disabled:opacity-50">
+                    @(_saving ? "Saving…" : "Save")
+                </button>
+                <button @onclick="CloseForm"
+                        class="px-6 py-2 bg-surface-container-high text-on-surface-variant font-headline text-xs uppercase tracking-widest transition-colors hover:text-on-surface">
+                    Cancel
+                </button>
+                @if (!string.IsNullOrEmpty(_formError))
+                {
+                    <span class="text-xs text-error font-body">@_formError</span>
+                }
+            </div>
+        </section>
+    }
+
+    <MudDataGrid T="ArrivalDayOffsetDto" RowsPerPage="450" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
+                 Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
+        <Columns>
+            <PropertyColumn Property="o => o.AirlineCode" Title="Airline Code" Sortable="true">
+                <CellTemplate>
+                    <span class="font-mono font-bold text-primary-container">@context.Item.AirlineCode</span>
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="o => o.FlightNumber" Title="Flight Number" Sortable="true">
+                <CellTemplate>
+                    <span class="font-mono font-bold text-on-surface">@context.Item.FlightNumber</span>
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="o => o.DaysAfterDeparture" Title="Days After Departure" Sortable="true">
+                <CellTemplate>
+                    <span class="font-mono font-bold text-on-surface">@context.Item.DaysAfterDeparture.ToString("+0;-0;0")</span>
+                </CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn Title="" CellClass="text-right">
+                <CellTemplate>
+                    <div class="flex justify-end gap-3">
+                        <button @onclick="() => OpenEditForm(context.Item)"
+                                class="text-on-surface-variant hover:text-primary-container transition-colors" title="Edit">
+                            <span class="material-symbols-outlined text-base">edit</span>
+                        </button>
+                        @if (_isAdmin)
+                        {
+                            <button @onclick="() => DeleteAsync(context.Item)"
+                                    class="text-on-surface-variant hover:text-error transition-colors" title="Delete">
+                                <span class="material-symbols-outlined text-base">delete</span>
+                            </button>
+                        }
+                        <button @onclick="() => OpenAudit(context.Item)"
+                                class="text-on-surface-variant hover:text-warning transition-colors" title="Audit History">
+                            <span class="material-symbols-outlined text-base">history</span>
+                        </button>
+                    </div>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <div style="padding:3rem 0;text-align:center;color:var(--mud-palette-text-secondary);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">
+                @(_loading ? "Loading…" : "No arrival day offsets found")
+            </div>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="ArrivalDayOffsetDto" PageSizeOptions="[15, 30, 50, 450]" />
+        </PagerContent>
+    </MudDataGrid>
+</div>
+
+<AuditDrawer EntityType="ArrivalDayOffset" PrimaryKey="@_auditPk" Label="@_auditLabel" @bind-IsOpen="_auditOpen" />
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private IReadOnlyList<ArrivalDayOffsetDto> _items = [];
+    private bool _loading;
+    private bool _formVisible;
+    private bool _saving;
+    private bool _isEdit;
+    private bool _isAirportOperator;
+    private bool _isAdmin;
+    private string _formError = string.Empty;
+    private string _airline = string.Empty;
+    private string _flightNumber = string.Empty;
+    private int _days = 1;
+
+    private bool _auditOpen;
+    private string _auditPk = string.Empty;
+    private string _auditLabel = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateTask;
+        _isAdmin = authState.User.IsInRole(SystemDefinedRoles.Admin);
+        _isAirportOperator = string.Equals(
+            authState.User.FindFirst("company_type")?.Value,
+            ScannerPolicies.AirportOperator, StringComparison.OrdinalIgnoreCase);
+
+        if (!_isAirportOperator) return;
+
+        _loading = true;
+        _items = await Api.GetArrivalDayOffsetsAsync();
+        _loading = false;
+    }
+
+    private void OpenAddForm()
+    {
+        _isEdit = false;
+        _airline = string.Empty;
+        _flightNumber = string.Empty;
+        _days = 1;
+        _formError = string.Empty;
+        _formVisible = true;
+    }
+
+    private void OpenEditForm(ArrivalDayOffsetDto item)
+    {
+        _isEdit = true;
+        _airline = item.AirlineCode;
+        _flightNumber = item.FlightNumber;
+        _days = item.DaysAfterDeparture;
+        _formError = string.Empty;
+        _formVisible = true;
+    }
+
+    private void CloseForm() { _formVisible = false; _formError = string.Empty; }
+
+    private void OpenAudit(ArrivalDayOffsetDto item)
+    {
+        _auditPk = JsonSerializer.Serialize(new { item.AirlineCode, item.FlightNumber });
+        _auditLabel = item.AirlineCode + item.FlightNumber;
+        _auditOpen = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        _formError = string.Empty;
+        if (string.IsNullOrWhiteSpace(_airline)) { _formError = L["Validation.Required.AirlineCode"]; return; }
+        if (string.IsNullOrWhiteSpace(_flightNumber)) { _formError = L["Validation.Required.FlightNumber"]; return; }
+
+        _saving = true;
+        var (success, error) = await Api.SaveArrivalDayOffsetAsync(
+            _airline.Trim().ToUpperInvariant(), _flightNumber.Trim().ToUpperInvariant(), _days, !_isEdit);
+        _saving = false;
+
+        if (success)
+        {
+            Snackbar.Add(_isEdit ? "Offset updated." : "Offset created.", Severity.Success);
+            CloseForm();
+            _items = await Api.GetArrivalDayOffsetsAsync();
+        }
+        else
+        {
+            _formError = error ?? "An unexpected error occurred.";
+        }
+    }
+
+    private async Task DeleteAsync(ArrivalDayOffsetDto item)
+    {
+        if (await Api.DeleteArrivalDayOffsetAsync(item.AirlineCode, item.FlightNumber))
+        {
+            Snackbar.Add($"Offset of '{item.AirlineCode}{item.FlightNumber}' deleted.", Severity.Info);
+            _items = await Api.GetArrivalDayOffsetsAsync();
+        }
+        else
+        {
+            Snackbar.Add("Failed to delete the offset.", Severity.Error);
+        }
+    }
+}

@@ -26,6 +26,14 @@ public static class FlightMatching
     }
 
     /// <summary>
+    /// Of the arrivals <see cref="ArrivingAsync"/> found, those on the configured number of days after the departure date. None when
+    /// that arrival is not in the BRS: a neighbouring date is another day's flight. A date that cannot be compared (an event without a
+    /// full date, a flight without a local date) is only taken for an offset of 0, where the ddMMM text already says the same.
+    /// </summary>
+    public static IReadOnlyList<ArrivalFlight> DaysAfterDeparture(this IReadOnlyList<ArrivalFlight> arrivals, DateOnly? departureDay, int days) =>
+        [.. arrivals.Where(f => f.FlightLocalDate is { } local && departureDay is { } day ? local.DayNumber - day.DayNumber == days : days == 0)];
+
+    /// <summary>
     /// The arrival flights the inbound flight of the event can be, the best first: the arrival date nearest to the departure date,
     /// then the one whose origin or previous airport is the inbound origin, then the later date.
     /// </summary>
