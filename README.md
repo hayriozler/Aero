@@ -63,6 +63,11 @@ Settings are in the section `Inbox` (processed and skipped messages are deleted 
 the payloads hold passenger names). `TextMessageParserSource:UseInbox = false` goes back to applying events directly, where a
 missing flight or bag drops an event after 24 hours. Run `Aero.Scanner.Migrations` before starting `scanner-api` or the data exchange.
 
+The RabbitMQ flight updates of Aero Flight go through the same inbox (`Source` `aodb`): an update is acknowledged once it
+is stored, and one that fails is tried again before any later one of that tenant, until it is marked Dead. An update that
+cannot be stored goes back to the queue, which holds up the updates of every tenant until it can. The order is kept with one
+instance of the data exchange. The REST load at startup and `/api/flight-interface` apply flights directly.
+
 A BRS flight date is the date at the station, in the tenant setting `SCANNER.TimeZone`, else `FLIGHT.TimeZone`, else UTC with a
 warning. Set it before `Aero.Scanner.Migrations` runs: it gives old flights their date once and does not redo it. Events of the
 parser find departures by that date; an arrival can be from one day before the departure date at its origin to two days after.

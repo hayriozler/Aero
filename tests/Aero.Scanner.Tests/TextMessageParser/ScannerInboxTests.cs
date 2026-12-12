@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aero.Scanner.Application;
 using Aero.Scanner.Application.Flights;
+using Aero.Scanner.DataExchange.AeroFlightSource;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Domain.Enums;
@@ -32,7 +33,7 @@ public class ScannerInboxCollection;
 /// </summary>
 [Trait("Kind", "Postgres")]
 [Collection(nameof(ScannerInboxTests))]
-public class ScannerInboxTests(ScannerPostgresFixture postgres) : IClassFixture<ScannerPostgresFixture>
+public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClassFixture<ScannerPostgresFixture>
 {
     private const string _tenant = "AYT";
     private const string _tag = "0220123456";
@@ -59,8 +60,13 @@ public class ScannerInboxTests(ScannerPostgresFixture postgres) : IClassFixture<
     private sealed class Tenants : ITenantStore
     {
         private static readonly TenantInfo _info = new(_tenant, _tenant, "LTAI", true,
-            [new TenantInterfaceInfo(TenantInterfaceSettingConst.ScannerInterfaceCodeKey, [])]);
-        public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) => Task.FromResult<TenantInfo?>(_info);
+            [new TenantInterfaceInfo(TenantInterfaceSettingConst.ScannerInterfaceCodeKey, []),
+                new TenantInterfaceInfo(TenantInterfaceSettingConst.FlightInterfaceCodeKey, [])]);
+        /// <summary>How many of the next lookups of the tenant fail, as when the tenant catalog cannot be reached.</summary>
+        public int FailingFinds { get; set; }
+
+        public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) =>
+            FailingFinds-- > 0 ? throw new InvalidOperationException("catalog down") : Task.FromResult<TenantInfo?>(_info);
         public Task<IReadOnlyList<TenantInfo>> GetActiveTenantsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<TenantInfo>>([_info]);
         public void Invalidate() { }
     }
@@ -92,28 +98,35 @@ public class ScannerInboxTests(ScannerPostgresFixture postgres) : IClassFixture<
 
         public Clock Clock { get; } = new();
         public Faults Faults { get; } = new();
+        public Faults SyncFaults { get; } = new();
+        public Tenants Tenants { get; } = new();
+        public IServiceProvider Services => _provider;
 
-        public Host(string connectionString, bool transientFault = false)
+        public Host(string connectionString, bool transientFault = false, Action<IServiceCollection>? configure = null)
         {
             _connectionString = connectionString;
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<ITenantContext>(new Tenant(connectionString));
-            services.AddSingleton<ITenantStore, Tenants>();
+            services.AddSingleton<ITenantStore>(Tenants);
             services.AddHttpContextAccessor();
             services.AddScoped<QueryCollector>();
             services.AddScannerInfrastructure();
             services.AddScannerApplication();
             services.AddParsedEventInbox(new ConfigurationBuilder().Build());
+            services.AddFlightUpdateInbox();
+            services.AddScoped<FlightSyncService>();
+            services.AddScoped<IFlightSyncService>(sp => new FailingSync(sp.GetRequiredService<FlightSyncService>(), SyncFaults));
             services.Configure<InboxOptions>(o => { o.MaxAttempts = 2; o.RetryDelay = TimeSpan.Zero; });
             if (transientFault)
             {
-                services.Remove(services.Single(d => d.ServiceType == typeof(IInboxHandler)));
+                services.Remove(services.Single(d => d.ImplementationType == typeof(ParsedEventInboxHandler)));
                 services.AddSingleton(Faults);
                 services.AddScoped<ParsedEventInboxHandler>();
                 services.AddScoped<IInboxHandler, FailsOnce>();
             }
+            configure?.Invoke(services);
             _provider = services.BuildServiceProvider(validateScopes: true);
         }
 
@@ -121,10 +134,12 @@ public class ScannerInboxTests(ScannerPostgresFixture postgres) : IClassFixture<
 
         public InboxWorker Worker() => ActivatorUtilities.CreateInstance<InboxWorker>(_provider);
 
-        public async Task<bool> AcceptAsync(MessageEnvelope envelope)
+        public Task<bool> AcceptAsync(MessageEnvelope envelope) => AcceptAsync(ParserEnvelopes.Source, envelope);
+
+        public async Task<bool> AcceptAsync(string source, MessageEnvelope envelope)
         {
             await using var scope = _provider.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<IInboxStore>().AcceptAsync(ParserEnvelopes.Source, envelope, Ct);
+            return await scope.ServiceProvider.GetRequiredService<IInboxStore>().AcceptAsync(source, envelope, Ct);
         }
 
         public Task<AcceptResult> PumpAsync(FakeClient client, AcceptInInbox? accept = null)
@@ -135,6 +150,9 @@ public class ScannerInboxTests(ScannerPostgresFixture postgres) : IClassFixture<
 
         public Task<InboxRunResult> ProcessAsync() =>
             _provider.GetRequiredService<InboxProcessor>().ProcessAsync(_ => new(_provider.CreateAsyncScope()), Ct);
+
+        public Task<InboxStep> StepAsync() =>
+            _provider.GetRequiredService<InboxProcessor>().ProcessNextAsync(_ => new(_provider.CreateAsyncScope()), Ct);
 
         public async Task SyncAsync(params SyncedFlight[] flights)
         {
