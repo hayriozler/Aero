@@ -255,7 +255,7 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
         await using var db = PostgresFixture.CreateContext(cs);
         var ct = TestContext.Current.CancellationToken;
         var raw = BsmText(V, F, N1, P);
-        var previous = MigrationEndingWith(db, "_TextMessageProcessingStatus");
+        var previous = db.Database.GetMigrations().TakeWhile(m => !m.EndsWith("_TextMessageDuplicateWindow", StringComparison.Ordinal)).Last();
         var first = await ReceiveAsync(db, raw, T0);
 
         // Down with one row per text, then Up again: the stored row is still found.
