@@ -190,5 +190,7 @@ public sealed record ArrivalBaggageEventData
     public EventWeight? Weight { get; init; }
     /// <summary>BPM only: .J, .U, .B and .Q as parsed.</summary>
     public EventProcessing? Processing { get; init; }
+    /// <summary>BPM only: what the message says about the bag of this event.</summary>
+    public EventTag? Tag { get; init; }
 }
 

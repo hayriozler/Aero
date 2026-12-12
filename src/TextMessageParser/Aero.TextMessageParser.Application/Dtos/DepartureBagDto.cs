@@ -27,4 +27,8 @@ public sealed record DepartureBagDto(long Id,
     List<string>? LoadSequenceNumbers = null,
     string? PartNumber = null,
     string? PnrAddress = null,
-    List<InboundFlightDto>? Inbounds = null);
+    List<InboundFlightDto>? Inbounds = null,
+    // BPM only, see BpmGroups.
+    List<ScreeningDto>? Screening = null,
+    // BPM only: one entry per bag and flight, with the flight, passenger and data of its own group. Null for a BSM.
+    List<DepartureBagDto>? Bags = null);

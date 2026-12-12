@@ -65,11 +65,13 @@ internal sealed class ArrivalBaggageEventConfiguration : IEntityTypeConfiguratio
         builder.Property(e => e.ConsumedAt).HasColumnType("TIMESTAMPTZ");
 
         // The feed (GET /api/arrivalbaggageevents): events nobody has acknowledged yet.
-        builder.HasIndex(e => e.Id).HasDatabaseName("IX_ArrivalBaggageEvents_Unconsumed").HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+        builder.HasIndex(e => e.Id).HasDatabaseName("IX_ArrivalBaggageEvents_Unconsumed")
+            .HasFilter("\"IsConsumed\" = false AND (\"Applied\" = true OR \"MessageType\" = '" + Consts.BPM + "')");
         builder.HasIndex(e => e.ParsedArrivalBaggageId);
         builder.HasIndex(e => e.TagNumber);
-        // A text message is processed once: one event per bag.
-        builder.HasIndex(e => new { e.TextMessageId, e.TagNumber }).IsUnique().HasDatabaseName("UX_ArrivalBaggageEvents_Message_Tag");
+        // A text message is processed once: one event per bag and flight.
+        builder.HasIndex(e => new { e.TextMessageId, e.TagNumber, e.AirlineCode, e.FlightNumber, e.FlightDate }).IsUnique()
+            .HasDatabaseName("UX_ArrivalBaggageEvents_Message_Tag");
 
         builder.HasOne(e => e.Baggage).WithMany().HasForeignKey(e => e.ParsedArrivalBaggageId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<TextMessage>().WithMany().HasForeignKey(e => e.TextMessageId).OnDelete(DeleteBehavior.Cascade);

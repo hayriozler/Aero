@@ -37,7 +37,7 @@ internal sealed class ParsedArrivalBaggageWriter(ITextMessageParserDbContext db)
         var part = ParsePart(d.PartNumber);
         var inbound = d.Inbounds![^1];
         var day = FlightDateResolver.Resolve(inbound.FlightIataDate, at);
-        var data = BuildData(d);
+        var data = BuildData(d) with { Tag = type == Consts.BPM ? EventTagData.Of(d) : null };
         ParsedPassenger? passenger = null;
 
         foreach (var tag in BagMessageRouting.TagsOf(d))

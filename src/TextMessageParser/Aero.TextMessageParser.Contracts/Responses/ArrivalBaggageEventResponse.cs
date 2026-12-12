@@ -25,4 +25,6 @@ public sealed record ArrivalBaggageEventResponse(
     ParsedPassengerResponse? Passenger,
     ParsedBaggageWeightResponse? Weight,
     DateTime CreatedAtUtc,
-    DateOnly? FlightDay = null);
+    DateOnly? FlightDay = null,
+    bool Applied = true,
+    ParsedProcessingResponse? Processing = null);

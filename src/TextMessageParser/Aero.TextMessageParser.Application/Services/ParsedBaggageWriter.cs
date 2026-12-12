@@ -25,11 +25,15 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
     {
         switch (result)
         {
-            case DepartureBagDto arrivalBag when BagMessageRouting.SideOf(arrivalBag) == BagSide.Arrival:
-                await _arrivalWriter.ApplyAsync(message, arrivalBag, cancellationToken);
-                break;
-            case DepartureBagDto departure:
-                await ApplyDepartureAsync(message, departure, cancellationToken);
+            case DepartureBagDto bagMessage:
+                // A BPM has one entry per bag and flight, each with its own side; a BSM is one entry.
+                foreach (var entry in bagMessage.Bags ?? [bagMessage])
+                {
+                    if (BagMessageRouting.SideOf(entry) == BagSide.Arrival)
+                        await _arrivalWriter.ApplyAsync(message, entry, cancellationToken);
+                    else
+                        await ApplyDepartureAsync(message, entry, cancellationToken);
+                }
                 break;
             case BagRemovalDto arrivalRemoval when BagMessageRouting.SideOf(arrivalRemoval) == BagSide.Arrival:
                 await _arrivalWriter.ApplyAsync(message, arrivalRemoval, cancellationToken);
@@ -54,7 +58,7 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
         var type = message.Header.RoutingKey;
         var at = message.ReceivedAtUtc;
         var part = ParsePart(d.PartNumber);
-        var data = BuildData(d);
+        var data = BuildData(d) with { Tag = type == Consts.BPM ? EventTagData.Of(d) : null };
         var tags = BagMessageRouting.TagsOf(d);
         var day = FlightDateResolver.Resolve(d.FlightIataDate, at);
 
@@ -74,7 +78,10 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
             if (applied)
             {
                 bag.ApplyDeparture(d.AirlineCode, d.FlightNumber, d.FlightIataDate, day, d.Destination, d.SourceIndicator,
-                    d.SourceAirportCode, d.AuthorityToLoad, d.AuthorityToTransport, d.BagTagStatus);
+                    d.SourceAirportCode);
+                // A BPM records data only: what the bag may do stays as the BSM stated it.
+                if (type != Consts.BPM)
+                    bag.ApplyAuthority(d.AuthorityToLoad, d.AuthorityToTransport, d.BagTagStatus);
                 if (d.BaggageWeight is { } w)
                     bag.ApplyWeight(w.PiecesWeightIndicator, w.NumberOfCheckedBag, w.CheckedWeight, w.UncheckedWeight, w.Unit,
                         w.LengthOfBag, w.WidthOfBag, w.HeightOfBag, w.BaggageTypeCode);

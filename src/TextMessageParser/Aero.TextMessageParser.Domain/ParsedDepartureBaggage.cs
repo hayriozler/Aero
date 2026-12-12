@@ -97,9 +97,9 @@ public sealed class ParsedDepartureBaggage
         Status = status;
     }
 
-    /// <summary>Applies the values a BSM, BSM CHG or BPM carries. A value the message does not carry keeps its current value.</summary>
+    /// <summary>Applies the flight and source values a BSM, BSM CHG or BPM carries. A value the message does not carry keeps its current value.</summary>
     public void ApplyDeparture(string airlineCode, string flightNumber, string flightDate, DateOnly? flightDay, string? destination,
-        char? sourceIndicator, string? sourceAirport, bool authorityToLoad, bool authorityToTransport, bool bagTagStatus)
+        char? sourceIndicator, string? sourceAirport)
     {
         if (!string.IsNullOrEmpty(airlineCode)) AirlineCode = airlineCode;
         if (!string.IsNullOrEmpty(flightNumber)) FlightNumber = flightNumber;
@@ -109,6 +109,11 @@ public sealed class ParsedDepartureBaggage
             FlightDay = flightDay;
         }
         ApplySource(destination, sourceIndicator, sourceAirport);
+    }
+
+    /// <summary>The authorities of .S, stated by a BSM or BSM CHG.</summary>
+    public void ApplyAuthority(bool authorityToLoad, bool authorityToTransport, bool bagTagStatus)
+    {
         AuthorityToLoad = authorityToLoad;
         AuthorityToTransport = authorityToTransport;
         BagTagStatus = bagTagStatus;

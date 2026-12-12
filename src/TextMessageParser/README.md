@@ -202,7 +202,7 @@ message that is sent again is a duplicate too.
 | BSM, BSM CHG | create or update flight, authorities, weight, onward flights, passenger; status ACTIVE. A value the message does not carry keeps its value. |
 | BSM DEL | status DELETED (the row stays, as a tombstone) |
 | BUM | status UNLOADED |
-| BPM | create or update like a BSM, keep the status, replace `ProcessingData` with the .J/.U/.B/.Q of the message; `.B` tags count as bags |
+| BPM | per bag and flight (see BPM groups): create or update like a BSM, keep the status and the authorities, replace `ProcessingData` with the .J and the bag's own .U/.B/.Q; `.B` tags count as bags |
 | BCM FOM, FCM | no bag; a DepartureBaggageEvent without tag as before, plus the flight state below |
 
 **Order.** Each bag remembers the key (message time = `TextMessage.ReceivedAtUtc`, `.V` part number, text message id) of the last
@@ -211,8 +211,19 @@ an older BSM cannot overwrite a newer BSM CHG or bring back a deleted bag. The u
 guard: two writers creating the same bag at once leave one row, the loser fails with a `DbUpdateException` that
 `FailureClassifier` treats as transient, and the message is retried (it then finds the row).
 
+**BPM groups.** One BPM can speak about several flights and load units, so `BpmGroups` reads its elements in message order: `.F`
+opens a flight, `.U` sets the load unit, `.N`/`.B` name the bags of a group, and what follows them (`.Q`, `.X`, `.S`, `.P`, ...)
+belongs to that group until the next `.N`/`.B`. `.J` holds for the whole message. There is one event per message, bag and flight
+(the unique index on both bag event tables), and one without a bag for a load unit that had none (a container move).
+`RawMessageParser` parses a text the same way without storing anything.
+
+**Feed contract version 2** (all additions optional). Both bag feeds carry `eventTimeUtc`, `applied` and, for a BPM, `processing`:
+the .J values as sent and `tag` (load unit, compartment, load sequence, status code, screening). A BPM is delivered also when it was
+not applied (`applied: false`), and then counts for `ConsumedAt`; no other out-of-order event is delivered. Events stored before
+this version have no `processing.tag`.
+
 **Feed.** `GET /api/parsedmessages` and `POST /api/parsedmessages/consumed` keep their JSON shape. `id` is now the id of the
-event, `bagTags` holds the one tag of the event (empty for a BCM), and entries with `Applied = false` are not listed.
+event, `bagTags` holds the one tag of the event (empty for a BCM), and entries with `Applied = false` are not listed, BPM excepted.
 
 **Migrations.** `ParsedBaggageModel` adds the columns and tables and converts the old rows (the old tables stay);
 `DropLegacyParsedMessages` checks that every old row has an event and every old bag tag a bag, then drops the old tables.
@@ -220,6 +231,8 @@ Legacy copies of the same text keep a `#<id>` suffix on `TextHash`; the first co
 `ParsedFlightDay` adds `FlightDay`, fills it for the existing rows from the text date and `CreatedAtUtc` with the same rule,
 rewrites the passenger keys and rebuilds the three unique indexes. Stop the parser while it runs: rows the previous version
 writes afterwards have no `FlightDay` and are not found by the new one.
+`BpmFeed` widens the unique index of both bag event tables by the flight and puts unapplied BPM events into the two "unconsumed"
+indexes. Unapplied BPM events that were stored before it and never acknowledged appear in the feeds once.
 
 **Delivery status (no message broker).** Parser to BRS delivery stays pull based: the consumer polls the feeds and acknowledges after it
 saved (the polling worker is only in `Aero.Scanner.DataExchange`). `TextMessages.ProcessingStatus` is RECEIVED (stored), PARSED

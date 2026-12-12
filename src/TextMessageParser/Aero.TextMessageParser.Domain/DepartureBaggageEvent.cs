@@ -88,6 +88,8 @@ public sealed record BaggageEventData
     public List<EventInbound>? Inbounds { get; init; }
     /// <summary>BPM only: .J, .U, .B and .Q as parsed.</summary>
     public EventProcessing? Processing { get; init; }
+    /// <summary>BPM only: what the message says about the bag of this event.</summary>
+    public EventTag? Tag { get; init; }
 }
 
 public sealed record EventOnward(string AirlineCode, string FlightNumber, string FlightDate, string Destination, char? Class);
@@ -111,6 +113,11 @@ public sealed record EventLoadUnit(string StowageDeviceId, string Compartment, s
     string Sealed, string ConnectionAirline, string ConnectionFlight, string ConnectionDate, string ConnectionDestination);
 
 public sealed record EventIrregularity(string StatusCode, string TagNumber, string ConsecutiveTags);
+
+/// <summary>The BPM data of one bag: its .U, .Q, .B and .X.</summary>
+public sealed record EventTag(string? LoadUnit, string? Compartment, string? LoadSequence, string? StatusCode, List<EventScreening> Screening);
+
+public sealed record EventScreening(string? Instruction, string? Result, string? Reason, string? Method, string? Autograph, string? FreeText);
 
 /// <summary>An .I element: the inbound flight of a bag and the airport it boarded at.</summary>
 public sealed record EventInbound(string AirlineCode, string FlightNumber, string FlightDate, string Origin, char? Class);
