@@ -19,7 +19,8 @@ public static class FlightMatching
     public static IQueryable<DepartureFlight> Departing(this IQueryable<DepartureFlight> flights,
         string airlineCode, string flightNumber, DateOnly? flightDay, string flightDate)
     {
-        flights = flights.Where(f => f.AirlineCode == airlineCode && f.FlightNumber == flightNumber);
+        var number = FlightNumbers.Canonical(airlineCode, flightNumber);
+        flights = flights.Where(f => f.AirlineCode == airlineCode && f.FlightNumber == number);
         return flightDay is { } day
             ? flights.Where(f => f.FlightLocalDate == day || (f.FlightLocalDate == null && f.FlightIataDate == flightDate))
             : flights.Where(f => f.FlightIataDate == flightDate);
@@ -40,7 +41,8 @@ public static class FlightMatching
     public static async Task<IReadOnlyList<ArrivalFlight>> ArrivingAsync(this IQueryable<ArrivalFlight> flights,
         ArrivalBaggageEventResponse e, CancellationToken ct)
     {
-        flights = flights.Where(f => f.AirlineCode == e.AirlineCode && f.FlightNumber == e.FlightNumber);
+        var number = FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber);
+        flights = flights.Where(f => f.AirlineCode == e.AirlineCode && f.FlightNumber == number);
         if (e.FlightDay is { } day)
         {
             var from = day.AddDays(-_daysBeforeDeparture);

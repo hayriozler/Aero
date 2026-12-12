@@ -64,7 +64,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext, ITenantTimeZo
             var flight = DepartureFlight.Create(
                 $"DEP{i:D4}{airline}",
                 airline,
-                f.Random.Int(10, 9999).ToString(),
+                f.Random.Int(10, 9999).ToString("000"),
                 nextAirport,
                 destination,
                 scheduled,
@@ -122,7 +122,7 @@ public class DataSeedFakerService(AeroScanDataContext dataContext, ITenantTimeZo
             var flight = ArrivalFlight.Create(
                 $"ARR{i:D4}{airline}",
                 airline,
-                f.Random.Int(10, 9999).ToString(),
+                f.Random.Int(10, 9999).ToString("000"),
                 previousAirport,
                 origin,
                 scheduled,

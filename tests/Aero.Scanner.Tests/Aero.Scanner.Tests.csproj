@@ -26,6 +26,10 @@
     <!-- The migrations assembly is only loaded by name (MigrationsAssembly); its Program must not clash with other Programs. -->
     <ProjectReference Include="..\..\src\Scanner\Aero.Scanner.Migrations\Aero.Scanner.Migrations.csproj" Aliases="MigrationsProject" />
     <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Contracts\Aero.TextMessageParser.Contracts.csproj" />
+    <!-- FlightNumberPathTests: a flight created by Aero Flight and a flight element read by the parser, to the BRS. -->
+    <ProjectReference Include="..\..\src\Flight\Aero.Flight.Application\Aero.Flight.Application.csproj" />
+    <ProjectReference Include="..\..\src\Flight\Aero.Flight.Infrastructure\Aero.Flight.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Domain\Aero.TextMessageParser.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

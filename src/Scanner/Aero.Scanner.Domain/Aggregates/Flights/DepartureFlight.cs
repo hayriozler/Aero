@@ -98,7 +98,8 @@ public sealed class DepartureFlight : Entity<int>, IFlight
     public void SetFlightData(string airlineCode, string flightNumber)
     {
         AirlineCode = airlineCode;
-        FlightNumber = flightNumber;
+        var number = FlightNumbers.Canonical(airlineCode, flightNumber);
+        FlightNumber = number.Length <= FlightNumbers.MaxLength ? number : number[..FlightNumbers.MaxLength];
     }
     public void SetRemoteSystemId(string remoteSystemId) => RemoteSystemId = remoteSystemId;
     public void SetOperationsDateTime(DateTime scheduledDateTime, DateOnly flightLocalDate, DateTime? estimatedDateTime)

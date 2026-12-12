@@ -32,6 +32,7 @@ builder.Services.AddScoped(sp =>
 
 builder.Services.AddScoped<ITenantTimeZone, TenantTimeZone>();
 builder.Services.AddScoped<FlightLocalDateBackfill>();
+builder.Services.AddScoped<FlightNumberRepair>();
 builder.Services.AddScoped<DataSeedService>();
 builder.Services.AddScoped<DataSeedFakerService>();
 
@@ -68,6 +69,11 @@ foreach (var tenant in tenants)
     // Needs the tenant's time zone, so it is done here and not in the migration.
     var filled = await services.GetRequiredService<FlightLocalDateBackfill>().RunAsync(ct);
     logger.LogInformation("Tenant {TenantId}: local date filled on {Count} flight(s).", tenant.Id, filled);
+
+    var (repaired, unrepairable) = await services.GetRequiredService<FlightNumberRepair>().RunAsync(ct);
+    logger.LogInformation("Tenant {TenantId}: flight number corrected on {Count} flight(s).", tenant.Id, repaired);
+    if (unrepairable > 0)
+        logger.LogWarning("Tenant {TenantId}: {Count} flight(s) have a flight number with the airline code that may have been cut; no message matches them until the flight system sends them again.", tenant.Id, unrepairable);
     logger.LogInformation("Tenant {TenantId} done.", tenant.Id);
 
     // Reference data and roles are seeded on every run. Initial users need Seed:AdminPassword (the AppHost passes it as `Seed__AdminPassword`).

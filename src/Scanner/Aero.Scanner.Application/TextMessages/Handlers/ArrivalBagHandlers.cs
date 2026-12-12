@@ -25,10 +25,9 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
         if (e.TagNumber.Length == 0 || e.AirlineCode.Length == 0 || e.FlightNumber.Length == 0 || e.FlightDate.Length == 0)
             return ApplyOutcome.Skipped;
 
-        var days = await Ops.Db.ArrivalDayOffsetSet
-            .Where(o => o.AirlineCode == e.AirlineCode && o.FlightNumber == e.FlightNumber)
-            .Select(o => (int?)o.DaysAfterDeparture)
-            .FirstOrDefaultAsync(ct);
+        var number = FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber);
+        var offsets = await Ops.Db.ArrivalDayOffsetSet.Where(o => o.AirlineCode == e.AirlineCode).ToListAsync(ct);
+        var days = offsets.FirstOrDefault(o => FlightNumbers.Canonical(o.AirlineCode, o.FlightNumber) == number)?.DaysAfterDeparture;
         var nearby = await Ops.Db.ArrivalFlightSet.ArrivingAsync(e, ct);
         var flights = days is { } configured ? nearby.DaysAfterDeparture(e.FlightDay, configured) : nearby;
         return await ApplyAsync(e, new ArrivalMatch(flights, nearby, days is not null), ct);

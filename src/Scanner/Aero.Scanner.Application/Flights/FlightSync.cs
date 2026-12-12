@@ -105,7 +105,7 @@ public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone time
             .Where(c => string.Equals(c.AirlineCode, airlineCode, StringComparison.OrdinalIgnoreCase) && c.ValidFrom <= scheduled && c.ValidTo >= scheduled)
             .ToList();
         var contract = covering
-            .Where(c => c.IsSpecific && c.FlightNumbers.Any(n => string.Equals(n.FlightNumber, flightNumber, StringComparison.OrdinalIgnoreCase)))
+            .Where(c => c.IsSpecific && c.FlightNumbers.Any(n => FlightNumbers.Canonical(c.AirlineCode, n.FlightNumber) == flightNumber))
             .MaxBy(c => c.CreatedAt)
             ?? covering.Where(c => !c.IsSpecific).MaxBy(c => c.CreatedAt);
         return contract?.HandlingCompanyCode;
@@ -123,12 +123,12 @@ public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone time
             var localDate = timeZone.LocalDate(row.ScheduledUtc);
             if (!existing.TryGetValue(row.RemoteId, out var flight))
             {
-                flight = ArrivalFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
+                flight = ArrivalFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), row.FlightNumber, airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
                 db.ArrivalFlightSet.Add(flight);
             }
             else
             {
-                flight.SetFlightData(Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5));
+                flight.SetFlightData(Trim(row.AirlineCode, 6), row.FlightNumber);
                 flight.SetOperationsDateTime(row.ScheduledUtc, localDate, row.EstimatedUtc);
                 flight.SetRoute(airport, airport);
             }
@@ -158,12 +158,12 @@ public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone time
             var localDate = timeZone.LocalDate(row.ScheduledUtc);
             if (!existing.TryGetValue(row.RemoteId, out var flight))
             {
-                flight = DepartureFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5), airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
+                flight = DepartureFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), row.FlightNumber, airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
                 db.DepartureFlightSet.Add(flight);
             }
             else
             {
-                flight.SetFlightData(Trim(row.AirlineCode, 6), Trim(row.FlightNumber, 5));
+                flight.SetFlightData(Trim(row.AirlineCode, 6), row.FlightNumber);
                 flight.SetOperationsDateTime(row.ScheduledUtc, localDate, row.EstimatedUtc);
                 flight.SetRoute(airport, airport);
             }

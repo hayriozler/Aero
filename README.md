@@ -58,6 +58,11 @@ A BRS flight date is the date at the station, in the tenant setting `SCANNER.Tim
 warning. Set it before `Aero.Scanner.Migrations` runs: it gives old flights their date once and does not redo it. Events of the
 parser find departures by that date; an arrival can be from one day before the departure date at its origin to two days after.
 
+The BRS keeps flight numbers without the airline code and without leading zeros, at least three digits, keeping an operational
+suffix ("TK 100" and "TK0100" are both `100`, "TK 7" is `007`), and reads the numbers of messages the same way.
+`Aero.Scanner.Migrations` corrects stored numbers; a number with an airline code that may have been cut to five characters stays
+until the flight system sends the flight again.
+
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
 password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only
 `Aero.Fids` (FIDS calling the Flight API), from the AppHost parameter `fids-client-secret`. For an external system,
