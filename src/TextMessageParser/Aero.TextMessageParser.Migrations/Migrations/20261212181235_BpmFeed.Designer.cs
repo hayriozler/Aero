@@ -839,6 +839,11 @@ partial class _20261212181235_BpmFeed
                 b.Property<DateTime?>("ConsumedAt")
                     .HasColumnType("TIMESTAMPTZ");
 
+                b.Property<int>("DedupSequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
                 b.Property<int>("DuplicateCount")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
@@ -904,7 +909,7 @@ partial class _20261212181235_BpmFeed
                     .HasDatabaseName("IX_TextMessages_Pending")
                     .HasFilter("\"Status\" = 'NOT_PROCESSED'");
 
-                b.HasIndex("SenderKey", "MessageType", "TextHash")
+                b.HasIndex("SenderKey", "MessageType", "TextHash", "DedupSequence")
                     .IsUnique()
                     .HasDatabaseName("UX_TextMessages_Dedup");
 

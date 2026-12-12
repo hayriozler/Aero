@@ -33,7 +33,7 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(TextMessageParserDbContext).Assembly);
             foreach (var type in modelBuilder.Model.GetEntityTypes().Where(e => e.ClrType.Assembly != typeof(TextMessage).Assembly).Select(e => e.ClrType).ToList())
                 modelBuilder.Ignore(type);
-            modelBuilder.Entity<TextMessage>().Ignore(nameof(TextMessage.ProcessingStatus)).Ignore(nameof(TextMessage.ConsumedAt)); // added by a later migration
+            modelBuilder.Entity<TextMessage>().Ignore(nameof(TextMessage.ProcessingStatus)).Ignore(nameof(TextMessage.ConsumedAt)).Ignore(nameof(TextMessage.DedupSequence)); // added by later migrations
             // The full flight date is added by a later migration.
             foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => e.FindProperty("FlightDay") is not null).Select(e => e.ClrType).ToList())
                 modelBuilder.Entity(entity).Ignore("FlightDay");
@@ -249,6 +249,34 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
 
         await MigrateToAsync(db, MigrationEndingWith(db, "_ParsedFlightDestinations"));
         Check.Equal(1, await db.Database.SqlQuery<int>($"""SELECT COUNT(*)::int AS "Value" FROM ops."ParsedFlights" """).SingleAsync(ct), "Down renames back and keeps the rows.");
+    }
+
+    [Fact(DisplayName = "Migration: TextMessageDuplicateWindow keeps stored texts matching, and Down restores one row per text without losing rows")]
+    public async Task Duplicate_window_migration_up_and_down()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        await using var db = PostgresFixture.CreateContext(cs);
+        var ct = TestContext.Current.CancellationToken;
+        var raw = BsmText(V, F, N1, P);
+        var previous = db.Database.GetMigrations().TakeWhile(m => !m.EndsWith("_TextMessageDuplicateWindow", StringComparison.Ordinal)).Last();
+        var first = await ReceiveAsync(db, raw, T0);
+
+        // Down with one row per text, then Up again: the stored row is still found.
+        await MigrateToAsync(db, previous);
+        await db.Database.MigrateAsync(ct);
+        db.ChangeTracker.Clear();
+        Check.True((await ReceiveAsync(db, raw, T0.AddMinutes(1))).Id == first.Id, "A resend after the upgrade is found.");
+
+        var again = await ReceiveAsync(db, raw, T0.AddYears(1));
+        Check.True(!again.IsDuplicate, "New after the window.");
+
+        await MigrateToAsync(db, previous);
+        var rows = await db.Database
+            .SqlQuery<string>($"""SELECT "Id" || ':' || "TextHash" AS "Value" FROM ops."TextMessages" ORDER BY "Id" """)
+            .ToListAsync(ct);
+        var (header, _) = raw.GetMessageIdentifier();
+        var hash = TextMessageHash.Compute(raw, header.Identifier);
+        Check.SequenceEqual([$"{first.Id}:{hash}#{first.Id}", $"{again.Id}:{hash}"], rows, "Both rows stay, the newest keeps the plain hash.");
     }
 
     [Fact(DisplayName = "Migration: a fresh database migrates to the latest version and the model matches (no pending model changes)")]
