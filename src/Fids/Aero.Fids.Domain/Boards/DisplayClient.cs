@@ -15,7 +15,8 @@ public sealed class DisplayClient
     // The tenant's screen design this client shows; null uses the tenant's default design for its type,
     // or the standard design when the tenant has none.
     public long? ScreenDesignId { get; private set; }
-    // The language of this client's screens (a code of ScreenTexts.Languages); null uses the tenant's default language.
+    // The language of this client's screens (the code of a ScreenLanguage), which rotation does not change;
+    // null uses the tenant's default language, or the rotation.
     public string? Language { get; private set; }
     public bool IsActive { get; private set; } = true;
     public DateTimeOffset CreatedAt { get; private set; }

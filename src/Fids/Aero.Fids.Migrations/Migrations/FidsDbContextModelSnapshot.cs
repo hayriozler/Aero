@@ -16,13 +16,13 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207094045_DisplayClientLanguage";
+    public override string LastMigrationId => "20261212124945_ScreenLanguages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -44,8 +44,8 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(true);
 
                 b.Property<string>("Language")
-                    .HasMaxLength(5)
-                    .HasColumnType("character varying(5)");
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
 
                 b.Property<string>("Location")
                     .HasMaxLength(200)
@@ -294,6 +294,48 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Key");
 
                 b.ToTable("FidsSetting");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Settings.ScreenLanguage", b =>
+            {
+                b.Property<string>("Code")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<bool>("IsRightToLeft")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.HasKey("Code");
+
+                b.ToTable("ScreenLanguage");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Settings.ScreenTranslation", b =>
+            {
+                b.Property<string>("LanguageCode")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("Key")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<bool>("IsHidden")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.HasKey("LanguageCode", "Key");
+
+                b.ToTable("ScreenTranslation");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Signages.SignageImage", b =>
@@ -574,6 +616,15 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", null)
                     .WithMany("Versions")
                     .HasForeignKey("ScreenDesignId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Settings.ScreenTranslation", b =>
+            {
+                b.HasOne("Aero.Fids.Domain.Settings.ScreenLanguage", null)
+                    .WithMany()
+                    .HasForeignKey("LanguageCode")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

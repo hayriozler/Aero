@@ -1,4 +1,5 @@
-﻿using Aero.Fids.Infrastructure.Persistence;
+﻿using Aero.Fids.Application.Languages;
+using Aero.Fids.Infrastructure.Persistence;
 using Aero.Fids.Migrations;
 using Aero.Fids.Migrations.Seeders;
 using Aero.Shared.Application.Services;
@@ -72,6 +73,9 @@ foreach (var tenant in tenants)
     await services.GetRequiredService<StatusMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<DisplayClientSeeder>().SeedAsync(ct);
     await services.GetRequiredService<FidsSettingSeeder>().SeedAsync(ct);
+    var languageRows = await ScreenLanguageSeeder.SeedAsync(db, ct);
+    if (languageRows > 0)
+        logger.LogInformation("Tenant {TenantId}: seeded {Count} screen language row(s).", tenant.Id, languageRows);
     logger.LogInformation("Tenant {TenantId} done.", tenant.Id);
 }
 

@@ -3,6 +3,7 @@ using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.Languages;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.ScreenDesigns;
 using Aero.Fids.Application.Signages;
@@ -124,6 +125,11 @@ builder.Services.AddScoped<ISettingsService, SettingsService>();
 builder.Services.AddSingleton<IRemarkStyleReader, RemarkStyleReader>();
 builder.Services.AddScoped<ISignageService, SignageService>();
 builder.Services.AddScoped<IScreenDesignService, ScreenDesignService>();
+builder.Services.AddSingleton<IScreenLanguageRegistry, ScreenLanguageRegistry>();
+builder.Services.AddScoped<IScreenLanguageService, ScreenLanguageService>();
+builder.Services.AddSingleton<ILanguagePublisher, HubLanguagePublisher>();
+builder.Services.AddSingleton<LanguageRotator>();
+builder.Services.AddHostedService<LanguageRotationService>();
 
 builder.Services.AddSingleton(new FidsImageOptions(builder.Configuration["Fids:AirlineImagesPath"]));
 

@@ -7,6 +7,21 @@ window.FidsClient = (function () {
     var DEFAULT_DISCONNECT_ALERT_MS = 2 * 60 * 1000;
     var RECONNECT_RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
     var overlayEl = null;
+    // The newest displayInfo.texts, so what the SDK itself writes is in the screen's language. English until then.
+    var screenTexts = null;
+
+    // One of the server's screen texts with its {placeholders} filled in, or the English given here without one.
+    function textOf(texts, key, english, values) {
+        var text = (texts && texts[key]) || english;
+        Object.keys(values || {}).forEach(function (name) { text = text.split('{' + name + '}').join(String(values[name])); });
+        return text;
+    }
+
+    function showOverlay() {
+        var overlay = ensureOverlay();
+        overlay.firstChild.textContent = textOf(screenTexts, 'CONNECTION_LOST', 'CONNECTION LOST');
+        overlay.style.display = 'block';
+    }
 
     function ensureOverlay() {
         if (overlayEl) return overlayEl;
@@ -17,11 +32,11 @@ window.FidsClient = (function () {
             'z-index: 999999; pointer-events: none; animation: fids-disconnect-flash 1s step-start infinite; }' +
             '#fids-disconnect-overlay span { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); ' +
             'background: #ff1414; color: #fff; font: 700 16px system-ui, sans-serif; padding: 6px 18px; ' +
-            'border-radius: 4px; letter-spacing: 0.05em; }';
+            'border-radius: 4px; white-space: nowrap; }';
         document.head.appendChild(style);
         overlayEl = document.createElement('div');
         overlayEl.id = 'fids-disconnect-overlay';
-        overlayEl.innerHTML = '<span>CONNECTION LOST</span>';
+        overlayEl.innerHTML = '<span dir="auto"></span>';
         overlayEl.style.display = 'none';
         document.body.appendChild(overlayEl);
         return overlayEl;
@@ -45,6 +60,8 @@ window.FidsClient = (function () {
         // Set followDesign: false to stay on this page whatever design the server assigns. An admin preview
         // (&preview=1) shows a version that is not live, so it stays too.
         var followDesigns = options.followDesign !== false && !/[?&]preview=1(&|$)/.test(window.location.search);
+        // The language the screen asks for: the option, else its address. A screen that asks keeps it through rotation.
+        var lang = options.lang || new URLSearchParams(window.location.search).get('lang');
 
         // Opens the design the server assigned, keeping this page's query (tenant, name, screen and the rest).
         // Only pages the server serves as a design follow: a page hosted elsewhere stays where it is.
@@ -68,8 +85,13 @@ window.FidsClient = (function () {
                     return res.json();
                 })
                 .then(function (sample) {
-                    var info = sample.displayInfo || {};
+                    return sampleTexts(url, sample.displayInfo || {}).then(function (info) { return [sample, info]; });
+                })
+                .then(function (loaded) {
+                    var sample = loaded[0];
+                    var info = loaded[1];
                     delete info.designUrl;
+                    screenTexts = info.texts || null;
                     onDisplayInfo(info);
                     if (sample.bankSlot) onBankSlot(sample.bankSlot);
                     onStateChange('connected');
@@ -90,13 +112,24 @@ window.FidsClient = (function () {
             };
         }
 
+        // A sample without texts, or one opened with &lang=, takes them from texts-<lang>.json beside it (the design kit
+        // has them). Without that file the sample is shown as it is.
+        function sampleTexts(sampleFile, info) {
+            if (info.texts && !lang) return Promise.resolve(info);
+            var file = sampleFile.replace(/[^\/]*$/, '') + 'texts-' + encodeURIComponent(lang || 'en') + '.json';
+            return fetch(file, { credentials: 'omit' })
+                .then(function (res) { return res.ok ? res.json() : null; })
+                .then(function (texts) { return texts ? Object.assign({}, info, texts) : info; })
+                .catch(function () { return info; });
+        }
+
         var disconnectTimer = null;
 
         function startDisconnectTimerIfNeeded() {
             if (disconnectTimer) return;
             disconnectTimer = setTimeout(function () {
                 disconnectTimer = null;
-                ensureOverlay().style.display = 'block';
+                showOverlay();
                 log('disconnect alert shown — no connection for ' + disconnectAlertMs + 'ms');
             }, disconnectAlertMs);
         }
@@ -140,6 +173,10 @@ window.FidsClient = (function () {
         log('connect() called', { baseUrl: baseUrl, tenant: tenant, name: name });
 
         var itemsById = new Map();
+        // What the server last sent, to hand to the page again in another language.
+        var lastInfo = null;
+        var lastBankSlot = null;
+        var hasSnapshot = false;
 
         function notify(reason) {
             var items = Array.from(itemsById.values()).sort(function (a, b) {
@@ -165,7 +202,23 @@ window.FidsClient = (function () {
             return item.flightId === undefined ? String(resourceCode) : (item.flightId + ':' + resourceCode);
         }
 
+        // The same screen in another language. The page gets the calls it got when it connected (displayInfo, bankSlot,
+        // the data), so it redraws without reconnecting and without losing anything.
+        function applyLanguage(change) {
+            if (!change || !lastInfo) return;
+            log('language ' + change.language);
+            lastInfo = Object.assign({}, lastInfo, {
+                language: change.language, rightToLeft: change.rightToLeft, texts: change.texts
+            });
+            screenTexts = change.texts;
+            if (overlayEl && overlayEl.style.display !== 'none') showOverlay();
+            onDisplayInfo(lastInfo);
+            if (lastBankSlot) onBankSlot(lastBankSlot);
+            if (hasSnapshot) notify('language');
+        }
+
         function applySnapshot(items) {
+            hasSnapshot = true;
             itemsById.clear();
             items.forEach(function (item) { itemsById.set(keyFor(item), item); });
             log('snapshot applied — ' + items.length + ' item(s)', items);
@@ -191,7 +244,7 @@ window.FidsClient = (function () {
 
         var hubUrl = baseUrl + '/hubs/board?tenant=' + encodeURIComponent(tenant) + '&name=' + encodeURIComponent(name) +
             (screen ? '&screen=' + encodeURIComponent(screen) : '') +
-            (options.lang ? '&lang=' + encodeURIComponent(options.lang) : '');
+            (lang ? '&lang=' + encodeURIComponent(lang) : '');
 
         var stopped = false;
         var currentConnection = null;
@@ -224,9 +277,9 @@ window.FidsClient = (function () {
 
             // Every message the server sends, logged as it arrives (logMessages) before it is applied.
             function on(target, handler) {
-                connection.on(target, function (payload) {
+                connection.on(target, function (payload, extra) {
                     if (logMessages) logReceived(target, payload);
-                    handler(payload);
+                    handler(payload, extra);
                 });
             }
 
@@ -234,12 +287,18 @@ window.FidsClient = (function () {
                 log('display info', info);
                 // The design may have changed while this screen was offline.
                 if (info && info.designUrl) followDesign(info.designUrl);
+                lastInfo = info;
+                lastBankSlot = null;
+                hasSnapshot = false;
+                screenTexts = (info && info.texts) || screenTexts;
                 onDisplayInfo(info);
             });
             on('bankSlot', function (slot) {
                 log('bank slot', slot);
+                lastBankSlot = slot;
                 onBankSlot(slot);
             });
+            on('languageChanged', applyLanguage);
             on('boardSnapshot', applySnapshot);
             on('flightUpdated', applyDelta);
             RESOURCE_EVENTS.forEach(function (evt) { on(evt, applyDelta); });
@@ -251,9 +310,12 @@ window.FidsClient = (function () {
                     .then(function (design) { if (design && design.url) followDesign(design.url); })
                     .catch(function (err) { logError('could not look up the screen design', err); });
             });
-            on('boardError', function (message) {
+            // The server words the message, and the title to put over it, in the screen's language.
+            on('boardError', function (message, title) {
                 logError('server rejected this board connection', message);
-                onError(new Error(message));
+                var error = new Error(message);
+                if (title) error.title = title;
+                onError(error);
             });
             connection.onreconnecting(function (err) {
                 logError('SignalR reconnecting (connection dropped)', err);
@@ -313,7 +375,7 @@ window.FidsClient = (function () {
             triggerDisconnectAlertNow: function () {
                 clearTimeout(disconnectTimer);
                 disconnectTimer = null;
-                ensureOverlay().style.display = 'block';
+                showOverlay();
             }
         };
     }
@@ -364,6 +426,19 @@ window.FidsClient = (function () {
         };
     }
 
+    // The locale to format dates in for the screen's language: the language itself with the Gregorian calendar and
+    // the digits the flight times use; British English for English and for a language the browser does not know.
+    function locale(info) {
+        var language = info && info.language;
+        if (!language || language === 'en') return 'en-GB';
+        try {
+            var wanted = language + '-u-ca-gregory-nu-latn';
+            return Intl.DateTimeFormat.supportedLocalesOf(wanted).length ? wanted : 'en-GB';
+        } catch (err) {
+            return 'en-GB';
+        }
+    }
+
     // The part of a list one screen shows. A single screen shows the first rowsPerScreen items. In a bank
     // (info.bankName set) the screens show one continuous list, screen 2 starting where screen 1 ends; the server's
     // bankSlot says which part this screen shows among the screens that are connected, so the first flights stay
@@ -375,10 +450,14 @@ window.FidsClient = (function () {
         var size = inBank ? info.bankSize : 1;
         var slot = inBank && bankSlot ? bankSlot.slot : position;
         var start = (slot - 1) * rowsPerScreen;
-        var label = inBank ? 'Screen ' + position + ' of ' + size : '';
-        if (inBank && slot !== position) label += ' · showing part ' + slot + ' (' + (bankSlot ? bankSlot.live : 1) + ' online)';
+        var texts = info && info.texts;
+        var label = inBank ? textOf(texts, 'BANK_SCREEN', 'Screen {position} of {total}', { position: position, total: size }) : '';
+        if (inBank && slot !== position) {
+            label += ' · ' + textOf(texts, 'BANK_PART', 'showing part {part} ({online} online)',
+                { part: slot, online: bankSlot ? bankSlot.live : 1 });
+        }
         return { items: list.slice(start, start + rowsPerScreen), slot: slot, position: position, size: size, label: label };
     }
 
-    return { version: '1', connect: connect, params: params, clock: clock, bankSlice: bankSlice };
+    return { version: '1', connect: connect, params: params, clock: clock, locale: locale, bankSlice: bankSlice };
 })();

@@ -3,14 +3,17 @@ using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.Languages;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.ScreenDesigns;
 using Aero.Fids.Application.Settings;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Boards;
+using Aero.Fids.Domain.Settings;
 using Aero.Fids.Web.Endpoints.Boards;
 using Aero.Fids.Web.ScreenDesigns;
 using Microsoft.AspNetCore.SignalR;
+using System.Globalization;
 
 namespace Aero.Fids.Web.Boards;
 
@@ -21,7 +24,7 @@ public sealed class BoardHub(
     IConnectedClientsRegistry connectedClients, IDisplayClientRegistry displayClients,
     IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
     IReferenceDataStore referenceData, IFlightApiSessions flightApi, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
-    IScreenDesignResolver screenDesigns, IRemarkStyleReader remarkColors,
+    IScreenDesignResolver screenDesigns, IRemarkStyleReader remarkColors, IScreenLanguageRegistry screenLanguages,
     TimeProvider clock,
     ILogger<BoardHub> logger) : Hub
 {
@@ -39,12 +42,12 @@ public sealed class BoardHub(
         }
 
         var display = await displayClients.FindByNameAsync(tenantId, name, Context.ConnectionAborted);
+        var languages = await screenLanguages.GetAsync(tenantId, Context.ConnectionAborted);
+        var language = languages.Resolve(request?.Query["lang"].ToString(), display?.Language, clock.GetUtcNow());
         if (display is not { IsActive: true })
         {
-            var reason = display is null
-                ? $"No display client named '{name}' is registered for tenant '{tenantId}'."
-                : $"Display client '{name}' is registered but inactive.";
-            await Clients.Caller.SendAsync("boardError", reason, Context.ConnectionAborted);
+            await RefuseAsync(language, display is null ? "ERROR_NOT_REGISTERED" : "ERROR_INACTIVE",
+                ("name", name), ("tenant", tenantId));
             await base.OnConnectedAsync();
             return;
         }
@@ -55,9 +58,8 @@ public sealed class BoardHub(
         {
             if (!int.TryParse(request?.Query["screen"].ToString(), out var position) || position < 1 || position > display.ScreenCount)
             {
-                await Clients.Caller.SendAsync("boardError",
-                    $"'{name}' is a bank of {display.ScreenCount} screens: add &screen=1 to &screen={display.ScreenCount} to say which one this is.",
-                    Context.ConnectionAborted);
+                await RefuseAsync(language, "ERROR_BANK_POSITION",
+                    ("name", name), ("count", display.ScreenCount.ToString(CultureInfo.InvariantCulture)));
                 await base.OnConnectedAsync();
                 return;
             }
@@ -76,7 +78,7 @@ public sealed class BoardHub(
         await Groups.AddToGroupAsync(Context.ConnectionId, BoardGroups.NameForTenant(tenantId));
 
         connectedClients.Register(Context.ConnectionId, new ConnectedClientInfo(
-            tenantId, name, display.Type, display.Location, display.IsBank ? display.Name : null, screen, DateTimeOffset.UtcNow));
+            tenantId, name, display.Type, display.Location, display.IsBank ? display.Name : null, screen, DateTimeOffset.UtcNow, FollowsLanguage: !language.Pinned));
 
         // The screen's clock shows the airport's time, so the tenant time zone goes out first: from FIDS's own
         // settings, else from the Flight login.
@@ -89,8 +91,10 @@ public sealed class BoardHub(
 
         var info = await DisplayInfoBuilder.BuildAsync(
             tenantId, display, screen, await DesignUrlAsync(tenantId, display.Type, display.ScreenDesignId),
-            request?.Query["lang"].ToString(), referenceData, timeZones, remarkColors, clock, Context.ConnectionAborted);
+            language, referenceData, timeZones, remarkColors, clock, Context.ConnectionAborted);
         await Clients.Caller.SendAsync("displayInfo", info, Context.ConnectionAborted);
+        if (!language.Pinned)
+            await FollowLanguageAsync(tenantId, languages, language.Language);
         if (display.IsBank)
             await PublishBankSlotsAsync(tenantId, display.Name);
 
@@ -99,6 +103,24 @@ public sealed class BoardHub(
         await Clients.Caller.SendAsync("boardSnapshot", snapshot, Context.ConnectionAborted);
 
         await base.OnConnectedAsync();
+    }
+
+    // Joins the screens a language change is sent to. Joined after displayInfo, so a change never arrives before it; one
+    // that happened in between is sent here.
+    private async Task FollowLanguageAsync(string tenantId, TenantScreenLanguages sentFrom, string sent)
+    {
+        await Groups.AddToGroupAsync(Context.ConnectionId, BoardGroups.NameForFollowingLanguage(tenantId));
+        var languages = await screenLanguages.GetAsync(tenantId, Context.ConnectionAborted);
+        var current = languages.CurrentLanguage(clock.GetUtcNow());
+        if (current != sent || !ReferenceEquals(languages, sentFrom))
+            await Clients.Caller.SendAsync("languageChanged", LanguageRotator.ChangeTo(languages, current), Context.ConnectionAborted);
+    }
+
+    // The screen shows the message and, over it, the title: both in its own language.
+    private Task RefuseAsync(ScreenLanguageChoice language, string key, params (string Name, string Value)[] values)
+    {
+        var message = values.Aggregate(language.Texts[key], (text, value) => text.Replace("{" + value.Name + "}", value.Value));
+        return Clients.Caller.SendAsync("boardError", message, language.Texts["UNAVAILABLE_TITLE"], Context.ConnectionAborted);
     }
 
     // A screen keeps showing what it has if the design cannot be looked up: the board matters more than its look.

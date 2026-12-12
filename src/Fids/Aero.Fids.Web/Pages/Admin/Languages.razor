@@ -1,0 +1,269 @@
+@page "/admin/languages"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.Languages
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.Settings
+@inject IScreenLanguageService LanguageService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Languages — Aero.Fids</PageTitle>
+
+<div class="mb-3">
+    <MudText Typo="Typo.h5">Languages</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary">
+        The languages of the screens and every fixed text they show. A text without a translation shows the English one.
+        Airport, city, country and airline names come with the flights and are not translated here.
+    </MudText>
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+}
+
+<MudPaper Outlined="true" Class="pa-4 mb-4">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr><th>Code</th><th>Name</th><th>Direction</th><th>Untranslated</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var language in _languages)
+            {
+                <tr>
+                    <td>@language.Code</td>
+                    <td><bdi>@language.Name</bdi></td>
+                    <td>@(language.IsRightToLeft ? "Right to left" : "Left to right")</td>
+                    <td>
+                        @if (language.Untranslated == 0)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Success">Complete</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">@language.Untranslated of @ScreenTexts.All.Count</MudChip>
+                        }
+                    </td>
+                    <td style="text-align:right;white-space:nowrap">
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => SelectAsync(language.Code))">Translate</MudButton>
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => StartEdit(language))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                       Disabled="@(language.Code == ScreenTexts.DefaultLanguage)" OnClick="@(() => DeleteAsync(language))" />
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-2">@(_editingCode is null ? "Add a language" : $"Edit language '{_editingCode}'")</MudText>
+    <div class="d-flex align-center" style="gap:12px; flex-wrap:wrap">
+        <MudTextField T="string" @bind-Value="_code" Label="Code" HelperText="de, fr, pt-br" MaxLength="ScreenLanguage.MaxCodeLength"
+                      Disabled="@(_editingCode is not null)" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px" />
+        <MudTextField T="string" @bind-Value="_name" Label="Name in the language itself" HelperText="Deutsch, Français" MaxLength="ScreenLanguage.MaxNameLength"
+                      Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:260px" />
+        <MudCheckBox T="bool" @bind-Value="_rightToLeft" Label="Written right to left" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveLanguageAsync">@(_editingCode is null ? "Add" : "Save")</MudButton>
+        @if (_editingCode is not null)
+        {
+            <MudButton OnClick="ResetForm">Cancel</MudButton>
+        }
+    </div>
+</MudPaper>
+
+@if (_selected is { } selected)
+{
+    <MudPaper Outlined="true" Class="pa-4">
+        <div class="d-flex justify-space-between align-center mb-2" style="gap:16px; flex-wrap:wrap">
+            <div>
+                <MudText Typo="Typo.h6">Texts in <bdi>@selected.Name</bdi></MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Keep words in braces, such as {time}: the screen puts the value there. Empty a text to go back to
+                    @(selected.Code == ScreenTexts.DefaultLanguage ? "the built-in wording" : "English").
+                    “Leave out” removes an optional note or footer from the screens. Open screens change within seconds of saving.
+                </MudText>
+            </div>
+            <div class="d-flex align-center" style="gap:16px">
+                @if (selected.Code != ScreenTexts.DefaultLanguage)
+                {
+                    <MudSwitch T="bool" @bind-Value="_onlyUntranslated" Label="Only untranslated" Color="Color.Primary" />
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveTextsAsync" Disabled="_saving">Save texts</MudButton>
+            </div>
+        </div>
+
+        <MudExpansionPanels MultiExpansion="true">
+            @foreach (var group in _rows.GroupBy(r => r.Row.Group))
+            {
+                var visible = group.Where(Visible).ToList();
+                var open = selected.Code == ScreenTexts.DefaultLanguage ? 0 : group.Count(r => r.IsUntranslated);
+                <MudExpansionPanel @key="@($"{selected.Code}/{group.Key}")">
+                    <TitleContent>
+                        @group.Key
+                        @if (open > 0)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">@open untranslated</MudChip>
+                        }
+                    </TitleContent>
+                    <ChildContent>
+                        @foreach (var item in visible)
+                        {
+                            <div @key="item.Row.Key" style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; padding:6px 0; align-items:start">
+                                <div>
+                                    <MudText Typo="Typo.body2"><bdi>@(item.Row.English.Length == 0 ? "(left out)" : item.Row.English)</bdi></MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@item.Row.Key@(item.Row.Optional ? " · optional" : "")</MudText>
+                                    @if (selected.Code != ScreenTexts.DefaultLanguage && item.IsUntranslated)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Not translated</MudChip>
+                                    }
+                                </div>
+                                <div>
+                                    <div dir="@(selected.IsRightToLeft ? "rtl" : "ltr")">
+                                        <MudTextField T="string" @bind-Value="item.Text" Immediate="false" Disabled="item.IsHidden"
+                                                      MaxLength="ScreenTexts.MaxLength" Lines="@(item.Row.English.Length > 60 ? 2 : 1)"
+                                                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                      UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = item.Row.Key, ["lang"] = selected.Code })" />
+                                    </div>
+                                    @if (item.Row.Optional)
+                                    {
+                                        <MudCheckBox T="bool" @bind-Value="item.IsHidden" Label="Leave out" Dense="true" Size="Size.Small" />
+                                    }
+                                </div>
+                            </div>
+                        }
+                        @if (visible.Count == 0)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">Everything here is translated.</MudText>
+                        }
+                    </ChildContent>
+                </MudExpansionPanel>
+            }
+        </MudExpansionPanels>
+    </MudPaper>
+}
+
+@code {
+    private sealed class Editable(TranslationRow row)
+    {
+        public TranslationRow Row { get; } = row;
+        public string Text { get; set; } = row.Text;
+        public bool IsHidden { get; set; } = row.IsHidden;
+        public bool IsUntranslated => !IsHidden && string.IsNullOrWhiteSpace(Text);
+        public bool Changed => (Text ?? "").Trim() != Row.Text || IsHidden != Row.IsHidden;
+    }
+
+    private IReadOnlyList<ScreenLanguageSummary> _languages = [];
+    private ScreenLanguageSummary? _selected;
+    private List<Editable> _rows = [];
+    private bool _onlyUntranslated;
+    private bool _saving;
+    private string? _error;
+
+    private string? _editingCode;
+    private string _code = "";
+    private string _name = "";
+    private bool _rightToLeft;
+
+    protected override Task OnInitializedAsync() => LoadLanguagesAsync();
+
+    // By what was loaded, not by what is being typed: a row must not vanish under the cursor.
+    private bool Visible(Editable item) => !_onlyUntranslated || item.Row.IsUntranslated;
+
+    private async Task LoadLanguagesAsync()
+    {
+        _languages = await LanguageService.ListAsync(CancellationToken.None);
+        _selected = _languages.FirstOrDefault(l => l.Code == _selected?.Code);
+    }
+
+    private Task SelectAsync(string code) => RunAsync(async () =>
+    {
+        _selected = _languages.First(l => l.Code == code);
+        _onlyUntranslated = false;
+        await LoadTextsAsync(code);
+    });
+
+    private async Task LoadTextsAsync(string code) =>
+        _rows = [.. (await LanguageService.GetTranslationsAsync(code, CancellationToken.None)).Select(r => new Editable(r))];
+
+    private Task SaveTextsAsync() => RunAsync(async () =>
+    {
+        var code = _selected!.Code;
+        var edits = _rows.Where(r => r.Changed).Select(r => new TranslationEdit(r.Row.Key, r.Text, r.IsHidden)).ToList();
+        _saving = true;
+        try
+        {
+            await LanguageService.SaveTranslationsAsync(code, edits, CancellationToken.None);
+        }
+        finally
+        {
+            _saving = false;
+        }
+        await LoadTextsAsync(code);
+        await LoadLanguagesAsync();
+        Snackbar.Add($"{edits.Count} text(s) saved.", Severity.Success);
+    });
+
+    private void StartEdit(ScreenLanguageSummary language)
+    {
+        _editingCode = language.Code;
+        _code = language.Code;
+        _name = language.Name;
+        _rightToLeft = language.IsRightToLeft;
+    }
+
+    private void ResetForm()
+    {
+        _editingCode = null;
+        _code = "";
+        _name = "";
+        _rightToLeft = false;
+    }
+
+    private Task SaveLanguageAsync() => RunAsync(async () =>
+    {
+        if (_editingCode is { } editing)
+        {
+            await LanguageService.UpdateAsync(editing, _name, _rightToLeft, CancellationToken.None);
+            ResetForm();
+            await LoadLanguagesAsync();
+            Snackbar.Add("Language saved.", Severity.Success);
+            return;
+        }
+
+        var created = await LanguageService.CreateAsync(_code, _name, _rightToLeft, CancellationToken.None);
+        ResetForm();
+        await LoadLanguagesAsync();
+        await SelectAsync(created);
+        Snackbar.Add($"Language '{created}' added. Translate its texts below.", Severity.Success);
+    });
+
+    private async Task DeleteAsync(ScreenLanguageSummary language)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Remove language", $"Remove '{language.Name}' and all its translations?", yesText: "Remove", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        await RunAsync(async () =>
+        {
+            await LanguageService.DeleteAsync(language.Code, CancellationToken.None);
+            if (_editingCode == language.Code)
+                ResetForm();
+            await LoadLanguagesAsync();
+            Snackbar.Add($"'{language.Name}' removed.", Severity.Success);
+        });
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _error = null;
+        try
+        {
+            await action();
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

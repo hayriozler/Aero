@@ -8,7 +8,7 @@ This kit holds a design (the files next to this README), plus what you need to w
 | In the kit | What it is |
 |---|---|
 | `index.html` and the other design files | The design. Change them as you like. |
-| `sample-data/*.json` | Sample data for each screen type, for working without the server. |
+| `sample-data/*.json` | Sample data for each screen type, for working without the server. `texts-<lang>.json` holds the screen texts of a language. |
 | `sdk/v1/fids-client.js` | A copy of the FIDS SDK, so the page runs from your own computer. |
 | `lib/signalr/signalr.min.js` | A copy of the SignalR library the SDK uses. |
 
@@ -24,6 +24,7 @@ on a screen, the page always loads them from the server, so they are kept up to 
 3. Edit, save, reload.
 
 With `?sample=` the SDK does not connect: it reads the file and hands it to your page as if the server had sent it.
+Add `&lang=tr` or `&lang=ar` to see the screen in that language (`sample-data/texts-<lang>.json`).
 Copy a sample file and change it to try other situations (a long list, a cancelled flight, an empty board).
 On the admin page, **Download live data** gives you the airport's real data for a screen type in the same format.
 
@@ -67,19 +68,20 @@ What the screen's URL says. A display PC opens `/screen/?tenant=<tenant>&name=<d
 
 ```js
 var p = FidsClient.params();
-// { tenant, name, screen, rows, debug, logMessages, sample, preview }
+// { tenant, name, screen, lang, rows, debug, logMessages, sample, preview }
 ```
 
 ### `FidsClient.connect(options)`
 
 Connects to the hub and keeps the connection up. Reconnects by itself; after two minutes without a connection it
-draws a red "CONNECTION LOST" frame over the page.
+draws a red frame with "CONNECTION LOST" (in the screen's language) over the page.
 
 ```js
 FidsClient.connect({
     tenant: p.tenant,
     name: p.name,
     screen: p.screen,            // position in a bank of screens, if any
+    lang: p.lang,                // the language this screen asks for; without it, the lang of the address
     debug: p.debug,              // log what the SDK does to the console
     logMessages: p.logMessages,  // log every message from the server
     onDisplayInfo: function (info) { /* what this screen is; first message */ },
@@ -104,22 +106,24 @@ clock.date();                                  // "Saturday, 5 December 2026"
 clock.format(new Date(), { weekday: 'short' }); // any Intl.DateTimeFormat options
 ```
 
-`FidsClient.clock(info, 'nl-NL')` formats in another language.
+`FidsClient.clock(info, 'nl-NL')` formats in another language. `FidsClient.locale(info)` is the locale of the screen's
+language (Gregorian calendar, the digits of the flight times), so `FidsClient.clock(info, FidsClient.locale(info)).date()`
+writes the date in it. The time zone stays the airport's.
 
 ### `FidsClient.bankSlice(items, info, bankSlot, rowsPerScreen)`
 
 For flight lists shown on a bank of several screens side by side: one long list, screen 2 starting where screen 1
 ends. Returns `{ items, slot, position, size, label }`: the items for this screen, and a label such as
-"Screen 2 of 3". When a screen of the bank is off, the next one takes over its part, so the first flights stay
+"Screen 2 of 3", in the screen's language. When a screen of the bank is off, the next one takes over its part, so the first flights stay
 visible. A single screen gets the first `rowsPerScreen` items.
 
 ## Messages
 
 | Callback | When | Data |
 |---|---|---|
-| `onDisplayInfo` | On connect | `displayInfo`, below |
-| `onBankSlot` | Banks only, when a screen of the bank comes or goes | `{ position, slot, live }` |
-| `onUpdate` | On connect and after every change | The data set of the screen type, below |
+| `onDisplayInfo` | On connect, and again when the language changes | `displayInfo`, below |
+| `onBankSlot` | Banks only, when a screen of the bank comes or goes, and after a language change | `{ position, slot, live }` |
+| `onUpdate` | On connect, after every change and after a language change | The data set of the screen type, below |
 
 ### `displayInfo`
 
@@ -133,9 +137,33 @@ visible. A single screen gets the first `rowsPerScreen` items.
 | `timeZone`, `utcOffsetMinutes` | The airport's time zone (IANA id) and its current offset. Use `FidsClient.clock(info)`. |
 | `terminalCode`, `terminalName` | The terminal of the screen's resource, when known. |
 | `remarkColors` | `{ ok, info, warn, alert, muted }`: the colour (`#rrggbb`) the airport chose for each remark tone in Settings. Apply them to the page, as the standard design does with CSS variables. |
-| `texts` | Every word of the standard design, by key (`CANCELLED`, `DELAYED`, `TITLE_DEPARTURES`, `COL_FLIGHT`, `GATE_SIDE_1`, ...), in the language of the screen: the `lang` of its address (`&lang=tr`), else its display client's language, else the tenant's default language from Settings. The server always sends the complete set, with English for anything a language lacks; its source is `ScreenTexts`. `displayInfo.language` says which language it is. `{time}`, `{flight}` and `{place}` stand for values the screen fills in. An optional text (a note or footer) is an empty string when the airport hid it. A design may use these keys or bring its own wording. |
+| `texts` | Every word of the standard design, by key (`CANCELLED`, `DELAYED`, `TITLE_DEPARTURES`, `COL_FLIGHT`, `GATE_SIDE_1`, ...), in the language of the screen. A design may use these keys or bring its own wording. See Languages below. |
+| `language`, `rightToLeft` | The code of that language (`en`, `tr`, `ar`, or one the airport added) and whether it is written right to left. |
 
 Fields without a value are left out of every message.
+
+### Languages
+
+The airport's languages and their wording are kept on the FIDS admin page **Languages**. A screen's language is the
+`lang` of its address (`&lang=ar`), else its display client's language; it keeps that one. A screen with neither shows
+the airport's default language or, when **language rotation** is on (Settings), each of the chosen languages in turn.
+
+A change (rotation, another default, edited wording) reaches an open screen without reconnecting: the SDK calls
+`onDisplayInfo` again with the new `language`, `rightToLeft` and `texts`, then `onBankSlot` and `onUpdate` with what it
+already has. So a design that redraws from those three callbacks needs nothing more, but `onDisplayInfo` must be safe to
+call again (do not add a timer or listener in it each time).
+
+For your design to handle any language:
+
+- Set the direction and language on the page: `document.documentElement.dir = info.rightToLeft ? 'rtl' : 'ltr'` and
+  `document.documentElement.lang = info.language`. Flexbox, grid and tables then mirror by themselves; use
+  `text-align: start`, `margin-inline-start` and the like instead of `left` and `right`.
+- Wrap times, flight numbers and codes in `<bdi dir="ltr">` and names in `<bdi>`, or right-to-left text reorders them
+  (`101-104` can show as `104-101`).
+- The server sends the complete set of texts: a text a language has not translated is the English one. A note or footer
+  (optional text) the airport left out is an empty string. Fill `{time}`, `{flight}`, `{place}`, `{name}` and the like
+  with your values.
+- Airport, city, country and airline names come from the flight data and are not translated.
 
 ## Data sets
 

@@ -11,32 +11,12 @@ public interface IRemarkStyleReader
 {
     /// <summary>The colour of every remark tone for the tenant: its saved colours over the defaults.</summary>
     Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct);
-
-    /// <summary>
-    /// The complete set of screen texts in the language of a screen: the one it asked for, else its display client's, else the
-    /// tenant's default, else English.
-    /// </summary>
-    Task<(string Language, IReadOnlyDictionary<string, string> Texts)> GetTextsAsync(
-        string tenantId, string? requestedLanguage, string? clientLanguage, CancellationToken ct);
 }
 
 public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IRemarkStyleReader
 {
     public Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct) =>
         ReadAsync(tenantId, FidsSettingKeys.RemarkColors, Merge, ct);
-
-    public async Task<(string Language, IReadOnlyDictionary<string, string> Texts)> GetTextsAsync(
-        string tenantId, string? requestedLanguage, string? clientLanguage, CancellationToken ct)
-    {
-        var language = ScreenTexts.NormalizeLanguage(requestedLanguage) ?? ScreenTexts.NormalizeLanguage(clientLanguage);
-        if (language is null)
-        {
-            var saved = await ReadAsync(tenantId, FidsSettingKeys.DefaultLanguage, json => new Dictionary<string, string> { [""] = json ?? "" }, ct);
-            language = ScreenTexts.NormalizeLanguage(saved[""]) ?? ScreenTexts.DefaultLanguage;
-        }
-
-        return (language, ScreenTexts.For(language));
-    }
 
     private async Task<IReadOnlyDictionary<string, string>> ReadAsync(
         string tenantId, string key, Func<string?, IReadOnlyDictionary<string, string>> merge, CancellationToken ct)

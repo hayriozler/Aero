@@ -1,9 +1,11 @@
 @page "/admin/settings"
 @attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.Languages
 @using Aero.Fids.Application.Settings
 @using Aero.Fids.Domain
 @using Aero.Fids.Domain.Settings
 @inject ISettingsService SettingsService
+@inject IScreenLanguageService LanguageService
 @inject ISnackbar Snackbar
 
 <PageTitle>Settings — Aero.Fids</PageTitle>
@@ -65,7 +67,8 @@
     <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
         The language of the words on the screens: statuses, headings, column titles and the notes beside desks, gates and belts.
         This is the default for every display client; a display client can have its own language in Display Clients, and a screen
-        can ask for one with &amp;lang=tr in its address. Screens that are already open pick up a change the next time they connect.
+        can ask for one with &amp;lang=tr in its address. Open screens follow a change of the default within seconds.
+        Add languages and translate their texts under <MudLink Href="admin/languages">Languages</MudLink>.
     </MudText>
 
     @if (_languageError is not null)
@@ -74,13 +77,43 @@
     }
 
     <MudSelect T="string" @bind-Value="_language" Label="Default language" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
-        @foreach (var language in ScreenTexts.Languages)
+        @foreach (var language in _languages)
         {
             <MudSelectItem T="string" Value="@language.Code">@language.Name</MudSelectItem>
         }
     </MudSelect>
 
     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveLanguageAsync" Disabled="_savingLanguage">Save</MudButton>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="pa-4 mt-4" Style="max-width:640px">
+    <MudText Typo="Typo.h6" Class="mb-1">Language rotation</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        The screens show each chosen language in turn, all at the same moment. A screen whose address has &amp;lang= and the
+        screens of a display client with its own language stay as they are.
+    </MudText>
+
+    @if (_rotationError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_rotationError</MudAlert>
+    }
+
+    <MudSwitch T="bool" @bind-Value="_rotate" Label="Change the language by itself" Color="Color.Primary" />
+
+    <div class="d-flex mb-2" style="gap:12px; flex-wrap:wrap">
+        @foreach (var language in _languages)
+        {
+            <MudCheckBox T="bool" Value="@_rotating.Contains(language.Code)" ValueChanged="@(on => ToggleRotating(language.Code, on))"
+                         Label="@language.Name" />
+        }
+    </div>
+
+    <MudNumericField T="int" @bind-Value="_seconds" Label="Seconds per language"
+                     Min="LanguageRotation.MinSeconds" Max="LanguageRotation.MaxSeconds"
+                     HelperText="@($"{LanguageRotation.MinSeconds} to {LanguageRotation.MaxSeconds}")"
+                     Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" Style="max-width:220px" />
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveRotationAsync" Disabled="_savingRotation">Save</MudButton>
 </MudPaper>
 
 @code {
@@ -94,6 +127,12 @@
     private string _language = ScreenTexts.DefaultLanguage;
     private string? _languageError;
     private bool _savingLanguage;
+    private IReadOnlyList<ScreenLanguageSummary> _languages = [];
+    private bool _rotate;
+    private HashSet<string> _rotating = [];
+    private int _seconds = LanguageRotation.DefaultSeconds;
+    private string? _rotationError;
+    private bool _savingRotation;
     private Dictionary<string, string> _colors = new(RemarkColors.Defaults);
     private static readonly (string Tone, string Label, string Hint)[] _tones =
     [
@@ -109,6 +148,11 @@
         _timeZone = await SettingsService.GetTimeZoneAsync(CancellationToken.None);
         _colors = new(await SettingsService.GetRemarkColorsAsync(CancellationToken.None));
         _language = await SettingsService.GetDefaultLanguageAsync(CancellationToken.None);
+        _languages = await LanguageService.ListAsync(CancellationToken.None);
+        var rotation = await SettingsService.GetLanguageRotationAsync(CancellationToken.None);
+        _rotate = rotation.Enabled;
+        _rotating = [.. rotation.Languages.Where(code => _languages.Any(l => l.Code == code))];
+        _seconds = rotation.Seconds;
     }
 
     private void ResetColors() => _colors = new(RemarkColors.Defaults);
@@ -129,6 +173,35 @@
         finally
         {
             _savingLanguage = false;
+        }
+    }
+
+    private void ToggleRotating(string code, bool on)
+    {
+        if (on)
+            _rotating.Add(code);
+        else
+            _rotating.Remove(code);
+    }
+
+    private async Task SaveRotationAsync()
+    {
+        _savingRotation = true;
+        _rotationError = null;
+        try
+        {
+            // In the order of the list above, which is the order the screens go through them.
+            var codes = _languages.Select(l => l.Code).Where(_rotating.Contains).ToList();
+            await SettingsService.SetLanguageRotationAsync(new LanguageRotation(_rotate, codes, _seconds), CancellationToken.None);
+            Snackbar.Add("Language rotation saved.", Severity.Success);
+        }
+        catch (FidsValidationException ex)
+        {
+            _rotationError = ex.Message;
+        }
+        finally
+        {
+            _savingRotation = false;
         }
     }
 

@@ -18,4 +18,5 @@ public sealed record DisplayInfo(
     string? DesignUrl = null,
     IReadOnlyDictionary<string, string>? RemarkColors = null,
     IReadOnlyDictionary<string, string>? Texts = null,
-    string? Language = null);
+    string? Language = null,
+    bool RightToLeft = false);
