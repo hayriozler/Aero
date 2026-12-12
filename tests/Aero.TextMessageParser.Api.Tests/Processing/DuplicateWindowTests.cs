@@ -22,7 +22,8 @@ public class DuplicateWindowTests
 
         var nextFom = await SendAsync(db, fom, T0.AddYears(1));
         Check.True(!nextFom.IsDuplicate, "A year later the same FOM text is a new message.");
-        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
+        // With a full flight date this is a second flight row, without one the same row again.
+        var flight = await db.ParsedDepartureFlights.SingleAsync(f => f.LastTextMessageId == nextFom.Id, TestContext.Current.CancellationToken);
         Check.Equal(FlightState.Open, flight.State, "Opened again.");
 
         var nextFcm = await SendAsync(db, fcm, T0.AddYears(1).AddHours(1));
