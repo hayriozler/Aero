@@ -46,6 +46,16 @@ public class LayeringTests
         Assert.True(violations.Count == 0, Describe(violations));
     }
 
+    [Fact]
+    public void Shared_messaging_never_depends_on_Infrastructure()
+    {
+        // Its name ends in neither Application nor Domain, so the rules above do not cover it.
+        Assert.True(_projectPaths.ContainsKey("Aero.Shared.Messaging"));
+        var violations = Closure("Aero.Shared.Messaging").Where(IsInfrastructure).ToList();
+        Assert.True(violations.Count == 0, Describe(violations));
+        Assert.Contains("Aero.Shared.Messaging", Closure("Aero.Shared.Messaging.Infrastructure"));
+    }
+
     [Theory]
     [InlineData("Aero.Gateway")]
     [InlineData("Aero.Flight.Web")]
