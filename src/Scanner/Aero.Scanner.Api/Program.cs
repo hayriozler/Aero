@@ -89,5 +89,6 @@ app.MapFlightStatusMapEndpoints();
 app.MapArrivalDayOffsetEndpoints();
 app.MapFlightInterfaceEndpoints();
 app.MapSystemConfigurationEndpoints();
+app.MapTrackingPointEndpoints();
 
 await app.RunAsync();

@@ -33,6 +33,7 @@ builder.Services.AddScoped(sp =>
 builder.Services.AddScoped<ITenantTimeZone, TenantTimeZone>();
 builder.Services.AddScoped<FlightLocalDateBackfill>();
 builder.Services.AddScoped<FlightNumberRepair>();
+builder.Services.AddScoped<TrackingHistoryCopy>();
 builder.Services.AddScoped<DataSeedService>();
 builder.Services.AddScoped<DataSeedFakerService>();
 
@@ -74,6 +75,17 @@ foreach (var tenant in tenants)
     logger.LogInformation("Tenant {TenantId}: flight number corrected on {Count} flight(s).", tenant.Id, repaired);
     if (unrepairable > 0)
         logger.LogWarning("Tenant {TenantId}: {Count} flight(s) have a flight number with the airline code that may have been cut; no message matches them until the flight system sends them again.", tenant.Id, unrepairable);
+
+    // After the two repairs, because an event keeps the flight's date and number as they are when it is copied. Runs on every start,
+    // so rows the old tables got since the last run are copied too.
+    var station = tenant.HomeAirport.Trim().ToUpperInvariant();
+    if (station.Length != 3)
+        logger.LogError("Tenant {TenantId}: the home airport '{Station}' is not an airport code, so the bag history was not copied.", tenant.Id, station);
+    else
+    {
+        var copied = await services.GetRequiredService<TrackingHistoryCopy>().RunAsync(station, ct);
+        logger.LogInformation("Tenant {TenantId}: {Count} bag event(s) copied to the tracking events.", tenant.Id, copied);
+    }
     logger.LogInformation("Tenant {TenantId} done.", tenant.Id);
 
     // Reference data and roles are seeded on every run. Initial users need Seed:AdminPassword (the AppHost passes it as `Seed__AdminPassword`).

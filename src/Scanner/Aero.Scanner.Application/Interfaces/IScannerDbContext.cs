@@ -7,6 +7,7 @@ using Aero.Scanner.Domain.Aggregates.HHTs;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
 using Aero.Scanner.Domain.Aggregates.Settings;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Domain.Audits;
 using Aero.Shared.Application.Persistence;
@@ -70,4 +71,9 @@ public interface IScannerDbContext : IDataStoreContext
     DbSet<FlightStatusMapLog> FlightStatusMapLogSet { get; }
     DbSet<ArrivalDayOffsetLog> ArrivalDayOffsetLogSet { get; }
     DbSet<SystemConfigurationLog> SystemConfigurationLogSet { get; }
+    DbSet<TrackingPoint> TrackingPointSet { get; }
+    DbSet<TrackingPointAlias> TrackingPointAliasSet { get; }
+    DbSet<BagTrackingEvent> BagTrackingEventSet { get; }
+    DbSet<TrackingPointLog> TrackingPointLogSet { get; }
+    DbSet<TrackingPointAliasLog> TrackingPointAliasLogSet { get; }
 }

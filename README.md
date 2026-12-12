@@ -77,6 +77,13 @@ suffix ("TK 100" and "TK0100" are both `100`, "TK 7" is `007`), and reads the nu
 `Aero.Scanner.Migrations` corrects stored numbers; a number with an airline code that may have been cut to five characters stays
 until the flight system sends the flight again.
 
+Bag tracking: `ops.BagTrackingEvents` is the history of what happened to a bag, `ops.TrackingPoints` (with location code
+aliases, `/api/tracking/points`, changes by administrators) the places. `Aero.Scanner.Migrations` copies
+`ops.DepartureBagEvents` and `ops.ArrivalBagEvents` into the events on every start, only the rows not copied yet, with the
+tenant's home airport as the station. The application still writes the old tables, so run the migrator again, with
+`scanner-api` and the data exchange stopped, when the version that records events directly is deployed. The old tables are
+not changed.
+
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
 password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only
 `Aero.Fids` (FIDS calling the Flight API), from the AppHost parameter `fids-client-secret`. For an external system,
