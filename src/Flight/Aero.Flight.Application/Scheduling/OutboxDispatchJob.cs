@@ -1,12 +1,14 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.Messaging;
 using Aero.Flight.Contracts.Topology;
+using Aero.Flight.Domain.Messaging;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Quartz;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Aero.Flight.Application.Scheduling;
@@ -57,7 +59,7 @@ internal sealed class OutboxDispatchJob(
             {
                 var body = Encoding.UTF8.GetBytes(message.Payload);
                 var headers = new Dictionary<string, object?> { [MessageHeaders.Tenant] = tenant.Id };
-                await publisher.PublishAsync(message.Exchange, $"{tenant.Id}.{message.RoutingKey}", body, headers, ct);
+                await publisher.PublishAsync(message.Exchange, $"{tenant.Id}.{message.RoutingKey}", body, MessageIdOf(tenant.Id, message), headers, ct);
                 message.MarkPublished(clock.GetUtcNow());
                 published++;
             }
@@ -74,4 +76,9 @@ internal sealed class OutboxDispatchJob(
         logger.LogInformation("Outbox dispatch published {Published}/{Claimed} messages for tenant {TenantId}.",
             published, claimedIds.Count, tenant.Id);
     }
+
+    // The same for every publication of the outbox row, so that a consumer can tell a repeat. The time keeps it apart from the
+    // row that has this number after the database was set up anew.
+    internal static Guid MessageIdOf(string tenantId, OutboxMessage message) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId}|{message.Id}|{message.OccurredAt.UtcTicks}")).AsSpan(0, 16));
 }

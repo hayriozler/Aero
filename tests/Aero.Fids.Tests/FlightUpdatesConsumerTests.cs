@@ -8,11 +8,10 @@ using Aero.Fids.Web.BackgroundServices;
 using Aero.Fids.Web.Boards;
 using Aero.Flight.Contracts.Topology;
 using Aero.Shared.Domain;
+using Aero.Shared.Messaging.Infrastructure.RabbitMq;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
 using System.Text;
 using System.Text.Json;
 
@@ -48,14 +47,7 @@ public class FlightUpdatesConsumerTests
         Assert.Empty(store.GetBoard(_tenant, flightType));
     }
 
-    private static BasicDeliverEventArgs Delivery(string routingKey, byte[] body)
-    {
-        var properties = new BasicProperties
-        {
-            Headers = new Dictionary<string, object?> { [MessageHeaders.Tenant] = Encoding.UTF8.GetBytes(_tenant) },
-        };
-        return new BasicDeliverEventArgs("consumer", 1, false, ExchangeNames.Flights, routingKey, properties, body, Ct);
-    }
+    private static ConsumedMessage Delivery(string routingKey, byte[] body) => new(_tenant, routingKey, body, Guid.NewGuid());
 
     private sealed class Mappings : IFieldMappingRegistry, IStatusMappingRegistry
     {

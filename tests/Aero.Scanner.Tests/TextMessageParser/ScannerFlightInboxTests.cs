@@ -4,6 +4,7 @@ using Aero.Scanner.DataExchange.AeroFlightSource;
 using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Shared.Contracts.Messaging;
 using Aero.Shared.Messaging;
+using Aero.Shared.Messaging.Infrastructure.RabbitMq;
 using DotNet.Testcontainers.Builders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,7 +39,7 @@ public partial class ScannerInboxTests
         """);
 
     private static Task<bool> AcceptFlightAsync(Host host, byte[] body, string routingKey = _updatedKey) =>
-        host.AcceptAsync(FlightEnvelopes.Source, FlightEnvelopes.For(_tenant, routingKey, body, host.Clock.Now));
+        host.AcceptAsync(FlightEnvelopes.Source, FlightEnvelopes.For(Guid.NewGuid(), _tenant, routingKey, body, host.Clock.Now));
 
     private static Task<List<DateTime?>> EstimatesAsync(Host host) =>
         host.QueryAsync(db => db.DepartureFlightSet.Select(f => f.EstimatedDateTime).ToListAsync(Ct));
@@ -144,9 +145,11 @@ public partial class ScannerInboxTests
         await channel.ExchangeDeclareAsync(AeroFlightSourceOptions.Exchange, ExchangeType.Topic, durable: true, cancellationToken: Ct);
         await channel.QueueDeclareAsync(AeroFlightSourceOptions.Queue, durable: true, exclusive: false, autoDelete: false, cancellationToken: Ct);
         await channel.QueueBindAsync(AeroFlightSourceOptions.Queue, AeroFlightSourceOptions.Exchange, routingKey: "#", cancellationToken: Ct);
-        foreach (var hour in new[] { 10, 11, 12 })
+        // The last is the second publication again, as the broker or the outbox of Aero Flight can repeat it: it is stored once.
+        var ids = new Dictionary<int, string> { [10] = Guid.NewGuid().ToString(), [11] = Guid.NewGuid().ToString(), [12] = Guid.NewGuid().ToString() };
+        foreach (var hour in new[] { 10, 11, 12, 11 })
         {
-            var properties = new BasicProperties { Headers = new Dictionary<string, object?> { [AeroFlightSourceOptions.TenantHeader] = _tenant } };
+            var properties = new BasicProperties { MessageId = ids[hour], Headers = new Dictionary<string, object?> { [RabbitMqConsumer.TenantHeader] = _tenant } };
             await channel.BasicPublishAsync(AeroFlightSourceOptions.Exchange, _updatedKey, mandatory: false, properties, FlightJson(hour), Ct);
         }
 
@@ -157,6 +160,7 @@ public partial class ScannerInboxTests
         await consumer.StartAsync(Ct);
         for (var i = 0; i < 300 && (await host.RowsAsync()).Count < 3; i++)
             await Task.Delay(100, Ct);
+        await Task.Delay(1000, Ct); // the repeat
         await consumer.StopAsync(Ct);
 
         var rows = await host.RowsAsync();

@@ -1,64 +1,39 @@
-using Aero.Flight.Application.Messaging;
 using Aero.Flight.Contracts.Topology;
 using Aero.Flight.Domain.Messaging;
 using Aero.Flight.Infrastructure.Persistence;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Messaging.Infrastructure.RabbitMq;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using RabbitMQ.Client;
 using System.Text;
 
 namespace Aero.Flight.Infrastructure.Messaging;
 
 internal sealed class InboxConsumerService(
-    IServiceScopeFactory scopeFactory, IMessageBus messageBus, ITenantStore tenantStore,
+    IServiceScopeFactory scopeFactory, IConnection connection, ITenantStore tenantStore,
     ILogger<InboxConsumerService> logger)
-    : BackgroundService
+    : RabbitMqConsumer(new QueueBinding(QueueNames.AeroFlightInboundMessages, ExchangeNames.Inbound, "#"), logger)
 {
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
-        messageBus.SubscribeAsync(QueueNames.AeroFlightInboundMessages, ExchangeNames.Inbound, "#",
-            (delivery, ct) => PersistAsync(delivery, ct), stoppingToken);
+    protected override Task<IConnection?> ConnectAsync(CancellationToken ct) => Task.FromResult<IConnection?>(connection);
 
-    private async Task<bool> PersistAsync(MessageBusDelivery delivery, CancellationToken ct)
+    protected override async Task<bool> HandleAsync(ConsumedMessage message, CancellationToken ct)
     {
-        var tenantId = ReadTenantHeader(delivery.Headers);
-        if (string.IsNullOrWhiteSpace(tenantId))
-        {
-            logger.LogWarning("Dropping inbound message with no 'tenant' header; routing key {RoutingKey}.", delivery.RoutingKey);
-            return false;
-        }
-
-        var tenant = await tenantStore.FindAsync(tenantId, ct);
+        var tenant = await tenantStore.FindAsync(message.TenantId, ct);
         if (tenant is null || !tenant.IsActive)
         {
-            logger.LogWarning("Dropping inbound message for unknown tenant {TenantId}.", tenantId);
+            logger.LogWarning("Dead-lettering an inbound message for unknown tenant {TenantId}.", message.TenantId);
             return false;
         }
 
-        using var tenantScope = logger.BeginTenantScope(tenant.Id);
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
         var db = scope.ServiceProvider.GetRequiredService<AeroFlightDbContext>();
         var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
-        var payload = Encoding.UTF8.GetString(delivery.Body.Span);
-        db.Add(InboxMessage.Create(delivery.RoutingKey, delivery.RoutingKey, payload, clock.GetUtcNow()));
+        var payload = Encoding.UTF8.GetString(message.Body.Span);
+        db.Add(InboxMessage.Create(message.RoutingKey, message.RoutingKey, payload, clock.GetUtcNow()));
         await db.SaveChangesAsync(ct);
         return true;
-    }
-
-    private static string? ReadTenantHeader(IReadOnlyDictionary<string, object?>? headers)
-    {
-        if (headers is not null && headers.TryGetValue(MessageHeaders.Tenant, out var raw))
-        {
-            return raw switch
-            {
-                byte[] bytes => Encoding.UTF8.GetString(bytes),
-                string text => text,
-                _ => raw?.ToString(),
-            };
-        }
-
-        return null;
     }
 }

@@ -64,9 +64,16 @@ the payloads hold passenger names). `TextMessageParserSource:UseInbox = false` g
 missing flight or bag drops an event after 24 hours. Run `Aero.Scanner.Migrations` before starting `scanner-api` or the data exchange.
 
 The RabbitMQ flight updates of Aero Flight go through the same inbox (`Source` `aodb`): an update is acknowledged once it
-is stored, and one that fails is tried again before any later one of that tenant, until it is marked Dead. An update that
-cannot be stored goes back to the queue, which holds up the updates of every tenant until it can. The order is kept with one
+is stored, and one that fails is tried again before any later one of that tenant, until it is marked Dead. The order is kept with one
 instance of the data exchange. The REST load at startup and `/api/flight-interface` apply flights directly.
+
+The RabbitMQ consumers of Flight (inbound messages), FIDS (flight and metadata changes) and the Scanner (flight updates) share one
+base (`RabbitMqConsumer`). A tenant's messages are handled in order and tenants do not wait for each other. A failing message is
+tried again after 1, 5 and 30 seconds and then moved to the queue `{queue}.dead`, as is one without a tenant or of an unknown one.
+After 3 such messages of a tenant in a row, its further ones go there untried, with one trial every 30 seconds. Headers of a dead
+message: `tenant`, `x-original-routing-key`, `x-error` (exception type only), `x-attempts`. To deliver one again, move it back to
+its queue (for example with the shovel plugin of the management UI); nothing does that by itself, and the dead-letter queues are
+not purged. The queues themselves are declared as before, so an existing broker needs no change.
 
 Inbox operations (`scanner-api`, administrators, the inbox of the own tenant): `GET /api/inbox/summary` (count and oldest age
 per status), `GET /api/inbox/messages?status=Dead` (also `source`, `type`, `afterId`, `limit`), and

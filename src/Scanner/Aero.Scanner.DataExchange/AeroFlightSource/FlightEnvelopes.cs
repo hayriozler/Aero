@@ -16,9 +16,9 @@ internal static class FlightEnvelopes
     // No handler takes this type, so the message is dead at once and can be looked at.
     public const string Unreadable = "flight.unreadable";
 
-    // Aero Flight gives its messages no id, so every delivery gets its own: applying a flight twice does no harm, while an id made
-    // of the content would drop a flight that returns to an earlier state.
-    public static MessageEnvelope For(string tenantId, string routingKey, ReadOnlyMemory<byte> body, DateTimeOffset receivedAt)
+    // The id is that of the publication, so that a delivery repeated by the broker is stored once. It is never made of the content:
+    // that would drop a flight that returns to an earlier state.
+    public static MessageEnvelope For(Guid messageId, string tenantId, string routingKey, ReadOnlyMemory<byte> body, DateTimeOffset receivedAt)
     {
         // Aero Flight publishes "{tenant}.{routing key}".
         var key = routingKey.StartsWith(tenantId + ".", StringComparison.Ordinal) ? routingKey[(tenantId.Length + 1)..] : routingKey;
@@ -38,7 +38,7 @@ internal static class FlightEnvelopes
             data = JsonSerializer.SerializeToElement(Encoding.UTF8.GetString(body.Span));
         }
 
-        return new MessageEnvelope(Guid.NewGuid(), type, Version, tenantId, receivedAt, OrderingKey,
+        return new MessageEnvelope(messageId, type, Version, tenantId, receivedAt, OrderingKey,
             CorrelationId: null, CausationId: null, Replay: false, data);
     }
 }

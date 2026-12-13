@@ -16,7 +16,6 @@ internal static class AeroFlightSourceOptions
     // These mirror Aero.Flight.Contracts.Topology; the Scanner does not reference that project.
     public const string Exchange = "aeroflight.flights";
     public const string Queue = "aeroscanner.flight-updates";
-    public const string TenantHeader = "tenant";
     public const string ArrivalDeleted = "flight.arrival.deleted";
     public const string DepartureDeleted = "flight.departure.deleted";
 

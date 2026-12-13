@@ -7,11 +7,10 @@ using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Web.Boards;
 using Aero.Flight.Contracts.Topology;
-using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
+using Aero.Shared.Messaging.Infrastructure.RabbitMq;
 using Microsoft.AspNetCore.SignalR;
 using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
 using System.Text.Json;
 
 namespace Aero.Fids.Web.BackgroundServices;
@@ -19,45 +18,21 @@ namespace Aero.Fids.Web.BackgroundServices;
 internal sealed class FlightUpdatesConsumer(
     IConnection connection, IFlightBoardStore store, IFieldMappingRegistry fieldMappings,
     IStatusMappingRegistry statusMappings, IReferenceDataStore referenceData,
-    IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger) : BackgroundService
+    IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger)
+    : RabbitMqConsumer(new QueueBinding(QueueNames.AeroFidsFlightUpdates, ExchangeNames.Flights, "#"), logger)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task<IConnection?> ConnectAsync(CancellationToken ct) => Task.FromResult<IConnection?>(connection);
+
+    protected override async Task<bool> HandleAsync(ConsumedMessage message, CancellationToken ct)
     {
-        var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
-        await channel.ExchangeDeclareAsync(ExchangeNames.Flights, ExchangeType.Topic, durable: true, cancellationToken: stoppingToken);
-        await channel.QueueDeclareAsync(QueueNames.AeroFidsFlightUpdates, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
-        await channel.QueueBindAsync(QueueNames.AeroFidsFlightUpdates, ExchangeNames.Flights, routingKey: "#", cancellationToken: stoppingToken);
-
-        var consumer = new AsyncEventingBasicConsumer(channel);
-        consumer.ReceivedAsync += async (_, ea) =>
-        {
-            try
-            {
-                await ApplyAsync(ea, stoppingToken);
-                await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: stoppingToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Failed to process flight update with routing key {RoutingKey}.", ea.RoutingKey);
-                await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, cancellationToken: stoppingToken);
-            }
-        };
-
-        await channel.BasicConsumeAsync(QueueNames.AeroFidsFlightUpdates, autoAck: false, consumer, cancellationToken: stoppingToken);
-        stoppingToken.Register(channel.Dispose);
+        await ApplyAsync(message, ct);
+        return true;
     }
 
-    internal async Task ApplyAsync(BasicDeliverEventArgs ea, CancellationToken ct)
+    internal async Task ApplyAsync(ConsumedMessage message, CancellationToken ct)
     {
-        var tenantId = MessageTenant.Read(ea.BasicProperties);
-        if (string.IsNullOrWhiteSpace(tenantId))
-        {
-            logger.LogWarning("Dropping flight update with no 'tenant' header; routing key {RoutingKey}.", ea.RoutingKey);
-            return;
-        }
-
-        using var tenantScope = logger.BeginTenantScope(tenantId);
-        using var document = JsonDocument.Parse(ea.Body);
+        var tenantId = message.TenantId;
+        using var document = JsonDocument.Parse(message.Body);
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
         timeZones.Set(tenantId, mapper.ReadTenantTimeZone(document.RootElement));
@@ -66,7 +41,7 @@ internal sealed class FlightUpdatesConsumer(
         {
             logger.LogWarning(
                 "Could not map flight update for tenant {TenantId} to a FidsFlight — check its field mapping; routing key {RoutingKey}.",
-                tenantId, ea.RoutingKey);
+                tenantId, message.RoutingKey);
             return;
         }
 
@@ -75,7 +50,7 @@ internal sealed class FlightUpdatesConsumer(
         var entry = referenceData.Get(tenantId).Enrich(mapped);
 
         // Aero Flight publishes "{tenant}.{routing key}".
-        var key = ea.RoutingKey.StartsWith(tenantId + ".", StringComparison.Ordinal) ? ea.RoutingKey[(tenantId.Length + 1)..] : ea.RoutingKey;
+        var key = message.RoutingKey.StartsWith(tenantId + ".", StringComparison.Ordinal) ? message.RoutingKey[(tenantId.Length + 1)..] : message.RoutingKey;
         if (key is RoutingKeys.Outbound.FlightArrivalDeleted or RoutingKeys.Outbound.FlightDepartureDeleted)
         {
             if (store.Remove(tenantId, entry.FlightType, entry.FlightId, out var removed) && removed is not null)

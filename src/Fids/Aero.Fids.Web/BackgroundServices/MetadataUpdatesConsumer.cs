@@ -3,67 +3,37 @@ using Aero.Fids.Domain.ReferenceData;
 using Aero.Fids.Web.Boards;
 using Aero.Flight.Contracts.Outbound;
 using Aero.Flight.Contracts.Topology;
-using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Messaging.Infrastructure.RabbitMq;
 using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
 using System.Text.Json;
 
 namespace Aero.Fids.Web.BackgroundServices;
 
 // Keeps the reference data current from the Flight metadata change messages, and redraws boards when a name changes.
 internal sealed class MetadataUpdatesConsumer(
-    IConnection connection, IReferenceDataStore referenceData, BoardPublisher publisher, ILogger<MetadataUpdatesConsumer> logger) : BackgroundService
+    IConnection connection, IReferenceDataStore referenceData, BoardPublisher publisher, ILogger<MetadataUpdatesConsumer> logger)
+    : RabbitMqConsumer(Binding(), logger)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    // Aero Flight publishes "{tenant}.{entity}.{operation}".
+    private static QueueBinding Binding() => new(QueueNames.AeroFidsMetadataUpdates, ExchangeNames.Metadata,
+        [.. ReferenceEntities.All.Select(entity => $"*.{entity.ToLowerInvariant()}.*")]);
+
+    protected override Task<IConnection?> ConnectAsync(CancellationToken ct) => Task.FromResult<IConnection?>(connection);
+
+    protected override async Task<bool> HandleAsync(ConsumedMessage message, CancellationToken ct)
     {
-        var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
-        await channel.ExchangeDeclareAsync(ExchangeNames.Metadata, ExchangeType.Topic, durable: true, cancellationToken: stoppingToken);
-        await channel.QueueDeclareAsync(QueueNames.AeroFidsMetadataUpdates, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
-        // Aero Flight publishes "{tenant}.{entity}.{operation}".
-        foreach (var entity in ReferenceEntities.All)
-        {
-            await channel.QueueBindAsync(
-                QueueNames.AeroFidsMetadataUpdates, ExchangeNames.Metadata, routingKey: $"*.{entity.ToLowerInvariant()}.*", cancellationToken: stoppingToken);
-        }
-
-        var consumer = new AsyncEventingBasicConsumer(channel);
-        consumer.ReceivedAsync += async (_, ea) =>
-        {
-            try
-            {
-                await ApplyAsync(ea, stoppingToken);
-                await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: stoppingToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Failed to process metadata change with routing key {RoutingKey}.", ea.RoutingKey);
-                await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, cancellationToken: stoppingToken);
-            }
-        };
-
-        await channel.BasicConsumeAsync(QueueNames.AeroFidsMetadataUpdates, autoAck: false, consumer, cancellationToken: stoppingToken);
-        stoppingToken.Register(channel.Dispose);
-    }
-
-    private async Task ApplyAsync(BasicDeliverEventArgs ea, CancellationToken ct)
-    {
-        var tenantId = MessageTenant.Read(ea.BasicProperties);
-        if (string.IsNullOrWhiteSpace(tenantId))
-        {
-            logger.LogWarning("Dropping metadata change with no 'tenant' header; routing key {RoutingKey}.", ea.RoutingKey);
-            return;
-        }
-
-        using var tenantScope = logger.BeginTenantScope(tenantId);
-        var change = JsonSerializer.Deserialize<MetadataDataChanged>(ea.Body.Span);
+        var tenantId = message.TenantId;
+        var change = JsonSerializer.Deserialize<MetadataDataChanged>(message.Body.Span);
         if (change is null)
-            return;
+            return true;
 
         if (!referenceData.Apply(tenantId, change.Entity, change.Operation, change.Code, change.Data))
-            return;
+            return true;
 
         logger.LogInformation("Applied {Entity} {Code} {Operation} to the reference data of tenant {TenantId}.", change.Entity, change.Code, change.Operation, tenantId);
         if (ReferenceEntities.NamesFlights(change.Entity))
             await publisher.RefreshNamesAsync(tenantId, ct);
+
+        return true;
     }
 }

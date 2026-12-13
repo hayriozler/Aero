@@ -35,6 +35,7 @@
     <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Ui\Aero.Shared.Ui.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Messaging.Infrastructure\Aero.Shared.Messaging.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\Aero.Fids.Application\Aero.Fids.Application.csproj" />
     <ProjectReference Include="..\Aero.Fids.Contracts\Aero.Fids.Contracts.csproj" />
