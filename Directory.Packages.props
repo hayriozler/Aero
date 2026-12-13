@@ -73,6 +73,6 @@
   <ItemGroup Label="MAUI">
     <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.20" />
-    <PackageVersion Include="CommunityToolkit.Maui" Version="17.0.0" />
+    <PackageVersion Include="CommunityToolkit.Maui" Version="18.0.0" />
   </ItemGroup>
 </Project>

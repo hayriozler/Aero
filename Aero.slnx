@@ -80,6 +80,7 @@
   <Folder Name="/docs/">
     <File Path="docs/Flight-Event-Contract-Examples.md" />
     <File Path="docs/Flight-Inbound-Message-Examples.md" />
+    <File Path="docs/iata-rp1745-analysis.md" />
     <File Path="docs/Reference-Data-and-Ops-Architecture.md" />
   </Folder>
 </Solution>

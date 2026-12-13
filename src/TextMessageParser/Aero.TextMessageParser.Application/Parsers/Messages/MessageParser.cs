@@ -31,16 +31,6 @@ public abstract class MessageParser<TResult>(
             return result;
         }
     }
-
-    private Dictionary<int, int>? _seqIndexByKey;
-    private Dictionary<int, Element>? _elementByKey;
-    private int[]? _mandatoryIndices;
-    private int[]? _singleOnlyIndices;
-    private Dictionary<int, int> SeqIndexByKey => _seqIndexByKey ??= BuildSequenceIndexByKey();
-    private Dictionary<int, Element> ElementByKey => _elementByKey ??= BuildElementByKey();
-    private int[] MandatoryIndices => _mandatoryIndices ??= BuildMandatoryIndices();
-    private int[] SingleOnlyIndices => _singleOnlyIndices ??= BuildSingleOnlyIndices();
-
     private static int ElementKey(ReadOnlySpan<char> id) => id.Length < 3 ? -1 : (id[0] * 65536) + (id[1] * 256) + id[2];
 
     private Dictionary<int, int> BuildSequenceIndexByKey()
@@ -129,7 +119,7 @@ public abstract class MessageParser<TResult>(
             return result;
         }
 
-        var indexByKey = SeqIndexByKey;
+        var indexByKey = BuildSequenceIndexByKey();
         Span<int> seenCounts = stackalloc int[ElementSequences.Count];
 
         ReadOnlyMemory<char> unknownId = default;
@@ -151,7 +141,7 @@ public abstract class MessageParser<TResult>(
             return result;
         }
 
-        foreach (var idx in MandatoryIndices)
+        foreach (var idx in BuildMandatoryIndices())
         {
             if (seenCounts[idx] == 0)
             {
@@ -161,7 +151,7 @@ public abstract class MessageParser<TResult>(
             }
         }
 
-        foreach (var idx in SingleOnlyIndices)
+        foreach (var idx in BuildSingleOnlyIndices())
         {
             if (seenCounts[idx] > 1)
             {
@@ -194,8 +184,8 @@ public abstract class MessageParser<TResult>(
     {
         var parsed = new Dictionary<string, List<ElementResult>>(ElementSequences.Count, StringComparer.Ordinal);
         var seqs = ElementSequences;
-        var indexByKey = SeqIndexByKey;
-        var elementByKey = ElementByKey;
+        var indexByKey = BuildSequenceIndexByKey();
+        var elementByKey = BuildElementByKey();
 
         for (var position = 0; position < elementDetails.Count; position++)
         {

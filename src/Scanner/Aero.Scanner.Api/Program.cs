@@ -1,6 +1,7 @@
 using Aero.Scanner.Api.Endpoints;
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Api.Tenancy;
+using Aero.Scanner.Api.Workers;
 using Aero.Scanner.Application;
 using Aero.Scanner.Application.Validators;
 using Aero.Scanner.Infrastructure;
@@ -45,7 +46,7 @@ builder.Services.AddAeroScanJwtAuth(builder.Configuration);
 builder.Services.AddOpenApi();
 
 builder.Services.AddScannerApplication();
-builder.Services.AddHostedService<Aero.Scanner.Api.Workers.DashboardRefreshWorker>();
+builder.Services.AddHostedService<DashboardRefreshWorker>();
 
 
 var app = builder.Build();
