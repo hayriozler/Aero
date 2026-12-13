@@ -92,7 +92,10 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
         var security = BrsOperations.Trim(p.SecurityNumber, 5);
         var sequence = BrsOperations.Trim(p.SequenceNumber, 5);
         var seat = BrsOperations.Trim(p.SeatNumber, 8);
-        var passenger = await FindPassengerAsync(flight.Id, name, security, sequence, ct);
+        var passenger = await PassengerMatching.FindAsync(db.ArrivalFlightPassengerSet.Where(x => x.FlightId == flight.Id),
+            BrsOperations.Trim(name, 55)!, security, sequence,
+            (ids, token) => db.ArrivalBagSet.Where(b => b.TagNumber == tag && ids.Contains(b.FlightPassengerId))
+                .Select(b => b.FlightPassengerId).ToListAsync(token), ct);
         if (passenger is null)
         {
             passenger = ArrivalFlightPassenger.Create(flight.Id, BrsOperations.Trim(name, 55)!, security, sequence,
@@ -127,22 +130,6 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
         await RecordAsync(e, bag, flight, eventType, ct);
         await db.SaveChangesAsync(ct);
         return ApplyOutcome.Applied;
-    }
-
-    private async Task<ArrivalFlightPassenger?> FindPassengerAsync(int flightId, string name, string? security, string? sequence, CancellationToken ct)
-    {
-        var passengers = Ops.Db.ArrivalFlightPassengerSet.Where(p => p.FlightId == flightId);
-        ArrivalFlightPassenger? found = null;
-        if (security is not null)
-            found = await passengers.FirstOrDefaultAsync(p => p.SecurityNumber == security, ct);
-        if (found is null && sequence is not null)
-            found = await passengers.FirstOrDefaultAsync(p => p.SequenceNumber == sequence, ct);
-        if (found is null)
-        {
-            var trimmed = BrsOperations.Trim(name, 55)!;
-            found = await passengers.FirstOrDefaultAsync(p => p.PassengerName == trimmed, ct);
-        }
-        return found;
     }
 }
 
