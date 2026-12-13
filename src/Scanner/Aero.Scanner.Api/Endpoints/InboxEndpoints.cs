@@ -18,6 +18,9 @@ public static class InboxEndpoints
     private const int _defaultLimit = 100;
     private const int _maxLimit = 500;
     private const string _logCategory = "Aero.Scanner.Api.Inbox";
+    private const string _confirmationNeeded =
+        "Nothing was requeued. These messages change bags when they run again, and can undo what newer messages or handheld " +
+        "actions did. Check the bags, then send the request again with confirm set to true.";
 
     public static IEndpointRouteBuilder MapInboxEndpoints(this IEndpointRouteBuilder app)
     {
@@ -36,13 +39,14 @@ public static class InboxEndpoints
         group.MapPost("/messages/{id:long}/requeue", Requeue)
             .WithName("RequeueInboxMessage")
             .Produces<InboxRequeueResultDto>()
-            .ProducesProblem(404)
-            .ProducesProblem(409);
+            .Produces<InboxConfirmationRequiredDto>(409)
+            .ProducesProblem(404);
 
         group.MapPost("/requeue", RequeueMany)
             .WithName("RequeueInboxMessages")
             .AddEndpointFilter<EndPointValidationFilter<RequeueInboxMessagesRequest>>()
             .Produces<InboxRequeueResultDto>()
+            .Produces<InboxConfirmationRequiredDto>(409)
             .ProducesValidationProblem();
 
         return app;
@@ -75,34 +79,45 @@ public static class InboxEndpoints
         return TypedResults.Ok<IReadOnlyList<InboxMessageDto>>([.. entries.Select(ToDto)]);
     }
 
-    private static async Task<Results<Ok<InboxRequeueResultDto>, NotFound, Conflict<string>>> Requeue(
-        long id, InboxOperations inbox, HttpContext context, ITenantContext tenant, ILoggerFactory loggers, CancellationToken ct)
+    private static async Task<Results<Ok<InboxRequeueResultDto>, NotFound, Conflict<string>, Conflict<InboxConfirmationRequiredDto>>> Requeue(
+        long id, InboxOperations inbox, HttpContext context, ITenantContext tenant, ILoggerFactory loggers, bool confirm = false,
+        CancellationToken ct = default)
     {
         if (await inbox.StatusOfAsync(id, ct) is not { } status)
             return TypedResults.NotFound();
 
-        var result = await RequeueAndLogAsync([id], inbox, context, tenant, loggers, ct);
+        var result = await RequeueAndLogAsync([id], confirm, inbox, context, tenant, loggers, ct);
+        if (result.Unconfirmed.Count > 0)
+            return TypedResults.Conflict(ToRefusal(result));
         return result.Requeued.Count == 1
-            ? TypedResults.Ok(result)
+            ? TypedResults.Ok(ToDto(result))
             : TypedResults.Conflict($"Only a dead or expired message can be requeued; this one is {status}.");
     }
 
-    private static async Task<Ok<InboxRequeueResultDto>> RequeueMany(
+    private static async Task<Results<Ok<InboxRequeueResultDto>, Conflict<InboxConfirmationRequiredDto>>> RequeueMany(
         RequeueInboxMessagesRequest request, InboxOperations inbox, HttpContext context, ITenantContext tenant, ILoggerFactory loggers,
-        CancellationToken ct) =>
-        TypedResults.Ok(await RequeueAndLogAsync(request.Ids, inbox, context, tenant, loggers, ct));
+        CancellationToken ct)
+    {
+        var result = await RequeueAndLogAsync(request.Ids, request.Confirm, inbox, context, tenant, loggers, ct);
+        return result.Unconfirmed.Count > 0 ? TypedResults.Conflict(ToRefusal(result)) : TypedResults.Ok(ToDto(result));
+    }
 
     // Requeueing is not in the audit tables, so the log says who did it.
-    private static async Task<InboxRequeueResultDto> RequeueAndLogAsync(IReadOnlyList<long> ids, InboxOperations inbox,
+    private static async Task<InboxRequeue> RequeueAndLogAsync(IReadOnlyList<long> ids, bool confirmed, InboxOperations inbox,
         HttpContext context, ITenantContext tenant, ILoggerFactory loggers, CancellationToken ct)
     {
-        var result = await inbox.RequeueAsync(ids, ct);
+        var result = await inbox.RequeueAsync(ids, confirmed, ct);
         if (result.Requeued.Count > 0)
-            loggers.CreateLogger(_logCategory).LogInformation("Tenant {TenantId}: {User} requeued {Count} inbox message(s): {Ids}.",
+            loggers.CreateLogger(_logCategory).LogInformation("Tenant {TenantId}: {User} requeued {Count} inbox message(s), confirmed {Confirmed}: {Ids}.",
                 tenant.TenantId, context.User.FindFirst("unique_name")?.Value ?? context.User.Identity?.Name, result.Requeued.Count,
-                string.Join(',', result.Requeued));
-        return new InboxRequeueResultDto(result.Requeued, result.NotRequeued);
+                confirmed, string.Join(',', result.Requeued));
+        return result;
     }
+
+    private static InboxRequeueResultDto ToDto(InboxRequeue result) => new(result.Requeued, result.NotRequeued);
+
+    private static InboxConfirmationRequiredDto ToRefusal(InboxRequeue result) => new(_confirmationNeeded,
+        [.. result.Unconfirmed.Select(u => new InboxUnconfirmedDto(u.Id, u.MessageType, u.LaterMessagesApplied))]);
 
     private static InboxMessageDto ToDto(InboxEntry m) => new(m.Id, m.Source, m.MessageId, m.Type, m.Version, m.OrderingKey,
         m.OccurredAtUtc, m.ReceivedAtUtc, m.Replay, m.Status.ToString(), m.WaitingFor, m.BlocksKey, m.Attempts, m.NextAttemptAtUtc,

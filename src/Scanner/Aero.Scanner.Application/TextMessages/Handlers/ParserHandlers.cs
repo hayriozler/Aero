@@ -16,6 +16,13 @@ namespace Aero.Scanner.Application.TextMessages.Handlers;
 /// </remarks>
 public sealed class ParserHandlers(BrsOperations ops)
 {
+    /// <summary>
+    /// The message types of the two bag feeds that change no bag: those with an <see cref="UnsupportedEventHandler{TEvent}"/>.
+    /// Running any other one again changes bags, so requeueing it has to be confirmed. A test keeps this and the handlers alike.
+    /// </summary>
+    public static IReadOnlySet<string> BagTypesWithoutEffect { get; } =
+        new HashSet<string>(["BPM", "BCMFOM", "BCMFCM", "BCMDBM"], StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Handlers of the flight feed by message type.</summary>
     public IReadOnlyDictionary<string, IParserEventHandler<FlightEventResponse>> Flight { get; } = Index<FlightEventResponse>(
         new FomHandler(ops), new FcmHandler(ops),

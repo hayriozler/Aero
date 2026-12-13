@@ -1,13 +1,16 @@
 using Aero.Scanner.Application.Inbox;
+using Aero.Scanner.Application.TextMessages.Handlers;
 using Aero.Scanner.DataExchange.Monitoring;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
 using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.Shared.Messaging;
+using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using System.Diagnostics.Metrics;
 
@@ -19,10 +22,10 @@ public partial class ScannerInboxTests
     private static Task<HealthCheckResult> CheckAsync(Host host) =>
         ActivatorUtilities.CreateInstance<InboxHealthCheck>(host.Services).CheckHealthAsync(new HealthCheckContext(), Ct);
 
-    private static async Task<InboxRequeue> RequeueAsync(Host host, params long[] ids)
+    private static async Task<InboxRequeue> RequeueAsync(Host host, long id, bool confirmed = true)
     {
         await using var scope = host.Services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<InboxOperations>().RequeueAsync(ids, Ct);
+        return await scope.ServiceProvider.GetRequiredService<InboxOperations>().RequeueAsync([id], confirmed, Ct);
     }
 
     private static Task<(DepartureBaggageStatus Status, bool IsDeleted)> BagStateAsync(Host host) => host.QueryAsync(async db =>
@@ -69,6 +72,12 @@ public partial class ScannerInboxTests
         await host.PumpAsync(Feed(Bag(3, tag: "0220777777")));
         await host.ProcessAsync();
 
+        // The type is read from the envelope the pump stored.
+        var refused = await RequeueAsync(host, delete.Id, confirmed: false);
+        Assert.Equal(new InboxUnconfirmed(delete.Id, "BSMDEL", true), Assert.Single(refused.Unconfirmed));
+        Assert.Empty(refused.Requeued);
+        Assert.Equal(InboxStatus.Expired, (await host.RowsAsync())[1].Status);
+
         await RequeueAsync(host, delete.Id);
         await host.ProcessAsync();
 
@@ -96,6 +105,19 @@ public partial class ScannerInboxTests
         await host.ProcessAsync();
 
         Assert.Equal((DepartureBaggageStatus.Waiting, false), await BagStateAsync(host));
+    }
+
+    [Fact(DisplayName = "The bag types that need no confirmation are those the BRS has no handler for")]
+    public async Task Types_without_effect_match_the_handlers()
+    {
+        await using var db = ScannerPostgresFixture.CreateContext(await postgres.CreateMigratedDatabaseAsync());
+        var handlers = new ParserHandlers(new BrsOperations(db, ScannerPostgresFixture.Recorder(db), NullLogger.Instance));
+        var all = handlers.Bag.Values.Select(h => (h.MessageType, Unsupported: h is UnsupportedEventHandler<ParsedMessageResponse>))
+            .Concat(handlers.ArrivalBag.Values.Select(h => (h.MessageType, Unsupported: h is UnsupportedEventHandler<ArrivalBaggageEventResponse>)))
+            .ToList();
+
+        Assert.Equal(ParserHandlers.BagTypesWithoutEffect.Order(), all.Where(h => h.Unsupported).Select(h => h.MessageType).Distinct().Order());
+        Assert.Equal(["BSM", "BSMCHG", "BSMDEL", "BUM"], all.Where(h => !h.Unsupported).Select(h => h.MessageType).Distinct().Order());
     }
 
     [Fact(DisplayName = "The health check is degraded for old pending, long flight waits and recently dead or expired messages")]

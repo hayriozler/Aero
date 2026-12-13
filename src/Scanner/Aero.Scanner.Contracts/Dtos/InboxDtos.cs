@@ -32,6 +32,16 @@ public sealed record InboxMessageDto(
     DateTimeOffset ReceivedAtUtc, bool Replay, string Status, string? WaitingFor, bool BlocksKey, int Attempts,
     DateTimeOffset? NextAttemptAtUtc, DateTimeOffset? ProcessedAtUtc, string? Error, bool LaterMessagesApplied);
 
+/// <param name="Id">The message.</param>
+/// <param name="MessageType">BSM, BSMCHG, BSMDEL or BUM; null when it cannot be told.</param>
+/// <param name="LaterMessagesApplied">As on <see cref="InboxMessageDto"/>; false does not mean that requeueing is safe.</param>
+public sealed record InboxUnconfirmedDto(long Id, string? MessageType, bool LaterMessagesApplied);
+
+/// <summary>A requeue that was refused because it was not confirmed. Nothing was requeued.</summary>
+/// <param name="Message">What has to be confirmed, and how.</param>
+/// <param name="NeedsConfirmation">The messages of the request that change bags when they run again.</param>
+public sealed record InboxConfirmationRequiredDto(string Message, IReadOnlyList<InboxUnconfirmedDto> NeedsConfirmation);
+
 /// <param name="Requeued">The ids that are pending again.</param>
 /// <param name="NotRequeued">The ids that are unknown, or not dead or expired.</param>
 public sealed record InboxRequeueResultDto(IReadOnlyList<long> Requeued, IReadOnlyList<long> NotRequeued);

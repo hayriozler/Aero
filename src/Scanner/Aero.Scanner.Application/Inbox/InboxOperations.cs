@@ -1,4 +1,7 @@
+using System.Text.Json;
 using Aero.Scanner.Application.Interfaces;
+using Aero.Scanner.Application.TextMessages.Handlers;
+using Aero.Shared.Contracts.Messaging;
 using Aero.Shared.Messaging;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +15,16 @@ public sealed record InboxEntry(
     DateTimeOffset ReceivedAtUtc, bool Replay, InboxStatus Status, string? WaitingFor, bool BlocksKey, int Attempts,
     DateTimeOffset? NextAttemptAtUtc, DateTimeOffset? ProcessedAtUtc, string? Error, bool LaterMessagesApplied);
 
-public sealed record InboxRequeue(IReadOnlyList<long> Requeued, IReadOnlyList<long> NotRequeued);
+/// <param name="Id">The message.</param>
+/// <param name="MessageType">BSM, BUM...; null when it cannot be told.</param>
+/// <param name="LaterMessagesApplied">As on <see cref="InboxEntry"/>.</param>
+public sealed record InboxUnconfirmed(long Id, string? MessageType, bool LaterMessagesApplied);
+
+/// <param name="Requeued">Pending again.</param>
+/// <param name="NotRequeued">Unknown, or not dead or expired.</param>
+/// <param name="Unconfirmed">The ones that needed confirming. When there is one, nothing was requeued.</param>
+public sealed record InboxRequeue(
+    IReadOnlyList<long> Requeued, IReadOnlyList<long> NotRequeued, IReadOnlyList<InboxUnconfirmed> Unconfirmed);
 
 /// <summary>What the health of the inbox is judged by.</summary>
 /// <param name="Counts">The statuses that need watching: pending, waiting, dead and expired.</param>
@@ -71,13 +83,7 @@ public sealed class InboxOperations(IScannerDbContext db, IInboxStore inbox)
             })
             .ToListAsync(ct);
 
-        var keys = rows.Select(r => r.OrderingKey).Distinct().ToList();
-        var applied = keys.Count == 0
-            ? []
-            : await Messages.Where(m => m.Status == InboxStatus.Processed && keys.Contains(m.OrderingKey))
-                .GroupBy(m => m.OrderingKey)
-                .Select(g => new { g.Key, Last = g.Max(m => m.Id) })
-                .ToDictionaryAsync(g => g.Key, g => g.Last, ct);
+        var applied = await LastAppliedAsync([.. rows.Select(r => r.OrderingKey)], ct);
 
         return [.. rows.Select(m => new InboxEntry(m.Id, m.Source, m.MessageId, m.Type, m.Version, m.OrderingKey, m.OccurredAtUtc,
             m.ReceivedAtUtc, m.Replay, m.Status, m.WaitingFor, m.BlocksKey, m.Attempts, m.NextAttemptAtUtc, m.ProcessedAtUtc,
@@ -90,18 +96,62 @@ public sealed class InboxOperations(IScannerDbContext db, IInboxStore inbox)
 
     /// <summary>
     /// Puts the dead and expired ones of these messages back, all in one statement, so that the processor takes them oldest
-    /// first. The others are left as they are.
+    /// first. The others are left as they are. A message that changes bags needs <paramref name="confirmed"/>: without it,
+    /// one such message among them means that none is requeued.
     /// </summary>
-    public async Task<InboxRequeue> RequeueAsync(IReadOnlyCollection<long> ids, CancellationToken ct)
+    public async Task<InboxRequeue> RequeueAsync(IReadOnlyCollection<long> ids, bool confirmed, CancellationToken ct)
     {
-        var found = await Messages
+        // The payload is read to tell the message type, and goes no further.
+        var candidates = await Messages
             .Where(m => ids.Contains(m.Id) && (m.Status == InboxStatus.Dead || m.Status == InboxStatus.Expired))
             .OrderBy(m => m.Id)
-            .Select(m => m.Id)
+            .Select(m => new { m.Id, m.Type, m.OrderingKey, m.Payload })
             .ToListAsync(ct);
+        List<long> found = [.. candidates.Select(c => c.Id)];
+        List<long> notFound = [.. ids.Distinct().Except(found).Order()];
+
+        if (!confirmed)
+        {
+            var bags = candidates
+                .Where(c => c.Type is MessageTypes.DepartureBaggage or MessageTypes.ArrivalBaggage)
+                .Select(c => new { c.Id, c.OrderingKey, MessageType = BagMessageType(c.Payload) })
+                .Where(c => c.MessageType is null || !ParserHandlers.BagTypesWithoutEffect.Contains(c.MessageType))
+                .ToList();
+            if (bags.Count > 0)
+            {
+                var applied = await LastAppliedAsync([.. bags.Select(b => b.OrderingKey)], ct);
+                return new InboxRequeue([], notFound, [.. bags.Select(b => new InboxUnconfirmed(
+                    b.Id, b.MessageType, applied.TryGetValue(b.OrderingKey, out var last) && last > b.Id))]);
+            }
+        }
+
+        // Only what was looked at above.
         if (found.Count > 0)
             await inbox.RequeueAsync(found, ct);
-        return new InboxRequeue(found, [.. ids.Distinct().Except(found).Order()]);
+        return new InboxRequeue(found, notFound, []);
+    }
+
+    // The newest applied message of each ordering key, of those the inbox still has.
+    private async Task<Dictionary<string, long>> LastAppliedAsync(List<string> orderingKeys, CancellationToken ct)
+    {
+        var keys = orderingKeys.Distinct().ToList();
+        return keys.Count == 0
+            ? []
+            : await Messages.Where(m => m.Status == InboxStatus.Processed && keys.Contains(m.OrderingKey))
+                .GroupBy(m => m.OrderingKey)
+                .Select(g => new { g.Key, Last = g.Max(m => m.Id) })
+                .ToDictionaryAsync(g => g.Key, g => g.Last, ct);
+    }
+
+    // The parser's message type of a bag event. Only a known one is given out; anything else in a payload stays there.
+    private static string? BagMessageType(string payload)
+    {
+        using var envelope = JsonDocument.Parse(payload);
+        if (!envelope.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object
+            || !data.TryGetProperty("messageType", out var type) || type.ValueKind != JsonValueKind.String)
+            return null;
+        var name = type.GetString()!.ToUpperInvariant();
+        return name is "BSM" or "BSMCHG" or "BSMDEL" or "BUM" || ParserHandlers.BagTypesWithoutEffect.Contains(name) ? name : null;
     }
 
     /// <param name="recentSince">Dead and expired messages closed from this moment on count as recent.</param>

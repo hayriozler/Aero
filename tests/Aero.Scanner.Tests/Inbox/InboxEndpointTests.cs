@@ -155,8 +155,8 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
         await using var app = await StartAsync(("AYT", cs));
         using var admin = Admin(app);
         var before = await StoredAsync(cs);
-        Task<HttpResponseMessage> One(long id) => admin.PostAsync($"/api/inbox/messages/{id}/requeue", null, Ct);
-        Task<HttpResponseMessage> Many(params long[] ids) => admin.PostAsJsonAsync("/api/inbox/requeue", new RequeueInboxMessagesRequest(ids), Ct);
+        Task<HttpResponseMessage> One(long id) => admin.PostAsync($"/api/inbox/messages/{id}/requeue?confirm=true", null, Ct);
+        Task<HttpResponseMessage> Many(params long[] ids) => admin.PostAsJsonAsync("/api/inbox/requeue", new RequeueInboxMessagesRequest(ids, true), Ct);
 
         foreach (var id in rows.Untouchable)
             Assert.Equal(HttpStatusCode.Conflict, (await One(id)).StatusCode);
@@ -184,6 +184,108 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
         static (long, InboxStatus, int) State(InboxMessage m) => (m.Id, m.Status, m.Attempts);
     }
 
+    // A dead or expired message as the pump stores it, with a passenger in its data.
+    private static async Task<long> AddFailedAsync(string cs, string type, string? messageType, InboxStatus status = InboxStatus.Dead)
+    {
+        await using var db = ScannerPostgresFixture.CreateContext(cs);
+        var inbox = ScannerPostgresFixture.Inbox(db);
+        var now = DateTimeOffset.UtcNow;
+        var envelope = new MessageEnvelope(Guid.NewGuid(), type, 1, "AYT", now, "departure:TK400:2026-11-12", null, null, false,
+            JsonSerializer.SerializeToElement(new { messageType, passenger = _passenger }));
+        await inbox.AcceptAsync("parser", envelope, Ct);
+        var row = (await inbox.FindAsync(await db.InboxMessageSet.Where(m => m.MessageId == envelope.MessageId).Select(m => m.Id).SingleAsync(Ct), Ct))!;
+        if (status == InboxStatus.Dead)
+            row.MarkDead("InvalidOperationException", now);
+        else
+            row.MarkExpired(now);
+        await inbox.SaveStateAsync(row, Ct);
+        return row.Id;
+    }
+
+    [Theory(DisplayName = "A message that changes bags is requeued only when the request confirms it")]
+    [InlineData(MessageTypes.DepartureBaggage, "BSM", "BSM")]
+    [InlineData(MessageTypes.DepartureBaggage, "BSMCHG", "BSMCHG")]
+    [InlineData(MessageTypes.DepartureBaggage, "BSMDEL", "BSMDEL")]
+    [InlineData(MessageTypes.DepartureBaggage, "BUM", "BUM")]
+    [InlineData(MessageTypes.ArrivalBaggage, "BSM", "BSM")]
+    [InlineData(MessageTypes.ArrivalBaggage, "BSMCHG", "BSMCHG")]
+    [InlineData(MessageTypes.ArrivalBaggage, "BSMDEL", "BSMDEL")]
+    // A type nobody knows is not taken to be harmless, and is not repeated to the caller.
+    [InlineData(MessageTypes.DepartureBaggage, _passenger, null)]
+    [InlineData(MessageTypes.DepartureBaggage, null, null)]
+    public async Task Bag_messages_need_confirmation(string type, string? messageType, string? shown)
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        var dead = await AddFailedAsync(cs, type, messageType);
+        var expired = await AddFailedAsync(cs, type, messageType, InboxStatus.Expired);
+        await using var app = await StartAsync(("AYT", cs));
+        using var admin = Admin(app);
+
+        foreach (var response in new[]
+        {
+            await admin.PostAsync($"/api/inbox/messages/{dead}/requeue", null, Ct),
+            await admin.PostAsync($"/api/inbox/messages/{dead}/requeue?confirm=false", null, Ct),
+            await admin.PostAsJsonAsync("/api/inbox/requeue", new { ids = new[] { dead, expired } }, Ct)
+        })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+            Assert.DoesNotContain(_passenger, body);
+            var refusal = JsonSerializer.Deserialize<InboxConfirmationRequiredDto>(body, JsonSerializerOptions.Web)!;
+            Assert.Contains("confirm", refusal.Message);
+            Assert.All(refusal.NeedsConfirmation, m => Assert.Equal(shown, m.MessageType));
+            Assert.Contains(dead, refusal.NeedsConfirmation.Select(m => m.Id));
+        }
+        Assert.Equal([InboxStatus.Dead, InboxStatus.Expired], (await StoredAsync(cs)).Select(m => m.Status));
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/inbox/messages/{dead}/requeue?confirm=true", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/inbox/requeue", new { ids = new[] { expired }, confirm = true }, Ct)).StatusCode);
+        Assert.All(await StoredAsync(cs), m => Assert.Equal(InboxStatus.Pending, m.Status));
+    }
+
+    [Theory(DisplayName = "A message that changes no bag is requeued without confirmation")]
+    [InlineData(MessageTypes.DepartureBaggage, "BPM")]
+    [InlineData(MessageTypes.DepartureBaggage, "BCMFOM")]
+    [InlineData(MessageTypes.DepartureBaggage, "BCMFCM")]
+    [InlineData(MessageTypes.DepartureBaggage, "BCMDBM")]
+    [InlineData(MessageTypes.ArrivalBaggage, "BPM")]
+    [InlineData(MessageTypes.FlightState, "FOM")]
+    [InlineData(MessageTypes.FlightState, "FCM")]
+    [InlineData(MessageTypes.FlightUpdated, null)]
+    [InlineData(MessageTypes.FlightDeleted, null)]
+    public async Task Other_messages_need_no_confirmation(string type, string? messageType)
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        var one = await AddFailedAsync(cs, type, messageType);
+        var other = await AddFailedAsync(cs, type, messageType, InboxStatus.Expired);
+        await using var app = await StartAsync(("AYT", cs));
+        using var admin = Admin(app);
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/inbox/messages/{one}/requeue", null, Ct)).StatusCode);
+        var many = await admin.PostAsJsonAsync("/api/inbox/requeue", new { ids = new[] { other } }, Ct);
+
+        Assert.Equal([other], (await many.Content.ReadFromJsonAsync<InboxRequeueResultDto>(Ct))!.Requeued);
+        Assert.All(await StoredAsync(cs), m => Assert.Equal(InboxStatus.Pending, m.Status));
+    }
+
+    [Fact(DisplayName = "A bulk call without confirmation requeues nothing when one of its messages needs it")]
+    public async Task Mixed_bulk_is_all_or_nothing()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        var update = await AddFailedAsync(cs, MessageTypes.FlightUpdated, null);
+        var bum = await AddFailedAsync(cs, MessageTypes.DepartureBaggage, "BUM");
+        var bpm = await AddFailedAsync(cs, MessageTypes.DepartureBaggage, "BPM");
+        await using var app = await StartAsync(("AYT", cs));
+        using var admin = Admin(app);
+
+        var response = await admin.PostAsJsonAsync("/api/inbox/requeue", new RequeueInboxMessagesRequest([update, bum, bpm, 999]), Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var refusal = (await response.Content.ReadFromJsonAsync<InboxConfirmationRequiredDto>(Ct))!;
+        Assert.Equal(new InboxUnconfirmedDto(bum, "BUM", false), Assert.Single(refusal.NeedsConfirmation));
+        Assert.All(await StoredAsync(cs), m => Assert.Equal(InboxStatus.Dead, m.Status));
+    }
+
     [Fact(DisplayName = "An administrator sees and requeues only the inbox of the own tenant")]
     public async Task Tenants_are_apart()
     {
@@ -196,7 +298,7 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
         using var first = Admin(app, "AYT");
         using var second = Admin(app, "SAW");
 
-        Assert.Equal(HttpStatusCode.OK, (await first.PostAsync($"/api/inbox/messages/{rows.Dead}/requeue", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await first.PostAsync($"/api/inbox/messages/{rows.Dead}/requeue?confirm=true", null, Ct)).StatusCode);
 
         Assert.Equal((0, 2), ((await CountsAsync(first))["Dead"], (await CountsAsync(first))["Pending"]));
         Assert.Equal((1, 1), ((await CountsAsync(second))["Dead"], (await CountsAsync(second))["Pending"]));
