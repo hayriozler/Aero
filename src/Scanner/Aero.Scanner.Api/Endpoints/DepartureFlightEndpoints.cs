@@ -1,7 +1,6 @@
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Application.Mapping;
 using Aero.Scanner.Application.Interfaces;
-using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
@@ -13,23 +12,8 @@ namespace Aero.Scanner.Api.Endpoints;
 
 public static class DepartureFlightEndpoints
 {
-    public static IEndpointRouteBuilder MapDepartureFlightEndpoints(this IEndpointRouteBuilder app)
-    {
-        var flights = app.MapGroup("/api/departure/flights")
-            .RequireAuthorization(ScannerPolicies.AnyRole);
-
-        // ── Departure flights ──────────────────────────────────────────────────
-        flights.MapGet("", ListDepartureFlights)
-            .WithName("ListDepartureFlights")
-            .Produces<IReadOnlyList<DepartureFlightDto>>();
-
-        flights.MapGet("/{id:int}", GetDepartureFlight)
-            .WithName("GetDepartureFlight")
-            .Produces<DepartureFlightDto>()
-            .ProducesProblem(404);
-
-        return app;
-    }
+    public static IEndpointRouteBuilder MapDepartureFlightEndpoints(this IEndpointRouteBuilder app) =>
+        app.MapFlightQueries<DepartureFlightDto>("Departure", ListDepartureFlights, GetDepartureFlight);
 
     private static readonly DepartureFlightStatus[] _activeDepartureStatuses =
     [
@@ -119,16 +103,11 @@ public static class DepartureFlightEndpoints
     {
         var scope = httpContext.GetCompanyScope();
 
-        var fromUtc = (from ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-3))).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var toUtc = (to ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3))).ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
-
         var query = db.DepartureFlightSet
             .OwnedBy(scope)
-            .Where(f => f.ScheduledDateTime >= fromUtc && f.ScheduledDateTime <= toUtc);
+            .Listed(from, to, airlineCode, flightIataDate);
 
         if (!includeAll) query = query.Where(f => _activeDepartureStatuses.Contains(f.FlightStatus));
-        if (!string.IsNullOrWhiteSpace(airlineCode)) query = query.Where(f => f.AirlineCode == airlineCode.ToUpperInvariant());
-        if (!string.IsNullOrEmpty(flightIataDate)) query = query.Where(f => f.FlightIataDate == flightIataDate);
 
         var rows = await query
             .OrderBy(f => f.ScheduledDateTime)
