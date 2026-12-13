@@ -1,4 +1,4 @@
-using Aero.Scanner.Application.Services;
+using Aero.Scanner.Domain.ValueObjects;
 using Aero.Scanner.Contracts.Requests;
 using FluentValidation;
 
@@ -10,7 +10,7 @@ public sealed class CheckInBagRequestValidator : AbstractValidator<CheckInBagReq
     {
         RuleFor(x => x.TagNumber)
             .NotEmpty()
-            .Must(t => BagTagNumberService.TryParse(t, out _))
+            .Must(t => BagTagNumber.TryParse(t, out _))
             .WithMessage("'{PropertyValue}' is not a valid IATA 10-digit bag tag number.");
         RuleFor(x => x.FlightKey).NotEmpty();
         RuleFor(x => x.WeightKg).GreaterThan(0);
@@ -41,7 +41,7 @@ public sealed class TransferBagRequestValidator : AbstractValidator<TransferBagR
     {
         RuleFor(x => x.TagNumber)
             .NotEmpty()
-            .Must(t => BagTagNumberService.TryParse(t, out _))
+            .Must(t => BagTagNumber.TryParse(t, out _))
             .WithMessage("'{PropertyValue}' is not a valid IATA 10-digit bag tag number.");
         RuleFor(x => x.TargetFlightKey).NotEmpty();
         RuleFor(x => x.OperatorId).NotEmpty();
