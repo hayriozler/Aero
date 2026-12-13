@@ -1,5 +1,6 @@
 using Aero.Scanner.Application.TextMessages;
 using Aero.Shared.Contracts.Messaging;
+using Aero.Shared.Messaging;
 using Microsoft.Extensions.Options;
 
 namespace Aero.Scanner.DataExchange.TextMessageParserSource;
@@ -92,7 +93,8 @@ internal sealed class ParserFeedPump(IOptions<TextMessageParserSourceOptions> op
                     failed++;
                     if (key is not null)
                         heldBack.Add(key);
-                    logger.LogError(ex, "Tenant {TenantId}: storing {Feed} event {EventId} in the inbox failed; it stays unconsumed and is tried again.", tenantId, feed, id);
+                    logger.LogError("Tenant {TenantId}: storing {Feed} event {EventId} in the inbox failed; it stays unconsumed and is tried again: {Error}. {Stack}",
+                        tenantId, feed, id, InboxErrors.Describe(ex), InboxErrors.StackOf(ex));
                 }
             }
 

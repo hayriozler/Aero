@@ -10,6 +10,7 @@ public static class DependencyInjection
         services.AddScoped<HandlingAssignmentService>();
         services.AddScoped<Tracking.TrackingRecorder>();
         services.AddScoped<Scans.ScanReceipts>();
+        services.AddScoped<Inbox.InboxOperations>();
         services.AddScoped<TextMessages.IParsedMessageApplier, TextMessages.ParsedMessageApplier>();
         services.AddScoped<Flights.ITenantTimeZone, Flights.TenantTimeZone>();
         services.AddScoped<Flights.IFlightSyncService, Flights.FlightSyncService>();

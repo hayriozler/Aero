@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Aero.Scanner.Api.Extensions;
+using Aero.Scanner.Api.Tenancy;
 using Aero.Scanner.Application;
 using Aero.Scanner.Application.Validators;
 using Aero.Scanner.Contracts.Consts;
@@ -27,6 +28,7 @@ internal static class TrackingApiHost
     private const string _roleHeader = "X-Test-Role";
     private const string _companyHeader = "X-Test-Company";
     private const string _deviceHeader = "X-Test-Device";
+    private const string _tenantHeader = "X-Test-Tenant";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -57,7 +59,38 @@ internal static class TrackingApiHost
         return app;
     }
 
-    public static HttpClient Client(WebApplication app, string? role, string? company = null, string? device = null)
+    /// <summary>
+    /// As <see cref="StartAsync"/>, with several tenants, each with its own database: the caller's "tenant" claim chooses one
+    /// through the real tenant middleware.
+    /// </summary>
+    public static async Task<WebApplication> StartTenantsAsync(IReadOnlyDictionary<string, string> databases, Action<WebApplication> map)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Jwt:Key"] = new string('k', 64) });
+        builder.Services.AddSingleton<ITenantStore>(new Catalog(databases));
+        builder.Services.AddScoped<ITenantContext, TenantContext>();
+        builder.Services.AddScoped<ScannerTenantResolver>();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<QueryCollector>();
+        builder.Services.AddScannerInfrastructure();
+        builder.Services.AddScannerApplication();
+        builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+        builder.Services.AddAeroScanJwtAuth(builder.Configuration);
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>("test", _ => { });
+
+        var app = builder.Build();
+        app.UseAuthentication();
+        app.UseMiddleware<ScannerTenantMiddleware>();
+        app.UseAuthorization();
+        map(app);
+        await app.StartAsync(Ct);
+        return app;
+    }
+
+    public static HttpClient Client(WebApplication app, string? role, string? company = null, string? device = null, string? tenant = null)
     {
         var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         if (role is not null)
@@ -66,6 +99,8 @@ internal static class TrackingApiHost
             client.DefaultRequestHeaders.Add(_companyHeader, company);
         if (device is not null)
             client.DefaultRequestHeaders.Add(_deviceHeader, device);
+        if (tenant is not null)
+            client.DefaultRequestHeaders.Add(_tenantHeader, tenant);
         return client;
     }
 
@@ -83,9 +118,22 @@ internal static class TrackingApiHost
                 claims.Add(new(ScannerClaimTypes.CompanyCode, company));
             if (Request.Headers[_deviceHeader].ToString() is { Length: > 0 } device)
                 claims.Add(new("device_id", device));
+            if (Request.Headers[_tenantHeader].ToString() is { Length: > 0 } tenant)
+                claims.Add(new("tenant", tenant));
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
         }
+    }
+
+    private sealed class Catalog(IReadOnlyDictionary<string, string> databases) : ITenantStore
+    {
+        private readonly Dictionary<string, TenantInfo> _tenants = databases.ToDictionary(d => d.Key, d => new TenantInfo(d.Key, d.Key, d.Key, true,
+            [new TenantInterfaceInfo(TenantInterfaceSettingConst.ScannerInterfaceCodeKey,
+                [new TenantInterfaceSettingInfo(TenantInterfaceSettingConst.ScannerConnectionStringKey, d.Value)])]));
+
+        public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) => Task.FromResult(_tenants.GetValueOrDefault(tenantId));
+        public Task<IReadOnlyList<TenantInfo>> GetActiveTenantsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<TenantInfo>>([.. _tenants.Values]);
+        public void Invalidate() { }
     }
 
     private sealed class FixedTenant(string connectionString) : ITenantContext, ITenantStore

@@ -97,9 +97,9 @@ public sealed class InboxProcessor(IOptions<InboxOptions> options, TimeProvider 
         {
             envelope = JsonSerializer.Deserialize<MessageEnvelope>(row.Payload, JsonSerializerOptions.Web);
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            return Unreadable(row, "The payload is not a message envelope: " + ex.Message);
+            return Unreadable(row, "The payload is not a message envelope.");
         }
         if (envelope is null)
             return Unreadable(row, "The payload is not a message envelope.");
@@ -140,7 +140,7 @@ public sealed class InboxProcessor(IOptions<InboxOptions> options, TimeProvider 
     private async Task<InboxStep> RecordFailureAsync(Func<CancellationToken, ValueTask<AsyncServiceScope>> createScope,
         InboxMessage picked, Exception failure, CancellationToken ct)
     {
-        var error = $"{failure.GetType().Name}: {failure.GetBaseException().Message}";
+        var error = InboxErrors.Describe(failure);
         var step = await InTransactionAsync(createScope, async (_, store) =>
         {
             await store.LockAsync(wait: true, ct);
@@ -156,8 +156,9 @@ public sealed class InboxProcessor(IOptions<InboxOptions> options, TimeProvider 
             return row.Status == InboxStatus.Dead ? InboxStep.Dead : InboxStep.Failed;
         }, ct);
 
-        logger.LogError(failure, "Handling inbox message {Id} ({Type}) failed, attempt {Attempt}, result {Step}.",
-            picked.Id, picked.Type, picked.Attempts + 1, step);
+        // Not the exception itself: its message can quote the payload.
+        logger.LogError("Handling inbox message {Id} ({Type}) failed, attempt {Attempt}, result {Step}: {Error}. {Stack}",
+            picked.Id, picked.Type, picked.Attempts + 1, step, error, InboxErrors.StackOf(failure));
         return step;
     }
 

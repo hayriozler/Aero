@@ -68,6 +68,18 @@ is stored, and one that fails is tried again before any later one of that tenant
 cannot be stored goes back to the queue, which holds up the updates of every tenant until it can. The order is kept with one
 instance of the data exchange. The REST load at startup and `/api/flight-interface` apply flights directly.
 
+Inbox operations (`scanner-api`, administrators, the inbox of the own tenant): `GET /api/inbox/summary` (count and oldest age
+per status), `GET /api/inbox/messages?status=Dead` (also `source`, `type`, `afterId`, `limit`), and
+`POST /api/inbox/messages/{id}/requeue` or `POST /api/inbox/requeue` with `{"ids":[...]}` for dead and expired messages. No
+response carries a payload, and errors are kept as exception types without their message text. Handheld scan records are not
+shown and cannot be requeued. A requeued message is applied as if it were new: an old BSM, delete or unload can undo what
+newer messages did (`laterMessagesApplied` warns of this), and an expired one that still lacks its flight expires again at once.
+
+The data exchange checks the inbox of every Scanner tenant once a minute. It has no HTTP endpoint: a degraded result is a log
+warning and the metric `aero.inbox.degraded`; `aero.inbox.messages`, `aero.inbox.oldest.age` and `aero.inbox.handled` go with
+it. Degraded means: a pending message older than 5 minutes, one waiting more than 24 hours for its flight, more than 1000
+waiting, one dead or expired within the last 24 hours, or an inbox that cannot be read (`Inbox:Health`).
+
 A BRS flight date is the date at the station, in the tenant setting `SCANNER.TimeZone`, else `FLIGHT.TimeZone`, else UTC with a
 warning. Set it before `Aero.Scanner.Migrations` runs: it gives old flights their date once and does not redo it. Events of the
 parser find departures by that date; an arrival can be from one day before the departure date at its origin to two days after.

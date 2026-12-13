@@ -1,5 +1,6 @@
 using Aero.Scanner.Application;
 using Aero.Scanner.DataExchange.AeroFlightSource;
+using Aero.Scanner.DataExchange.Monitoring;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
 using Aero.Scanner.Infrastructure;
 using Aero.ServiceDefaults;
@@ -32,5 +33,8 @@ builder.AddAeroFlightSource();
 
 // Baggage and flight events from the Text Message Parser, for the tenants that have the text parser interface.
 builder.AddTextMessageParserSource();
+
+// Metrics and the health check of the inbox of every Scanner tenant.
+builder.Services.AddInboxMonitoring(builder.Configuration);
 
 await builder.Build().RunAsync();

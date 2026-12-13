@@ -164,7 +164,7 @@ public sealed class InboxTests(PostgresFixture postgres) : IClassFixture<Postgre
         Assert.Equal(["behind"], await host.EffectsAsync());
         var poison = (await host.RowsAsync())[0];
         Assert.Equal((InboxStatus.Dead, 8), (poison.Status, poison.Attempts));
-        Assert.Contains("cannot do this", poison.LastError);
+        Assert.Equal("InvalidOperationException", poison.LastError);
     }
 
     [Fact]
@@ -198,6 +198,45 @@ public sealed class InboxTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         Assert.Contains("version 2", Assert.Single(await host.RowsAsync()).LastError);
     }
+
+    [Fact]
+    public async Task Neither_the_stored_error_nor_the_log_of_a_failure_quotes_the_message()
+    {
+        await using var host = await HostAsync();
+        host.Handle = (_, _, name, _) => throw new InvalidOperationException($"No seat for {name}", new FormatException($"'{name}' is no number"));
+        await host.AcceptAsync("DOE/JOHN");
+
+        Assert.Equal(InboxStep.Failed, await host.ProcessNextAsync());
+
+        Assert.Equal("InvalidOperationException, caused by FormatException", Assert.Single(await host.RowsAsync()).LastError);
+        var line = Assert.Single(host.Logs, l => l.Contains("failed, attempt 1", StringComparison.Ordinal));
+        Assert.Contains("InvalidOperationException, caused by FormatException", line);
+        Assert.DoesNotContain(host.Logs, l => l.Contains("DOE", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_database_error_is_stored_with_its_state_only()
+    {
+        await using var host = await HostAsync();
+        host.Handle = async (db, _, _, ct) =>
+        {
+            await db.Database.ExecuteSqlRawAsync("DO $$ BEGIN RAISE EXCEPTION 'DOE/JOHN' USING ERRCODE = '23505'; END $$", ct);
+            return InboxResult.Done;
+        };
+        await host.AcceptAsync("a");
+
+        await host.ProcessNextAsync();
+
+        Assert.Equal("PostgresException (SQLSTATE 23505)", Assert.Single(await host.RowsAsync()).LastError);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("InvalidOperationException: seat of DOE/JOHN", "InvalidOperationException")]
+    [InlineData("The payload is not a message envelope: 'D' is invalid", "The payload is not a message envelope")]
+    [InlineData("No handler for message type x version 2.", "No handler for message type x version 2.")]
+    public void Stored_errors_of_earlier_builds_are_shown_without_their_message(string? stored, string? shown) =>
+        Assert.Equal(shown, InboxErrors.Shown(stored));
 
     [Fact]
     public async Task A_transient_database_error_restarts_the_transaction_and_leaves_nothing_behind()

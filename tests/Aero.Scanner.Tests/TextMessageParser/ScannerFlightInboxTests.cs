@@ -55,7 +55,7 @@ public partial class ScannerInboxTests
 
         var row = Assert.Single(await host.RowsAsync());
         Assert.Equal((InboxStatus.Pending, 1, "aodb", "flightsync"), (row.Status, row.Attempts, row.Source, row.OrderingKey));
-        Assert.Contains("sync failed", row.LastError);
+        Assert.Equal("InvalidOperationException", row.LastError);
         Assert.Empty(await EstimatesAsync(host));
 
         Assert.Equal(InboxStep.Processed, await host.StepAsync());

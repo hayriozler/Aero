@@ -75,8 +75,8 @@ internal sealed class AeroFlightUpdatesConsumer(
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "Storing the flight update with routing key {RoutingKey} failed; it goes back to the queue in {Seconds} seconds.",
-                    ea.RoutingKey, _requeueAfter.TotalSeconds);
+                logger.LogError("Storing the flight update with routing key {RoutingKey} failed; it goes back to the queue in {Seconds} seconds: {Error}. {Stack}",
+                    ea.RoutingKey, _requeueAfter.TotalSeconds, InboxErrors.Describe(ex), InboxErrors.StackOf(ex));
                 await Task.Delay(_requeueAfter, stoppingToken);
                 await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true, cancellationToken: stoppingToken);
             }

@@ -90,5 +90,6 @@ app.MapArrivalDayOffsetEndpoints();
 app.MapFlightInterfaceEndpoints();
 app.MapSystemConfigurationEndpoints();
 app.MapTrackingPointEndpoints();
+app.MapInboxEndpoints();
 
 await app.RunAsync();

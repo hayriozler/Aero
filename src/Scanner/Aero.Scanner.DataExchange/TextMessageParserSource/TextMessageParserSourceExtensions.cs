@@ -1,3 +1,4 @@
+using Aero.Scanner.DataExchange.Monitoring;
 using Aero.Scanner.Infrastructure.TextMessageParser;
 using Aero.Shared.Messaging;
 
@@ -30,6 +31,7 @@ public static class TextMessageParserSourceExtensions
         services.AddOptions<InboxOptions>().Bind(configuration.GetSection(InboxWorkerOptions.SectionName));
         services.AddOptions<InboxWorkerOptions>().Bind(configuration.GetSection(InboxWorkerOptions.SectionName));
         services.AddScoped<IInboxHandler, ParsedEventInboxHandler>();
+        services.AddInboxMetrics();
         return services;
     }
 }

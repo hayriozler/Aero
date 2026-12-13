@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Aero.Shared.Contracts.Messaging;
 using Aero.Shared.Infrastructure.Persistence;
@@ -77,6 +78,26 @@ public sealed class ManualClock : TimeProvider
     public void Advance(TimeSpan by) => _now += by;
 }
 
+internal sealed class CapturingLoggerProvider(ConcurrentQueue<string> lines) : ILoggerProvider
+{
+    public ILogger CreateLogger(string categoryName) => new Capture(categoryName, lines);
+
+    public void Dispose() { }
+
+    private sealed class Capture(string category, ConcurrentQueue<string> lines) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => category.StartsWith("Aero.", StringComparison.Ordinal);
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+                lines.Enqueue(formatter(state, exception) + exception);
+        }
+    }
+}
+
 /// <summary>A tenant database, the registrations of a host and a handler whose behaviour the test decides.</summary>
 public sealed class InboxTestHost : IAsyncDisposable
 {
@@ -96,10 +117,14 @@ public sealed class InboxTestHost : IAsyncDisposable
             return InboxResult.Done;
         };
 
+    /// <summary>Every line the registrations of this host logged.</summary>
+    public ConcurrentQueue<string> Logs { get; } = new();
+
     public InboxTestHost(string connectionString)
     {
         var services = new ServiceCollection();
-        services.AddLogging();
+        // The processor's lines only: what Entity Framework logs about a failed command is not the inbox's.
+        services.AddLogging(logging => logging.AddProvider(new CapturingLoggerProvider(Logs)));
         services.AddSingleton<TimeProvider>(Clock);
         services.AddDbContext<TestContextDb>((sp, options) => options.UseNpgsql(connectionString, npgsql => npgsql
             .ExecutionStrategy(dependencies => new PostgresRetryStrategy(dependencies,
