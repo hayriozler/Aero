@@ -2,10 +2,12 @@ using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.OpsFlights.Commands;
 using Aero.Flight.Contracts.Inbound;
 using Aero.Flight.Contracts.Topology;
+using Microsoft.Extensions.Logging;
 
 namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
 
-public sealed class ArrivalFlightCreatedProcessor(IFlightDbContext db, IFlightCreationService creationService)
+public sealed class ArrivalFlightCreatedProcessor(
+    IFlightDbContext db, IFlightCreationService creationService, ILogger<ArrivalFlightCreatedProcessor> logger)
     : FlightInboundProcessor<ArrivalFlightCreated>(db)
 {
     public override string MessageType => RoutingKeys.Inbound.ArrivalFlightCreated;
@@ -25,6 +27,9 @@ public sealed class ArrivalFlightCreatedProcessor(IFlightDbContext db, IFlightCr
             TerminalCode: m.TerminalCode,
             PaxTotal: m.PaxTotal);
 
-        await creationService.CreateArrivalAsync(input, ct);
+        var (outcome, _) = await creationService.CreateArrivalAsync(input, ct);
+        if (outcome != CreateFlightOutcome.Created)
+            logger.LogWarning("Inbound arrival create of {Airline}{FlightNumber} on {Date} was rejected: {Outcome}.",
+                m.AirlineCode, m.FlightNumber, DateOnly.FromDateTime(m.Sta.Date), outcome);
     }
 }

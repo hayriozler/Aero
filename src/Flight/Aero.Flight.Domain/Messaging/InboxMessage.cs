@@ -2,6 +2,8 @@ namespace Aero.Flight.Domain.Messaging;
 
 public sealed class InboxMessage
 {
+    public const int LastErrorMaxLength = 1000;
+
     public long Id { get; private set; }
     public string Source { get; private set; } = string.Empty;
     public string MessageType { get; private set; } = string.Empty;
@@ -31,8 +33,21 @@ public sealed class InboxMessage
     // permanently-unmatchable message (bad flight number, stale data) gets retried forever.
     public void MarkFailed(string error, DateTimeOffset at)
     {
-        Attempts++;
-        LastError = error;
+        RecordError(error);
         ProcessedAt = at;
+    }
+
+    // A failure that may not happen again: the message stays pending for the next run.
+    public void MarkForRetry(string error)
+    {
+        RecordError(error);
+        ProcessedAt = null;
+    }
+
+    private void RecordError(string error)
+    {
+        Attempts++;
+        // A longer text cannot be stored, and the failed save would leave the whole batch pending.
+        LastError = error.Length > LastErrorMaxLength ? error[..LastErrorMaxLength] : error;
     }
 }

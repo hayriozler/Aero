@@ -6,6 +6,15 @@ RabbitMQ management UI: **Exchanges → aeroflight.inbound → Publish message**
 shown under each example, add a `tenant` header (**required** — `InboxConsumerService` drops any
 message without one), and paste the JSON body.
 
+## What happens to a message that fails
+
+The inbox (`ops."InboxMessage"`) marks a failed message as processed, with `Attempts` and `LastError`; it is not tried
+again and the cleanup job deletes it after 7 days. That covers a routing key nothing processes (today `schedule.*.received`,
+`mvt.received` and `ldm.received`), a payload that cannot be read and a change the database refuses. A transient database
+error (lost connection, deadlock, serialization failure) leaves the message pending: the run stops there and the next one
+takes it again, ahead of the messages behind it. A create for a flight that already exists is logged as a warning and
+recorded as processed.
+
 ## Datetime convention: UTC, or local time with an explicit offset
 
 Every `DateTimeOffset` field always carries its offset as part of the value — `"...Z"` (UTC) and

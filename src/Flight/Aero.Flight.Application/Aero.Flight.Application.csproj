@@ -16,4 +16,9 @@
     <ProjectReference Include="..\Aero.Flight.Domain\Aero.Flight.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- InboxProcessorJobTests runs one batch of the job without Quartz. -->
+    <InternalsVisibleTo Include="Aero.Flight.Tests" />
+  </ItemGroup>
+
 </Project>

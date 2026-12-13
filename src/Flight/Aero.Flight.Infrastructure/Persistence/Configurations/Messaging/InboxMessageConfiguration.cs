@@ -15,7 +15,7 @@ internal sealed class InboxMessageConfiguration : IEntityTypeConfiguration<Inbox
         builder.Property(m => m.Source).IsRequired().HasMaxLength(100);
         builder.Property(m => m.MessageType).IsRequired().HasMaxLength(200);
         builder.Property(m => m.Payload).IsRequired();
-        builder.Property(m => m.LastError).HasMaxLength(1000);
+        builder.Property(m => m.LastError).HasMaxLength(InboxMessage.LastErrorMaxLength);
 
         builder.HasIndex(m => m.ProcessedAt);
 
