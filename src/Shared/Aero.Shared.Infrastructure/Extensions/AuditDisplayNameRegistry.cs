@@ -1,12 +1,13 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 
 namespace Aero.Shared.Infrastructure.Extensions;
 
 internal static class AuditDisplayNameRegistry
 {
-    private static readonly Dictionary<(Type, string), string> _displayNames = [];
-    private static readonly Dictionary<(Type, string), bool> _ignored = [];
-    private static readonly Dictionary<(Type, string), Func<object, bool>> _redacted = [];
+    private static readonly ConcurrentDictionary<(Type, string), string> _displayNames = new();
+    private static readonly ConcurrentDictionary<(Type, string), bool> _ignored = new();
+    private static readonly ConcurrentDictionary<(Type, string), Func<object, bool>> _redacted = new();
 
     internal static void Register(Type entityType, string propertyName, string displayName) =>
         _displayNames[(entityType, propertyName)] = displayName;

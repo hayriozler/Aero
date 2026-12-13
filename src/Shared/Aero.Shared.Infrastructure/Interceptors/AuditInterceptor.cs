@@ -4,6 +4,8 @@ using Aero.Shared.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Text.Json;
 
@@ -17,14 +19,18 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
     private bool _writingAudit;
     private readonly List<PendingAudit> _pending = [];
 
-    private static readonly Lazy<Dictionary<Type, Func<AuditLogBase>>> _auditFactoriesLazy =
-        new(BuildFactories, LazyThreadSafetyMode.ExecutionAndPublication);
+    private static readonly ConcurrentDictionary<Type, Func<AuditLogBase>> _auditFactories = new();
 
-    private static Dictionary<Type, Func<AuditLogBase>> BuildFactories() =>
-        AuditLogTypeRegistry.All
-            .ToDictionary(
-                kv => kv.Key,
-                kv => Expression.Lambda<Func<AuditLogBase>>(Expression.New(kv.Value)).Compile());
+    // Asked per entity type, not copied once: a model built later adds its types.
+    private static bool TryGetFactory(Type entityType, [NotNullWhen(true)] out Func<AuditLogBase>? factory)
+    {
+        if (_auditFactories.TryGetValue(entityType, out factory))
+            return true;
+        if (!AuditLogTypeRegistry.TryGet(entityType, out var logType))
+            return false;
+        factory = _auditFactories.GetOrAdd(entityType, Expression.Lambda<Func<AuditLogBase>>(Expression.New(logType!)).Compile());
+        return true;
+    }
 
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
@@ -56,7 +62,7 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
         foreach (var entry in context.ChangeTracker.Entries())
         {
             if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-                && _auditFactoriesLazy.Value.ContainsKey(entry.Entity.GetType()))
+                && TryGetFactory(entry.Entity.GetType(), out _))
             {
                 _pending.Add(new PendingAudit(entry));
             }
@@ -105,7 +111,7 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
 
         foreach (var p in pending)
         {
-            if (_auditFactoriesLazy.Value.TryGetValue(p.EntityType, out var factory))
+            if (TryGetFactory(p.EntityType, out var factory))
             {
                 var log = factory();
                 log.Action = p.State.ToString();

@@ -1,8 +1,10 @@
-﻿namespace Aero.Shared.Infrastructure.Extensions;
+﻿using System.Collections.Concurrent;
+namespace Aero.Shared.Infrastructure.Extensions;
 
+// The registries are filled while EF models are built, which can happen while another context is saving.
 public static class AuditLogTypeRegistry
 {
-    private static readonly Dictionary<Type, Type> _map = [];
+    private static readonly ConcurrentDictionary<Type, Type> _map = new();
 
     internal static void Register(Type entityType, Type logType) =>
         _map[entityType] = logType;
@@ -10,5 +12,4 @@ public static class AuditLogTypeRegistry
     public static bool TryGet(Type entityType, out Type? logType) =>
         _map.TryGetValue(entityType, out logType);
 
-    public static IReadOnlyDictionary<Type, Type> All => _map;
 }

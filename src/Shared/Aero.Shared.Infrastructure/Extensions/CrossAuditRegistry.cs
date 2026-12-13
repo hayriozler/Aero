@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Aero.Shared.Infrastructure.Extensions;
 
@@ -9,7 +10,7 @@ public static class CrossAuditRegistry
         Func<object, string> ExtractTargetKey,
         string ActionPrefix);
 
-    private static readonly Dictionary<Type, Rule> _rules = [];
+    private static readonly ConcurrentDictionary<Type, Rule> _rules = new();
 
     internal static void Register(Type entityType, Rule rule) =>
         _rules[entityType] = rule;
