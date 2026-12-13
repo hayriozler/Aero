@@ -35,10 +35,4 @@ public sealed class CompanyApiClient(HttpClient http)
             return (true, await response.Content.ReadFromJsonAsync<CompanyDto>(ct), null);
         return (false, null, await response.ReadApiErrorAsync(ct));
     }
-
-    public async Task<bool> DeactivateAsync(string code, CancellationToken ct = default)
-    {
-        var response = await http.DeleteAsync($"/api/companies/{code}", ct);
-        return response.IsSuccessStatusCode;
-    }
 }

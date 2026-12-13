@@ -35,6 +35,8 @@
   <ItemGroup>
     <!-- The handheld app targets Android only; its plain classes under test are compiled from source. -->
     <Compile Include="..\..\src\Scanner\Aero.Scanner.Mobile\Services\PendingScans.cs" Link="Mobile\PendingScans.cs" />
+    <!-- The web app is a front end the tests do not reference; its API client under test is compiled from source. -->
+    <Compile Include="..\..\src\Scanner\Aero.Scanner.WebApp\Services\DepartureBagApiClient.cs" Link="WebApp\DepartureBagApiClient.cs" />
   </ItemGroup>
 
   <ItemGroup>

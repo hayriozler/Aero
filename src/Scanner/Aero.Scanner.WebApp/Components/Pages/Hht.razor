@@ -336,14 +336,4 @@
         }
         else Snackbar.Add(err ?? "Failed to unassign.", Severity.Error);
     }
-
-    private async Task DeactivateAsync(HandheldTerminalDto h)
-    {
-        if (await Api.DeactivateAsync(h.Id))
-        {
-            Snackbar.Add($"{h.DeviceId} deactivated.", Severity.Info);
-            _terminals = await Api.GetAllAsync();
-        }
-        else Snackbar.Add("Failed to deactivate terminal.", Severity.Error);
-    }
 }

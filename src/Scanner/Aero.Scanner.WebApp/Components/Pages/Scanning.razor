@@ -24,7 +24,7 @@
                     <span class="text-on-surface-variant font-label text-xs uppercase tracking-widest">Baggage Reconciliation</span>
                 </div>
                 <h1 class="font-headline text-4xl font-bold text-on-surface tracking-tighter">
-                    @(_selectedFlightId.HasValue ? _selectedFlightId.Value.ToString() : "SELECT A FLIGHT")
+                    @(SelectedFlight is { } selected ? $"{selected.AirlineCode} {selected.FlightNumber}" : "SELECT A FLIGHT")
                 </h1>
                 @if (_bags.Count > 0)
                 {
@@ -43,12 +43,12 @@
             </div>
 
             <div class="flex gap-3 flex-wrap">
-                <select @bind="_selectedFlightId"
+                <select @bind="_selectedFlightId" @bind:after="ClearBags"
                         class="bg-surface-container-highest border-none text-on-surface font-headline text-xs uppercase px-4 py-3 focus:ring-0 focus:bg-surface-bright">
                     <option value="">-- Select Flight --</option>
                     @foreach (var f in _flights)
                     {
-                        <option value="@f.RemoteSystemId">@f.RemoteSystemId — @f.Destination</option>
+                        <option value="@f.Id">@f.AirlineCode @f.FlightNumber @f.FlightIataDate — @f.Destination</option>
                     }
                 </select>
                 <button @onclick="LoadBagsAsync"
@@ -60,6 +60,13 @@
             </div>
         </div>
     </div>
+
+    @if (_loadError is not null)
+    {
+        <div class="bg-error/10 text-error px-6 py-4 font-headline text-xs uppercase tracking-widest" role="alert">
+            @_loadError
+        </div>
+    }
 
     @if (_bags.Count > 0 || _loading)
     {
@@ -174,6 +181,12 @@
             </div>
         </div>
     }
+    else if (_loadedFlightId.HasValue && _loadError is null)
+    {
+        <div class="text-center py-16 text-on-surface-variant font-headline uppercase tracking-widest text-sm">
+            No bags for this flight
+        </div>
+    }
     else if (!_selectedFlightId.HasValue)
     {
         <div class="text-center py-16 text-on-surface-variant font-headline uppercase tracking-widest text-sm">
@@ -187,6 +200,10 @@
     private IReadOnlyList<DepartureBagDto> _bags = [];
     private int? _selectedFlightId;
     private bool _loading;
+    private string? _loadError;
+    private int? _loadedFlightId;
+
+    private DepartureFlightDto? SelectedFlight => _flights.FirstOrDefault(f => f.Id == _selectedFlightId);
     private CancellationTokenSource _cts = new();
 
     private int _loadedCount  => _bags.Count(b => b.DepartureBaggageStatus is DepartureBaggageStatus.Loaded);
@@ -204,8 +221,20 @@
     {
         if (!_selectedFlightId.HasValue) return;
         _loading = true;
-        _bags = await BagApi.GetBagsForFlightAsync(_selectedFlightId.Value, _cts.Token);
+        ClearBags();
+        var flightId = _selectedFlightId.Value;
+        var (bags, error) = await BagApi.GetBagsForFlightAsync(flightId, _cts.Token);
+        // The answer for a flight that is no longer selected is dropped.
+        if (flightId == _selectedFlightId)
+            (_bags, _loadError, _loadedFlightId) = (bags, error, flightId);
         _loading = false;
+    }
+
+    private void ClearBags()
+    {
+        _bags = [];
+        _loadError = null;
+        _loadedFlightId = null;
     }
 
     private static string ClassBadge(BaggageClass cls) => cls switch

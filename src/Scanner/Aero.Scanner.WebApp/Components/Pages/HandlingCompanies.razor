@@ -236,17 +236,4 @@
             _formError = error ?? "An unexpected error occurred.";
         }
     }
-
-    private async Task DeactivateAsync(CompanyDto c)
-    {
-        if (await Api.DeactivateAsync(c.Code))
-        {
-            Snackbar.Add($"{c.Name} deactivated.", Severity.Info);
-            _companies = (await Api.GetAllAsync()).Where(x => x.Type == "HandlingAgent").ToList();
-        }
-        else
-        {
-            Snackbar.Add("Failed to deactivate company.", Severity.Error);
-        }
-    }
 }

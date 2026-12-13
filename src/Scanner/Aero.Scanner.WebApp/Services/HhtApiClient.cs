@@ -43,10 +43,4 @@ public sealed class HhtApiClient(HttpClient http)
             return (true, await response.Content.ReadFromJsonAsync<HandheldTerminalDto>(ct), null);
         return (false, null, await response.ReadApiErrorAsync(ct));
     }
-
-    public async Task<bool> DeactivateAsync(int id, CancellationToken ct = default)
-    {
-        var response = await http.DeleteAsync($"/api/hht/{id}", ct);
-        return response.IsSuccessStatusCode;
-    }
 }
