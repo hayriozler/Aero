@@ -1,3 +1,4 @@
+using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Contracts.Responses.Flights;
 using Aero.Flight.Web.Services.Flights;
 using Aero.Shared.Application.Managers;
@@ -222,7 +223,7 @@ public partial class FlightEditPanel
             FlightResponse response;
             if (_isArrival)
             {
-                var request = new UpdateArrivalRequest(
+                var request = new UpdateArrivalFlightRequest(
                     scheduled,
                     _model.AirportCode,
                     _model.FlightTypeCode,
@@ -261,7 +262,7 @@ public partial class FlightEditPanel
             }
             else
             {
-                var request = new UpdateDepartureRequest(
+                var request = new UpdateDepartureFlightRequest(
                     scheduled,
                     _model.AirportCode,
                     _model.FlightTypeCode,

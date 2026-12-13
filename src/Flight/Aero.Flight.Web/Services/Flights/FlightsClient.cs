@@ -25,8 +25,8 @@ public interface IFlightsClient
 
     Task<ArrivalFlightDetail> GetArrivalDetailAsync(long id, CancellationToken ct = default);
     Task<DepartureFlightDetail> GetDepartureDetailAsync(long id, CancellationToken ct = default);
-    Task<FlightResponse> UpdateArrivalAsync(long id, UpdateArrivalRequest request, CancellationToken ct = default);
-    Task<FlightResponse> UpdateDepartureAsync(long id, UpdateDepartureRequest request, CancellationToken ct = default);
+    Task<FlightResponse> UpdateArrivalAsync(long id, UpdateArrivalFlightRequest request, CancellationToken ct = default);
+    Task<FlightResponse> UpdateDepartureAsync(long id, UpdateDepartureFlightRequest request, CancellationToken ct = default);
     Task DeleteArrivalAsync(long id, bool deleteLinkedFlight = false, CancellationToken ct = default);
     Task DeleteDepartureAsync(long id, bool deleteLinkedFlight = false, CancellationToken ct = default);
     Task UnlinkArrivalAsync(long id, CancellationToken ct = default);
@@ -144,10 +144,10 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
     public Task<DepartureFlightDetail> GetDepartureDetailAsync(long id, CancellationToken ct = default)
         => GetAsync<DepartureFlightDetail>($"{_route}/departures/{id}", ct);
 
-    public Task<FlightResponse> UpdateArrivalAsync(long id, UpdateArrivalRequest request, CancellationToken ct = default)
+    public Task<FlightResponse> UpdateArrivalAsync(long id, UpdateArrivalFlightRequest request, CancellationToken ct = default)
         => PutForResultAsync<FlightResponse>($"{_route}/arrivals/{id}", request, ct);
 
-    public Task<FlightResponse> UpdateDepartureAsync(long id, UpdateDepartureRequest request, CancellationToken ct = default)
+    public Task<FlightResponse> UpdateDepartureAsync(long id, UpdateDepartureFlightRequest request, CancellationToken ct = default)
         => PutForResultAsync<FlightResponse>($"{_route}/departures/{id}", request, ct);
 
     public Task DeleteArrivalAsync(long id, bool deleteLinkedFlight = false, CancellationToken ct = default)
