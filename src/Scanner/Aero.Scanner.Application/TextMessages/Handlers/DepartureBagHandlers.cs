@@ -58,21 +58,12 @@ public abstract class DepartureBsmHandler(BrsOperations ops, string messageType,
         var db = Ops.Db;
         var destination = BrsOperations.Trim(e.Onwards.Count > 0 ? e.Onwards[^1].Destination : e.Destination ?? flight.DestinationAirport, 3) ?? string.Empty;
         var isOnward = e.Onwards.Count > 0;
-        var security = BrsOperations.Trim(p.SecurityNumber, 5);
-        var sequence = BrsOperations.Trim(p.SequenceNumber, 5);
         var tags = TagsOf(e).ToList();
-        var passenger = await PassengerMatching.FindAsync(db.DepartureFlightPassengerSet.Where(x => x.FlightId == flight.Id),
-            BrsOperations.Trim(name, 55)!, security, sequence,
-            (ids, token) => db.DepartureBagSet.Where(b => tags.Contains(b.TagNumber) && ids.Contains(b.FlightPassengerId))
-                .Select(b => b.FlightPassengerId).ToListAsync(token), ct);
-        if (passenger is null)
-        {
-            passenger = DepartureFlightPassenger.Create(flight.Id, BrsOperations.Trim(name, 55)!, security, sequence, destination, isOnward, BrsOperations.Trim(p.SeatNumber, 8));
-            db.DepartureFlightPassengerSet.Add(passenger);
-            await db.SaveChangesAsync(ct); // the bags need its id
-        }
-        else
-            passenger.ApplyMessage(security, sequence, BrsOperations.Trim(p.SeatNumber, 8), destination, isOnward);
+        var message = MessagePassenger.Of(p, name);
+        var passenger = await PassengerMatching.ResolveAsync(db, db.DepartureFlightPassengerSet, flight.Id, message,
+            db.DepartureBagSet.Where(b => tags.Contains(b.TagNumber)).Select(b => b.FlightPassengerId),
+            () => DepartureFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence, destination, isOnward, message.Seat),
+            found => found.ApplyMessage(message.Security, message.Sequence, message.Seat, destination, isOnward), ct);
 
         var bagClass = await Ops.ClassOfAsync(e.AirlineCode, p.Class, ct);
         List<DepartureBag> bags = [];

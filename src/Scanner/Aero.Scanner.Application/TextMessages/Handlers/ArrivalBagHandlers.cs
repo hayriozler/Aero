@@ -89,22 +89,12 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
             }
         }
 
-        var security = BrsOperations.Trim(p.SecurityNumber, 5);
-        var sequence = BrsOperations.Trim(p.SequenceNumber, 5);
-        var seat = BrsOperations.Trim(p.SeatNumber, 8);
-        var passenger = await PassengerMatching.FindAsync(db.ArrivalFlightPassengerSet.Where(x => x.FlightId == flight.Id),
-            BrsOperations.Trim(name, 55)!, security, sequence,
-            (ids, token) => db.ArrivalBagSet.Where(b => b.TagNumber == tag && ids.Contains(b.FlightPassengerId))
-                .Select(b => b.FlightPassengerId).ToListAsync(token), ct);
-        if (passenger is null)
-        {
-            passenger = ArrivalFlightPassenger.Create(flight.Id, BrsOperations.Trim(name, 55)!, security, sequence,
-                BrsOperations.Trim(e.ArrivalAirport, 3) ?? string.Empty, false, seat);
-            db.ArrivalFlightPassengerSet.Add(passenger);
-            await db.SaveChangesAsync(ct); // the bag needs its id
-        }
-        else
-            passenger.ApplyMessage(security, sequence, seat);
+        var message = MessagePassenger.Of(p, name);
+        var passenger = await PassengerMatching.ResolveAsync(db, db.ArrivalFlightPassengerSet, flight.Id, message,
+            db.ArrivalBagSet.Where(b => b.TagNumber == tag).Select(b => b.FlightPassengerId),
+            () => ArrivalFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence,
+                BrsOperations.Trim(e.ArrivalAirport, 3) ?? string.Empty, false, message.Seat),
+            found => found.ApplyMessage(message.Security, message.Sequence, message.Seat), ct);
 
         var bagClass = await Ops.ClassOfAsync(e.AirlineCode, p.Class ?? e.InboundClass, ct);
         var bag = await FindBagAsync(tag, flight.Id, ct);
