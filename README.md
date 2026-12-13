@@ -114,6 +114,9 @@ $hash = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2($secret, $salt, 10000
 "$([Convert]::ToBase64String($salt)).$([Convert]::ToBase64String($hash))"
 ```
 
+`TextMessageParser.http` reads the secret of `Aero.TextMessageParser.Client` from the environment variable
+`AERO_PARSER_CLIENT_SECRET`; set it before starting the editor. Do not write secrets into `.http` files.
+
 The AppHost reads these parameters from its user secrets: `postgres-password`, `rabbitmq-password`,
 `seed-admin-password`, `seed-normal-password`, `seed-readonly-password`, `tenancy-encryption-key`
 (base64, 32 bytes), `fids-jwt-key`, `flight-jwt-key`, `textparser-jwt-key` and `fids-client-secret`. The JWT keys must be at

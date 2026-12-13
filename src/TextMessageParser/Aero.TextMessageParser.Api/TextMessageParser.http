@@ -2,7 +2,7 @@
 @tenant = AYT
 # A client app of the tenant (ClientApps table in the tenant catalog, created by the tenant migrations).
 @clientId = Aero.TextMessageParser.Client
-@clientSecret = B68j8gpJvnLQfULnsm9aus3002BuRVugm7vFyfITZ1bd0AK1tPa
+@clientSecret = {{$processEnv AERO_PARSER_CLIENT_SECRET}}
 
 ### ============ Client token ============
 # Run this first: the other requests send the token it returns. The token carries the tenant.
