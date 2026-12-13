@@ -84,6 +84,10 @@ tenant's home airport as the station. Handheld operations and BSM / BUM messages
 old tables are no longer written. When this version is first deployed, stop `scanner-api` and the data exchange, run the
 migrator, then start them: that run copies what the earlier version wrote last. The old tables are not changed.
 
+The load, force load and unload requests of a handheld may carry a `ScanId`. `scanner-api` records it in the same inbox
+(`Source` `device:{id}`) in the transaction of the action, so a repeated request answers with the bag as it is now and changes
+nothing. A refused or failed request records nothing. The record is kept as long as other processed inbox rows (30 days).
+
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
 password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only
 `Aero.Fids` (FIDS calling the Flight API), from the AppHost parameter `fids-client-secret`. For an external system,

@@ -33,6 +33,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The handheld app targets Android only; its plain classes under test are compiled from source. -->
+    <Compile Include="..\..\src\Scanner\Aero.Scanner.Mobile\Services\PendingScans.cs" Link="Mobile\PendingScans.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

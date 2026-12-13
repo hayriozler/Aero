@@ -1,4 +1,5 @@
 using Aero.Scanner.Contracts.Dtos;
+using Aero.Scanner.Contracts.Enums;
 using Aero.Scanner.Contracts.Requests;
 using Aero.Scanner.Mobile.Config;
 using Aero.Scanner.Mobile.Controls;
@@ -11,10 +12,10 @@ namespace Aero.Scanner.Mobile.Pages;
 // Baggage unload of the arrival flight picked in the flight menu: type or scan the bag tag, check the bag, press UNLOAD.
 public partial class ArrivalBaggageUnloadPage : GridPage
 {
-    public ArrivalBaggageUnloadPage(ApiClient api, AppConfig config) : base(
+    public ArrivalBaggageUnloadPage(ApiClient api, AppConfig config, PendingScans scans) : base(
         GridViewModel.Query(Strings.MenuBaggageUnload, api, Strings.QueryBagTagHint, flightScoped: true, SearchAsync,
             new GridAction(Strings.ActionUnload, Describe, NeedsReason: false,
-                (a, row, _, flightId, ct) => UnloadAsync(a, config, row, flightId, ct))),
+                (a, row, _, flightId, ct) => UnloadAsync(a, config, scans, row, flightId, ct))),
         Columns())
         => InitializeComponent();
 
@@ -28,14 +29,22 @@ public partial class ArrivalBaggageUnloadPage : GridPage
     private static string Describe(object row) =>
         row is ArrivalBagSearchResultDto b ? $"{b.TagNumber} · {b.PassengerName} · {b.AirlineCode}{b.FlightNumber} · {b.Status}" : string.Empty;
 
-    private static async Task<ApiResult<string>> UnloadAsync(ApiClient api, AppConfig config, object row, int flightId, CancellationToken ct)
+    private static async Task<ApiResult<string>> UnloadAsync(ApiClient api, AppConfig config, PendingScans scans, object row, int flightId,
+        CancellationToken ct)
     {
         var bag = (ArrivalBagSearchResultDto)row;
+        var key = $"arrival:{bag.BagId}";
         var result = await api.PostPlainAsync<ArrivalBagSearchResultDto>(
-            $"api/arrival/bags/{bag.BagId}/unload", new UnloadBagRequest(config.HhtName.Trim(), flightId), ct);
-        return result.Success
-            ? ApiResult<string>.Ok(Strings.BagUnloaded(bag.TagNumber), result.StatusCode)
-            : ApiResult<string>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);
+            $"api/arrival/bags/{bag.BagId}/unload",
+            new UnloadBagRequest(config.HhtName.Trim(), flightId, scans.IdFor(key, $"unload:{flightId}")), ct);
+        if (!result.Success)
+            return ApiResult<string>.Fail(result.Error ?? Strings.ErrorRequestFailed, result.StatusCode);
+
+        scans.Done(key);
+        // As in BagQuery: a repeat answers with the bag as it is now.
+        return result.Data is { Status: ArrivalBaggageStatus.Waiting }
+            ? ApiResult<string>.Fail(Strings.BagChangedSince(bag.TagNumber, nameof(ArrivalBaggageStatus.Waiting)), result.StatusCode)
+            : ApiResult<string>.Ok(Strings.BagUnloaded(bag.TagNumber), result.StatusCode);
     }
 
     private static IReadOnlyList<GridColumn> Columns() =>

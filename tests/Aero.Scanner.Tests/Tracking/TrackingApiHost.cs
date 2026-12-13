@@ -26,6 +26,7 @@ internal static class TrackingApiHost
 {
     private const string _roleHeader = "X-Test-Role";
     private const string _companyHeader = "X-Test-Company";
+    private const string _deviceHeader = "X-Test-Device";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -56,13 +57,15 @@ internal static class TrackingApiHost
         return app;
     }
 
-    public static HttpClient Client(WebApplication app, string? role, string? company = null)
+    public static HttpClient Client(WebApplication app, string? role, string? company = null, string? device = null)
     {
         var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         if (role is not null)
             client.DefaultRequestHeaders.Add(_roleHeader, role);
         if (company is not null)
             client.DefaultRequestHeaders.Add(_companyHeader, company);
+        if (device is not null)
+            client.DefaultRequestHeaders.Add(_deviceHeader, device);
         return client;
     }
 
@@ -78,6 +81,8 @@ internal static class TrackingApiHost
                 [new(ClaimTypes.Role, role), new(ScannerClaimTypes.CompanyType, nameof(CompanyType.HandlingAgent)), new("unique_name", "agent")];
             if (Request.Headers[_companyHeader].ToString() is { Length: > 0 } company)
                 claims.Add(new(ScannerClaimTypes.CompanyCode, company));
+            if (Request.Headers[_deviceHeader].ToString() is { Length: > 0 } device)
+                claims.Add(new("device_id", device));
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
         }

@@ -124,3 +124,7 @@ There is no user sign-in. The handheld authenticates as a device:
   The API re-checks the bag state (`CanLoad`, `CanUnload`, `CanForceLoad`) and returns 409 with the reason.
 - Load, unload and force load post the flight the operator picked (`FlightId`). The API answers 409 when the bag belongs to
   another flight. `FlightId` is required for force load (400 without it) and checked when sent for load and unload.
+- Each of these posts carries a `ScanId` (`Services/PendingScans`). The same button on the same bag, with the same flight and
+  reason, sends the same id until the API answers with success, so an action whose answer was lost is not applied twice. The
+  API then answers with the bag as it is now; if that is no longer the state the action leads to, the app says so instead of
+  confirming. The ids are kept in memory only; there is no offline queue.
