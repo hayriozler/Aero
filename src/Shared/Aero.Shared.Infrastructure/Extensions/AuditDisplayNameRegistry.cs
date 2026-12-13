@@ -6,12 +6,20 @@ internal static class AuditDisplayNameRegistry
 {
     private static readonly Dictionary<(Type, string), string> _displayNames = [];
     private static readonly Dictionary<(Type, string), bool> _ignored = [];
+    private static readonly Dictionary<(Type, string), Func<object, bool>> _redacted = [];
 
     internal static void Register(Type entityType, string propertyName, string displayName) =>
         _displayNames[(entityType, propertyName)] = displayName;
 
     internal static void RegisterIgnore(Type entityType, string propertyName) =>
         _ignored[(entityType, propertyName)] = true;
+
+    internal static void RegisterRedaction(Type entityType, string propertyName, Func<object, bool> when) =>
+        _redacted[(entityType, propertyName)] = when;
+
+    // Whether the value this entity holds in the property must stay out of its history.
+    internal static bool IsRedacted(object entity, string propertyName) =>
+        _redacted.TryGetValue((entity.GetType(), propertyName), out var when) && when(entity);
 
     internal static string Resolve(Type entityType, string propertyName) =>
         _displayNames.TryGetValue((entityType, propertyName), out var name)

@@ -62,12 +62,12 @@ internal static class TrackingApiHost
         builder.Services.AddScannerInfrastructure();
         builder.Services.AddScannerApplication();
         builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+        builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
         builder.Services.AddAeroScanJwtAuth(builder.Configuration);
         if (realTokens)
         {
             builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
             builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
-            builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
         }
         else
         {
@@ -102,6 +102,7 @@ internal static class TrackingApiHost
         builder.Services.AddScannerInfrastructure();
         builder.Services.AddScannerApplication();
         builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+        builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
         builder.Services.AddAeroScanJwtAuth(builder.Configuration);
         builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>("test", _ => { });
 

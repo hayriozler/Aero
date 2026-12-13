@@ -80,9 +80,18 @@ in Shared), and it rejects the `Admin` role. Seeded: Admin has all permissions, 
 
 ## Audit
 
-`GET /api/audits/{entityType}?pk=<json>` is the Shared endpoint (policy AnyRole, unwrapped `AuditEntryDto[]`:
-`id, action, snapshot, timestamp, changedBy`). `entityType` is the entity class name (`User`, `Role`, `Company`, `DepartureFlight`, ...)
-and `pk` the primary key JSON, e.g. `{"Id":5}` for a user. `/api/users/{id}/audit` is the wrapped shortcut for users.
+`GET /api/audits/{entityType}?pk=<json>` is the Shared endpoint (unwrapped `AuditEntryDto[]`:
+`id, action, snapshot, timestamp, changedBy`). `entityType` is the entity class name and `pk` the primary key JSON, e.g.
+`{"Id":5}` for a user. Served types (`AuditHistoryEndpoints`), everything else is 404:
+
+- `Company`, `AirlineHandlingContract`: Admin.
+- `User`, `HandheldTerminal`: Admin, RamSupervisor.
+- `DepartureFlight`, `ArrivalFlight`, `AirlineClassMap`, `ArrivalDayOffset`, `ContainerType`, `ContainerTypeClass`,
+  `FlightStatusMap`, `ResourceStatusMap`: any signed-in role.
+
+Without the Admin role, the history of a user, terminal or flight is served only for a record of the caller's company
+(404 otherwise, also for a deleted record), and `pk` must be exactly `{"Id":n}`. The values of the `ExitPassword` and
+`DeviceKey` settings are recorded as `***`. `/api/users/{id}/audit` is the wrapped shortcut for users.
 
 ## Breaking changes summary
 

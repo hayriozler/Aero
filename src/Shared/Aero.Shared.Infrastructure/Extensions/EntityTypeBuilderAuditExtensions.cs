@@ -27,6 +27,21 @@ public static class EntityTypeBuilderAuditExtensions
         return builder;
     }
 
+    /// <summary>
+    /// The history records that the property changed, but shows <c>***</c> instead of its value, for the entities
+    /// <paramref name="when"/> picks.
+    /// </summary>
+    public static EntityTypeBuilder<T> RedactAudit<T, TProp>(
+        this EntityTypeBuilder<T> builder,
+        Expression<Func<T, TProp>> property,
+        Func<T, bool> when) where T : class
+    {
+        if (property.Body is MemberExpression member)
+            AuditDisplayNameRegistry.RegisterRedaction(typeof(T), member.Member.Name, entity => when((T)entity));
+
+        return builder;
+    }
+
     public static EntityTypeBuilder<T> HasAuditType<T, TLog>(
         this EntityTypeBuilder<T> builder)
         where T : class

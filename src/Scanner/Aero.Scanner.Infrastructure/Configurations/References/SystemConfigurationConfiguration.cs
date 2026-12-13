@@ -1,3 +1,4 @@
+using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Domain.Aggregates.Settings;
 using Aero.Scanner.Domain.Audits;
 using Aero.Shared.Infrastructure.Extensions;
@@ -30,6 +31,7 @@ internal sealed class SystemConfigurationConfiguration : IEntityTypeConfiguratio
         builder.HasAuditDisplayName(e => e.Key, "Name");
         builder.HasAuditDisplayName(e => e.Value, "Value");
         builder.HasAuditDisplayName(e => e.Description, "Description");
+        builder.RedactAudit(e => e.Value, s => ScannerSettingKeys.IsSecret(s.Key));
 
     }
 }

@@ -68,7 +68,7 @@ if (app.Environment.IsDevelopment())
 app.MapDefaultEndpoints();
 app.MapAuthEndpoints();
 app.MapDeviceTokenEndpoints();
-app.MapAuditEndpoints();
+app.MapScannerAuditEndpoints();
 app.MapDepartureBagEndpoints();
 app.MapArrivalBagEndpoints();
 app.MapDeparturePassengerEndpoints();

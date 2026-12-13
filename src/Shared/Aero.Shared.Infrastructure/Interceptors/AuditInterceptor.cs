@@ -12,6 +12,8 @@ namespace Aero.Shared.Infrastructure.Interceptors;
 public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, TimeProvider timeProvider)
     : SaveChangesInterceptor
 {
+    private const string _redacted = "***";
+
     private bool _writingAudit;
     private readonly List<PendingAudit> _pending = [];
 
@@ -166,7 +168,7 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
             EntityState.Deleted => JsonSerializer.Serialize(p.OriginalValues
                 .ToDictionary(
                     kv => AuditDisplayNameRegistry.Resolve(p.EntityType, kv.Key),
-                    kv => ForDisplay(kv.Value))),
+                    kv => AuditDisplayNameRegistry.IsRedacted(p.EntityRef, kv.Key) ? _redacted : ForDisplay(kv.Value))),
             EntityState.Modified => BuildModifiedSnapshot(p),
             _ => "{}"
         };
@@ -198,7 +200,9 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
             if (Equals(oldVal, newVal)) continue;
 
             var displayKey = AuditDisplayNameRegistry.Resolve(p.EntityType, prop);
-            changes[displayKey] = new { old = ForDisplay(oldVal), @new = ForDisplay(newVal) };
+            changes[displayKey] = AuditDisplayNameRegistry.IsRedacted(p.EntityRef, prop)
+                ? new { old = (object?)_redacted, @new = (object?)_redacted }
+                : new { old = ForDisplay(oldVal), @new = ForDisplay(newVal) };
         }
 
         return JsonSerializer.Serialize(changes);
@@ -226,7 +230,7 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
             .Where(p => !AuditDisplayNameRegistry.IsIgnored(entityType, p.Name))
             .ToDictionary(
                 p => AuditDisplayNameRegistry.Resolve(entityType, p.Name),
-                p => ForDisplay(entry.CurrentValues[p]));
+                p => AuditDisplayNameRegistry.IsRedacted(entity, p.Name) ? _redacted : ForDisplay(entry.CurrentValues[p]));
     }
 
     private static void ApplyCreate(object entity, string username, DateTimeOffset now)
