@@ -1,13 +1,20 @@
+using System.Security.Claims;
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Application.Mapping;
+using Aero.Scanner.Application.Scans;
 using Aero.Scanner.Application.Interfaces;
+using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Contracts.Requests;
 using Aero.Scanner.Domain.Aggregates.Bags;
+using Aero.Scanner.Domain.Aggregates.Tracking;
+using Aero.Shared.Contracts.Messaging;
+using Aero.Shared.Messaging;
 using Aero.Shared.WebUtilities.Validations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace Aero.Scanner.Api.Endpoints;
 
@@ -165,8 +172,16 @@ public static class DepartureBagEndpoints
         return TypedResults.Ok<IReadOnlyList<BagSearchResultDto>>(rows);
     }
 
-    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> UnloadBag(
-        long id, UnloadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+    private static Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> UnloadBag(
+        long id, UnloadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, ScanReceipts receipts, HttpContext ctx,
+        CancellationToken ct) =>
+        OnceAsync(receipts, ctx, request.ScanId, request.DeviceId, MessageTypes.ScanUnload, DepartureBagKey(id), new { id, request.FlightId },
+            () => ApplyUnload(id, request, db, recorder, ctx, ct),
+            async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> () => await CurrentAsync(db, ctx, id, ct) is { } bag ? TypedResults.Ok(bag) : TypedResults.NotFound(),
+            () => TypedResults.Conflict(ScanIdUsedElsewhere), ct);
+
+    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> ApplyUnload(
+        long id, UnloadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, HttpContext ctx, CancellationToken ct)
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
@@ -174,13 +189,22 @@ public static class DepartureBagEndpoints
         if (!bag.CanUnload)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be unloaded.");
 
-        db.DepartureBagEventSet.Add(bag.Unload(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        bag.Unload(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx));
+        await recorder.RecordAsync(Scan(bag, TrackingEventType.Offloaded), ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToSearchResult(bag));
     }
 
-    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> LoadBag(
-        long id, LoadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+    private static Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> LoadBag(
+        long id, LoadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, ScanReceipts receipts, HttpContext ctx,
+        CancellationToken ct) =>
+        OnceAsync(receipts, ctx, request.ScanId, request.DeviceId, MessageTypes.ScanLoad, DepartureBagKey(id), new { id, request.FlightId },
+            () => ApplyLoad(id, request, db, recorder, ctx, ct),
+            async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> () => await CurrentAsync(db, ctx, id, ct) is { } bag ? TypedResults.Ok(bag) : TypedResults.NotFound(),
+            () => TypedResults.Conflict(ScanIdUsedElsewhere), ct);
+
+    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, Conflict<string>>> ApplyLoad(
+        long id, LoadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, HttpContext ctx, CancellationToken ct)
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
@@ -188,13 +212,23 @@ public static class DepartureBagEndpoints
         if (!bag.CanLoad)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be loaded.");
 
-        db.DepartureBagEventSet.Add(bag.Load(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        bag.Load(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx));
+        await recorder.RecordAsync(Scan(bag, TrackingEventType.LoadedOnAircraft), ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToSearchResult(bag));
     }
 
-    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, BadRequest<string>, Conflict<string>>> ForceLoadBag(
-        long id, ForceLoadBagRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+    private static Task<Results<Ok<BagSearchResultDto>, NotFound, BadRequest<string>, Conflict<string>>> ForceLoadBag(
+        long id, ForceLoadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, ScanReceipts receipts, HttpContext ctx,
+        CancellationToken ct) =>
+        OnceAsync(receipts, ctx, request.ScanId, request.DeviceId, MessageTypes.ScanForceLoad, DepartureBagKey(id),
+            new { id, request.FlightId, request.ReasonCode },
+            () => ApplyForceLoad(id, request, db, recorder, ctx, ct),
+            async Task<Results<Ok<BagSearchResultDto>, NotFound, BadRequest<string>, Conflict<string>>> () => await CurrentAsync(db, ctx, id, ct) is { } bag ? TypedResults.Ok(bag) : TypedResults.NotFound(),
+            () => TypedResults.Conflict(ScanIdUsedElsewhere), ct);
+
+    private static async Task<Results<Ok<BagSearchResultDto>, NotFound, BadRequest<string>, Conflict<string>>> ApplyForceLoad(
+        long id, ForceLoadBagRequest request, IScannerDbContext db, TrackingRecorder recorder, HttpContext ctx, CancellationToken ct)
     {
         var bag = await FindOwnedBagAsync(db, ctx, id, ct);
         if (bag is null) return TypedResults.NotFound();
@@ -210,10 +244,56 @@ public static class DepartureBagEndpoints
         if (!bag.CanForceLoad)
             return TypedResults.Conflict($"Bag {bag.TagNumber} is {bag.DepartureBaggageStatus} and cannot be force loaded.");
 
-        db.DepartureBagEventSet.Add(bag.ForceLoad(reasonCode, await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx)));
+        bag.ForceLoad(await FindHhtIdAsync(db, request.DeviceId, ct), UserName(ctx));
+        await recorder.RecordAsync(Scan(bag, TrackingEventType.LoadedOnAircraft) with
+        {
+            ResultCode = BagTrackingEvent.ForcedResult,
+            ReasonCode = reasonCode
+        }, ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToSearchResult(bag));
     }
+
+    private static async Task<BagSearchResultDto?> CurrentAsync(IScannerDbContext db, HttpContext ctx, long id, CancellationToken ct) =>
+        await FindOwnedBagAsync(db, ctx, id, ct) is { } bag ? ToSearchResult(bag) : null;
+
+    private static string DepartureBagKey(long id) => string.Create(CultureInfo.InvariantCulture, $"departure:{id}");
+
+    internal const string ScanIdUsedElsewhere = "This scan id was already used for another bag or operation.";
+
+    /// <summary>
+    /// Applies an action once per scan id. Without one (a handheld that does not send it) the action is applied as it is. A repeat
+    /// is answered by <paramref name="repeated"/> without looking at the flight or the bag's status, which the first one changed.
+    /// </summary>
+    internal static Task<TResult> OnceAsync<TResult>(
+        ScanReceipts receipts, HttpContext ctx, Guid? scanId, string? deviceId, string type, string bag, object data,
+        Func<Task<TResult>> apply, Func<Task<TResult>> repeated, Func<TResult> usedElsewhere, CancellationToken ct)
+        where TResult : INestedHttpResult =>
+        scanId is not { } id || id == Guid.Empty
+            ? apply()
+            : receipts.OnceAsync(new ScanReceipt(ScanSource(ctx, deviceId), id, type, bag, data), apply,
+                // A refusal keeps no receipt, so the same id can be tried again.
+                result => result.Result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK },
+                repeated, usedElsewhere, ct);
+
+    // The device of the token; a caller signed in as a person has none, so the device it names, or else its user name.
+    private static string ScanSource(HttpContext ctx, string? deviceId)
+    {
+        var device = ctx.User.FindFirst("device_id")?.Value;
+        if (string.IsNullOrWhiteSpace(device)) device = deviceId;
+        var source = string.IsNullOrWhiteSpace(device)
+            ? $"user:{UserName(ctx)}"
+            : $"device:{device.Trim().ToUpperInvariant()}";
+        return source.Length <= InboxMessage.MaxSourceLength ? source : source[..InboxMessage.MaxSourceLength];
+    }
+
+    // The bag holds the handheld and user of the operation that was just applied to it.
+    private static TrackingFact Scan(DepartureBag bag, TrackingEventType eventType) =>
+        TrackingFact.Of(bag, bag.FlightPassenger.Flight, TrackingSource.Scan, eventType) with
+        {
+            HandheldTerminalId = bag.HhtId,
+            UserName = bag.UserName
+        };
 
     /// <summary>The conflict text when the bag does not belong to the flight the operator works on; null when it does or no flight was sent.</summary>
     internal static string? WrongFlight(DepartureBag bag, int? flightId) =>
@@ -234,10 +314,11 @@ public static class DepartureBagEndpoints
         return await db.HandheldTerminalSet.Where(h => h.DeviceId == device).Select(h => (int?)h.Id).FirstOrDefaultAsync(ct);
     }
 
-    // The event table keeps the user name in 20 characters.
+    // The tracking events keep the user name in 20 characters.
     internal static string? UserName(HttpContext ctx)
     {
-        var name = ctx.User.FindFirst("unique_name")?.Value;
+        // The JWT bearer renames the token's "unique_name" claim to ClaimTypes.Name (MapInboundClaims).
+        var name = ctx.User.FindFirst(ClaimTypes.Name)?.Value ?? ctx.User.FindFirst("unique_name")?.Value;
         return name is { Length: > 20 } ? name[..20] : name;
     }
 

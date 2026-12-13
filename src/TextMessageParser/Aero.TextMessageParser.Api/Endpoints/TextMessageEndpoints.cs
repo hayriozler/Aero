@@ -60,7 +60,7 @@ internal sealed class TextMessageEndpoints : ITenantEndpoints
         })
         .WithName("SubmitTextMessage")
         .WithSummary("Accepts a raw IATA baggage text message for asynchronous parsing")
-        .WithDescription("Validates the envelope (3 character header, element lines, matching END line, at most 4000 characters), stores the raw text and returns its id. Parsing happens in the background. The same text from the same sender and message type is stored once: a resend answers 200 with alreadyProcessed = true and the id of the first copy, and is only counted (duplicateCount); the parsed data is not touched again. ackRequest echoes the acknowledgement request of the .V element.")
+        .WithDescription("Validates the envelope (3 character header, element lines, matching END line, at most 4000 characters), stores the raw text and returns its id. Parsing happens in the background. The same text from the same sender and message type within the duplicate window (DuplicateDetection:Window, by default 7 days since it was last received) is a resend: it answers 200 with alreadyProcessed = true and the id of the first copy, and is only counted (duplicateCount); the parsed data is not touched again. After the window the text is stored and applied as a new message. ackRequest echoes the acknowledgement request of the .V element.")
         .Produces<TextMessageAcceptedResponse>(StatusCodes.Status202Accepted)
         .Produces<TextMessageAcceptedResponse>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)

@@ -82,6 +82,9 @@ public static class Strings
     public static string BagLoaded(string tag) => T($"Bag {tag} loaded.", $"{tag} nolu bagaj yüklendi.");
     public static string BagUnloaded(string tag) => T($"Bag {tag} unloaded.", $"{tag} nolu bagaj indirildi.");
     public static string BagForceLoaded(string tag) => T($"Bag {tag} force loaded.", $"{tag} nolu bagaj zorla yüklendi.");
+    public static string BagChangedSince(string tag, string status) => T(
+        $"Bag {tag}: this scan was already recorded, and the bag is now {status}.",
+        $"{tag} nolu bagaj: bu okutma zaten kaydedilmişti, bagajın durumu şimdi {status}.");
 
     // Flight card
     public static string FlightDeparture => T("Departure", "Kalkış");

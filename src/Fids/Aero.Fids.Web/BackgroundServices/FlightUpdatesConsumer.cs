@@ -47,7 +47,7 @@ internal sealed class FlightUpdatesConsumer(
         stoppingToken.Register(channel.Dispose);
     }
 
-    private async Task ApplyAsync(BasicDeliverEventArgs ea, CancellationToken ct)
+    internal async Task ApplyAsync(BasicDeliverEventArgs ea, CancellationToken ct)
     {
         var tenantId = MessageTenant.Read(ea.BasicProperties);
         if (string.IsNullOrWhiteSpace(tenantId))
@@ -74,7 +74,9 @@ internal sealed class FlightUpdatesConsumer(
         await referenceData.EnsureLoadedAsync(tenantId, ct);
         var entry = referenceData.Get(tenantId).Enrich(mapped);
 
-        if (ea.RoutingKey == RoutingKeys.Outbound.FlightArrivalDeleted || ea.RoutingKey == RoutingKeys.Outbound.FlightDepartureDeleted)
+        // Aero Flight publishes "{tenant}.{routing key}".
+        var key = ea.RoutingKey.StartsWith(tenantId + ".", StringComparison.Ordinal) ? ea.RoutingKey[(tenantId.Length + 1)..] : ea.RoutingKey;
+        if (key is RoutingKeys.Outbound.FlightArrivalDeleted or RoutingKeys.Outbound.FlightDepartureDeleted)
         {
             if (store.Remove(tenantId, entry.FlightType, entry.FlightId, out var removed) && removed is not null)
                 await publisher.PublishRemovedAsync(tenantId, [removed], ct);

@@ -16,12 +16,16 @@ public class ParserFeedPumpTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class FakeClient : Aero.Scanner.Application.TextMessages.ITextMessageParserClient
+    internal sealed class FakeClient : Aero.Scanner.Application.TextMessages.ITextMessageParserClient
     {
         public List<ParsedMessageResponse> Bags { get; } = [];
         public List<FlightEventResponse> Flights { get; } = [];
         public List<long> AckedBags { get; } = [];
         public List<long> AckedFlights { get; } = [];
+        public List<ArrivalBaggageEventResponse> Arrivals { get; } = [];
+        public List<long> AckedArrivals { get; } = [];
+        /// <summary>The next acknowledgement fails, as when the process stops between storing and acknowledging.</summary>
+        public bool FailNextAcknowledge { get; set; }
         public List<long> Cursors { get; } = [];
         public bool Down { get; set; }
 
@@ -37,12 +41,22 @@ public class ParserFeedPumpTests
                  : Task.FromResult<IReadOnlyList<FlightEventResponse>>([.. Flights.Where(f => f.Id > afterId && !AckedFlights.Contains(f.Id)).OrderBy(f => f.Id).Take(limit)]);
 
         public Task<IReadOnlyList<ArrivalBaggageEventResponse>> GetArrivalBagEventsAsync(string tenantId, long afterId, int limit, CancellationToken ct) =>
-            Down ? throw new HttpRequestException("parser down") : Task.FromResult<IReadOnlyList<ArrivalBaggageEventResponse>>([]);
+            Down ? throw new HttpRequestException("parser down")
+                 : Task.FromResult<IReadOnlyList<ArrivalBaggageEventResponse>>([.. Arrivals.Where(a => a.Id > afterId && !AckedArrivals.Contains(a.Id)).OrderBy(a => a.Id).Take(limit)]);
 
-        public Task<int> AcknowledgeArrivalBagEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct) => Task.FromResult(ids.Count);
+        public Task<int> AcknowledgeArrivalBagEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct)
+        {
+            AckedArrivals.AddRange(ids);
+            return Task.FromResult(ids.Count);
+        }
 
         public Task<int> AcknowledgeBagEventsAsync(string tenantId, IReadOnlyCollection<long> ids, CancellationToken ct)
         {
+            if (FailNextAcknowledge)
+            {
+                FailNextAcknowledge = false;
+                throw new HttpRequestException("stopped before the acknowledgement");
+            }
             AckedBags.AddRange(ids);
             return Task.FromResult(ids.Count);
         }
@@ -71,7 +85,7 @@ public class ParserFeedPumpTests
 
     private static ParserFeedPump Pump(Action<TextMessageParserSourceOptions>? configure = null)
     {
-        var options = new TextMessageParserSourceOptions { BatchSize = 2, MaxPagesPerPoll = 10, DeferredMaxAgeHours = 24 };
+        var options = new TextMessageParserSourceOptions { BatchSize = 2, MaxPagesPerPoll = 10 };
         configure?.Invoke(options);
         var clock = new FixedClock(new DateTimeOffset(_now));
         return new ParserFeedPump(Options.Create(options), clock, NullLogger<ParserFeedPump>.Instance);

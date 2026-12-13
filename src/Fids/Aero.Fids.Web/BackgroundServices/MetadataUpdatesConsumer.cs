@@ -19,10 +19,11 @@ internal sealed class MetadataUpdatesConsumer(
         var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
         await channel.ExchangeDeclareAsync(ExchangeNames.Metadata, ExchangeType.Topic, durable: true, cancellationToken: stoppingToken);
         await channel.QueueDeclareAsync(QueueNames.AeroFidsMetadataUpdates, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+        // Aero Flight publishes "{tenant}.{entity}.{operation}".
         foreach (var entity in ReferenceEntities.All)
         {
             await channel.QueueBindAsync(
-                QueueNames.AeroFidsMetadataUpdates, ExchangeNames.Metadata, routingKey: $"{entity.ToLowerInvariant()}.*", cancellationToken: stoppingToken);
+                QueueNames.AeroFidsMetadataUpdates, ExchangeNames.Metadata, routingKey: $"*.{entity.ToLowerInvariant()}.*", cancellationToken: stoppingToken);
         }
 
         var consumer = new AsyncEventingBasicConsumer(channel);

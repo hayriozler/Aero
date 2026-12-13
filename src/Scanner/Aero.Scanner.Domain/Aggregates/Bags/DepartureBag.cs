@@ -66,7 +66,7 @@ public sealed class DepartureBag : Entity<long>, IBag
     public IReadOnlyList<IBagEvent> BagEvents => _bagHistory;
     public void SetDelete() => IsDeleted = true;
 
-    // The event ids of the baggage messages (from the text message parser) that were applied to the bag.
+    // The event ids of the old bag event table (ops.DepartureBagEvents), which the history copy reads.
     public const string BsmEventId = "BSM_RECEIVED";
     public const string BsmChangeEventId = "BSM_CHG_RECEIVED";
     public const string BsmDeleteEventId = "BSM_DEL_RECEIVED";
@@ -115,7 +115,6 @@ public sealed class DepartureBag : Entity<long>, IBag
         return true;
     }
 
-    // The event ids and the status values the unload and force load operations write.
     public const string UnloadEventId = "UNLOAD";
     public const string ForceLoadEventId = "FORCE_LOAD";
     public const string LoadEventId = "LOAD";
@@ -123,14 +122,13 @@ public sealed class DepartureBag : Entity<long>, IBag
     /// <summary>A bag that is not on the aircraft (or was taken off) can be loaded, when it has authority to load.</summary>
     public bool CanLoad => AuthorityToLoad && CanForceLoad;
 
-    /// <summary>Loads the bag onto the flight. Returns the event to persist; check <see cref="CanLoad"/> first.</summary>
-    public DepartureBagEvent Load(int? hhtId, string? userName)
+    /// <summary>Loads the bag onto the flight; check <see cref="CanLoad"/> first.</summary>
+    public void Load(int? hhtId, string? userName)
     {
         if (!CanLoad)
             throw new InvalidOperationException($"Bag {TagNumber} is {DepartureBaggageStatus} and cannot be loaded.");
         DepartureBaggageStatus = DepartureBaggageStatus.Loaded;
         Touch(hhtId, userName);
-        return DepartureBagEvent.Create(this, null, LoadEventId, hhtId, userName);
     }
 
     /// <summary>A bag can be taken off unless it is already off, deleted, cancelled or transferred to another flight.</summary>
@@ -143,25 +141,23 @@ public sealed class DepartureBag : Entity<long>, IBag
         (DepartureBaggageStatus.Unknown or DepartureBaggageStatus.Waiting or DepartureBaggageStatus.Sorted
          or DepartureBaggageStatus.ToBeOffload or DepartureBaggageStatus.UnLoaded);
 
-    /// <summary>Takes the bag off the flight. Returns the event to persist; check <see cref="CanUnload"/> first.</summary>
-    public DepartureBagEvent Unload(int? hhtId, string? userName)
+    /// <summary>Takes the bag off the flight; check <see cref="CanUnload"/> first.</summary>
+    public void Unload(int? hhtId, string? userName)
     {
         if (!CanUnload)
             throw new InvalidOperationException($"Bag {TagNumber} is {DepartureBaggageStatus} and cannot be unloaded.");
         DepartureBaggageStatus = DepartureBaggageStatus.UnLoaded;
         ContainerId = null;
         Touch(hhtId, userName);
-        return DepartureBagEvent.Create(this, null, UnloadEventId, hhtId, userName);
     }
 
-    /// <summary>Marks the bag as force loaded for the given reason code. Check <see cref="CanForceLoad"/> first.</summary>
-    public DepartureBagEvent ForceLoad(string reasonCode, int? hhtId, string? userName)
+    /// <summary>Marks the bag as force loaded. Check <see cref="CanForceLoad"/> first.</summary>
+    public void ForceLoad(int? hhtId, string? userName)
     {
         if (!CanForceLoad)
             throw new InvalidOperationException($"Bag {TagNumber} is {DepartureBaggageStatus} and cannot be force loaded.");
         DepartureBaggageStatus = DepartureBaggageStatus.ForceLoaded;
         Touch(hhtId, userName);
-        return DepartureBagEvent.Create(this, null, ForceLoadEventId, hhtId, userName, reasonCode);
     }
 
     private void Touch(int? hhtId, string? userName)

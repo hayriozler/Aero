@@ -21,6 +21,8 @@ public sealed class ParsedDepartureFlight
     public string FlightNumber { get; private set; } = null!;
     /// <summary>The IATA date of the .F element (for example 12NOV).</summary>
     public string FlightDate { get; private set; } = null!;
+    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
+    public DateOnly? FlightDay { get; private set; }
     /// <summary>The airport of the .V element, the station that sent the message.</summary>
     public string Airport { get; private set; } = null!;
 
@@ -69,16 +71,14 @@ public sealed class ParsedDepartureFlight
         return destination;
     }
 
-    public static string BuildKey(string airlineCode, string flightNumber, string flightDate, string airport) =>
-        $"{airlineCode}{flightNumber}/{flightDate}/{airport}";
-
-    public static ParsedDepartureFlight Create(string airlineCode, string flightNumber, string flightDate, string airport,
+    public static ParsedDepartureFlight Create(string airlineCode, string flightNumber, string flightDate, DateOnly? flightDay, string airport,
         long textMessageId, DateTime messageAtUtc, int partNumber) =>
         new()
         {
             AirlineCode = airlineCode,
             FlightNumber = flightNumber,
             FlightDate = flightDate,
+            FlightDay = flightDay,
             Airport = airport,
             LastTextMessageId = textMessageId,
             LastMessageAtUtc = messageAtUtc,

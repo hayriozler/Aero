@@ -47,6 +47,7 @@ public static class MauiProgram
             .AddHttpMessageHandler<AuthHandler>();
 
         builder.Services.AddSingleton<ContainerLookups>();
+        builder.Services.AddSingleton<PendingScans>();
         builder.Services.AddSingleton<AppShell>();
 
         // Pages

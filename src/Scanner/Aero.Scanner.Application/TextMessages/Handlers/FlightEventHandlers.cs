@@ -7,7 +7,7 @@ namespace Aero.Scanner.Application.TextMessages.Handlers;
 
 /// <summary>
 /// BCM FOM (flight open) and FCM (flight close) for a departure flight: sets <see cref="DepartureFlight.BaggageState"/> on the BRS
-/// flight that matches the airline, number and date (ddMMM, as in <see cref="DepartureFlight.FlightIataDate"/>). When several BRS flights
+/// flight that matches the airline, number and date (<see cref="FlightMatching.Departing"/>). When several BRS flights
 /// share number and date (multi-sector) the one that flies to a destination of the event is used. A message older than the one that set
 /// the state never changes it, so FOM cannot reopen a flight a later FCM closed, and the same event twice changes nothing.
 /// </summary>
@@ -21,7 +21,7 @@ public abstract class FlightStateHandler(BrsOperations ops, string messageType, 
             return ApplyOutcome.Skipped;
 
         var flights = await ops.Db.DepartureFlightSet
-            .Where(f => f.AirlineCode == e.AirlineCode && f.FlightNumber == e.FlightNumber && f.FlightIataDate == e.FlightDate)
+            .Departing(e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate)
             .ToListAsync(ct);
         if (flights.Count == 0)
             return ApplyOutcome.Deferred;

@@ -1,4 +1,6 @@
+using Aero.Scanner.DataExchange.Monitoring;
 using Aero.Scanner.Infrastructure.TextMessageParser;
+using Aero.Shared.Messaging;
 
 namespace Aero.Scanner.DataExchange.TextMessageParserSource;
 
@@ -15,6 +17,21 @@ public static class TextMessageParserSourceExtensions
         builder.Services.AddSingleton<TextMessageParserTenantScopes>();
         builder.Services.AddSingleton<ParserFeedPump>();
         builder.Services.AddHostedService<TextMessageParserSyncWorker>();
+        builder.Services.AddParsedEventInbox(builder.Configuration);
+        builder.Services.AddHostedService<InboxWorker>();
         return builder;
+    }
+
+    /// <summary>
+    /// The handler of the parser events in the BRS inbox and the inbox settings (section <c>Inbox</c>). The inbox itself comes with
+    /// the Scanner infrastructure.
+    /// </summary>
+    public static IServiceCollection AddParsedEventInbox(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<InboxOptions>().Bind(configuration.GetSection(InboxWorkerOptions.SectionName));
+        services.AddOptions<InboxWorkerOptions>().Bind(configuration.GetSection(InboxWorkerOptions.SectionName));
+        services.AddScoped<IInboxHandler, ParsedEventInboxHandler>();
+        services.AddInboxMetrics();
+        return services;
     }
 }

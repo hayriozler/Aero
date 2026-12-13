@@ -36,10 +36,6 @@ public sealed class ArrivalBag : Entity<long>, IBag
     public IReadOnlyList<IBagEvent> BagEvents => _bagHistory;
     public void SetDelete() => IsDeleted = true;
 
-    public const string BsmEventId = "BSM_RECEIVED";
-    public const string BsmChangeEventId = "BSM_CHG_RECEIVED";
-    public const string BsmDeleteEventId = "BSM_DEL_RECEIVED";
-
     /// <summary>An inbound-only bag announced by a terminating BSM (text message parser, arrival side).</summary>
     public static ArrivalBag Create(int flightPassengerId, char sourceIndicator, string? sourceAirportCode, string tagNumber, BaggageClass bagClass) =>
         new()
@@ -70,13 +66,11 @@ public sealed class ArrivalBag : Entity<long>, IBag
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public const string UnloadEventId = "UNLOAD";
-
     /// <summary>A bag that is still on the aircraft can be unloaded.</summary>
     public bool CanUnload => !IsDeleted && ArrivalBaggageStatus == ArrivalBaggageStatus.Waiting;
 
-    /// <summary>Takes the bag off the aircraft. Returns the event to persist; check <see cref="CanUnload"/> first.</summary>
-    public ArrivalBagEvent Unload(int? hhtId, string? userName)
+    /// <summary>Takes the bag off the aircraft; check <see cref="CanUnload"/> first.</summary>
+    public void Unload(int? hhtId, string? userName)
     {
         if (!CanUnload)
             throw new InvalidOperationException($"Bag {TagNumber} is {ArrivalBaggageStatus} and cannot be unloaded.");
@@ -84,7 +78,6 @@ public sealed class ArrivalBag : Entity<long>, IBag
         HhtId = hhtId;
         UserName = userName;
         UpdatedAt = DateTime.UtcNow;
-        return ArrivalBagEvent.Create(this, null, UnloadEventId, "Unloaded from the aircraft", hhtId, userName);
     }
 
     //public static ArrivalBag Create(

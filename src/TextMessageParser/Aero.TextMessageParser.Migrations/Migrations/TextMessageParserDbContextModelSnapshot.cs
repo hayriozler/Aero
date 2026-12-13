@@ -16,7 +16,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211192420_TextMessageProcessingStatus";
+    public override string LastMigrationId => "20261212181235_BpmFeed";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,6 +64,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(6)
@@ -108,13 +111,13 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Id")
                     .HasDatabaseName("IX_ArrivalBaggageEvents_Unconsumed")
-                    .HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+                    .HasFilter("\"IsConsumed\" = false AND (\"Applied\" = true OR \"MessageType\" = 'BPM')");
 
                 b.HasIndex("ParsedArrivalBaggageId");
 
                 b.HasIndex("TagNumber");
 
-                b.HasIndex("TextMessageId", "TagNumber")
+                b.HasIndex("TextMessageId", "TagNumber", "AirlineCode", "FlightNumber", "FlightDate")
                     .IsUnique()
                     .HasDatabaseName("UX_ArrivalBaggageEvents_Message_Tag");
 
@@ -162,6 +165,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(6)
@@ -201,13 +207,13 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Id")
                     .HasDatabaseName("IX_DepartureBaggageEvents_Unconsumed")
-                    .HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+                    .HasFilter("\"IsConsumed\" = false AND (\"Applied\" = true OR \"MessageType\" = 'BPM')");
 
                 b.HasIndex("ParsedDepartureBaggageId");
 
                 b.HasIndex("TagNumber");
 
-                b.HasIndex("TextMessageId", "TagNumber")
+                b.HasIndex("TextMessageId", "TagNumber", "AirlineCode", "FlightNumber", "FlightDate")
                     .IsUnique()
                     .HasDatabaseName("UX_DepartureBaggageEvents_Message_Tag");
 
@@ -255,6 +261,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
+
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
 
                 b.Property<string>("FlightNumber")
                     .IsRequired()
@@ -366,6 +375,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(6)
@@ -431,9 +443,11 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightDate");
 
-                b.HasIndex("TagNumber", "AirlineCode", "FlightNumber", "FlightDate")
+                var index = b.HasIndex("TagNumber", "AirlineCode", "FlightNumber", "FlightDay", "FlightDate")
                     .IsUnique()
                     .HasDatabaseName("UX_ParsedArrivalBaggages_Tag_Flight");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
                 b.ToTable("ParsedArrivalBaggages", "ops");
             });
@@ -495,6 +509,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
+
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
 
                 b.Property<string>("FlightNumber")
                     .IsRequired()
@@ -558,9 +575,11 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightDate");
 
-                b.HasIndex("TagNumber", "AirlineCode", "FlightNumber", "FlightDate")
+                var index = b.HasIndex("TagNumber", "AirlineCode", "FlightNumber", "FlightDay", "FlightDate")
                     .IsUnique()
                     .HasDatabaseName("UX_ParsedDepartureBaggages_Tag_Flight");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
                 b.ToTable("ParsedDepartureBaggages", "ops");
             });
@@ -590,6 +609,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
+
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
 
                 b.Property<string>("FlightNumber")
                     .IsRequired()
@@ -640,6 +662,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(6)
@@ -675,9 +700,11 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("PK_ParsedDepartureFlightId");
 
-                b.HasIndex("AirlineCode", "FlightNumber", "FlightDate", "Airport")
+                var index = b.HasIndex("AirlineCode", "FlightNumber", "FlightDay", "FlightDate", "Airport")
                     .IsUnique()
                     .HasDatabaseName("UX_ParsedDepartureFlights_Flight");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
                 b.ToTable("ParsedDepartureFlights", "ops");
             });
@@ -740,6 +767,9 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
+
+                b.Property<DateOnly?>("FlightDay")
+                    .HasColumnType("date");
 
                 b.Property<string>("FlightNumber")
                     .IsRequired()
@@ -811,6 +841,11 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("ConsumedAt")
                     .HasColumnType("TIMESTAMPTZ");
 
+                b.Property<int>("DedupSequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
                 b.Property<int>("DuplicateCount")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
@@ -876,7 +911,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_TextMessages_Pending")
                     .HasFilter("\"Status\" = 'NOT_PROCESSED'");
 
-                b.HasIndex("SenderKey", "MessageType", "TextHash")
+                b.HasIndex("SenderKey", "MessageType", "TextHash", "DedupSequence")
                     .IsUnique()
                     .HasDatabaseName("UX_TextMessages_Dedup");
 

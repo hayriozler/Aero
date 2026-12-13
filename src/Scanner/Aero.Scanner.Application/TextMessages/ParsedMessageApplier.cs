@@ -1,5 +1,6 @@
 using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Application.TextMessages.Handlers;
+using Aero.Scanner.Application.Tracking;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.Extensions.Logging;
 
@@ -12,8 +13,10 @@ public enum ApplyOutcome
     Applied,
     /// <summary>The Scanner has nothing to do with it (a message type it does not store, or data it cannot use). Acknowledge it.</summary>
     Skipped,
-    /// <summary>The flight or bag it is about is not in the Scanner yet. Do not acknowledge it; it is offered again.</summary>
-    Deferred
+    /// <summary>The flight it is about is not in the Scanner yet. It has to be applied again once that flight is there.</summary>
+    Deferred,
+    /// <summary>Its flight is there, the bag it is about is not yet. It has to be applied again once that bag is there.</summary>
+    DeferredForBag
 }
 
 public interface IParsedMessageApplier
@@ -32,12 +35,13 @@ public interface IParsedMessageApplier
 /// Writes the events of the Text Message Parser into the BRS (Scanner) tables by handing each event to the handler of its message type
 /// (<see cref="ParserHandlers"/>). Every call can be repeated for the same event (the feed is at-least-once: an event is acknowledged
 /// after it was saved) and gives the same result: flights and bags are looked up by their business key, the data is set rather than
-/// added, the baggage state ignores a message older than the one it holds, and a history row is written once per bag, text message and
-/// event id. A message type without a handler is logged and skipped, so a new type is never lost silently.
+/// added, the baggage state ignores a message older than the one it holds, and a tracking event is written once per text message, tag,
+/// event type and flight. A message type without a handler is logged and skipped, so a new type is never lost silently.
 /// </summary>
-public sealed class ParsedMessageApplier(IScannerDbContext db, ILogger<ParsedMessageApplier> logger) : IParsedMessageApplier
+public sealed class ParsedMessageApplier(IScannerDbContext db, TrackingRecorder tracking, ILogger<ParsedMessageApplier> logger)
+    : IParsedMessageApplier
 {
-    private readonly ParserHandlers _handlers = new(new BrsOperations(db, logger));
+    private readonly ParserHandlers _handlers = new(new BrsOperations(db, tracking, logger));
 
     public Task<ApplyOutcome> ApplyFlightEventAsync(FlightEventResponse flightEvent, CancellationToken ct) =>
         DispatchAsync(_handlers.Flight, "flight", flightEvent.MessageType, flightEvent.Id, flightEvent, ct);

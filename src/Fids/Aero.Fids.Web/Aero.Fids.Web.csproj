@@ -12,6 +12,10 @@
     <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aero.Fids.Tests" />
+  </ItemGroup>
+
   <!-- The designs that ship with FIDS, read at startup by FileBaseScreenDesigns. They are not under wwwroot: they are
        served sandboxed from /screen-designs/base/, never as plain static files. -->
   <ItemGroup>

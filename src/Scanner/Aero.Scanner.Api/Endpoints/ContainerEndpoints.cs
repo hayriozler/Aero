@@ -92,7 +92,6 @@ public static class ContainerEndpoints
         if (!flightExists)
             return TypedResults.NotFound();
 
-        var username = ctx.User.FindFirst("unique_name")?.Value ?? "system";
         var container = Container.Create(
             request.FlightId,
             request.ContainerCode,
@@ -113,7 +112,6 @@ public static class ContainerEndpoints
         var container = await db.ContainerSet.OwnedBy(ctx.GetCompanyScope(), db.DepartureFlightSet).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (container is null) return TypedResults.NotFound();
 
-        var username = ctx.User.FindFirst("unique_name")?.Value ?? "system";
         container.Update(
             request.ContainerCode,
             request.ContainerTypeCode,

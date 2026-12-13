@@ -16,4 +16,5 @@ public sealed record FlightEventResponse(
     string? NextDestination,
     string? FinalDestination,
     IReadOnlyList<string> Destinations,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    DateOnly? FlightDay = null);

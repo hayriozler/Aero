@@ -30,4 +30,8 @@ public sealed record MergedFlightRow(
     string? DepartureParkPositions,
     string? DepartureBaggageBelts = null,
     string? ArrivalCountryType = null,
-    string? DepartureCountryType = null);
+    string? DepartureCountryType = null,
+    // The airline codes above are Aero Flight's own keys (often the ICAO code); these are the IATA codes, which baggage
+    // messages and handling contracts use.
+    string? ArrivalAirlineIataCode = null,
+    string? DepartureAirlineIataCode = null);

@@ -6,8 +6,8 @@ namespace Aero.TextMessageParser.Application.Services;
 
 /// <summary>
 /// Sets <see cref="TextMessage.ConsumedAt"/> once every event a text message produced (departure and arrival bag events, departure
-/// flight events) is acknowledged. Only events that are in the feeds count (<c>Applied</c>): an out-of-order event is never
-/// delivered and so never waits for an acknowledgement. The column is written once (only while it is null), so a later call, a
+/// flight events) is acknowledged. Only events that are in the feeds count (<c>Applied</c>, and every BPM
+/// bag event): any other out-of-order event is never delivered and so never waits for an acknowledgement. The column is written once (only while it is null), so a later call, a
 /// repeated acknowledgement or a resend of the same text never moves or resets it.
 /// </summary>
 public static class TextMessageConsumption
@@ -24,9 +24,9 @@ public static class TextMessageConsumption
             .Where(m => textMessageIds.Contains(m.Id)
                 && m.ConsumedAt == null
                 && m.ProcessingStatus == TextMessageProcessingStatus.Parsed
-                && !db.DepartureBaggageEvents.Any(e => e.TextMessageId == m.Id && e.Applied && !e.IsConsumed)
+                && !db.DepartureBaggageEvents.Any(e => e.TextMessageId == m.Id && (e.Applied || e.MessageType == Consts.BPM) && !e.IsConsumed)
                 && !db.DepartureFlightEvents.Any(e => e.TextMessageId == m.Id && e.Applied && !e.IsConsumed)
-                && !db.ArrivalBaggageEvents.Any(e => e.TextMessageId == m.Id && e.Applied && !e.IsConsumed))
+                && !db.ArrivalBaggageEvents.Any(e => e.TextMessageId == m.Id && (e.Applied || e.MessageType == Consts.BPM) && !e.IsConsumed))
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.ConsumedAt, (DateTime?)consumedAtUtc), cancellationToken);
     }
 }

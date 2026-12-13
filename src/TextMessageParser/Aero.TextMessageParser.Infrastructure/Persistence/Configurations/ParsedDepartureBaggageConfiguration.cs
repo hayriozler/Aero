@@ -35,8 +35,10 @@ internal sealed class ParsedDepartureBaggageConfiguration : IEntityTypeConfigura
         builder.Property(e => e.UpdatedAtUtc).HasColumnType("TIMESTAMPTZ").IsRequired();
 
         // The final guard: one row per bag on a flight, whatever the processing order or concurrency.
-        builder.HasIndex(e => new { e.TagNumber, e.AirlineCode, e.FlightNumber, e.FlightDate })
+        // FlightDay tells the years apart. The text is in the key for the rows without a full date, which NULLS NOT DISTINCT keeps unique.
+        builder.HasIndex(e => new { e.TagNumber, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate })
             .IsUnique()
+            .AreNullsDistinct(false)
             .HasDatabaseName("UX_ParsedDepartureBaggages_Tag_Flight");
         builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDate });
         builder.HasIndex(e => e.PassengerId);
@@ -107,11 +109,13 @@ internal sealed class DepartureBaggageEventConfiguration : IEntityTypeConfigurat
         builder.Property(e => e.ConsumedAt).HasColumnType("TIMESTAMPTZ");
 
         // The feed (GET /api/parsedmessages): events nobody has acknowledged yet.
-        builder.HasIndex(e => e.Id).HasDatabaseName("IX_DepartureBaggageEvents_Unconsumed").HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
+        builder.HasIndex(e => e.Id).HasDatabaseName("IX_DepartureBaggageEvents_Unconsumed")
+            .HasFilter("\"IsConsumed\" = false AND (\"Applied\" = true OR \"MessageType\" = '" + Consts.BPM + "')");
         builder.HasIndex(e => e.ParsedDepartureBaggageId);
         builder.HasIndex(e => e.TagNumber);
-        // A text message is processed once: one event per bag. (A NULL tag, a BCM, is never equal to another NULL.)
-        builder.HasIndex(e => new { e.TextMessageId, e.TagNumber }).IsUnique().HasDatabaseName("UX_DepartureBaggageEvents_Message_Tag");
+        // A text message is processed once: one event per bag and flight (a BPM can name a bag on two). (A NULL tag, a BCM, is never equal to another NULL.)
+        builder.HasIndex(e => new { e.TextMessageId, e.TagNumber, e.AirlineCode, e.FlightNumber, e.FlightDate }).IsUnique()
+            .HasDatabaseName("UX_DepartureBaggageEvents_Message_Tag");
 
         builder.HasOne(e => e.Baggage).WithMany().HasForeignKey(e => e.ParsedDepartureBaggageId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<TextMessage>().WithMany().HasForeignKey(e => e.TextMessageId).OnDelete(DeleteBehavior.Cascade);

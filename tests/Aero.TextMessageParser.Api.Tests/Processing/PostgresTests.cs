@@ -40,6 +40,33 @@ public class PostgresTests(PostgresFixture postgres) : IClassFixture<PostgresFix
         Check.True(results.All(r => r.Id == message.Id), "Everyone gets the id of the stored message.");
     }
 
+    [Fact(DisplayName = "Postgres: after the duplicate window, the same message sent concurrently is one new row and the rest are its resends")]
+    public async Task Concurrent_copies_after_the_window_store_one_new_row()
+    {
+        const int Requests = 24;
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        var raw = BsmText(V, F, N1, P);
+        await using (var db = PostgresFixture.CreateContext(cs))
+            await ReceiveAsync(db, raw, T0);
+
+        using var start = new ManualResetEventSlim();
+        var tasks = Enumerable.Range(0, Requests).Select(i => Task.Run(async () =>
+        {
+            await using var db = PostgresFixture.CreateContext(cs);
+            start.Wait();
+            return await ReceiveAsync(db, raw, T0.AddYears(1).AddMilliseconds(i));
+        })).ToList();
+        start.Set();
+        var results = await Task.WhenAll(tasks);
+
+        await using var check = PostgresFixture.CreateContext(cs);
+        var rows = await check.TextMessages.OrderBy(m => m.DedupSequence).ToListAsync(TestContext.Current.CancellationToken);
+        Check.SequenceEqual([0, 1], rows.Select(m => m.DedupSequence), "The old row and one new one.");
+        Check.SequenceEqual([0, Requests - 1], rows.Select(m => m.DuplicateCount), "All other copies count on the new row.");
+        Check.Equal(1, results.Count(r => !r.IsDuplicate), "Exactly one request stored the message.");
+        Check.True(results.All(r => r.Id == rows[1].Id), "Everyone gets the id of the new row.");
+    }
+
     [Fact(DisplayName = "Postgres: the unique index on bags is the final guard; two messages creating the same bag at the same time end in one row")]
     public async Task Concurrent_processing_creates_one_bag()
     {
@@ -90,11 +117,11 @@ public class PostgresTests(PostgresFixture postgres) : IClassFixture<PostgresFix
         await SendAsync(db, BsmText(V, F, N1, P), T0);
 
         await using var other = PostgresFixture.CreateContext(cs);
-        other.ParsedDepartureBaggages.Add(ParsedDepartureBaggage.Create("0220123456", "LH", "400", "12NOV", 99, T0, 0));
+        other.ParsedDepartureBaggages.Add(ParsedDepartureBaggage.Create("0220123456", "LH", "400", "12NOV", new DateOnly(2026, 11, 12), 99, T0, 0));
         await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var third = PostgresFixture.CreateContext(cs);
-        third.ParsedPassengers.Add(ParsedPassenger.Create(ParsedPassenger.BuildKey(null, "JOHN DOE", "LH", "400", "12NOV"), "JOHN DOE", null, "LH", "400", "12NOV"));
+        third.ParsedPassengers.Add(ParsedPassenger.Create(ParsedPassenger.BuildKey(null, "JOHN DOE", "LH", "400", "12NOV", new DateOnly(2026, 11, 12)), "JOHN DOE", null, "LH", "400", "12NOV", new DateOnly(2026, 11, 12)));
         await Assert.ThrowsAsync<DbUpdateException>(() => third.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         var (header, footer) = BsmText(V, F, N1, P).GetMessageIdentifier();

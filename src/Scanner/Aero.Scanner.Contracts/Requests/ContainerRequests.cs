@@ -80,3 +80,11 @@ public sealed record FlightInterfaceFlight(
     string? ParkingPosition,
     string? Belts,
     string? CountryType = null);
+
+public sealed record CreateArrivalDayOffsetRequest(
+    string AirlineCode,
+    string FlightNumber,
+    int DaysAfterDeparture);
+
+public sealed record UpdateArrivalDayOffsetRequest(
+    int DaysAfterDeparture);

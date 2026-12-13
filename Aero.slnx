@@ -22,6 +22,8 @@
     <Project Path="src/Shared/Aero.Shared.Contracts/Aero.Shared.Contracts.csproj" />
     <Project Path="src/Shared/Aero.Shared.Domain/Aero.Shared.Domain.csproj" />
     <Project Path="src/Shared/Aero.Shared.Infrastructure/Aero.Shared.Infrastructure.csproj" />
+    <Project Path="src/Shared/Aero.Shared.Messaging/Aero.Shared.Messaging.csproj" />
+    <Project Path="src/Shared/Aero.Shared.Messaging.Infrastructure/Aero.Shared.Messaging.Infrastructure.csproj" />
     <Project Path="src/Shared/Aero.Shared.WebUtilities/Aero.Shared.WebUtilities.csproj" />
   </Folder>
   <Folder Name="/src/Flight/">
@@ -71,6 +73,7 @@
     <Project Path="tests/Aero.Gateway.Tests/Aero.Gateway.Tests.csproj" />
     <Project Path="tests/Aero.Flight.Tests/Aero.Flight.Tests.csproj" />
     <Project Path="tests/Aero.Scanner.Tests/Aero.Scanner.Tests.csproj" />
+    <Project Path="tests/Aero.Shared.Messaging.Tests/Aero.Shared.Messaging.Tests.csproj" />
     <Project Path="tests/Aero.TextMessageParser.Api.Tests/Aero.TextMessageParser.Api.Tests.csproj" />
   </Folder>
   <Folder Name="/docs/">

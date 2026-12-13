@@ -1,5 +1,6 @@
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Requests;
+using Aero.Scanner.Domain.Aggregates.Mappings;
 using FluentValidation;
 
 namespace Aero.Scanner.Application.Validators;
@@ -53,4 +54,23 @@ public sealed class CreateFlightStatusMapRequestValidator : AbstractValidator<Cr
 public sealed class UpdateFlightStatusMapRequestValidator : AbstractValidator<UpdateFlightStatusMapRequest>
 {
     public UpdateFlightStatusMapRequestValidator() => RuleFor(x => x.TargetStatus).NotEmpty().MaximumLength(20);
+}
+
+public sealed class CreateArrivalDayOffsetRequestValidator : AbstractValidator<CreateArrivalDayOffsetRequest>
+{
+    public CreateArrivalDayOffsetRequestValidator()
+    {
+        RuleFor(x => x.AirlineCode).NotEmpty().Matches("^[A-Za-z0-9]{2,3}$")
+            .WithMessage("Airline code must be 2 or 3 letters or digits.");
+        // As messages carry it: the number without the airline code, with an optional letter after it.
+        RuleFor(x => x.FlightNumber).NotEmpty().Matches("^[0-9]{1,5}[A-Za-z]?$")
+            .WithMessage("Flight number is the number without the airline code, for example 1234.");
+        RuleFor(x => x.DaysAfterDeparture).InclusiveBetween(ArrivalDayOffset.MinDays, ArrivalDayOffset.MaxDays);
+    }
+}
+
+public sealed class UpdateArrivalDayOffsetRequestValidator : AbstractValidator<UpdateArrivalDayOffsetRequest>
+{
+    public UpdateArrivalDayOffsetRequestValidator() =>
+        RuleFor(x => x.DaysAfterDeparture).InclusiveBetween(ArrivalDayOffset.MinDays, ArrivalDayOffset.MaxDays);
 }

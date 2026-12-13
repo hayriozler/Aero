@@ -86,7 +86,10 @@ app.MapContainerClassEndpoints();
 app.MapAirlineClassMapEndpoints();
 app.MapResourceStatusMapEndpoints();
 app.MapFlightStatusMapEndpoints();
+app.MapArrivalDayOffsetEndpoints();
 app.MapFlightInterfaceEndpoints();
 app.MapSystemConfigurationEndpoints();
+app.MapTrackingPointEndpoints();
+app.MapInboxEndpoints();
 
 await app.RunAsync();

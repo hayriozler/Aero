@@ -7,9 +7,11 @@ using Aero.Scanner.Domain.Aggregates.HHTs;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 using Aero.Scanner.Domain.Aggregates.Reconciliations;
 using Aero.Scanner.Domain.Aggregates.Settings;
+using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Aggregates.Users;
 using Aero.Scanner.Domain.Audits;
 using Aero.Shared.Application.Persistence;
+using Aero.Shared.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -27,6 +29,9 @@ public interface IScannerDbContext : IDataStoreContext
     EntityEntry<TEntity> Remove<TEntity>(TEntity entity) where TEntity : class;
     void AddRange(IEnumerable<object> entities);
     void RemoveRange(IEnumerable<object> entities);
+
+    /// <summary>Messages received from other services. Written through <see cref="IInboxStore"/>.</summary>
+    DbSet<InboxMessage> InboxMessageSet { get; }
 
     DbSet<ArrivalBag> ArrivalBagSet { get; }
     DbSet<ArrivalBagEvent> ArrivalBagEventSet { get; }
@@ -52,6 +57,7 @@ public interface IScannerDbContext : IDataStoreContext
     DbSet<AirlineClassMap> AirlineClassMapSet { get; }
     DbSet<ResourceStatusMap> ResourceStatusMapSet { get; }
     DbSet<FlightStatusMap> FlightStatusMapSet { get; }
+    DbSet<ArrivalDayOffset> ArrivalDayOffsetSet { get; }
     DbSet<SystemConfiguration> SystemConfigurationSet { get; }
     DbSet<AirlineClassMapLog> AirlineClassLogMapSet { get; }
     DbSet<AirlineHandlingContractFlightNumberLog> AirlineHandlingContractFlightNumberLogSet { get; }
@@ -63,5 +69,11 @@ public interface IScannerDbContext : IDataStoreContext
     DbSet<HandheldTerminalLog> HandheldTerminalLogSet { get; }
     DbSet<ResourceStatusMapLog> ResourceStatusMapLogSet { get; }
     DbSet<FlightStatusMapLog> FlightStatusMapLogSet { get; }
+    DbSet<ArrivalDayOffsetLog> ArrivalDayOffsetLogSet { get; }
     DbSet<SystemConfigurationLog> SystemConfigurationLogSet { get; }
+    DbSet<TrackingPoint> TrackingPointSet { get; }
+    DbSet<TrackingPointAlias> TrackingPointAliasSet { get; }
+    DbSet<BagTrackingEvent> BagTrackingEventSet { get; }
+    DbSet<TrackingPointLog> TrackingPointLogSet { get; }
+    DbSet<TrackingPointAliasLog> TrackingPointAliasLogSet { get; }
 }

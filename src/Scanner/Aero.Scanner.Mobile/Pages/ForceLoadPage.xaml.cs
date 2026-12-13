@@ -9,10 +9,10 @@ namespace Aero.Scanner.Mobile.Pages;
 // (system configuration FORCE_REASON.*).
 public partial class ForceLoadPage : GridPage
 {
-    public ForceLoadPage(ApiClient api, AppConfig config) : base(
+    public ForceLoadPage(ApiClient api, AppConfig config, PendingScans scans) : base(
         GridViewModel.Query(Strings.MenuForceLoad, api, Strings.QueryBagTagHint, flightScoped: true, BagQuery.SearchAsync,
             new GridAction(Strings.ActionForceLoad, BagQuery.Describe, NeedsReason: true,
-                (a, row, reason, flightId, ct) => BagQuery.ForceLoadAsync(a, config, row, reason, flightId, ct))),
+                (a, row, reason, flightId, ct) => BagQuery.ForceLoadAsync(a, config, scans, row, reason, flightId, ct))),
         BagQuery.Columns())
         => InitializeComponent();
 }

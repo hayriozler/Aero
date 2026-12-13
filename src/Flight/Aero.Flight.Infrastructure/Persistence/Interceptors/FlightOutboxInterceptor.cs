@@ -2,6 +2,7 @@ using Aero.Flight.Contracts.Outbound;
 using Aero.Flight.Contracts.Topology;
 using Aero.Flight.Domain.Common;
 using Aero.Flight.Domain.Messaging;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Passengers;
 using Aero.Flight.Domain.Ops.Resources;
@@ -118,6 +119,8 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             await LoadMissingSnapshotsAsync(context, groups, ct);
             stored = await StoredRows.LoadAsync(context, groups, ct);
         }
+
+        await AddAirlineIataCodesAsync(context, groups, ct);
 
         foreach (var ((flightType, flightId), group) in groups)
         {
@@ -372,6 +375,25 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
 
     private static List<long> MissingSnapshotIds(Dictionary<(Type FlightType, long FlightId), FlightEventGroup> groups, Type flightType) =>
         [.. groups.Where(g => g.Key.FlightType == flightType && g.Value.Snapshot is null).Select(g => g.Key.FlightId)];
+
+    // "airlineCode" is Aero Flight's own key of the airline (often the ICAO code). Receivers that work with baggage messages
+    // need the IATA code, so the event carries both.
+    private static async Task AddAirlineIataCodesAsync(
+        DbContext context, Dictionary<(Type FlightType, long FlightId), FlightEventGroup> groups, CancellationToken ct)
+    {
+        var snapshots = groups.Values.Select(g => g.Snapshot).OfType<Dictionary<string, object?>>().ToList();
+        var codes = snapshots.Select(s => s["airlineCode"]).OfType<string>().Distinct().ToList();
+        if (codes.Count == 0)
+            return;
+
+        var iataCodes = (await context.Set<Airline>().AsNoTracking().Where(a => codes.Contains(a.Id))
+                .Select(a => new { a.Id, a.IataCode }).ToListAsync(ct))
+            .ToDictionary(a => a.Id, a => a.IataCode, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var snapshot in snapshots)
+            if (snapshot["airlineCode"] is string code && iataCodes.TryGetValue(code, out var iata))
+                snapshot["airlineIataCode"] = iata;
+    }
 
     private string ResolveUser() =>
         httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Name)

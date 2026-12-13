@@ -59,6 +59,10 @@ builder.Services.AddValidatorsFromAssemblyContaining<ClientTokenCommandValidator
 
 builder.Services.Configure<SlowRequestOptions>(builder.Configuration.GetSection(SlowRequestOptions.Section));
 builder.Services.Configure<MessageProcessingOptions>(builder.Configuration.GetSection(MessageProcessingOptions.Section));
+builder.Services.AddOptions<DuplicateDetectionOptions>()
+    .Bind(builder.Configuration.GetSection(DuplicateDetectionOptions.Section))
+    .Validate(o => o.Window > TimeSpan.Zero, "DuplicateDetection:Window must be a positive time span.")
+    .ValidateOnStart();
 builder.Services.AddOpenApi();
 builder.Services.AddHostedService<MessageProcessingService>();
 

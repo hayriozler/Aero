@@ -18,6 +18,8 @@ public sealed class ParsedArrivalBaggage
     public string AirlineCode { get; private set; } = string.Empty;
     public string FlightNumber { get; private set; } = string.Empty;
     public string FlightDate { get; private set; } = string.Empty;
+    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
+    public DateOnly? FlightDay { get; private set; }
     /// <summary>The boarding airport of the inbound flight (.I).</summary>
     public string? OriginAirport { get; private set; }
     /// <summary>The travel class of the .I element (the class on the inbound flight), when it had one.</summary>
@@ -51,13 +53,14 @@ public sealed class ParsedArrivalBaggage
     public DateTime UpdatedAtUtc { get; private set; }
 
     public static ParsedArrivalBaggage Create(string tagNumber, string airlineCode, string flightNumber, string flightDate,
-        long textMessageId, DateTime messageAtUtc, int partNumber) =>
+        DateOnly? flightDay, long textMessageId, DateTime messageAtUtc, int partNumber) =>
         new()
         {
             TagNumber = tagNumber,
             AirlineCode = airlineCode,
             FlightNumber = flightNumber,
             FlightDate = flightDate,
+            FlightDay = flightDay,
             LastTextMessageId = textMessageId,
             LastMessageAtUtc = messageAtUtc,
             LastPartNumber = partNumber,
@@ -133,6 +136,8 @@ public sealed class ArrivalBaggageEvent
     public string AirlineCode { get; private set; } = string.Empty;
     public string FlightNumber { get; private set; } = string.Empty;
     public string FlightDate { get; private set; } = string.Empty;
+    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
+    public DateOnly? FlightDay { get; private set; }
     /// <summary>The boarding airport of the inbound flight (.I).</summary>
     public string? Origin { get; private set; }
     /// <summary>JSON of <see cref="ArrivalBaggageEventData"/>.</summary>
@@ -143,7 +148,7 @@ public sealed class ArrivalBaggageEvent
 
     public static ArrivalBaggageEvent Create(long textMessageId, string messageType, string tagNumber, ParsedArrivalBaggage? baggage,
         DateTime eventTimeUtc, int partNumber, bool applied, char? ackRequest, char? sourceIndicator, string sourceAirport,
-        string airlineCode, string flightNumber, string flightDate, string? origin, ArrivalBaggageEventData data) =>
+        string airlineCode, string flightNumber, string flightDate, DateOnly? flightDay, string? origin, ArrivalBaggageEventData data) =>
         new()
         {
             TextMessageId = textMessageId,
@@ -159,6 +164,7 @@ public sealed class ArrivalBaggageEvent
             AirlineCode = airlineCode,
             FlightNumber = flightNumber,
             FlightDate = flightDate,
+            FlightDay = flightDay,
             Origin = string.IsNullOrEmpty(origin) ? null : origin,
             Data = JsonSerializer.Serialize(data, BaggageEventData.JsonOptions),
             CreatedAtUtc = DateTime.UtcNow
@@ -184,5 +190,7 @@ public sealed record ArrivalBaggageEventData
     public EventWeight? Weight { get; init; }
     /// <summary>BPM only: .J, .U, .B and .Q as parsed.</summary>
     public EventProcessing? Processing { get; init; }
+    /// <summary>BPM only: what the message says about the bag of this event.</summary>
+    public EventTag? Tag { get; init; }
 }
 

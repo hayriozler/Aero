@@ -1,3 +1,7 @@
+using Aero.Scanner.DataExchange.Monitoring;
+using Aero.Scanner.DataExchange.TextMessageParserSource;
+using Aero.Shared.Messaging;
+
 namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
 public static class AeroFlightSourceExtensions
@@ -22,6 +26,13 @@ public static class AeroFlightSourceExtensions
 
         builder.Services.AddHostedService<AeroFlightSyncWorker>();
         builder.Services.AddHostedService<AeroFlightUpdatesConsumer>();
+        builder.Services.AddFlightUpdateInbox();
+        // The parser feed registers the same worker; one runs.
+        builder.Services.AddHostedService<InboxWorker>();
         return builder;
     }
+
+    /// <summary>The handler of the Aero Flight updates in the BRS inbox.</summary>
+    public static IServiceCollection AddFlightUpdateInbox(this IServiceCollection services) =>
+        services.AddInboxMetrics().AddScoped<IInboxHandler, FlightInboxHandler>();
 }

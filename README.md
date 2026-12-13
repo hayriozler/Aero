@@ -14,6 +14,7 @@ src/
   Aspire/        Aero.AppHost, Aero.ServiceDefaults
   Gateway/       Aero.Gateway                     YARP reverse proxy in front of the APIs
   Shared/        Aero.Shared.{Domain,Contracts,Application,Infrastructure,WebUtilities}
+                 Aero.Shared.Messaging{,.Infrastructure}: message inbox, used by the BRS
   Flight/        Aero.Flight.{Domain,Contracts,Application,Infrastructure,Api,Web,Migrations}
   Fids/          Aero.Fids.{Domain,Contracts,Application,Infrastructure,Web,Migrations}
   Scanner/       Aero.Scanner.{Domain,Contracts,Api,WebApp,Mobile,Migrations}
@@ -22,6 +23,7 @@ src/
 tests/
   Aero.Architecture.Tests   layering rules, read from the .csproj reference graph
   Aero.Flight.Tests  Aero.Fids.Tests  Aero.Scanner.Tests  Aero.Gateway.Tests  Aero.TextMessageParser.Api.Tests
+  Aero.Shared.Messaging.Tests
 ```
 
 ## Layering
@@ -50,9 +52,55 @@ header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carrie
 processor works through every active tenant that has a text parser database.
 
 The BRS data exchange (`scanner-data-exchange`) polls `textmessageparser-api` for baggage events and flight events (BCM FOM / FCM) and
-applies them to the BRS database; `scanner-api` has the same typed client registered. Both log in as the `Aero.Scanner.Client` app
+brings them into the BRS database; `scanner-api` has the same typed client registered. Both log in as the `Aero.Scanner.Client` app
 with the AppHost parameter `scanner-client-secret` (`TextMessageParser__ClientSecret`); the address is `TextMessageParser:BaseUrl`
 (default: the Aspire service name). Without the secret the poller stays idle and logs a warning.
+
+An event is first stored in the inbox of the tenant's BRS database (`messaging.InboxMessages`) and then acknowledged, so
+`ConsumedAt` at the parser means "accepted by the BRS". The data exchange applies the inbox in order, per flight and date. An event
+whose flight or bag is missing waits for it and expires 7 days after the flight date; one that fails 8 times is marked Dead.
+Settings are in the section `Inbox` (processed and skipped messages are deleted after 30 days, expired after 30, dead after 90;
+the payloads hold passenger names). `TextMessageParserSource:UseInbox = false` goes back to applying events directly, where a
+missing flight or bag drops an event after 24 hours. Run `Aero.Scanner.Migrations` before starting `scanner-api` or the data exchange.
+
+The RabbitMQ flight updates of Aero Flight go through the same inbox (`Source` `aodb`): an update is acknowledged once it
+is stored, and one that fails is tried again before any later one of that tenant, until it is marked Dead. An update that
+cannot be stored goes back to the queue, which holds up the updates of every tenant until it can. The order is kept with one
+instance of the data exchange. The REST load at startup and `/api/flight-interface` apply flights directly.
+
+Inbox operations (`scanner-api`, administrators, the inbox of the own tenant): `GET /api/inbox/summary` (count and oldest age
+per status), `GET /api/inbox/messages?status=Dead` (also `source`, `type`, `afterId`, `limit`), and
+`POST /api/inbox/messages/{id}/requeue` or `POST /api/inbox/requeue` with `{"ids":[...]}` for dead and expired messages.
+A message that changes bags (BSM, BSM CHG, BSM DEL, BUM) and a flight update are refused with 409 until the request confirms it
+(`?confirm=true`, or `"confirm": true` in the body); a bulk call with one such message then requeues nothing. No
+response carries a payload, and errors are kept as exception types without their message text. Handheld scan records are not
+shown and cannot be requeued. A requeued message is applied as if it were new: an old BSM, delete or unload can undo what
+newer messages did (`laterMessagesApplied` warns of this), and an expired one that still lacks its flight expires again at once.
+
+The data exchange checks the inbox of every Scanner tenant once a minute. It has no HTTP endpoint: a degraded result is a log
+warning and the metric `aero.inbox.degraded`; `aero.inbox.messages`, `aero.inbox.oldest.age` and `aero.inbox.handled` go with
+it. Degraded means: a pending message older than 5 minutes, one waiting more than 24 hours for its flight, more than 1000
+waiting, one dead or expired within the last 24 hours, or an inbox that cannot be read (`Inbox:Health`).
+
+A BRS flight date is the date at the station, in the tenant setting `SCANNER.TimeZone`, else `FLIGHT.TimeZone`, else UTC with a
+warning. Set it before `Aero.Scanner.Migrations` runs: it gives old flights their date once and does not redo it. Events of the
+parser find departures by that date; an arrival can be from one day before the departure date at its origin to two days after.
+
+The BRS keeps flight numbers without the airline code and without leading zeros, at least three digits, keeping an operational
+suffix ("TK 100" and "TK0100" are both `100`, "TK 7" is `007`), and reads the numbers of messages the same way.
+`Aero.Scanner.Migrations` corrects stored numbers; a number with an airline code that may have been cut to five characters stays
+until the flight system sends the flight again.
+
+Bag tracking: `ops.BagTrackingEvents` is the history of what happened to a bag, `ops.TrackingPoints` (with location code
+aliases, `/api/tracking/points`, changes by administrators) the places. `Aero.Scanner.Migrations` copies
+`ops.DepartureBagEvents` and `ops.ArrivalBagEvents` into the events on every start, only the rows not copied yet, with the
+tenant's home airport as the station. Handheld operations and BSM / BUM messages now write the events themselves and the
+old tables are no longer written. When this version is first deployed, stop `scanner-api` and the data exchange, run the
+migrator, then start them: that run copies what the earlier version wrote last. The old tables are not changed.
+
+The load, force load and unload requests of a handheld may carry a `ScanId`. `scanner-api` records it in the same inbox
+(`Source` `device:{id}`) in the transaction of the action, so a repeated request answers with the bag as it is now and changes
+nothing. A refused or failed request records nothing. The record is kept as long as other processed inbox rows (30 days).
 
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
 password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only
@@ -91,6 +139,7 @@ dotnet test --project tests/Aero.Fids.Tests
 dotnet test --project tests/Aero.Scanner.Tests
 dotnet test --project tests/Aero.Gateway.Tests
 dotnet test --project tests/Aero.TextMessageParser.Api.Tests
+dotnet test --project tests/Aero.Shared.Messaging.Tests
 ```
 
 ## Known issues

@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211180542_DepartureFlightBaggageState";
+    public override string LastMigrationId => "20261212192900_Tracking";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -527,6 +527,9 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5)
                     .HasColumnType("citext");
 
+                b.Property<DateOnly?>("FlightLocalDate")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(7)
@@ -576,6 +579,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightIataDate");
+
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightLocalDate");
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
@@ -672,6 +677,9 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5)
                     .HasColumnType("citext");
 
+                b.Property<DateOnly?>("FlightLocalDate")
+                    .HasColumnType("date");
+
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(5)
@@ -725,6 +733,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightIataDate");
+
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightLocalDate");
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
@@ -907,6 +917,40 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "TargetClass" });
 
                 b.ToTable("AirlineClassMap", "references");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.ArrivalDayOffset", b =>
+            {
+                b.Property<string>("AirlineCode")
+                    .HasMaxLength(5)
+                    .HasColumnType("citext");
+
+                b.Property<string>("FlightNumber")
+                    .HasMaxLength(7)
+                    .HasColumnType("citext");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<int>("DaysAfterDeparture")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("AirlineCode", "FlightNumber");
+
+                b.ToTable("ArrivalDayOffsets", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.FlightStatusMap", b =>
@@ -1152,6 +1196,266 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.ToTable("SystemConfigurations", "references");
             });
 
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.BagTrackingEvent", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AirlineCode")
+                    .HasMaxLength(6)
+                    .HasColumnType("citext");
+
+                b.Property<long?>("ArrivalBagId")
+                    .HasColumnType("bigint");
+
+                b.Property<int?>("ArrivalFlightId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Compartment")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("ContainerCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<long?>("CorrectsEventId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("DepartureBagId")
+                    .HasColumnType("bigint");
+
+                b.Property<int?>("DepartureFlightId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("EventType")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)");
+
+                b.Property<Guid>("EventUid")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly?>("FlightDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("FlightNumber")
+                    .HasMaxLength(7)
+                    .HasColumnType("citext");
+
+                b.Property<int?>("HandheldTerminalId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("HandlingCompanyCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("citext");
+
+                b.Property<string>("LoadSequence")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<DateTime>("OccurredAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Origin")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)");
+
+                b.Property<string>("RawLocation")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("ReasonCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime>("RecordedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ResultCode")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)");
+
+                b.Property<string>("SourceKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("StationCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("citext");
+
+                b.Property<string>("TagNumber")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<long?>("TextMessageId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("TimeQuality")
+                    .IsRequired()
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)");
+
+                b.Property<int?>("TrackingPointId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("UserName")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventUid")
+                    .IsUnique();
+
+                b.HasIndex("TagNumber");
+
+                b.HasIndex("TrackingPointId");
+
+                b.HasIndex("AirlineCode", "FlightDate");
+
+                b.HasIndex("HandlingCompanyCode", "FlightDate");
+
+                b.HasIndex("Source", "SourceKey")
+                    .IsUnique();
+
+                b.ToTable("BagTrackingEvents", "ops");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.TrackingPoint", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AirportCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("citext");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("citext");
+
+                b.Property<bool>("CountsAsAircraftLoad")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PointType")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<bool>("RequiresContainer")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Stage753")
+                    .IsRequired()
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)");
+
+                b.Property<string>("TerminalCode")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AirportCode", "Code")
+                    .IsUnique();
+
+                b.ToTable("TrackingPoints", "ops");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.TrackingPointAlias", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("citext");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<int>("TrackingPointId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.HasIndex("TrackingPointId");
+
+                b.ToTable("TrackingPointAliases", "ops");
+            });
+
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Users.ScannerUserProfile", b =>
             {
                 b.Property<int>("UserId")
@@ -1296,6 +1600,42 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("AirlineHandlingContractLog", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Audits.ArrivalDayOffsetLog", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("ArrivalDayOffsetLog", "audits");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Audits.ArrivalFlightLog", b =>
@@ -1656,6 +1996,78 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("SystemConfigurationLog", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Audits.TrackingPointAliasLog", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("TrackingPointAliasLog", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Audits.TrackingPointLog", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("TrackingPointLog", "audits");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.AeroConfiguration", b =>
@@ -2079,6 +2491,90 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserRole", "identity");
             });
 
+        modelBuilder.Entity("Aero.Shared.Messaging.InboxMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("BlocksKey")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("NextAttemptAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("OccurredAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("OrderingKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset?>("ProcessedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ReceivedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Replay")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<string>("WaitingFor")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("WaitingFor")
+                    .HasFilter("\"Status\" = 'Waiting'");
+
+                b.HasIndex("Source", "MessageId")
+                    .IsUnique();
+
+                b.HasIndex(new[] { "Id" }, "IX_InboxMessages_Open")
+                    .HasFilter("\"Status\" IN ('Pending', 'Waiting')");
+
+                b.HasIndex(new[] { "OrderingKey", "Id" }, "IX_InboxMessages_Open_OrderingKey")
+                    .HasFilter("\"Status\" IN ('Pending', 'Waiting')");
+
+                b.ToTable("InboxMessages", "messaging");
+            });
+
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.ArrivalBag", b =>
             {
                 b.HasOne("Aero.Scanner.Domain.Aggregates.Bags.ArrivalFlightPassenger", "FlightPassenger")
@@ -2208,6 +2704,23 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .WithMany("ReconciliationRecords")
                     .HasForeignKey("FlightId")
                     .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.BagTrackingEvent", b =>
+            {
+                b.HasOne("Aero.Scanner.Domain.Aggregates.Tracking.TrackingPoint", null)
+                    .WithMany()
+                    .HasForeignKey("TrackingPointId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.TrackingPointAlias", b =>
+            {
+                b.HasOne("Aero.Scanner.Domain.Aggregates.Tracking.TrackingPoint", null)
+                    .WithMany()
+                    .HasForeignKey("TrackingPointId")
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });
 

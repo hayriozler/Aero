@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Managers;
@@ -78,13 +79,27 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
 
         var totalCount = ordered.Count;
         var homeAirportCode = (await tenantContext.GetSettingValueAsync(TenantInterfaceSettingConst.FlightHomeAirportKey, ct))!;
-        var items = ordered
+        var pageRows = ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(p => Combine(p.Arrival, p.Departure, homeAirportCode))
+            .ToList();
+        var iataCodes = await IataCodesAsync(pageRows, ct);
+        var items = pageRows
+            .Select(p => Combine(p.Arrival, p.Departure, homeAirportCode) with
+            {
+                ArrivalAirlineIataCode = p.Arrival is { } a ? iataCodes.GetValueOrDefault(a.AirlineCode) : null,
+                DepartureAirlineIataCode = p.Departure is { } d ? iataCodes.GetValueOrDefault(d.AirlineCode) : null,
+            })
             .ToList();
 
         return new PagedResult<MergedFlightRow>(items, page, pageSize, totalCount);
+    }
+
+    private async Task<Dictionary<string, string>> IataCodesAsync(List<PairedRow> rows, CancellationToken ct)
+    {
+        var codes = rows.SelectMany(p => new[] { p.Arrival?.AirlineCode, p.Departure?.AirlineCode }).OfType<string>().Distinct().ToList();
+        var airlines = await db.Query<Airline>().Where(a => codes.Contains(a.Id)).Select(a => new { a.Id, a.IataCode }).ToListAsync(ct);
+        return airlines.ToDictionary(a => a.Id, a => a.IataCode, StringComparer.OrdinalIgnoreCase);
     }
 
     // A linked partner may not independently match the filters (e.g. search matches the arrival's

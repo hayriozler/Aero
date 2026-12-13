@@ -1,15 +1,16 @@
 using Aero.Scanner.Application.Interfaces;
-using Aero.Scanner.Domain.Aggregates.Bags;
+using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Aero.Scanner.Application.TextMessages.Handlers;
 
-/// <summary>What the handlers share: the BRS database, the logger and the small lookups (class map, bag history, text trimming).</summary>
-public sealed class BrsOperations(IScannerDbContext db, ILogger logger)
+/// <summary>What the handlers share: the BRS database, the tracking recorder, the logger and the small lookups (class map, text trimming).</summary>
+public sealed class BrsOperations(IScannerDbContext db, TrackingRecorder tracking, ILogger logger)
 {
     public IScannerDbContext Db { get; } = db;
+    public TrackingRecorder Tracking { get; } = tracking;
     public ILogger Logger { get; } = logger;
 
     public const int TagLength = 10;
@@ -29,21 +30,6 @@ public sealed class BrsOperations(IScannerDbContext db, ILogger logger)
             'C' or 'J' => BaggageClass.Business,
             _ => BaggageClass.Economy
         };
-    }
-
-    public async Task AddDepartureHistoryAsync(DepartureBag bag, long textMessageId, string eventId, CancellationToken ct)
-    {
-        // A bag that is not saved yet has no history; for a saved bag the same message is written once.
-        if (bag.Id != 0 && await Db.DepartureBagEventSet.AnyAsync(h => h.BagId == bag.Id && h.MessageId == textMessageId && h.EventId == eventId, ct))
-            return;
-        Db.DepartureBagEventSet.Add(DepartureBagEvent.Create(bag, textMessageId, eventId));
-    }
-
-    public async Task AddArrivalHistoryAsync(ArrivalBag bag, long textMessageId, string eventId, CancellationToken ct)
-    {
-        if (bag.Id != 0 && await Db.ArrivalBagEventSet.AnyAsync(h => h.BagId == bag.Id && h.MessageId == textMessageId && h.EventId == eventId, ct))
-            return;
-        Db.ArrivalBagEventSet.Add(ArrivalBagEvent.Create(bag, textMessageId, eventId));
     }
 
     public static string? Trim(string? value, int max) =>

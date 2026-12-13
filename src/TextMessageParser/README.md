@@ -170,20 +170,31 @@ same message sent twice used to give two rows.
 
 | Table | One row per | Notes |
 |---|---|---|
-| `TextMessages` | distinct text | Append-only raw log. `SenderKey` (client of the token), `MessageType` (routing key), `TextHash` (SHA-256 of the normalised body), `DuplicateCount`, `LastReceivedAt`, `ProcessingStatus`, `ConsumedAt`. Unique index `UX_TextMessages_Dedup` on (`SenderKey`, `MessageType`, `TextHash`). |
-| `ParsedDepartureBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDate`. `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedDepartureBaggageOnwards`. |
+| `TextMessages` | distinct text per duplicate window | Append-only raw log. `SenderKey` (client of the token), `MessageType` (routing key), `TextHash` (SHA-256 of the normalised body), `DuplicateCount`, `LastReceivedAt`, `ProcessingStatus`, `ConsumedAt`, `DedupSequence`. Unique index `UX_TextMessages_Dedup` on (`SenderKey`, `MessageType`, `TextHash`, `DedupSequence`). |
+| `ParsedDepartureBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDay` (+ `FlightDate`, see Flight date). `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedDepartureBaggageOnwards`. |
 | `ParsedPassengers` | passenger | Key (unique): PNR `.L` + name + flight when the message has a `.L`, else name + flight. The name stays in the PNR key because one PNR holds several passengers. Bags point to it (`PassengerId`): one passenger, many bags. |
 | `DepartureBaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the feed behind `GET /api/parsedmessages`. |
-| `ParsedDepartureFlights` | flight at an airport | Unique on `AirlineCode` + `FlightNumber` + `FlightDate` + `Airport` (the `.V` station). `State` OPEN / CLOSED, `OpenedAtUtc`, `ClosedAtUtc`, `LastTextMessageId`, the same order key as bags. |
+| `ParsedDepartureFlights` | flight at an airport | Unique on `AirlineCode` + `FlightNumber` + `FlightDay` (+ `FlightDate`) + `Airport` (the `.V` station). `State` OPEN / CLOSED, `OpenedAtUtc`, `ClosedAtUtc`, `LastTextMessageId`, the same order key as bags. |
 | `DepartureFlightEvents` | BCM | History of FOM, FCM and DBM: text message id (unique, one event per message), event time, part number, `Applied`, `IsConsumed`. The feed behind `GET /api/flightevents`. |
-| `ParsedArrivalBaggages` | inbound-only (terminating) bag | Unique on `TagNumber` + inbound `AirlineCode` + `FlightNumber` + `FlightDate`; the inbound flight, its origin (.I airport) and class are stored inline, `ArrivalAirport` is the `.V` airport. `Status` ACTIVE / DELETED, the same order key as departure bags, passenger link through `ParsedPassengers`. There are no arrival flight tables: FOM and FCM exist for departures only. |
+| `ParsedArrivalBaggages` | inbound-only (terminating) bag | Unique on `TagNumber` + inbound `AirlineCode` + `FlightNumber` + `FlightDay` (+ `FlightDate`); the inbound flight, its origin (.I airport) and class are stored inline, `ArrivalAirport` is the `.V` airport. `Status` ACTIVE / DELETED, the same order key as departure bags, passenger link through `ParsedPassengers`. There are no arrival flight tables: FOM and FCM exist for departures only. |
 | `ArrivalBaggageEvents` | message x arrival bag | History of BSM, BSM CHG, BSM DEL and BPM of terminating bags, unique per text message and tag, `Applied`, `IsConsumed`. The feed behind `GET /api/arrivalbaggageevents`. |
+
+**Flight date.** A message gives a date without a year (`12NOV`). It is kept as text in `FlightDate`, and `FlightDay` (`date`) holds the
+full date: of the year before, of and after the receipt, the one nearest to the receipt date in UTC (the later one on a tie), see
+`FlightDateResolver`. It is null when there is no date to read (no flight, or a `29FEB` with no leap year among the three). Bags,
+flights and passenger keys are told apart by `FlightDay`; the unique indexes also hold `FlightDate` and treat nulls as equal
+(`NULLS NOT DISTINCT`, PostgreSQL 15 or later), so rows without a full date stay unique too. The feeds and `GET /api/parsedflights`
+return `flightDay` next to `flightDate`; the `date` filter of the latter still takes `ddMMM` and can match several years.
 
 **Departure or arrival?** `BagMessageRouting` is the one place that decides. A bag message with an `.F` and/or `.O` element is on the departure/transfer side (`ParsedDepartureBaggages`; its `.I` is kept as inbound info in the event data). A message with `.I` and neither `.F` nor `.O` (terminating baggage) goes to `ParsedArrivalBaggages`. A message without a bag tag stays departure-side history; a BUM always has `.F`; a BPM on the arrival side only adds processing data and changes no status.
 
-**Duplicates.** `TextMessageIntake` (called by `POST /api/textmessages`) first looks for the key, otherwise inserts. An insert that
+**Duplicates.** `TextMessageIntake` (called by `POST /api/textmessages`) looks for the newest row with the same sender, message type and
+text hash. The text is a duplicate when that row was last received at most `DuplicateDetection:Window` ago (`d.hh:mm:ss`, default
+7 days, one window for all message types). The default is meant to be longer than any retransmission or replay after an outage. The
+flight date in a message is day and month only, so the same words can mean another flight a year later. Every resend restarts the
+window. After it the text is a new message: a new row with `DedupSequence` one higher, parsed and applied again. An insert that
 loses a race fails on the unique index and is then counted as a duplicate of the winner (`UPDATE ... DuplicateCount + 1`, one
-statement, no lost counts). A duplicate answers `200` with `alreadyProcessed: true`, the id of the first copy and the `.V`
+statement, no lost counts). Within the window a duplicate answers `200` with `alreadyProcessed: true`, the id of the first copy and the `.V`
 acknowledgement request (`ackRequest`); a new message answers `202`. Normalising: trim, LF only, runs of white space collapsed,
 empty lines dropped; with a transport envelope only the lines from the message identifier to `END...` count. A failed (ERROR)
 message that is sent again is a duplicate too.
@@ -195,7 +206,7 @@ message that is sent again is a duplicate too.
 | BSM, BSM CHG | create or update flight, authorities, weight, onward flights, passenger; status ACTIVE. A value the message does not carry keeps its value. |
 | BSM DEL | status DELETED (the row stays, as a tombstone) |
 | BUM | status UNLOADED |
-| BPM | create or update like a BSM, keep the status, replace `ProcessingData` with the .J/.U/.B/.Q of the message; `.B` tags count as bags |
+| BPM | per bag and flight (see BPM groups): create or update like a BSM, keep the status and the authorities, replace `ProcessingData` with the .J and the bag's own .U/.B/.Q; `.B` tags count as bags |
 | BCM FOM, FCM | no bag; a DepartureBaggageEvent without tag as before, plus the flight state below |
 
 **Order.** Each bag remembers the key (message time = `TextMessage.ReceivedAtUtc`, `.V` part number, text message id) of the last
@@ -204,12 +215,28 @@ an older BSM cannot overwrite a newer BSM CHG or bring back a deleted bag. The u
 guard: two writers creating the same bag at once leave one row, the loser fails with a `DbUpdateException` that
 `FailureClassifier` treats as transient, and the message is retried (it then finds the row).
 
+**BPM groups.** One BPM can speak about several flights and load units, so `BpmGroups` reads its elements in message order: `.F`
+opens a flight, `.U` sets the load unit, `.N`/`.B` name the bags of a group, and what follows them (`.Q`, `.X`, `.S`, `.P`, ...)
+belongs to that group until the next `.N`/`.B`. `.J` holds for the whole message. There is one event per message, bag and flight
+(the unique index on both bag event tables), and one without a bag for a load unit that had none (a container move).
+`RawMessageParser` parses a text the same way without storing anything.
+
+**Feed contract version 2** (all additions optional). Both bag feeds carry `eventTimeUtc`, `applied` and, for a BPM, `processing`:
+the .J values as sent and `tag` (load unit, compartment, load sequence, status code, screening). A BPM is delivered also when it was
+not applied (`applied: false`), and then counts for `ConsumedAt`; no other out-of-order event is delivered. Events stored before
+this version have no `processing.tag`.
+
 **Feed.** `GET /api/parsedmessages` and `POST /api/parsedmessages/consumed` keep their JSON shape. `id` is now the id of the
-event, `bagTags` holds the one tag of the event (empty for a BCM), and entries with `Applied = false` are not listed.
+event, `bagTags` holds the one tag of the event (empty for a BCM), and entries with `Applied = false` are not listed, BPM excepted.
 
 **Migrations.** `ParsedBaggageModel` adds the columns and tables and converts the old rows (the old tables stay);
 `DropLegacyParsedMessages` checks that every old row has an event and every old bag tag a bag, then drops the old tables.
 Legacy copies of the same text keep a `#<id>` suffix on `TextHash`; the first copy counts them in `DuplicateCount`.
+`ParsedFlightDay` adds `FlightDay`, fills it for the existing rows from the text date and `CreatedAtUtc` with the same rule,
+rewrites the passenger keys and rebuilds the three unique indexes. Stop the parser while it runs: rows the previous version
+writes afterwards have no `FlightDay` and are not found by the new one.
+`BpmFeed` widens the unique index of both bag event tables by the flight and puts unapplied BPM events into the two "unconsumed"
+indexes. Unapplied BPM events that were stored before it and never acknowledged appear in the feeds once.
 
 **Delivery status (no message broker).** Parser to BRS delivery stays pull based: the consumer polls the feeds and acknowledges after it
 saved (the polling worker is only in `Aero.Scanner.DataExchange`). `TextMessages.ProcessingStatus` is RECEIVED (stored), PARSED
@@ -224,8 +251,8 @@ repeated acknowledgements and resends never move or reset it. A message that pro
 `ParsedFlightWriter` runs inside the same `SaveChanges` as the bag writer. FOM sets the flight `OPEN`, FCM sets it `CLOSED`; the
 row is created by the first of them. The order rule is the one of the bags: a FOM or FCM older than the last one applied is only
 written to `DepartureFlightEvents` (`Applied = false`), so a late FOM cannot reopen a flight a newer FCM closed. A FOM on an open flight
-(another text, same flight) adds an event and leaves the state, and its time, as they are. The same text sent twice never gets
-here (text de-duplication), and the unique index on the flight is the final guard against two writers creating it at once.
+(another text, same flight) adds an event and leaves the state, and its time, as they are. The same text sent twice within
+the duplicate window never gets here (text de-duplication), and the unique index on the flight is the final guard against two writers creating it at once.
 DBM (delete baggage) changes no flight state: it is history only, and creates no flight.
 
 Endpoints (all need the client token, like `/api/parsedmessages`):

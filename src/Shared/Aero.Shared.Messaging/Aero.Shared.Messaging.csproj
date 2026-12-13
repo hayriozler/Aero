@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The application side of messaging: no database provider and no transport. Those are in Aero.Shared.Messaging.Infrastructure. -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aero.Shared.Contracts\Aero.Shared.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -59,7 +59,9 @@ public static class Extensions
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
-                    .AddNpgsqlInstrumentation();
+                    .AddNpgsqlInstrumentation()
+                    // The meters of the Aero services themselves.
+                    .AddMeter("Aero.*");
             })
             .WithTracing(tracing =>
             {

@@ -205,6 +205,13 @@
                                 <span class="material-symbols-outlined flex-shrink-0 @(_sidebarOpen ? "mr-4" : "mx-auto")">compare_arrows</span>
                                 @if (_sidebarOpen) { <span class="truncate">@L["Nav.AirlineClassMaps"]</span> }
                             </NavLink>
+                            <NavLink href="/arrival-day-offsets"
+                                     ActiveClass="text-primary-container border-l-4 border-primary-container bg-surface-container-high"
+                                     class="flex items-center px-4 py-3 font-headline uppercase text-xs font-medium transition-all duration-200 text-on-surface/50 hover:text-primary-container hover:bg-surface-container-high/50"
+                                     title="@(!_sidebarOpen ? L["Nav.ArrivalDayOffsets"] : null)">
+                                <span class="material-symbols-outlined flex-shrink-0 @(_sidebarOpen ? "mr-4" : "mx-auto")">event_upcoming</span>
+                                @if (_sidebarOpen) { <span class="truncate">@L["Nav.ArrivalDayOffsets"]</span> }
+                            </NavLink>
                             <NavLink href="/flight-status-maps"
                                      ActiveClass="text-primary-container border-l-4 border-primary-container bg-surface-container-high"
                                      class="flex items-center px-4 py-3 font-headline uppercase text-xs font-medium transition-all duration-200 text-on-surface/50 hover:text-primary-container hover:bg-surface-container-high/50"
