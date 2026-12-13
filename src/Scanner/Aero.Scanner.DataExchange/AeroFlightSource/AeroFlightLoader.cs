@@ -54,7 +54,9 @@ internal sealed class AeroFlightLoader(IHttpClientFactory httpFactory, AeroFligh
     {
         var arrival = direction == FlightStatusMap.Arrival;
         var id = arrival ? r.ArrivalId : r.DepartureId;
-        var airline = arrival ? r.ArrivalAirlineCode : r.DepartureAirlineCode;
+        // The BRS works with IATA codes, as baggage messages and handling contracts do. The other code is Aero Flight's own key.
+        var iata = arrival ? r.ArrivalAirlineIataCode : r.DepartureAirlineIataCode;
+        var airline = string.IsNullOrEmpty(iata) ? arrival ? r.ArrivalAirlineCode : r.DepartureAirlineCode : iata;
         var number = arrival ? r.ArrivalFlightNumber : r.DepartureFlightNumber;
         var scheduled = arrival ? r.Sta : r.Std;
         if (id is null || airline is null || number is null || scheduled is null)
@@ -82,5 +84,6 @@ internal sealed class AeroFlightLoader(IHttpClientFactory httpFactory, AeroFligh
         string? DepartureFlightNumber, string? ArrivalStatus, string? DepartureStatus, DateTimeOffset? Sta, DateTimeOffset? Eta,
         DateTimeOffset? Std, DateTimeOffset? Etd, string? Registration, string? OriginAirportCode, string? DestinationAirportCode,
         string? ArrivalTerminalCode, string? DepartureTerminalCode, string? ArrivalBaggageBelts, string? DepartureBaggageBelts,
-        string? ArrivalParkPositions, string? DepartureParkPositions, string? ArrivalCountryType, string? DepartureCountryType);
+        string? ArrivalParkPositions, string? DepartureParkPositions, string? ArrivalCountryType, string? DepartureCountryType,
+        string? ArrivalAirlineIataCode, string? DepartureAirlineIataCode);
 }

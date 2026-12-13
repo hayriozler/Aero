@@ -10,9 +10,11 @@ using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
 using Aero.Flight.Domain.Rules;
 using Aero.Flight.Infrastructure.Persistence;
+using Aero.Flight.Infrastructure.Persistence.Interceptors;
 using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Application.TextMessages;
 using Aero.Scanner.DataExchange.AeroFlightSource;
+using Aero.Scanner.Domain.Aggregates.HandlingContracts;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
@@ -21,7 +23,9 @@ using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Elements;
 using Aero.TextMessageParser.Domain.Elements.Validators;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aero.Scanner.Tests.TextMessageParser;
@@ -78,6 +82,90 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
         Assert.Equal(ApplyOutcome.Applied, await ScannerPostgresFixture.Applier(db).ApplyArrivalBagEventAsync(message, Ct));
     }
 
+    // The airline as the Flight reference data keys it: Code is the ICAO code, the IATA code of messages and contracts is beside it.
+    // An airline without an IATA code has its Code in that column (ResourceSeeder), and its messages use that code.
+    [Theory(DisplayName = "A departure of an airline keyed by ICAO code takes the bag of a BSM and gets the handler of the contract")]
+    [InlineData("QTR", "QR", "QTR9801", "QR", ".F/QR9801/12NOV/DOH")]
+    [InlineData("QTR", "QR", "QR9801", "QR", ".F/QR9801/12NOV/DOH")]
+    [InlineData("XYZ", "XYZ", "XYZ9801", "XYZ", ".F/XYZ9801/12NOV/DOH")]
+    public async Task Departure_from_the_flight_list_matches_on_the_iata_code(
+        string airlineCode, string iataCode, string aodbNumber, string expected, string flightElement)
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        await AddContractAsync(cs, expected);
+        await LoadFromAeroFlightAsync(cs, service => service.CreateDepartureAsync(
+            new DepartureFlightCreationInput(airlineCode, aodbNumber, _now.AddHours(2), "DOH"), Ct),
+            Airline.Create(airlineCode, iataCode));
+
+        await AssertTakesTheBagAsync(cs, expected, flightElement);
+    }
+
+    [Theory(DisplayName = "The same from the flight update Aero Flight publishes")]
+    [InlineData("QTR", "QR", "QTR9801", "QR", ".F/QR9801/12NOV/DOH")]
+    [InlineData("XYZ", "XYZ", "XYZ9801", "XYZ", ".F/XYZ9801/12NOV/DOH")]
+    public async Task Departure_from_a_flight_update_matches_on_the_iata_code(
+        string airlineCode, string iataCode, string aodbNumber, string expected, string flightElement)
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        await AddContractAsync(cs, expected);
+
+        // Aero Flight's own outbox interceptor writes the event when the flight is saved.
+        var options = new DbContextOptionsBuilder<AeroFlightDbContext>()
+            .UseInMemoryDatabase("flight-" + Guid.NewGuid())
+            .AddInterceptors(new FlightOutboxInterceptor(new HttpContextAccessor(), new FixedClock(_now), new Keys()))
+            .Options;
+        await using var aodb = new AeroFlightDbContext(options);
+        aodb.Add(Airline.Create(airlineCode, iataCode));
+        await aodb.SaveChangesAsync(Ct);
+        aodb.Add(Aero.Flight.Domain.Ops.DepartureFlight.Create(airlineCode, aodbNumber, _now.AddHours(2), "DOH"));
+        await aodb.SaveChangesAsync(Ct);
+        using var payload = JsonDocument.Parse((await aodb.OutboxMessageSet.SingleAsync(Ct)).Payload);
+
+        var flight = AeroFlightMessageMapper.Map(payload.RootElement);
+        Assert.NotNull(flight);
+        await using (var db = ScannerPostgresFixture.CreateContext(cs))
+            await new FlightSyncService(db, new UtcStation(), ScannerPostgresFixture.Inbox(db)).ApplyAsync([flight], Ct);
+
+        await AssertTakesTheBagAsync(cs, expected, flightElement);
+    }
+
+    private static async Task AddContractAsync(string cs, string airlineCode)
+    {
+        await using var db = ScannerPostgresFixture.CreateContext(cs);
+        db.CompanySet.Add(Aero.Scanner.Domain.Aggregates.Companies.Company.Create("CLB", "Celebi", Aero.Scanner.Domain.Enums.CompanyType.HandlingAgent));
+        db.HandlingContractSet.Add(AirlineHandlingContract.Create(airlineCode, "CLB", _now.UtcDateTime.AddDays(-1), _now.UtcDateTime.AddDays(1)));
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private static async Task AssertTakesTheBagAsync(string cs, string airlineCode, string flightElement)
+    {
+        await using var db = ScannerPostgresFixture.CreateContext(cs);
+        var stored = await db.DepartureFlightSet.SingleAsync(Ct);
+        Assert.Equal((airlineCode, "9801", "CLB"), (stored.AirlineCode, stored.FlightNumber, stored.HandlingCompanyCode));
+
+        var (airline, number) = Read(flightElement);
+        var message = new ParsedMessageResponse(1, 1, "BSM", null, 'L', "IST", airline, number, "12NOV", "DOH", true, true, null, [_tag], [],
+            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _now.UtcDateTime, FlightDay: _day);
+
+        Assert.Equal(ApplyOutcome.Applied, await ScannerPostgresFixture.Applier(db).ApplyBagEventAsync(message, Ct));
+    }
+
+    private sealed class Keys : ISequenceKeyAllocator
+    {
+        private long _next = 1000;
+
+        public Task AssignAsync(DbContext context, IReadOnlyCollection<EntityEntry> added, CancellationToken ct)
+        {
+            foreach (var id in added.Select(e => e.Property("Id")))
+            {
+                id.CurrentValue = _next++;
+                id.IsTemporary = false;
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
     private static async Task<string> StoredNumberAsync(Aero.Scanner.Infrastructure.AeroScanDataContext db) =>
         (await db.DepartureFlightSet.Select(f => f.FlightNumber).ToListAsync(Ct))
         .Concat(await db.ArrivalFlightSet.Select(f => f.FlightNumber).ToListAsync(Ct)).Single();
@@ -99,11 +187,17 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
 
     // Creates the flight with Aero Flight's own service, lists it with its own query (what GET /api/flights returns), lets the
     // Scanner's loader read that answer and applies the result to the Scanner database.
-    private static async Task LoadFromAeroFlightAsync(string cs, Func<IFlightCreationService, Task> create)
+    private static async Task LoadFromAeroFlightAsync(string cs, Func<IFlightCreationService, Task> create, Airline? airline = null)
     {
         var options = new DbContextOptionsBuilder<AeroFlightDbContext>().UseInMemoryDatabase("flight-" + Guid.NewGuid()).Options;
         await using var aodb = new AeroFlightDbContext(options);
         var aeroFlight = new StubAeroFlight();
+        if (airline is not null)
+        {
+            aodb.Add(airline);
+            await aodb.SaveChangesAsync(Ct);
+        }
+
         await create(new FlightCreationService(aodb, aeroFlight, aeroFlight, aeroFlight, aeroFlight));
 
         var rows = await new GetFlightsQueryHandler(aodb, aeroFlight, aeroFlight, new FixedClock(_now))

@@ -17,7 +17,8 @@ internal static class AeroFlightMessageMapper
 
         var arrival = direction == FlightStatusMap.Arrival;
         var id = Text(flight, "id");
-        var airline = Text(flight, "airlineCode");
+        // The BRS works with IATA codes, as baggage messages and handling contracts do. "airlineCode" is Aero Flight's own key.
+        var airline = Text(flight, "airlineIataCode") is { Length: > 0 } iata ? iata : Text(flight, "airlineCode");
         var number = Text(flight, "flightNumber");
         var scheduled = Time(flight, arrival ? "sta" : "std");
         if (id is null || airline is null || number is null || scheduled is null)
