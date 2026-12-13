@@ -9,6 +9,7 @@ public interface IFlightPassenger : IKey<int>
     string? SequenceNumber { get; }
     string? Seat { get; }
     string PassengerName { get; }
+    void CorrectNumbers(string? securityNumber, string? sequenceNumber);
     string Destination { get; }
     void AddBag(IBag bag);// => _bags.Add(bag);
     void AddRangeBag(IBag[] bags);// => _bags.AddRange(bags);

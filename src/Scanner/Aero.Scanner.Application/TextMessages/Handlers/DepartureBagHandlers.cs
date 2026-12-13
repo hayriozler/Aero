@@ -59,7 +59,7 @@ public abstract class DepartureBsmHandler(BrsOperations ops, string messageType,
         var destination = BrsOperations.Trim(e.Onwards.Count > 0 ? e.Onwards[^1].Destination : e.Destination ?? flight.DestinationAirport, 3) ?? string.Empty;
         var isOnward = e.Onwards.Count > 0;
         var tags = TagsOf(e).ToList();
-        var message = MessagePassenger.Of(p, name);
+        var message = MessagePassenger.Of(p, name, isCorrection: MessageType == "BSMCHG");
         var passenger = await PassengerMatching.ResolveAsync(db, db.DepartureFlightPassengerSet, flight.Id, message,
             db.DepartureBagSet.Where(b => tags.Contains(b.TagNumber)).Select(b => b.FlightPassengerId),
             () => DepartureFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence, destination, isOnward, message.Seat),

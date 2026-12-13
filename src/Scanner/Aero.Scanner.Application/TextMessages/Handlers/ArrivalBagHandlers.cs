@@ -89,7 +89,7 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
             }
         }
 
-        var message = MessagePassenger.Of(p, name);
+        var message = MessagePassenger.Of(p, name, isCorrection: MessageType == "BSMCHG");
         var passenger = await PassengerMatching.ResolveAsync(db, db.ArrivalFlightPassengerSet, flight.Id, message,
             db.ArrivalBagSet.Where(b => b.TagNumber == tag).Select(b => b.FlightPassengerId),
             () => ArrivalFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence,

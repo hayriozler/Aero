@@ -45,6 +45,12 @@ public sealed class ArrivalFlightPassenger : Entity, IFlightPassenger
         SequenceNumber ??= sequenceNumber;
         Seat = seat ?? Seat;
     }
+    /// <summary>Replaces the numbers a correction carries; see PassengerMatching.</summary>
+    public void CorrectNumbers(string? securityNumber, string? sequenceNumber)
+    {
+        SecurityNumber = securityNumber ?? SecurityNumber;
+        SequenceNumber = sequenceNumber ?? SequenceNumber;
+    }
     public void AddBag(IBag bag) => _bags.Add(bag);
     public void AddRangeBag(IBag[] bags) => _bags.AddRange(bags);
     public IReadOnlyList<IBag> Bags => _bags.AsReadOnly();
