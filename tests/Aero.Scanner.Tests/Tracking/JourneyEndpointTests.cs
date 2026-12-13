@@ -5,6 +5,7 @@ using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Contracts.Dtos;
 using Aero.Scanner.Domain.Aggregates.Companies;
 using Aero.Scanner.Domain.Aggregates.Flights;
+using Aero.Scanner.Domain.Aggregates.Settings;
 using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Tests.TextMessageParser;
@@ -115,6 +116,34 @@ public class JourneyEndpointTests(ScannerPostgresFixture postgres) : IClassFixtu
         Assert.DoesNotContain("SMITHERS", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("JOHN", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("passenger", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact(DisplayName = "A load unit on an arrival BPM is containerised and is no load evidence, also when container scans count as loading")]
+    public async Task Arrival_load_unit_is_not_a_load()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        await using (var db = ScannerPostgresFixture.CreateContext(cs))
+        {
+            db.ArrivalFlightSet.Add(ArrivalFlight.Create("A1", "LH", "100", "FRA", "FRA", _received.AddHours(-2), _day, null));
+            db.SystemConfigurationSet.Add(SystemConfiguration.Create(ScannerSettingKeys.ContainerLoads, "true"));
+            await db.SaveChangesAsync(Ct);
+        }
+        await using var parser = new ParserChain();
+        foreach (var unit in new[] { ".U/AKE12345LH/1/M", ".U/AKE12346LH" })
+        {
+            var (_, arrivals) = await parser.SendAsync(Bpm(".I/LH100/05FEB/FRA", unit, $".N/{_tag}001", ".Q/001"), _received);
+            await using var db = ScannerPostgresFixture.CreateContext(cs);
+            Assert.Equal(ApplyOutcome.Applied,
+                await ScannerPostgresFixture.Applier(db).ApplyArrivalBagEventAsync(Assert.Single(arrivals), Ct));
+        }
+
+        await using var app = await StartAsync(cs);
+        using var admin = Operator(app);
+        var journey = (await admin.GetFromJsonAsync<BagJourneyDto>(_journey, Ct))!;
+
+        Assert.Equal(["Containerised", "Containerised"], journey.Events.Select(e => e.EffectiveEventType));
+        Assert.Equal(["1", null], journey.Events.Select(e => e.Compartment));
+        Assert.Null(journey.Summary.Load);
     }
 
     [Fact(DisplayName = "A handling company sees the events of its own flights only; events without a flight are the operator's")]

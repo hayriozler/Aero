@@ -126,7 +126,8 @@ migrator, then start them: that run copies what the earlier version wrote last. 
 BPMs add one tracking event per message, bag and flight and change no bag status. The type is the first of: the `.B` code
 (`NAL` NotLoaded, `OFF` Offloaded, `UNS` NotSeen; `OND` and `ONA` are Seen), the tracking point whose alias is the `.J`
 read location, a `.U` with a compartment (LoadedOnAircraft) or without one (Containerised), else Seen. With the system
-configuration `TRACK.CONTAINER_LOADS` = `true` a container scan counts as LoadedOnAircraft. The time is the `.J` date and
+configuration `TRACK.CONTAINER_LOADS` = `true` a container scan counts as LoadedOnAircraft. On an arrival BPM a `.U`
+is always Containerised, with or without a compartment and whatever the setting. The time is the `.J` date and
 time (`L`: the station's time zone, `Z`: UTC), else when the parser received the message. A BPM for a bag the BRS does not
 know is recorded and linked when the BSM arrives; one for a flight it does not have waits like other messages; one
 without `.F` / `.I` is recorded against the tag alone and is not linked later. `.X` screening results are kept as the result

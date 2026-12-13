@@ -18,7 +18,8 @@ public static class BpmEventMapper
     /// <summary>
     /// The first that applies: the .B status code, the tracking point the read location stands for, the .U load unit (with a
     /// compartment: in the aircraft), else seen. <c>containerLoads</c> says that the site counts a container scan as loaded
-    /// (<see cref="ScannerSettingKeys.ContainerLoads"/>).
+    /// (<see cref="ScannerSettingKeys.ContainerLoads"/>). An arriving bag is never loaded: its load unit, with or without a
+    /// compartment, only says that it is containerised.
     /// </summary>
     public static TrackingEventType EventTypeOf(string? statusCode, TrackingPoint? point, TrackingDirection direction,
         bool hasLoadUnit, bool hasCompartment, bool containerLoads)
@@ -34,11 +35,12 @@ public static class BpmEventMapper
             };
         }
 
+        var departure = direction != TrackingDirection.Arrival;
         var type = point is not null ? At(point, direction)
-            : hasCompartment ? TrackingEventType.LoadedOnAircraft
-            : hasLoadUnit ? TrackingEventType.Containerised
+            : hasCompartment && departure ? TrackingEventType.LoadedOnAircraft
+            : hasLoadUnit || hasCompartment ? TrackingEventType.Containerised
             : TrackingEventType.Seen;
-        return type == TrackingEventType.Containerised && containerLoads ? TrackingEventType.LoadedOnAircraft : type;
+        return type == TrackingEventType.Containerised && containerLoads && departure ? TrackingEventType.LoadedOnAircraft : type;
     }
 
     private static TrackingEventType At(TrackingPoint point, TrackingDirection direction)

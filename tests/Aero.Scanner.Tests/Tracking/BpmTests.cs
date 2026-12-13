@@ -48,6 +48,17 @@ public class BpmMappingTests
     [InlineData(null, null, false, false, true, false, false, TrackingEventType.Containerised)]
     [InlineData(null, null, false, false, true, false, true, TrackingEventType.LoadedOnAircraft)]
     [InlineData(null, null, false, false, false, false, true, TrackingEventType.Seen)]
+    // Arriving: a load unit is never a load.
+    [InlineData(null, null, false, true, true, true, false, TrackingEventType.Containerised)]
+    [InlineData(null, null, false, true, true, true, true, TrackingEventType.Containerised)]
+    [InlineData(null, null, false, true, false, true, false, TrackingEventType.Containerised)]
+    [InlineData(null, null, false, true, false, true, true, TrackingEventType.Containerised)]
+    [InlineData(null, null, false, true, true, false, false, TrackingEventType.Containerised)]
+    [InlineData(null, null, false, true, true, false, true, TrackingEventType.Containerised)]
+    [InlineData(null, TrackingPointType.ContainerBuild, false, true, true, true, true, TrackingEventType.Containerised)]
+    [InlineData(null, TrackingPointType.MakeUp, true, true, true, true, true, TrackingEventType.Sorted)]
+    [InlineData("NAL", null, false, true, true, true, true, TrackingEventType.NotLoaded)]
+    [InlineData("OFF", null, false, true, true, true, true, TrackingEventType.Offloaded)]
     public void Event_type(string? status, TrackingPointType? point, bool countsAsLoad, bool arrival, bool unit, bool compartment,
         bool containerLoads, TrackingEventType expected) =>
         Assert.Equal(expected, BpmEventMapper.EventTypeOf(status, point is { } type ? Point(type, countsAsLoad) : null,
