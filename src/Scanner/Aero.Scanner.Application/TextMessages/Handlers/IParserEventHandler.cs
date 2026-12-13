@@ -1,5 +1,8 @@
 namespace Aero.Scanner.Application.TextMessages.Handlers;
 
+/// <summary>A handler that only adds to the tracking history: running its message again changes no bag.</summary>
+public interface ITrackingOnlyHandler;
+
 /// <summary>
 /// Applies one kind of event of the Text Message Parser to the BRS database. There is one handler per message type and stream (see
 /// <see cref="ParserHandlers"/>), so the set of supported and unsupported messages can be read from one place. A handler is idempotent:

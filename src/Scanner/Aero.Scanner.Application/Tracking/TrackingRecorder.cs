@@ -28,6 +28,13 @@ public sealed record TrackingFact(TrackingSource Source, TrackingEventType Event
     public string? ReasonCode { get; init; }
     public int? HandheldTerminalId { get; init; }
     public string? UserName { get; init; }
+    public TimeQuality TimeQuality { get; init; } = TimeQuality.ReceiptOnly;
+    public int? TrackingPointId { get; init; }
+    /// <summary>The location as sent.</summary>
+    public string? RawLocation { get; init; }
+    public string? ContainerCode { get; init; }
+    public string? Compartment { get; init; }
+    public string? LoadSequence { get; init; }
 
     public static TrackingFact Of(DepartureBag bag, DepartureFlight flight, TrackingSource source, TrackingEventType eventType) =>
         new(source, eventType, bag.TagNumber, TrackingDirection.Departure) { Flight = flight, BagId = bag.Id };
@@ -84,7 +91,12 @@ public sealed class TrackingRecorder(
             ReasonCode = fact.ReasonCode,
             OccurredAtUtc = fact.OccurredAtUtc is { } occurred ? DateTime.SpecifyKind(occurred, DateTimeKind.Utc) : now,
             RecordedAtUtc = now,
-            TimeQuality = TimeQuality.ReceiptOnly,
+            TimeQuality = fact.TimeQuality,
+            TrackingPointId = fact.TrackingPointId,
+            RawLocation = fact.RawLocation,
+            ContainerCode = fact.ContainerCode,
+            Compartment = fact.Compartment,
+            LoadSequence = fact.LoadSequence,
             HandheldTerminalId = fact.HandheldTerminalId,
             UserName = fact.UserName,
             TextMessageId = fact.TextMessageId

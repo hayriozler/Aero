@@ -1,3 +1,4 @@
+using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Domain.Enums;
@@ -7,11 +8,12 @@ using Microsoft.Extensions.Logging;
 namespace Aero.Scanner.Application.TextMessages.Handlers;
 
 /// <summary>What the handlers share: the BRS database, the tracking recorder, the logger and the small lookups (class map, text trimming).</summary>
-public sealed class BrsOperations(IScannerDbContext db, TrackingRecorder tracking, ILogger logger)
+public sealed class BrsOperations(IScannerDbContext db, TrackingRecorder tracking, ITenantTimeZone timeZone, ILogger logger)
 {
     public IScannerDbContext Db { get; } = db;
     public TrackingRecorder Tracking { get; } = tracking;
     public ILogger Logger { get; } = logger;
+    public ITenantTimeZone TimeZone { get; } = timeZone;
 
     public const int TagLength = 10;
 

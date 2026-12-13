@@ -54,6 +54,20 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
 
     protected Task<ArrivalBag?> FindBagAsync(string tag, int flightId, CancellationToken ct) =>
         Ops.Db.ArrivalBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == flightId, ct);
+
+    // The bag of this tag on the arrivals of the message, the best first; one that is not deleted goes before one that is.
+    protected async Task<(ArrivalBag? Bag, ArrivalFlight? Flight)> FindBagAroundAsync(string tag, ArrivalMatch match, CancellationToken ct)
+    {
+        var flights = match.Flights.Concat(match.Nearby.Except(match.Flights)).ToList();
+        ArrivalBag? bag = null;
+        ArrivalFlight? flight = null;
+        for (var i = 0; i < flights.Count && bag is not { IsDeleted: false }; i++)
+        {
+            if (await FindBagAsync(tag, flights[i].Id, ct) is { } found && (bag is null || !found.IsDeleted))
+                (bag, flight) = (found, flights[i]);
+        }
+        return (bag, flight);
+    }
 }
 
 /// <summary>BSM (terminating bag) and BSM CHG: creates or updates the arrival bag and its passenger on the arrival flight; a CHG or a newer BSM brings a deleted bag back.</summary>
@@ -137,14 +151,7 @@ public sealed class ArrivalBsmDelHandler(BrsOperations ops) : ArrivalBagHandler(
         // The bag may sit on another flight than the best match: a nearer flight can have reached the BRS after the bag did, or the
         // offset was configured after it. The tag names the bag, so it is removed wherever it is around that date.
         var tag = BrsOperations.Trim(e.TagNumber, BrsOperations.TagLength)!;
-        var flights = match.Flights.Concat(match.Nearby.Except(match.Flights)).ToList();
-        ArrivalBag? bag = null;
-        ArrivalFlight? flight = null;
-        for (var i = 0; i < flights.Count && bag is not { IsDeleted: false }; i++)
-        {
-            if (await FindBagAsync(tag, flights[i].Id, ct) is { } found && (bag is null || !found.IsDeleted))
-                (bag, flight) = (found, flights[i]);
-        }
+        var (bag, flight) = await FindBagAroundAsync(tag, match, ct);
         if (bag is null || flight is null)
             return match.Flights.Count == 0 ? ApplyOutcome.Deferred : ApplyOutcome.DeferredForBag;
         bag.ApplyDeleteMessage();

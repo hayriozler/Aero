@@ -15,6 +15,12 @@ public static class ScannerSettingKeys
     /// </summary>
     public const string DeviceKey = "DeviceKey";
 
+    /// <summary>
+    /// "true": a container scan in a BPM (a .U without a compartment, or a container build point) counts as loaded on the
+    /// aircraft. Off unless set.
+    /// </summary>
+    public const string ContainerLoads = "TRACK.CONTAINER_LOADS";
+
     /// <summary>Settings whose value is a hash: written hashed, never returned to a client.</summary>
     public static bool IsSecret(string key) =>
         string.Equals(key, ExitPassword, StringComparison.OrdinalIgnoreCase)

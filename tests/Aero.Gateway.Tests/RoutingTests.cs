@@ -52,6 +52,8 @@ public sealed class RoutingTests : IAsyncLifetime
     [InlineData("/api/companies", "scannerCluster", "/api/companies")]
     [InlineData("/api/auth/login", "scannerCluster", "/api/auth/login")]
     [InlineData("/api/departure/flights/12", "scannerCluster", "/api/departure/flights/12")]
+    [InlineData("/api/tracking/bags/0117814872/journey", "scannerCluster", "/api/tracking/bags/0117814872/journey")]
+    [InlineData("/api/tracking/unmapped-locations", "scannerCluster", "/api/tracking/unmapped-locations")]
     [InlineData("/api/textmessages", "textMessagesCluster", "/api/textmessages")]
     [InlineData("/api/textparser-auth/client-token", "textMessagesCluster", "/api/textparser-auth/client-token")]
     [InlineData("/flight/LTBA/api/flights", "flightCluster", "/LTBA/api/flights")]

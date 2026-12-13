@@ -18,6 +18,7 @@ public class HandlingChoiceTests(ScannerPostgresFixture postgres) : IClassFixtur
     private sealed class UtcStation : ITenantTimeZone
     {
         public DateOnly LocalDate(DateTime utc) => DateOnly.FromDateTime(utc);
+        public DateTime ToUtc(DateTime local) => DateTime.SpecifyKind(local, DateTimeKind.Utc);
     }
 
     [Fact(DisplayName = "A contract for the flight number wins over the airline's, the newest among equals; others do not count")]

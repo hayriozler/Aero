@@ -96,7 +96,7 @@ not purged. The queues themselves are declared as before, so an existing broker 
 Inbox operations (`scanner-api`, administrators, the inbox of the own tenant): `GET /api/inbox/summary` (count and oldest age
 per status), `GET /api/inbox/messages?status=Dead` (also `source`, `type`, `afterId`, `limit`), and
 `POST /api/inbox/messages/{id}/requeue` or `POST /api/inbox/requeue` with `{"ids":[...]}` for dead and expired messages.
-A message that changes bags (BSM, BSM CHG, BSM DEL, BUM) and a flight update are refused with 409 until the request confirms it
+A message that changes bags (BSM, BSM CHG, BSM DEL, BUM; not BPM) and a flight update are refused with 409 until the request confirms it
 (`?confirm=true`, or `"confirm": true` in the body); a bulk call with one such message then requeues nothing. No
 response carries a payload, and errors are kept as exception types without their message text. Handheld scan records are not
 shown and cannot be requeued. A requeued message is applied as if it were new: an old BSM, delete or unload can undo what
@@ -122,6 +122,21 @@ aliases, `/api/tracking/points`, changes by administrators) the places. `Aero.Sc
 tenant's home airport as the station. Handheld operations and BSM / BUM messages now write the events themselves and the
 old tables are no longer written. When this version is first deployed, stop `scanner-api` and the data exchange, run the
 migrator, then start them: that run copies what the earlier version wrote last. The old tables are not changed.
+
+BPMs add one tracking event per message, bag and flight and change no bag status. The type is the first of: the `.B` code
+(`NAL` NotLoaded, `OFF` Offloaded, `UNS` NotSeen; `OND` and `ONA` are Seen), the tracking point whose alias is the `.J`
+read location, a `.U` with a compartment (LoadedOnAircraft) or without one (Containerised), else Seen. With the system
+configuration `TRACK.CONTAINER_LOADS` = `true` a container scan counts as LoadedOnAircraft. The time is the `.J` date and
+time (`L`: the station's time zone, `Z`: UTC), else when the parser received the message. A BPM for a bag the BRS does not
+know is recorded and linked when the BSM arrives; one for a flight it does not have waits like other messages; one
+without `.F` / `.I` is recorded against the tag alone and is not linked later. `.X` screening results are kept as the result
+code; `.R` text is not stored.
+
+`GET /api/tracking/bags/{tag}/journey?from&to&airline` lists the events of a tag in the order they happened, with the first
+evidence of acceptance, load, transfer and arrival; no passenger data. Without `from` and `to` it covers the 30 days up to
+the latest event. `GET /api/tracking/unmapped-locations` lists the read locations that no alias explains; adding the alias
+also places the old events in journeys (their recorded type stays, `effectiveEventType` shows the new one). Both are for
+administrators and ramp supervisors of a handling agent; a handling company sees the events of the flights it handles.
 
 The load, force load and unload requests of a handheld may carry a `ScanId`. `scanner-api` records it in the same inbox
 (`Source` `device:{id}`) in the transaction of the action, so a repeated request answers with the bag as it is now and changes

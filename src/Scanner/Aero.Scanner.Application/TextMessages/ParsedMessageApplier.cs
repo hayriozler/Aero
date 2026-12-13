@@ -1,3 +1,4 @@
+using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Application.TextMessages.Handlers;
 using Aero.Scanner.Application.Tracking;
@@ -38,10 +39,11 @@ public interface IParsedMessageApplier
 /// added, the baggage state ignores a message older than the one it holds, and a tracking event is written once per text message, tag,
 /// event type and flight. A message type without a handler is logged and skipped, so a new type is never lost silently.
 /// </summary>
-public sealed class ParsedMessageApplier(IScannerDbContext db, TrackingRecorder tracking, ILogger<ParsedMessageApplier> logger)
+public sealed class ParsedMessageApplier(
+    IScannerDbContext db, TrackingRecorder tracking, ITenantTimeZone timeZone, ILogger<ParsedMessageApplier> logger)
     : IParsedMessageApplier
 {
-    private readonly ParserHandlers _handlers = new(new BrsOperations(db, tracking, logger));
+    private readonly ParserHandlers _handlers = new(new BrsOperations(db, tracking, timeZone, logger));
 
     public Task<ApplyOutcome> ApplyFlightEventAsync(FlightEventResponse flightEvent, CancellationToken ct) =>
         DispatchAsync(_handlers.Flight, "flight", flightEvent.MessageType, flightEvent.Id, flightEvent, ct);

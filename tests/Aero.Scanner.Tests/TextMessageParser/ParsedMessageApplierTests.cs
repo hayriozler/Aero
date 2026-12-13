@@ -165,7 +165,7 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
         }
     }
 
-    [Fact(DisplayName = "A DEL or BUM for a bag the Scanner does not have yet is deferred; BPM and BCM are skipped; a BSM without passenger is skipped")]
+    [Fact(DisplayName = "A DEL or BUM for a bag the Scanner does not have yet is deferred; a BPM is recorded without a bag; BCM is skipped; a BSM without passenger is skipped")]
     public async Task Deferred_and_skipped_events()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
@@ -173,7 +173,7 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
 
         Assert.Equal(ApplyOutcome.DeferredForBag, await ApplyAsync(cs, Bag("BSMDEL", 1, 10)));
         Assert.Equal(ApplyOutcome.DeferredForBag, await ApplyAsync(cs, Bag("BUM", 2, 11)));
-        Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Bag("BPM", 3, 12)));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BPM", 3, 12)));
         Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Bag("BCMFOM", 4, 13, tags: [])));
         await using var db = ScannerPostgresFixture.CreateContext(cs);
         var noPassenger = Bag("BSM", 5, 14) with { Passenger = null };

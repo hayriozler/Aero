@@ -30,6 +30,9 @@
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Application\Aero.Flight.Application.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Infrastructure\Aero.Flight.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Domain\Aero.TextMessageParser.Domain.csproj" />
+    <!-- BpmHandlerTests: raw messages through the real parser into the BRS handlers. -->
+    <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Application\Aero.TextMessageParser.Application.csproj" />
+    <ProjectReference Include="..\..\src\TextMessageParser\Aero.TextMessageParser.Infrastructure\Aero.TextMessageParser.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

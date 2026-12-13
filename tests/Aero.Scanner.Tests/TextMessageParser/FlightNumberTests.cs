@@ -198,5 +198,6 @@ public class FlightNumberTests(ScannerPostgresFixture postgres) : IClassFixture<
     private sealed class UtcStation : ITenantTimeZone
     {
         public DateOnly LocalDate(DateTime utc) => DateOnly.FromDateTime(utc);
+        public DateTime ToUtc(DateTime local) => DateTime.SpecifyKind(local, DateTimeKind.Utc);
     }
 }

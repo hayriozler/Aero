@@ -390,7 +390,9 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         await host.ProcessAsync();
 
         var rows = await host.RowsAsync();
-        Assert.Equal(3, rows.Count(r => r.Status == InboxStatus.Skipped));
+        Assert.DoesNotContain(rows, r => r.Status == InboxStatus.Skipped);
+        // Each BPM added its event, also the one for the bag nobody announced.
+        Assert.Equal(3, await host.QueryAsync(db => db.BagTrackingEventSet.CountAsync(e => e.Source == TrackingSource.Bpm, Ct)));
         Assert.Equal("bag:0220777777", Assert.Single(rows, r => r.Status == InboxStatus.Waiting).WaitingFor);
         Assert.Equal(DepartureBaggageStatus.Loaded, await host.QueryAsync(db => db.DepartureBagSet.Select(b => b.DepartureBaggageStatus).SingleAsync(Ct)));
         Assert.Equal(ArrivalBaggageStatus.Waiting, await host.QueryAsync(db => db.ArrivalBagSet.Select(b => b.ArrivalBaggageStatus).SingleAsync(Ct)));
@@ -457,7 +459,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     public async Task Expiry()
     {
         await using var host = await HostAsync();
-        await host.DeliverAsync(Events(Bag(1), Bag(2, "BPM")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, "BCMFOM")));
         host.Clock.Now = new DateTimeOffset(2026, 11, 18, 23, 0, 0, TimeSpan.Zero);
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting, InboxStatus.Pending], await host.StatusesAsync());

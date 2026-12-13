@@ -5,7 +5,6 @@ using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aero.Scanner.Tests.TextMessageParser;
 
@@ -92,14 +91,14 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
         Assert.Equal(ArrivalBaggageStatus.Arrived, (await check.ArrivalBagSet.SingleAsync(TestContext.Current.CancellationToken)).ArrivalBaggageStatus);
     }
 
-    [Fact(DisplayName = "An arrival event for a flight the BRS does not have is deferred and creates nothing; a DEL for an unknown bag is deferred; a BSM without passenger and a BPM are skipped")]
+    [Fact(DisplayName = "An arrival event for a flight the BRS does not have is deferred and creates nothing; a DEL for an unknown bag is deferred; a BSM without passenger is skipped; a BPM for an unknown bag is recorded and creates no bag")]
     public async Task Deferred_and_skipped()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Bag("BSM", 1, 10)));
         await SeedArrivalFlightAsync(cs);
         Assert.Equal(ApplyOutcome.DeferredForBag, await ApplyAsync(cs, Bag("BSMDEL", 2, 11)));
-        Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Bag("BPM", 3, 12)));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BPM", 3, 12)));
         Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Bag("BSM", 4, 13) with { Passenger = null }));
         await using var db = ScannerPostgresFixture.CreateContext(cs);
         Assert.Equal(0, await db.ArrivalBagSet.CountAsync(TestContext.Current.CancellationToken));
@@ -124,13 +123,13 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        var handlers = new ParserHandlers(new BrsOperations(db, ScannerPostgresFixture.Recorder(db), NullLogger.Instance));
+        var handlers = new ParserHandlers(ScannerPostgresFixture.Operations(db));
 
         Assert.Equal(["BCMDBM", "BCMFCM", "BCMFOM", "BPM", "BSM", "BSMCHG", "BSMDEL", "BUM"], handlers.Bag.Keys.Order());
         Assert.Equal(["DBM", "FCM", "FOM"], handlers.Flight.Keys.Order());
         Assert.Equal(["BPM", "BSM", "BSMCHG", "BSMDEL"], handlers.ArrivalBag.Keys.Order());
-        Assert.IsType<UnsupportedEventHandler<ParsedMessageResponse>>(handlers.Bag["BPM"]);
-        Assert.IsType<UnsupportedEventHandler<ArrivalBaggageEventResponse>>(handlers.ArrivalBag["BPM"]);
+        Assert.IsType<BpmHandler>(handlers.Bag["BPM"]);
+        Assert.IsType<ArrivalBpmHandler>(handlers.ArrivalBag["BPM"]);
         Assert.IsType<UnsupportedEventHandler<FlightEventResponse>>(handlers.Flight["DBM"]);
         Assert.IsType<FomHandler>(handlers.Flight["FOM"]);
         Assert.IsType<FcmHandler>(handlers.Flight["FCM"]);

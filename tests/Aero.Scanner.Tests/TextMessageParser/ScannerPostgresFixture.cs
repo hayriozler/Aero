@@ -1,4 +1,6 @@
+using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Application.TextMessages;
+using Aero.Scanner.Application.TextMessages.Handlers;
 using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Infrastructure;
 using Aero.Shared.Application.Tenancy;
@@ -69,7 +71,13 @@ public sealed class ScannerPostgresFixture : IAsyncLifetime
     }
 
     public static ParsedMessageApplier Applier(AeroScanDataContext db) =>
-        new(db, Recorder(db), NullLogger<ParsedMessageApplier>.Instance);
+        new(db, Recorder(db), Zone(), NullLogger<ParsedMessageApplier>.Instance);
+
+    /// <summary>What the handlers of an applier share.</summary>
+    public static BrsOperations Operations(AeroScanDataContext db) => new(db, Recorder(db), Zone(), NullLogger.Instance);
+
+    // The test tenant has no time zone setting, so local times are UTC.
+    private static TenantTimeZone Zone() => new(new StationTenant("AYT"), NullLogger<TenantTimeZone>.Instance);
 
     private sealed class StationTenant(string homeAirport) : ITenantContext, ITenantStore
     {

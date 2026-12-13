@@ -9,6 +9,9 @@ public interface ITenantTimeZone
 {
     /// <summary>The date at the station at this UTC time.</summary>
     DateOnly LocalDate(DateTime utc);
+
+    /// <summary>The UTC time of a time at the station.</summary>
+    DateTime ToUtc(DateTime local);
 }
 
 /// <summary>The tenant setting SCANNER.TimeZone, else FLIGHT.TimeZone (IANA ids), else UTC with a warning.</summary>
@@ -18,6 +21,14 @@ public sealed class TenantTimeZone(ITenantContext tenant, ILogger<TenantTimeZone
 
     public DateOnly LocalDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _zone ??= Resolve()));
+
+    public DateTime ToUtc(DateTime local)
+    {
+        var zone = _zone ??= Resolve();
+        var time = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        // The hour the clocks skip in spring does not exist; a reader that reports it has not moved its clock yet.
+        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(time) ? time.AddHours(1) : time, zone);
+    }
 
     private TimeZoneInfo Resolve()
     {

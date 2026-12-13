@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using System.Diagnostics.Metrics;
 
@@ -148,17 +147,17 @@ public partial class ScannerInboxTests
         Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
-    [Fact(DisplayName = "The bag types that need no confirmation are those the BRS has no handler for")]
+    [Fact(DisplayName = "The bag types that need no confirmation are those that change no bag: no handler, or one that only records")]
     public async Task Types_without_effect_match_the_handlers()
     {
         await using var db = ScannerPostgresFixture.CreateContext(await postgres.CreateMigratedDatabaseAsync());
-        var handlers = new ParserHandlers(new BrsOperations(db, ScannerPostgresFixture.Recorder(db), NullLogger.Instance));
-        var all = handlers.Bag.Values.Select(h => (h.MessageType, Unsupported: h is UnsupportedEventHandler<ParsedMessageResponse>))
-            .Concat(handlers.ArrivalBag.Values.Select(h => (h.MessageType, Unsupported: h is UnsupportedEventHandler<ArrivalBaggageEventResponse>)))
+        var handlers = new ParserHandlers(ScannerPostgresFixture.Operations(db));
+        var all = handlers.Bag.Values.Select(h => (h.MessageType, Harmless: h is UnsupportedEventHandler<ParsedMessageResponse> or ITrackingOnlyHandler))
+            .Concat(handlers.ArrivalBag.Values.Select(h => (h.MessageType, Harmless: h is UnsupportedEventHandler<ArrivalBaggageEventResponse> or ITrackingOnlyHandler)))
             .ToList();
 
-        Assert.Equal(ParserHandlers.BagTypesWithoutEffect.Order(), all.Where(h => h.Unsupported).Select(h => h.MessageType).Distinct().Order());
-        Assert.Equal(["BSM", "BSMCHG", "BSMDEL", "BUM"], all.Where(h => !h.Unsupported).Select(h => h.MessageType).Distinct().Order());
+        Assert.Equal(ParserHandlers.BagTypesWithoutEffect.Order(), all.Where(h => h.Harmless).Select(h => h.MessageType).Distinct().Order());
+        Assert.Equal(["BSM", "BSMCHG", "BSMDEL", "BUM"], all.Where(h => !h.Harmless).Select(h => h.MessageType).Distinct().Order());
     }
 
     [Fact(DisplayName = "The health check is degraded for old pending, long flight waits and recently dead or expired messages")]
@@ -168,7 +167,7 @@ public partial class ScannerInboxTests
         Assert.Equal(HealthStatus.Healthy, (await CheckAsync(host)).Status);
 
         // TK400 is missing: the first waits and holds back the second, which therefore is not an old pending one.
-        await host.DeliverAsync(Events(Bag(1), Bag(2, "BPM")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, "BCMFOM")));
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting, InboxStatus.Pending], await host.StatusesAsync());
         host.Clock.Now = host.Clock.Now.AddHours(23);

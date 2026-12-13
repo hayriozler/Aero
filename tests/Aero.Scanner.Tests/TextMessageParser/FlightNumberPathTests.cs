@@ -263,5 +263,6 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
     private sealed class UtcStation : ITenantTimeZone
     {
         public DateOnly LocalDate(DateTime utc) => DateOnly.FromDateTime(utc);
+        public DateTime ToUtc(DateTime local) => DateTime.SpecifyKind(local, DateTimeKind.Utc);
     }
 }
