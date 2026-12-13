@@ -15,7 +15,8 @@ namespace Aero.Scanner.Tests.TextMessageParser;
 /// <summary>The flight updates of Aero Flight through the BRS inbox.</summary>
 public partial class ScannerInboxTests
 {
-    private const string _updatedKey = "flight.departure.updated";
+    // Aero Flight publishes "{tenant}.{routing key}" (OutboxDispatchJob).
+    private const string _updatedKey = _tenant + ".flight.departure.updated";
 
     /// <summary>The flight sync of the application, which can fail after it has saved.</summary>
     private sealed class FailingSync(FlightSyncService inner, Faults faults) : IFlightSyncService
@@ -96,12 +97,15 @@ public partial class ScannerInboxTests
         Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
-    [Fact(DisplayName = "A delete from the flight system removes the flight")]
-    public async Task Flight_delete()
+    [Theory(DisplayName = "A delete from the flight system removes the flight")]
+    [InlineData(_tenant + ".flight.departure.deleted")]
+    // A publisher that does not put the tenant in front.
+    [InlineData("flight.departure.deleted")]
+    public async Task Flight_delete(string deletedKey)
     {
         await using var host = await HostAsync();
         await AcceptFlightAsync(host, FlightJson());
-        await AcceptFlightAsync(host, FlightJson(), "flight.departure.deleted");
+        await AcceptFlightAsync(host, FlightJson(), deletedKey);
         await host.ProcessAsync();
 
         Assert.Equal([MessageTypes.FlightUpdated, MessageTypes.FlightDeleted], (await host.RowsAsync()).Select(r => r.Type));

@@ -20,7 +20,9 @@ internal static class FlightEnvelopes
     // of the content would drop a flight that returns to an earlier state.
     public static MessageEnvelope For(string tenantId, string routingKey, ReadOnlyMemory<byte> body, DateTimeOffset receivedAt)
     {
-        var type = routingKey is AeroFlightSourceOptions.ArrivalDeleted or AeroFlightSourceOptions.DepartureDeleted
+        // Aero Flight publishes "{tenant}.{routing key}".
+        var key = routingKey.StartsWith(tenantId + ".", StringComparison.Ordinal) ? routingKey[(tenantId.Length + 1)..] : routingKey;
+        var type = key is AeroFlightSourceOptions.ArrivalDeleted or AeroFlightSourceOptions.DepartureDeleted
             ? MessageTypes.FlightDeleted
             : MessageTypes.FlightUpdated;
 

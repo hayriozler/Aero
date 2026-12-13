@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\src\Fids\Aero.Fids.Application\Aero.Fids.Application.csproj" />
     <ProjectReference Include="..\..\src\Fids\Aero.Fids.Infrastructure\Aero.Fids.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Fids\Aero.Fids.Web\Aero.Fids.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
