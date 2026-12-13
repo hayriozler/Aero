@@ -36,4 +36,4 @@ public sealed record DepartureFlightDto(
     int RushBagCount,
     int PriorityBagCount,
     string? Registration = null,
-    string? ParkingPosition = null);
+    string? ParkingPosition = null) : IFlightListItem<DepartureFlightStatus>;

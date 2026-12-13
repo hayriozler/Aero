@@ -27,4 +27,4 @@ public sealed record ArrivalFlightDto(
     int UnknownBagCount,
     int RushBagCount,
     string? Registration = null,
-    string? ParkingPosition = null);
+    string? ParkingPosition = null) : IFlightListItem<ArrivalFlightStatus>;

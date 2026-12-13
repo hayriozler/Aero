@@ -1,0 +1,399 @@
+@using System.Text.Json
+@typeparam TFlight where TFlight : class, IFlightListItem<TStatus>
+@typeparam TStatus where TStatus : struct, Enum
+@implements IAsyncDisposable
+@inject UserSettingsService Settings
+@inject ClientTimeService Time
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@inject IStringLocalizer<SharedResources> L
+
+@* The arrival and the departure flight page: filters, the columns both have, auto refresh and the audit drawer.
+   A page adds its own columns. *@
+
+<PageTitle>@Title</PageTitle>
+
+<style>
+    .brs-grid,
+    .brs-grid .mud-table-root,
+    .brs-grid .mud-table-container {
+        background-color: rgb(var(--surface)) !important;
+    }
+    .brs-grid .mud-table-head .mud-table-cell {
+        background-color: rgb(var(--surface-container)) !important;
+        color: rgb(var(--on-surface)) !important;
+        font-weight: 700;
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        border-bottom: 2px solid rgb(var(--outline-variant)) !important;
+    }
+    .brs-grid .mud-table-head tr:last-child .mud-table-cell {
+        background-color: rgb(var(--surface-container-low)) !important;
+        border-bottom: 1px solid rgb(var(--outline-variant)) !important;
+    }
+    .brs-grid .mud-table-head tr:last-child .mud-input,
+    .brs-grid .mud-table-head tr:last-child .mud-input-slot,
+    .brs-grid .mud-table-head tr:last-child input {
+        color: rgb(var(--on-surface)) !important;
+    }
+    .brs-grid tbody .mud-table-cell {
+        background-color: rgb(var(--surface)) !important;
+        color: rgb(var(--on-surface)) !important;
+        border-bottom: 1px solid rgb(var(--outline-variant) / 0.4) !important;
+    }
+    .brs-grid tbody .mud-table-row:hover .mud-table-cell {
+        background-color: rgb(var(--surface-container-high)) !important;
+    }
+    .brs-grid .mud-table-no-records {
+        background-color: rgb(var(--surface)) !important;
+        color: rgb(var(--on-surface-variant)) !important;
+    }
+    .brs-grid .mud-table-pagination,
+    .brs-grid .mud-table-pagination p,
+    .brs-grid .mud-table-pagination .mud-select-input,
+    .brs-grid .mud-table-pagination .mud-select-value {
+        background-color: rgb(var(--surface)) !important;
+        color: rgb(var(--on-surface-variant)) !important;
+    }
+    .brs-grid .mud-table-pagination .mud-icon-button {
+        color: rgb(var(--on-surface-variant)) !important;
+    }
+    .bag-count-cell { font-variant-numeric: tabular-nums; }
+    .bag-count-warn { color: rgb(var(--error)); font-weight: 700; }
+</style>
+
+<div class="p-6 space-y-6">
+
+    @* <!-- Header -->
+    <header class="flex justify-between items-end flex-wrap gap-4">
+        <div>
+            <h1 class="text-4xl font-extrabold tracking-tighter text-on-surface uppercase font-headline">@Title</h1>
+            <p class="text-on-surface-variant text-sm font-body">@L["Flights.Subtitle"]</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <MudTextField @bind-Value="_searchText"
+                          Placeholder="@L["Flights.SearchPlaceholder"]"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          IconSize="Size.Small"
+                          Class="mud-input-filled"
+                          Style="min-width:220px"
+                          Immediate="true" />
+            <button @onclick="RefreshAsync"
+                    class="flex items-center gap-2 px-4 py-2 bg-surface-container text-on-surface-variant hover:text-primary-container font-headline text-xs uppercase tracking-widest transition-colors"
+                    disabled="@_loading">
+                <span class="material-symbols-outlined text-sm @(_loading ? "animate-spin" : "")">refresh</span>
+                <span>@(_loading ? L["Common.Loading"].Value : Settings.AutoRefreshEnabled ? "Auto" : L["Common.Refresh"].Value)</span>
+            </button>
+        </div>
+    </header> *@
+
+    <!-- Filter toolbar -->
+    <div class="flex flex-wrap items-center gap-3 p-4 bg-surface-container rounded-sm">
+        <span class="font-headline text-xs uppercase tracking-widest text-on-surface-variant font-medium">@L["Common.Filter"]:</span>
+        <MudDatePicker Label="@L["Common.From"]"
+                       Date="_fromDate"
+                       DateChanged="@((v) => _fromDate = v)"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       DateFormat="dd MMM yyyy"
+                       Style="min-width:140px" />
+        <MudDatePicker Label="@L["Common.To"]"
+                       Date="_toDate"
+                       DateChanged="@((v) => _toDate = v)"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       DateFormat="dd MMM yyyy"
+                       Style="min-width:140px" />
+        <select @bind="_statusFilterStr"
+                class="brs-select"
+                style="min-width:160px">
+            <option value="">@L["Flights.AllStatuses"]</option>
+            @foreach (var s in Enum.GetValues<TStatus>())
+            {
+                <option value="@s.ToString()">@s.ToString()</option>
+            }
+        </select>
+        <MudCheckBox T="bool"
+                     @bind-Value="_showAll"
+                     Label="@L["Flights.ShowAll"]"
+                     Size="Size.Small"
+                     Color="Color.Default"
+                     Class="font-headline text-xs uppercase tracking-widest text-on-surface-variant" />
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Warning"
+                   Size="Size.Small"
+                   StartIcon="@Icons.Material.Filled.Search"
+                   OnClick="RefreshAsync"
+                   Disabled="@_loading"
+                   Class="font-headline text-xs font-bold uppercase tracking-widest">
+            @LoadText
+        </MudButton>
+        @if (HasActiveFilters)
+        {
+            <MudButton Variant="Variant.Text" Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.FilterAltOff"
+                       Color="Color.Default" OnClick="ClearFilters"
+                       Class="font-headline text-xs uppercase tracking-widest">
+                @L["Common.Clear"]
+            </MudButton>
+        }
+        <div class="ml-auto text-xs font-headline text-on-surface-variant uppercase tracking-widest">
+            @FilteredFlights.Count() @L["Flights.Count"]
+        </div>
+    </div>
+
+    <!-- Main DataGrid -->
+    <MudDataGrid T="TFlight"
+                 Items="@FilteredFlights"
+                 SortMode="SortMode.Multiple"
+                 Filterable="true"
+                 FilterMode="DataGridFilterMode.ColumnFilterMenu"
+                 Dense="true"
+                 Hover="true"
+                 Striped="false"
+                 Loading="@_loading"
+                 LoadingProgressColor="Color.Warning"
+                 RowClassFunc="NoHandlerRow"
+                 ChildRowContent="@ChildRowContent"
+                 Class="brs-grid">
+
+        <Columns>
+            @LeadingColumns
+
+            <PropertyColumn Property="f => f.AirlineCode" Title="@L["Flights.ColAirline"]" Sortable="true" Filterable="true">
+                <CellTemplate>
+                    <span class="font-mono text-sm text-on-surface">@context.Item.AirlineCode</span>
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="f => f.FlightNumber" Title="@L["Flights.ColFlight"]" Sortable="true" Filterable="true">
+                <CellTemplate>
+                    <span class="font-headline font-bold text-primary-container">@context.Item.FlightNumber</span>
+                </CellTemplate>
+            </PropertyColumn>
+
+            <PropertyColumn Property="f => f.Destination" Title="@DestinationTitle" Sortable="true" Filterable="false">
+                <CellTemplate>
+                    <span class="font-mono text-on-surface-variant">@context.Item.Destination</span>
+                </CellTemplate>
+            </PropertyColumn>
+
+            <PropertyColumn Property="f => f.OperationDateTime" Title="Ope." Sortable="true" Filterable="false">
+                <CellTemplate>
+                    <span class="font-mono text-on-surface-variant text-xs">
+                        @context.Item.FlightIataDate<span class="opacity-40">/</span>@Time.FormatTime(context.Item.OperationDateTime)
+                    </span>
+                </CellTemplate>
+            </PropertyColumn>
+
+            @ColumnsBeforeStatus
+
+            <PropertyColumn Property="f => f.Status" Title="@L["Flights.ColStatus"]" Sortable="true" Filterable="false">
+                <CellTemplate>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
+                             Color="@StatusColor(context.Item.Status)">
+                        @context.Item.Status.ToString().ToUpperInvariant()
+                    </MudChip>
+                </CellTemplate>
+            </PropertyColumn>
+
+            @Columns
+
+            @if (_isAirportOperator)
+            {
+                <PropertyColumn Property="f => f.HandlingCompanyCode" Title="@HandlerCodeTitle" Sortable="true" Filterable="false">
+                    <CellTemplate>
+                        <span class="text-xs font-mono text-on-surface-variant">@(context.Item.HandlingCompanyCode ?? NoHandlerCodeText)</span>
+                    </CellTemplate>
+                </PropertyColumn>
+
+                <TemplateColumn T="TFlight" Sortable="false" Filterable="false" CellClass="text-right">
+                    <CellTemplate>
+                        <MudIconButton Icon="@Icons.Material.Outlined.History"
+                                       Size="Size.Small"
+                                       OnClick="@(() => OpenAudit(context.Item.Id, context.Item.AirlineCode, context.Item.FlightNumber, context.Item.FlightIataDate))" />
+                    </CellTemplate>
+                </TemplateColumn>
+            }
+        </Columns>
+
+        <NoRecordsContent>
+            <div style="padding:3rem 0;text-align:center;color:var(--mud-palette-text-secondary);
+                        font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">
+                @(_loading ? L["Flights.LoadingFlights"].Value
+                    : HasActiveFilters || !string.IsNullOrEmpty(_searchText)
+                        ? L["Flights.NoMatch"].Value
+                        : NoFlightsText)
+            </div>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="TFlight" PageSizeOptions="[15, 30, 50]" />
+        </PagerContent>
+    </MudDataGrid>
+</div>
+
+@if (_isAirportOperator)
+{
+    <AuditDrawer EntityType="@AuditEntityType"
+                 PrimaryKey="@_auditPk"
+                 Label="@_auditLabel"
+                 IsOpen="@_auditOpen"
+                 IsOpenChanged="@(v => { _auditOpen = v; StateHasChanged(); })" />
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public Func<bool, DateTime?, DateTime?, CancellationToken, Task<IReadOnlyList<TFlight>>> Load { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TStatus, Color> StatusColor { get; set; } = default!;
+    [Parameter, EditorRequired] public string AuditEntityType { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string LoadText { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string NoFlightsText { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string DestinationTitle { get; set; } = string.Empty;
+
+    /// <summary>The handling company code column that only the airport operator sees.</summary>
+    [Parameter, EditorRequired] public string HandlerCodeTitle { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string NoHandlerCodeText { get; set; } = string.Empty;
+
+    /// <summary>Columns left of the airline.</summary>
+    [Parameter] public RenderFragment? LeadingColumns { get; set; }
+    [Parameter] public RenderFragment? ColumnsBeforeStatus { get; set; }
+    /// <summary>Columns right of the status.</summary>
+    [Parameter] public RenderFragment? Columns { get; set; }
+    [Parameter] public RenderFragment<CellContext<TFlight>>? ChildRowContent { get; set; }
+
+    /// <summary>The list is not reloaded while this returns true.</summary>
+    [Parameter] public Func<bool>? HoldRefresh { get; set; }
+
+    // A flight no handling contract covers has no handler: its row is highlighted so it is noticed.
+    private static string NoHandlerRow(TFlight flight, int _) => flight.HandlingCompanyCode is null ? "brs-no-handler" : string.Empty;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private IReadOnlyList<TFlight> _flights = [];
+    private string _searchText = string.Empty;
+    private TStatus? _statusFilter;
+    private DateTime? _fromDate = DateTime.Today.AddDays(-3);
+    private DateTime? _toDate   = DateTime.Today.AddDays(3);
+    private bool _showAll;
+    private bool _loading;
+    private bool _isAirportOperator;
+    private int _secondsUntilRefresh;
+    private CancellationTokenSource _cts = new();
+
+    // Audit drawer state
+    private bool _auditOpen;
+    private string _auditPk = string.Empty;
+    private string _auditLabel = string.Empty;
+
+    private string _statusFilterStr
+    {
+        get => _statusFilter?.ToString() ?? string.Empty;
+        set => _statusFilter = string.IsNullOrEmpty(value) ? null
+                   : Enum.TryParse<TStatus>(value, out var v) ? v : null;
+    }
+
+    private bool HasActiveFilters => _statusFilter.HasValue || _showAll;
+
+    private IEnumerable<TFlight> FilteredFlights
+    {
+        get
+        {
+            var result = _flights.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(_searchText))
+                result = result.Where(f =>
+                    f.AirlineCode.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    f.FlightNumber.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                    f.FlightIataDate.Contains(_searchText, StringComparison.OrdinalIgnoreCase));
+            if (_statusFilter.HasValue)
+                result = result.Where(f => EqualityComparer<TStatus>.Default.Equals(f.Status, _statusFilter.Value));
+            return result;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var authState = await AuthStateTask;
+        _isAirportOperator = string.Equals(
+            authState.User.FindFirst("company_type")?.Value,
+            ScannerPolicies.AirportOperator,
+            StringComparison.OrdinalIgnoreCase);
+
+        await Task.WhenAll(Settings.LoadAsync(JS), Time.LoadAsync(JS));
+        _secondsUntilRefresh = Settings.RefreshIntervalSeconds;
+        await RefreshAsync();
+        Settings.OnSettingsChanged += OnSettingsChanged;
+        _ = RunPollingAsync();
+    }
+
+    private void ClearFilters()
+    {
+        _statusFilter = null;
+        _showAll = false;
+        _fromDate = DateTime.Today.AddDays(-3);
+        _toDate   = DateTime.Today.AddDays(3);
+        _ = RefreshAsync();
+    }
+
+    private void OnSettingsChanged()
+    {
+        _secondsUntilRefresh = Settings.RefreshIntervalSeconds;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RunPollingAsync()
+    {
+        try
+        {
+            while (!_cts.Token.IsCancellationRequested)
+            {
+                await Task.Delay(1_000, _cts.Token);
+                if (!Settings.AutoRefreshEnabled) continue;
+
+                _secondsUntilRefresh--;
+                if (_secondsUntilRefresh > 0) continue;
+
+                _secondsUntilRefresh = Settings.RefreshIntervalSeconds;
+                await RefreshAsync();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (HoldRefresh?.Invoke() == true) return;
+
+        _loading = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _flights = await Load(_showAll, _fromDate, _toDate, _cts.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"{L["Flights.ErrorLoad"]}: {ex.Message}", Severity.Error);
+            _flights = [];
+        }
+        _loading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenAudit(int flightId, string airlineCode, string flightNumber, string flightIataDate)
+    {
+        _auditPk    = JsonSerializer.Serialize(new { Id = flightId });
+        _auditLabel = $"{airlineCode}/{flightNumber}/{flightIataDate}";
+        _auditOpen  = true;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Settings.OnSettingsChanged -= OnSettingsChanged;
+        await _cts.CancelAsync();
+        _cts.Dispose();
+    }
+}
