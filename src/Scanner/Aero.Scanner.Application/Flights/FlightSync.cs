@@ -105,7 +105,7 @@ public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone time
     }
 
     // The handling company of the contract that covers the flight, null when there is none. A contract for specific flight
-    // numbers wins over one for the whole airline; the newest contract wins among equals (the same rules as HandlingAssignmentService).
+    // numbers wins over one for the whole airline; the newest contract wins among equals.
     private static string? HandlerOf(List<AirlineHandlingContract> contracts, string airlineCode, string flightNumber, DateTime scheduled)
     {
         var covering = contracts

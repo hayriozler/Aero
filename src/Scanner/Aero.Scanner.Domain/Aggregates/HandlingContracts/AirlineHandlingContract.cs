@@ -87,13 +87,4 @@ public sealed class AirlineHandlingContract : AuditableEntity<int>
         IsActive = false;
         UpdatedAt = DateTime.UtcNow;
     }
-
-    public bool Matches(string flightNumber, DateTime scheduledDeparture)
-    {
-        if (!IsActive) return false;
-        if (scheduledDeparture < ValidFrom || scheduledDeparture > ValidTo) return false;
-        if (_flightNumbers.Count == 0) return true;
-        return _flightNumbers.Any(fn =>
-            fn.FlightNumber.Equals(flightNumber, StringComparison.OrdinalIgnoreCase));
-    }
 }
