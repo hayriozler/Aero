@@ -76,13 +76,12 @@ public static class SystemConfigurationEndpoints
     }
 
     private static async Task<Results<Created<SystemConfigurationDto>, Conflict<string>>> Create(
-        CreateSystemConfigurationRequest request, IScannerDbContext db, IPasswordHasherService hasher, HttpContext ctx, CancellationToken ct)
+        CreateSystemConfigurationRequest request, IScannerDbContext db, IPasswordHasherService hasher, CancellationToken ct)
     {
         var exists = await db.SystemConfigurationSet.AnyAsync(s => s.Key == request.Key.ToUpperInvariant(), ct);
         if (exists)
             return TypedResults.Conflict($"System configuration '{request.Key}' already exists.");
 
-        var username = ctx.User.FindFirst("unique_name")?.Value ?? "system";
         // Secret settings are typed in clear by the operator and stored as a hash.
         var value = ScannerSettingKeys.IsSecret(request.Key) ? hasher.Hash(request.Value) : request.Value;
         var item = SystemConfiguration.Create(request.Key, value, request.Description);
@@ -93,7 +92,7 @@ public static class SystemConfigurationEndpoints
     }
 
     private static async Task<Results<Ok<SystemConfigurationDto>, NotFound>> Update(
-        string key, UpdateSystemConfigurationRequest request, IScannerDbContext db, IPasswordHasherService hasher, HttpContext ctx, CancellationToken ct)
+        string key, UpdateSystemConfigurationRequest request, IScannerDbContext db, IPasswordHasherService hasher, CancellationToken ct)
     {
         var item = await db.SystemConfigurationSet
             .FirstOrDefaultAsync(s => s.Key == key.ToUpperInvariant(), ct);

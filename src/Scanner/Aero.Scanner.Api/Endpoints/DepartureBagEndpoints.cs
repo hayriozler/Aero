@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Aero.Scanner.Api.Extensions;
 using Aero.Scanner.Application.Mapping;
 using Aero.Scanner.Application.Scans;
@@ -316,7 +317,8 @@ public static class DepartureBagEndpoints
     // The tracking events keep the user name in 20 characters.
     internal static string? UserName(HttpContext ctx)
     {
-        var name = ctx.User.FindFirst("unique_name")?.Value;
+        // The JWT bearer renames the token's "unique_name" claim to ClaimTypes.Name (MapInboundClaims).
+        var name = ctx.User.FindFirst(ClaimTypes.Name)?.Value ?? ctx.User.FindFirst("unique_name")?.Value;
         return name is { Length: > 20 } ? name[..20] : name;
     }
 

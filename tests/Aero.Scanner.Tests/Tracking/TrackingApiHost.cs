@@ -7,10 +7,12 @@ using Aero.Scanner.Application.Validators;
 using Aero.Scanner.Contracts.Consts;
 using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Infrastructure;
+using Aero.Shared.Application.Services;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Tenancy;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
+using Aero.Shared.Infrastructure.Services;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -32,12 +34,25 @@ internal static class TrackingApiHost
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<WebApplication> StartAsync(string cs, Action<WebApplication> map)
+    public static Task<WebApplication> StartAsync(string cs, Action<WebApplication> map) => StartAsync(cs, map, realTokens: false);
+
+    /// <summary>
+    /// As <see cref="StartAsync(string, Action{WebApplication})"/>, but the caller sends a token the host issues and checks as
+    /// the Scanner Api does.
+    /// </summary>
+    public static Task<WebApplication> StartWithTokensAsync(string cs, Action<WebApplication> map) => StartAsync(cs, map, realTokens: true);
+
+    private static async Task<WebApplication> StartAsync(string cs, Action<WebApplication> map, bool realTokens)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Jwt:Key"] = new string('k', 64) });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:Key"] = new string('k', 64),
+            ["Jwt:Issuer"] = "test",
+            ["Jwt:Audience"] = "test",
+        });
         var tenant = new FixedTenant(cs);
         builder.Services.AddSingleton<ITenantContext>(tenant);
         builder.Services.AddSingleton<ITenantStore>(tenant);
@@ -48,8 +63,17 @@ internal static class TrackingApiHost
         builder.Services.AddScannerApplication();
         builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
         builder.Services.AddAeroScanJwtAuth(builder.Configuration);
-        // The caller is named by a header instead of a token; the policies are the real ones.
-        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>("test", _ => { });
+        if (realTokens)
+        {
+            builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+            builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+            builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
+        }
+        else
+        {
+            // The caller is named by a header instead of a token; the policies are the real ones.
+            builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>("test", _ => { });
+        }
 
         var app = builder.Build();
         app.UseAuthentication();
@@ -60,7 +84,7 @@ internal static class TrackingApiHost
     }
 
     /// <summary>
-    /// As <see cref="StartAsync"/>, with several tenants, each with its own database: the caller's "tenant" claim chooses one
+    /// As <see cref="StartAsync(string, Action{WebApplication})"/>, with several tenants, each with its own database: the caller's "tenant" claim chooses one
     /// through the real tenant middleware.
     /// </summary>
     public static async Task<WebApplication> StartTenantsAsync(IReadOnlyDictionary<string, string> databases, Action<WebApplication> map)

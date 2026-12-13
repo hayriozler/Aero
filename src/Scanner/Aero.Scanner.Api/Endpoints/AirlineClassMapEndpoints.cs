@@ -54,7 +54,7 @@ public static class AirlineClassMapEndpoints
     }
 
     private static async Task<Results<Created<AirlineClassMapDto>, Conflict<string>>> Create(
-        CreateAirlineClassMapRequest request, IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+        CreateAirlineClassMapRequest request, IScannerDbContext db, CancellationToken ct)
     {
         var exists = await db.AirlineClassMapSet.AnyAsync(
             m => m.AirlineCode == request.AirlineCode.ToUpperInvariant().Trim()
@@ -63,7 +63,6 @@ public static class AirlineClassMapEndpoints
         if (exists)
             return TypedResults.Conflict("A mapping for this airline code and source class already exists.");
 
-        var username = ctx.User.FindFirst("unique_name")?.Value ?? "system";
         var map = AirlineClassMap.Create(request.AirlineCode, request.SourceClass, request.TargetClass);
 
         db.AirlineClassMapSet.Add(map);
@@ -74,7 +73,7 @@ public static class AirlineClassMapEndpoints
 
     private static async Task<Results<Ok<AirlineClassMapDto>, NotFound>> Update(
         string airlineCode, char sourceClass, UpdateAirlineClassMapRequest request,
-        IScannerDbContext db, HttpContext ctx, CancellationToken ct)
+        IScannerDbContext db, CancellationToken ct)
     {
         var map = await db.AirlineClassMapSet.FirstOrDefaultAsync(
             m => m.AirlineCode == airlineCode.ToUpperInvariant()
@@ -82,7 +81,6 @@ public static class AirlineClassMapEndpoints
 
         if (map is null) return TypedResults.NotFound();
 
-        var username = ctx.User.FindFirst("unique_name")?.Value ?? "system";
         map.Update(request.TargetClass);
         await db.SaveChangesAsync(ct);
 
