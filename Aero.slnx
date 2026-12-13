@@ -24,6 +24,7 @@
     <Project Path="src/Shared/Aero.Shared.Infrastructure/Aero.Shared.Infrastructure.csproj" />
     <Project Path="src/Shared/Aero.Shared.Messaging/Aero.Shared.Messaging.csproj" />
     <Project Path="src/Shared/Aero.Shared.Messaging.Infrastructure/Aero.Shared.Messaging.Infrastructure.csproj" />
+    <Project Path="src/Shared/Aero.Shared.Ui/Aero.Shared.Ui.csproj" />
     <Project Path="src/Shared/Aero.Shared.WebUtilities/Aero.Shared.WebUtilities.csproj" />
   </Folder>
   <Folder Name="/src/Flight/">

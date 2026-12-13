@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
+    <link rel="stylesheet" href="_content/Aero.Shared.Ui/css/base.css?v=@AssetVersion("_content/Aero.Shared.Ui/css/base.css")" />
     <link rel="stylesheet" href="css/site.css?v=@AssetVersion("css/site.css")" />
     <link rel="stylesheet" href="css/mud-datagrid.css?v=@AssetVersion("css/mud-datagrid.css")" />
     <link rel="stylesheet" href="css/aerodesk.css?v=@AssetVersion("css/aerodesk.css")" />
@@ -47,7 +48,8 @@
     // relied on for plain wwwroot files here.
     private string AssetVersion(string webRootRelativePath)
     {
-        var path = Path.Combine(Env.WebRootPath, webRootRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        return File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks.ToString() : "0";
+        // The file provider also finds the files of referenced libraries (_content/...), which are not under WebRootPath.
+        var file = Env.WebRootFileProvider.GetFileInfo(webRootRelativePath);
+        return file.Exists ? file.LastModified.UtcTicks.ToString() : "0";
     }
 }

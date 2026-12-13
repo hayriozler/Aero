@@ -1,0 +1,83 @@
+@inject ISnackbar Snackbar
+
+@* The "add a user" dialog of the back office apps: user name and password, the fields of the app, and the create
+   button. The app creates the user. *@
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+
+        <MudForm @ref="_form">
+            <MudTextField T="string" @bind-Value="_username" Label="Username" Required="true"
+                          RequiredError="Username is required" MaxLength="100"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
+
+            <MudTextField T="string" @bind-Value="_password" Label="Password" Required="true"
+                          RequiredError="Password is required" InputType="InputType.Password"
+                          Validation="@(new Func<string, string?>(ValidatePassword))"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
+
+            @ChildContent
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="_saving">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Create
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>Creates the user; returns the message to show when it could not.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, string, Task<string?>> Create { get; set; } = default!;
+
+    /// <summary>The app's own fields, below the password.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private MudForm _form = null!;
+    private string _username = "";
+    private string _password = "";
+    private bool _saving;
+    private string? _error;
+
+    private static string? ValidatePassword(string value) =>
+        string.IsNullOrEmpty(value) || value.Length >= 6 ? null : "Password must be at least 6 characters";
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+            return;
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            _error = await Create(_username, _password);
+            if (_error is not null)
+                return;
+
+            Snackbar.Add($"User '{_username}' created.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

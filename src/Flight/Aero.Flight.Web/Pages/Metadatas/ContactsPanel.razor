@@ -1,0 +1,165 @@
+@using Aero.Flight.Web.Services.Metadatas
+
+@* The contacts of an airline or a company: add, change and remove. The owner's panel supplies the API calls. *@
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
+}
+else
+{
+    <MudGrid Spacing="2" Class="mb-3">
+        <MudItem xs="12" sm="4">
+            <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense">
+                @foreach (var type in ContactTypeOptions.All)
+                {
+                    <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="100" />
+        </MudItem>
+        <MudItem xs="12" sm="2" Class="d-flex align-center">
+            <MudTooltip Text="@(_editingId is null ? "Add" : "Update")">
+                <MudIconButton Icon="@Icons.Material.Filled.Save" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_saving || string.IsNullOrWhiteSpace(_value))" />
+            </MudTooltip>
+        </MudItem>
+    </MudGrid>
+
+    @if (_editingId is not null)
+    {
+        <MudTooltip Text="Cancel edit">
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Class="mb-3" OnClick="CancelEdit" />
+        </MudTooltip>
+    }
+
+    @if (_contacts.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">No contacts yet.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Hover="true">
+            <thead>
+                <tr><th>Type</th><th>Value</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var contact in _contacts)
+                {
+                    <tr>
+                        <td>@contact.ContactType</td>
+                        <td>@contact.Value</td>
+                        <td class="text-right">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => BeginEdit(contact))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveAsync(contact.Id))" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    /// <summary>"airline" or "company", as the load error names it.</summary>
+    [Parameter, EditorRequired]
+    public string OwnerName { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public Func<Task<IReadOnlyList<Contact>>> Load { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Func<string, string, Task> Add { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Func<int, string, string, Task> Update { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Func<int, Task> Delete { get; set; } = default!;
+
+    public sealed record Contact(int Id, string ContactType, string Value);
+
+    [Inject]
+    private ISnackbar Snackbar { get; set; } = null!;
+
+    private IReadOnlyList<Contact> _contacts = [];
+    private bool _loading = true;
+    private bool _saving;
+    private int? _editingId;
+    private string _type = ContactTypeOptions.All[0];
+    private string _value = "";
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _contacts = await Load();
+        }
+        catch (Exception)
+        {
+            Snackbar.Add($"Could not load {OwnerName} contacts.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void BeginEdit(Contact contact)
+    {
+        _editingId = contact.Id;
+        _type = contact.ContactType;
+        _value = contact.Value;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _type = ContactTypeOptions.All[0];
+        _value = "";
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            if (_editingId is { } id)
+                await Update(id, _type, _value.Trim());
+            else
+                await Add(_type, _value.Trim());
+
+            CancelEdit();
+            await ReloadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Could not save the contact.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task RemoveAsync(int id)
+    {
+        try
+        {
+            await Delete(id);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Could not delete the contact.", Severity.Error);
+        }
+    }
+}

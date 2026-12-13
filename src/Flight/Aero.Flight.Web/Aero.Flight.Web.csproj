@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Ui\Aero.Shared.Ui.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
     <ProjectReference Include="..\Aero.Flight.Contracts\Aero.Flight.Contracts.csproj" />
   </ItemGroup>
