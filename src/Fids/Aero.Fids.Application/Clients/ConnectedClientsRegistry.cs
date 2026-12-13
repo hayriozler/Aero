@@ -14,8 +14,8 @@ public sealed class ConnectedClientsRegistry : IConnectedClientsRegistry
     public IReadOnlyList<ConnectedClientInfo> GetConnected(string tenantId) =>
         [.. _byConnectionId.Values.Where(c => string.Equals(c.TenantId, tenantId, StringComparison.OrdinalIgnoreCase))];
 
-    public IReadOnlyList<string> GetTenantsFollowingLanguage() =>
-        [.. _byConnectionId.Values.Where(c => c.FollowsLanguage).Select(c => c.TenantId).Distinct(StringComparer.OrdinalIgnoreCase)];
+    public IReadOnlyList<string> GetConnectedTenants() =>
+        [.. _byConnectionId.Values.Select(c => c.TenantId).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     public IReadOnlyList<(string ConnectionId, int Position)> GetBankScreens(string tenantId, string bankName) =>
         [.. _byConnectionId

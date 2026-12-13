@@ -1,3 +1,5 @@
+using Aero.Fids.Domain.Boards;
+
 namespace Aero.Fids.Domain.Settings;
 
 /// <summary>The language a screen shows. <see cref="Pinned"/> screens asked for it, so rotation leaves them alone.</summary>
@@ -11,6 +13,7 @@ public sealed class TenantScreenLanguages
     private readonly string _defaultLanguage;
     private readonly IReadOnlyList<string> _rotating;
     private readonly int _seconds;
+    private LanguageTexts? _allTexts;
 
     public TenantScreenLanguages(
         IEnumerable<ScreenLanguage> languages, IEnumerable<ScreenTranslation> translations, string? defaultLanguage, LanguageRotation rotation)
@@ -56,6 +59,11 @@ public sealed class TenantScreenLanguages
         var code = Match(language) ?? ScreenTexts.DefaultLanguage;
         return new(code, _languages[code].IsRightToLeft, pinned, TextsFor(code));
     }
+
+    /// <summary>The wording and direction of every language, as a screen caches it.</summary>
+    public LanguageTexts AllTexts => _allTexts ??= new(_languages.Values
+        .OrderBy(l => l.Code, StringComparer.Ordinal)
+        .ToDictionary(l => l.Code, l => new LanguageWording(l.IsRightToLeft, TextsFor(l.Code))));
 
     /// <summary>
     /// The complete set of texts of a language: its own wording over what the English screens show, which is the airport's

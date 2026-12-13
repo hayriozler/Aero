@@ -121,9 +121,9 @@ visible. A single screen gets the first `rowsPerScreen` items.
 
 | Callback | When | Data |
 |---|---|---|
-| `onDisplayInfo` | On connect, and again when the language changes | `displayInfo`, below |
-| `onBankSlot` | Banks only, when a screen of the bank comes or goes, and after a language change | `{ position, slot, live }` |
-| `onUpdate` | On connect, after every change and after a language change | The data set of the screen type, below |
+| `onDisplayInfo` | On connect, and again when the language or its wording changes | `displayInfo`, below |
+| `onBankSlot` | Banks only, when a screen of the bank comes or goes, and after a language or wording change | `{ position, slot, live }` |
+| `onUpdate` | On connect, after every change and after a language or wording change | The data set of the screen type, below |
 
 ### `displayInfo`
 
@@ -148,10 +148,13 @@ The airport's languages and their wording are kept on the FIDS admin page **Lang
 `lang` of its address (`&lang=ar`), else its display client's language; it keeps that one. A screen with neither shows
 the airport's default language or, when **language rotation** is on (Settings), each of the chosen languages in turn.
 
-A change (rotation, another default, edited wording) reaches an open screen without reconnecting: the SDK calls
+The SDK keeps the texts of every language: the server sends them when the screen connects and again when wording or
+languages change, and at a rotation switch only says which language to show. Your design does not deal with any of that.
+When what the screen shows changes (another language, or edited wording of the one on screen), the SDK calls
 `onDisplayInfo` again with the new `language`, `rightToLeft` and `texts`, then `onBankSlot` and `onUpdate` with what it
-already has. So a design that redraws from those three callbacks needs nothing more, but `onDisplayInfo` must be safe to
-call again (do not add a timer or listener in it each time).
+already has, without reconnecting. So a design that redraws from those three callbacks needs nothing more, but
+`onDisplayInfo` must be safe to call again (do not add a timer or listener in it each time). If the SDK is told to show a
+language it has no texts for, it keeps the screen as it is and asks the server for them.
 
 For your design to handle any language:
 

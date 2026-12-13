@@ -173,7 +173,13 @@ window.FidsClient = (function () {
         log('connect() called', { baseUrl: baseUrl, tenant: tenant, name: name });
 
         var itemsById = new Map();
-        // What the server last sent, to hand to the page again in another language.
+        // The wording of every language, as the server last sent it: { <code>: { rightToLeft, texts } }. The server then
+        // only says which one to show.
+        var textCache = null;
+        // The language the server last said this screen shows; it may not be in the cache yet.
+        var wantedLanguage = null;
+        var textsRequested = false;
+        // What the screen shows, to hand to the page again in another language or wording.
         var lastInfo = null;
         var lastBankSlot = null;
         var hasSnapshot = false;
@@ -202,19 +208,58 @@ window.FidsClient = (function () {
             return item.flightId === undefined ? String(resourceCode) : (item.flightId + ':' + resourceCode);
         }
 
-        // The same screen in another language. The page gets the calls it got when it connected (displayInfo, bankSlot,
-        // the data), so it redraws without reconnecting and without losing anything.
-        function applyLanguage(change) {
-            if (!change || !lastInfo) return;
-            log('language ' + change.language);
-            lastInfo = Object.assign({}, lastInfo, {
-                language: change.language, rightToLeft: change.rightToLeft, texts: change.texts
-            });
-            screenTexts = change.texts;
+        function cached(code) {
+            return textCache && Object.prototype.hasOwnProperty.call(textCache, code) ? textCache[code] : null;
+        }
+
+        // A displayInfo with the direction and texts of one cached language.
+        function inLanguage(info, code) {
+            var entry = cached(code);
+            return Object.assign({}, info, { language: code, rightToLeft: entry.rightToLeft, texts: entry.texts });
+        }
+
+        function sameTexts(a, b) {
+            var keys = Object.keys(a || {});
+            return keys.length === Object.keys(b || {}).length && keys.every(function (key) { return b[key] === a[key]; });
+        }
+
+        // Redraws when what the screen should show differs from what it shows: the language the server said; while
+        // there are no texts for it, the one on screen; if that one was removed, English. Never nothing. The page gets
+        // the calls it got when it connected (displayInfo, bankSlot, the data), so it redraws without reconnecting.
+        function showLanguage() {
+            if (!lastInfo) return;
+            var code = cached(wantedLanguage) ? wantedLanguage : cached(lastInfo.language) ? lastInfo.language : 'en';
+            var entry = cached(code);
+            if (!entry || (code === lastInfo.language && entry.rightToLeft === !!lastInfo.rightToLeft &&
+                sameTexts(entry.texts, lastInfo.texts))) return;
+            log('showing language ' + code);
+            lastInfo = inLanguage(lastInfo, code);
+            screenTexts = lastInfo.texts;
             if (overlayEl && overlayEl.style.display !== 'none') showOverlay();
             onDisplayInfo(lastInfo);
             if (lastBankSlot) onBankSlot(lastBankSlot);
             if (hasSnapshot) notify('language');
+        }
+
+        function applyTexts(message) {
+            if (!message || !message.languages) return;
+            textCache = message.languages;
+            showLanguage();
+        }
+
+        // Asks for the texts again when told to show a language the cache does not have. The screen stays as it is
+        // until they arrive, and if they still lack it, until the server next sends texts.
+        function requestTexts(connection) {
+            if (textsRequested) return;
+            textsRequested = true;
+            connection.invoke('GetLanguageTexts').then(function (message) {
+                textsRequested = false;
+                if (logMessages) logReceived('GetLanguageTexts', message);
+                applyTexts(message);
+            }).catch(function (err) {
+                textsRequested = false;
+                logError('could not get the screen texts', err);
+            });
         }
 
         function applySnapshot(items) {
@@ -265,6 +310,9 @@ window.FidsClient = (function () {
 
         function attemptConnect() {
             if (stopped) return Promise.resolve();
+            // A new connection starts over with displayInfo; the cached texts stay until the server sends new ones.
+            lastInfo = null;
+            textsRequested = false;
 
             log('building hub connection', hubUrl);
             var connection = new signalR.HubConnectionBuilder()
@@ -287,18 +335,31 @@ window.FidsClient = (function () {
                 log('display info', info);
                 // The design may have changed while this screen was offline.
                 if (info && info.designUrl) followDesign(info.designUrl);
+                wantedLanguage = info && info.language;
+                // The texts are not in displayInfo: they come from the cache, which the server filled just before.
+                if (info) {
+                    var code = cached(info.language) ? info.language : 'en';
+                    if (cached(code)) info = inLanguage(info, code);
+                    if (code !== wantedLanguage || !cached(code)) requestTexts(connection);
+                }
                 lastInfo = info;
                 lastBankSlot = null;
                 hasSnapshot = false;
                 screenTexts = (info && info.texts) || screenTexts;
                 onDisplayInfo(info);
             });
+            on('languageTexts', applyTexts);
+            on('languageChanged', function (change) {
+                if (!change) return;
+                wantedLanguage = change.language;
+                if (!cached(wantedLanguage)) requestTexts(connection);
+                showLanguage();
+            });
             on('bankSlot', function (slot) {
                 log('bank slot', slot);
                 lastBankSlot = slot;
                 onBankSlot(slot);
             });
-            on('languageChanged', applyLanguage);
             on('boardSnapshot', applySnapshot);
             on('flightUpdated', applyDelta);
             RESOURCE_EVENTS.forEach(function (evt) { on(evt, applyDelta); });
@@ -319,6 +380,8 @@ window.FidsClient = (function () {
             });
             connection.onreconnecting(function (err) {
                 logError('SignalR reconnecting (connection dropped)', err);
+                lastInfo = null;
+                textsRequested = false;
                 handleStateChange('reconnecting');
             });
             connection.onreconnected(function (connectionId) {

@@ -25,9 +25,11 @@ public sealed class BoardHub(
     IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
     IReferenceDataStore referenceData, IFlightApiSessions flightApi, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
     IScreenDesignResolver screenDesigns, IRemarkStyleReader remarkColors, IScreenLanguageRegistry screenLanguages,
-    TimeProvider clock,
+    LanguageRotator rotator, TimeProvider clock,
     ILogger<BoardHub> logger) : Hub
 {
+    private const string _tenantItem = "tenant";
+
     public override async Task OnConnectedAsync()
     {
         var request = Context.GetHttpContext()?.Request;
@@ -78,7 +80,8 @@ public sealed class BoardHub(
         await Groups.AddToGroupAsync(Context.ConnectionId, BoardGroups.NameForTenant(tenantId));
 
         connectedClients.Register(Context.ConnectionId, new ConnectedClientInfo(
-            tenantId, name, display.Type, display.Location, display.IsBank ? display.Name : null, screen, DateTimeOffset.UtcNow, FollowsLanguage: !language.Pinned));
+            tenantId, name, display.Type, display.Location, display.IsBank ? display.Name : null, screen, DateTimeOffset.UtcNow));
+        Context.Items[_tenantItem] = tenantId;
 
         // The screen's clock shows the airport's time, so the tenant time zone goes out first: from FIDS's own
         // settings, else from the Flight login.
@@ -92,9 +95,10 @@ public sealed class BoardHub(
         var info = await DisplayInfoBuilder.BuildAsync(
             tenantId, display, screen, await DesignUrlAsync(tenantId, display.Type, display.ScreenDesignId),
             language, referenceData, timeZones, remarkColors, clock, Context.ConnectionAborted);
-        await Clients.Caller.SendAsync("displayInfo", info, Context.ConnectionAborted);
-        if (!language.Pinned)
-            await FollowLanguageAsync(tenantId, languages, language.Language);
+        // The screen caches the texts of every language, so they go out once, ahead of a displayInfo without them.
+        await Clients.Caller.SendAsync("languageTexts", languages.AllTexts, Context.ConnectionAborted);
+        await Clients.Caller.SendAsync("displayInfo", info with { Texts = null }, Context.ConnectionAborted);
+        await FollowLanguageAsync(tenantId, languages, language);
         if (display.IsBank)
             await PublishBankSlotsAsync(tenantId, display.Name);
 
@@ -105,15 +109,26 @@ public sealed class BoardHub(
         await base.OnConnectedAsync();
     }
 
-    // Joins the screens a language change is sent to. Joined after displayInfo, so a change never arrives before it; one
-    // that happened in between is sent here.
-    private async Task FollowLanguageAsync(string tenantId, TenantScreenLanguages sentFrom, string sent)
+    /// <summary>Called by a screen that is told to show a language it has no texts of.</summary>
+    public async Task<LanguageTexts?> GetLanguageTexts() =>
+        Context.Items.TryGetValue(_tenantItem, out var tenant) && tenant is string tenantId
+            ? (await screenLanguages.GetAsync(tenantId, Context.ConnectionAborted)).AllTexts
+            : null;
+
+    // Joins the screens a language change is sent to, unless this one asked for its own language. Joined after
+    // displayInfo, so a change never arrives before it; what happened in between is sent here.
+    private async Task FollowLanguageAsync(string tenantId, TenantScreenLanguages sentFrom, ScreenLanguageChoice sent)
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, BoardGroups.NameForFollowingLanguage(tenantId));
+        if (!sent.Pinned)
+            await Groups.AddToGroupAsync(Context.ConnectionId, BoardGroups.NameForFollowingLanguage(tenantId));
+        rotator.ScreenConnected(tenantId, sentFrom);
+
         var languages = await screenLanguages.GetAsync(tenantId, Context.ConnectionAborted);
+        if (!ReferenceEquals(languages, sentFrom))
+            await Clients.Caller.SendAsync("languageTexts", languages.AllTexts, Context.ConnectionAborted);
         var current = languages.CurrentLanguage(clock.GetUtcNow());
-        if (current != sent || !ReferenceEquals(languages, sentFrom))
-            await Clients.Caller.SendAsync("languageChanged", LanguageRotator.ChangeTo(languages, current), Context.ConnectionAborted);
+        if (!sent.Pinned && current != sent.Language)
+            await Clients.Caller.SendAsync("languageChanged", new LanguageChange(current), Context.ConnectionAborted);
     }
 
     // The screen shows the message and, over it, the title: both in its own language.

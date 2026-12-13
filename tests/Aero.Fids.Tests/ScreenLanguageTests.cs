@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aero.Fids.Application;
 using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
@@ -60,7 +61,7 @@ public class ScreenTextsTests
     [Fact]
     public void The_standard_design_asks_only_for_texts_of_the_catalog()
     {
-        var script = File.ReadAllText(Path.Combine(RepositoryRoot(), "src/Fids/Aero.Fids.Web/BaseScreenDesigns/standard/fids-screen.js"));
+        var script = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src/Fids/Aero.Fids.Web/BaseScreenDesigns/standard/fids-screen.js"));
         var asked = System.Text.RegularExpressions.Regex.Matches(script, @"\b(?:T|para)\('([A-Z0-9_]+)'").Select(m => m.Groups[1].Value)
             .Concat(System.Text.RegularExpressions.Regex.Matches(script, @"'((?:COL|TITLE|EMPTY|FOOT|BELT|GATE|COUNTER|LABEL)_[A-Z0-9_]+)'")
                 .Select(m => m.Groups[1].Value))
@@ -69,14 +70,6 @@ public class ScreenTextsTests
 
         Assert.True(asked.Count > 40);
         Assert.All(asked, key => Assert.True(ScreenTexts.IsKnown(key), key));
-    }
-
-    private static string RepositoryRoot()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "Aero.slnx")))
-            folder = folder.Parent;
-        return folder?.FullName ?? throw new InvalidOperationException("Aero.slnx not found above the test folder.");
     }
 
     [Theory]
@@ -404,49 +397,138 @@ public class ScreenLanguageServiceTests
 
     private sealed class Publisher : ILanguagePublisher
     {
-        public List<(string Tenant, LanguageChange Change)> Sent { get; } = [];
+        // What was sent, in order: the texts, or the language.
+        public List<object> Sent { get; } = [];
 
-        public Task PublishAsync(string tenantId, LanguageChange change, CancellationToken ct)
+        public IEnumerable<LanguageTexts> Texts => Sent.OfType<LanguageTexts>();
+
+        public IEnumerable<string> Switches => Sent.OfType<LanguageChange>().Select(c => c.Language);
+
+        public Task PublishTextsAsync(string tenantId, LanguageTexts texts, CancellationToken ct)
         {
-            Sent.Add((tenantId, change));
+            Sent.Add(texts);
+            return Task.CompletedTask;
+        }
+
+        public Task PublishLanguageAsync(string tenantId, LanguageChange change, CancellationToken ct)
+        {
+            Sent.Add(change);
             return Task.CompletedTask;
         }
     }
 
-    [Fact]
-    public async Task Screens_are_sent_the_next_language_when_its_time_comes_and_after_an_edit()
+    // A screen connects the way the hub does it: it is given the texts and then counts as connected.
+    private static async Task<(LanguageRotator Rotator, Publisher Sent, FakeClock Clock, TenantScreenLanguages Given)> ConnectedScreenAsync(Fixture f)
     {
-        using var f = new Fixture();
-        await f.SeedAsync();
-        await f.Settings.SetLanguageRotationAsync(new(true, ["en", "tr"], 30), Ct);
         var clients = new ConnectedClientsRegistry();
         var publisher = new Publisher();
         var clock = new FakeClock(DateTimeOffset.FromUnixTimeSeconds(0));
         var rotator = new LanguageRotator(clients, f.Registry, publisher, clock, NullLogger<LanguageRotator>.Instance);
+        var given = await f.ScreensAsync();
+        clients.Register("screen", new(FakeFidsTenantStore.TenantId, "A", "Gate", null, null, null, clock.GetUtcNow()));
+        rotator.ScreenConnected(FakeFidsTenantStore.TenantId, given);
+        return (rotator, publisher, clock, given);
+    }
 
-        // Only screens that follow the airport's language count.
-        clients.Register("own", new(FakeFidsTenantStore.TenantId, "A", "Gate", null, null, null, clock.GetUtcNow()));
-        await rotator.TickAsync(Ct);
-        Assert.Empty(publisher.Sent);
+    [Fact]
+    public async Task A_screen_that_connects_is_given_every_language_with_its_direction()
+    {
+        using var f = new Fixture();
+        await f.SeedAsync();
+        var (rotator, sent, _, given) = await ConnectedScreenAsync(f);
 
-        clients.Register("follows", new(FakeFidsTenantStore.TenantId, "B", "Gate", null, null, null, clock.GetUtcNow(), FollowsLanguage: true));
+        var all = given.AllTexts.Languages;
+
+        Assert.Equal(["ar", "en", "tr"], all.Keys);
+        Assert.True(all["ar"].RightToLeft);
+        Assert.False(all["tr"].RightToLeft);
+        Assert.All(all.Values, language => Assert.Equal(ScreenTexts.All.Count, language.Texts.Count));
+        Assert.Equal("Saat", all["tr"].Texts["COL_TIME"]);
+
         await rotator.TickAsync(Ct);
+        Assert.Empty(sent.Sent);
+    }
+
+    [Fact]
+    public async Task A_switch_sends_only_the_language_code()
+    {
+        using var f = new Fixture();
+        await f.SeedAsync();
+        await f.Settings.SetLanguageRotationAsync(new(true, ["en", "tr"], 30), Ct);
+        var (rotator, sent, clock, _) = await ConnectedScreenAsync(f);
+
         clock.Advance(TimeSpan.FromSeconds(29));
         await rotator.TickAsync(Ct);
-        Assert.Equal(["en"], publisher.Sent.Select(s => s.Change.Language));
+        Assert.Empty(sent.Sent);
 
         clock.Advance(TimeSpan.FromSeconds(1));
         await rotator.TickAsync(Ct);
-        Assert.Equal(["en", "tr"], publisher.Sent.Select(s => s.Change.Language));
+
+        var change = Assert.IsType<LanguageChange>(Assert.Single(sent.Sent));
+        Assert.Equal("{\"language\":\"tr\"}", JsonSerializer.Serialize(change, JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public async Task Changed_wording_or_languages_send_the_texts_again()
+    {
+        using var f = new Fixture();
+        await f.SeedAsync();
+        var (rotator, sent, _, _) = await ConnectedScreenAsync(f);
 
         await f.Service.SaveTranslationsAsync("tr", [new("COL_TIME", "Zaman")], Ct);
         await rotator.TickAsync(Ct);
-        Assert.Equal("Zaman", publisher.Sent[^1].Change.Texts["COL_TIME"]);
+        Assert.Equal("Zaman", sent.Texts.Last().Languages["tr"].Texts["COL_TIME"]);
 
-        // Turned off, the screens go back to the default.
-        await f.Settings.SetLanguageRotationAsync(new(false, ["en", "tr"], 30), Ct);
+        await f.Service.SaveTranslationsAsync("en", [new("FOOT_ARRIVALS", "", IsHidden: true)], Ct);
         await rotator.TickAsync(Ct);
-        Assert.Equal("en", publisher.Sent[^1].Change.Language);
-        Assert.Equal(4, publisher.Sent.Count);
+        Assert.Equal("", sent.Texts.Last().Languages["en"].Texts["FOOT_ARRIVALS"]);
+
+        await f.Service.CreateAsync("de", "Deutsch", false, Ct);
+        await rotator.TickAsync(Ct);
+        Assert.Contains("de", sent.Texts.Last().Languages.Keys);
+
+        await f.Service.UpdateAsync("de", "Deutsch", true, Ct);
+        await rotator.TickAsync(Ct);
+        Assert.True(sent.Texts.Last().Languages["de"].RightToLeft);
+
+        await f.Service.DeleteAsync("de", Ct);
+        await rotator.TickAsync(Ct);
+        Assert.DoesNotContain("de", sent.Texts.Last().Languages.Keys);
+
+        Assert.Equal(5, sent.Texts.Count());
+        Assert.Empty(sent.Switches);
+    }
+
+    [Fact]
+    public async Task A_setting_that_words_nothing_differently_sends_no_texts()
+    {
+        using var f = new Fixture();
+        await f.SeedAsync();
+        var (rotator, sent, _, _) = await ConnectedScreenAsync(f);
+
+        await f.Settings.SetDefaultLanguageAsync("tr", Ct);
+        await rotator.TickAsync(Ct);
+        await f.Settings.SetLanguageRotationAsync(new(true, ["ar", "en"], 30), Ct);
+        await rotator.TickAsync(Ct);
+        // Turned off, the screens go back to the default.
+        await f.Settings.SetLanguageRotationAsync(new(false, ["ar", "en"], 30), Ct);
+        await rotator.TickAsync(Ct);
+
+        Assert.Empty(sent.Texts);
+        Assert.Equal(["tr", "ar", "tr"], sent.Switches);
+    }
+
+    [Fact]
+    public async Task A_new_language_reaches_the_screens_before_the_switch_to_it()
+    {
+        using var f = new Fixture();
+        await f.SeedAsync();
+        var (rotator, sent, _, _) = await ConnectedScreenAsync(f);
+
+        await f.Service.CreateAsync("de", "Deutsch", false, Ct);
+        await f.Settings.SetDefaultLanguageAsync("de", Ct);
+        await rotator.TickAsync(Ct);
+
+        Assert.Equal([typeof(LanguageTexts), typeof(LanguageChange)], sent.Sent.Select(s => s.GetType()));
     }
 }
