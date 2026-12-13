@@ -1,20 +1,27 @@
-﻿using Aero.Shared.Application;
+using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.UserRoles;
 using Aero.Shared.Application.Commands.Users;
+using Aero.Shared.Application.Exceptions;
 using Aero.Shared.Application.Queries.Audits;
 using Aero.Shared.Application.Queries.Users;
 using Aero.Shared.Contracts.Requests;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain.Enums;
 using Aero.Shared.Domain.Identity;
-using Aero.Shared.WebUtilities;
 using FluentValidation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
-namespace Aero.Fids.Web.Endpoints.Identities;
+namespace Aero.Shared.WebUtilities.EndPoints;
 
-public static class UserEndpoints
+/// <summary>
+/// <c>/api/users</c> of the hosts whose users are plain Shared identity users (Flight, FIDS). The Scanner has its own,
+/// because its users also belong to a company.
+/// </summary>
+public static class IdentityUserEndpoints
 {
-    public static IEndpointRouteBuilder MapUserEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapIdentityUserEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/users").WithTags("Users").RequireAuthorization();
 
@@ -48,8 +55,15 @@ public static class UserEndpoints
             if (!validation.IsValid)
                 return ApiResult.ValidationFailed(ctx, validation);
 
-            var result = await handler.HandleAsync(command, ct);
-            return ApiResult.Created(ctx, result, $"/api/users/{result.Id}");
+            try
+            {
+                var result = await handler.HandleAsync(command, ct);
+                return ApiResult.Created(ctx, result, $"/api/users/{result.Id}");
+            }
+            catch (UsernameTakenException ex)
+            {
+                return ApiResult.Conflict(ctx, "USERNAME_TAKEN", ex.Message);
+            }
         }).RequireAuthorization(Permissions.UserManage);
 
         group.MapPut("/{id:int}", async (
@@ -72,8 +86,15 @@ public static class UserEndpoints
             HttpContext ctx,
             CancellationToken ct) =>
         {
-            await handler.HandleAsync(new AssignUserRoleCommand(userId, request.RoleName), ct);
-            return ApiResult.NoContent(ctx);
+            try
+            {
+                await handler.HandleAsync(new AssignUserRoleCommand(userId, request.RoleName), ct);
+                return ApiResult.NoContent(ctx);
+            }
+            catch (ProtectedUserException ex)
+            {
+                return ApiResult.Conflict(ctx, "USER_PROTECTED", ex.Message);
+            }
         }).RequireAuthorization(Permissions.UserManage);
 
         group.MapDelete("/{userId:int}/roles/{roleName}", async (
@@ -83,8 +104,15 @@ public static class UserEndpoints
             HttpContext ctx,
             CancellationToken ct) =>
         {
-            await handler.HandleAsync(new RemoveUserRoleCommand(userId, roleName), ct);
-            return ApiResult.NoContent(ctx);
+            try
+            {
+                await handler.HandleAsync(new RemoveUserRoleCommand(userId, roleName), ct);
+                return ApiResult.NoContent(ctx);
+            }
+            catch (ProtectedUserException ex)
+            {
+                return ApiResult.Conflict(ctx, "USER_PROTECTED", ex.Message);
+            }
         }).RequireAuthorization(Permissions.UserManage);
 
         group.MapDelete("/{id:int}", async (
@@ -102,7 +130,7 @@ public static class UserEndpoints
             };
         }).RequireAuthorization(Permissions.UserManage);
 
-        group.MapGet("/{id:int}/audits", async (
+        group.MapGet("/{id:int}/audit", async (
             int id,
             IQueryHandler<AuditQuery<User>, IReadOnlyList<AuditEntryResponse>> handler,
             HttpContext ctx,
@@ -113,6 +141,3 @@ public static class UserEndpoints
         return app;
     }
 }
-
-
-

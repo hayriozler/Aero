@@ -1,6 +1,7 @@
-﻿using Aero.Shared.Application;
+using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.RolePermissions;
 using Aero.Shared.Application.Commands.Roles;
+using Aero.Shared.Application.Exceptions;
 using Aero.Shared.Application.Queries.Audits;
 using Aero.Shared.Application.Queries.RolePermissions;
 using Aero.Shared.Application.Queries.Roles;
@@ -8,27 +9,36 @@ using Aero.Shared.Contracts.Requests;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain.Enums;
 using Aero.Shared.Domain.Identity;
-using Aero.Shared.WebUtilities;
 using FluentValidation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
-namespace Aero.Fids.Web.Endpoints.Identities;
+namespace Aero.Shared.WebUtilities.EndPoints;
 
-public static class RoleEndpoints
+/// <summary>
+/// What differs between the hosts' role routes. <paramref name="ReadPolicy"/> guards every route, a change needs
+/// <paramref name="WritePolicy"/> as well.
+/// </summary>
+public sealed record RoleEndpointOptions(
+    IEnumerable<(string Code, string Description)> Permissions, string ReadPolicy, string WritePolicy, bool ServeHistory);
+
+/// <summary><c>/api/permissions</c> and <c>/api/roles</c>.</summary>
+public static class IdentityRoleEndpoints
 {
-    public static IEndpointRouteBuilder MapRoleEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapIdentityRoleEndpoints(this IEndpointRouteBuilder app, RoleEndpointOptions options)
     {
         app.MapGet("/api/permissions", (HttpContext ctx) =>
-            ApiResult.Ok(ctx, Permissions.All.Select(p => new { p.Code, p.Description }).ToList()))
-            .WithTags("Roles").RequireAuthorization(Permissions.RoleManage);
+            ApiResult.Ok(ctx, options.Permissions.Select(p => new { p.Code, p.Description }).ToList()))
+            .WithTags("Roles").RequireAuthorization(options.ReadPolicy);
 
-        var group = app.MapGroup("/api/roles").WithTags("Roles").RequireAuthorization();
+        var group = app.MapGroup("/api/roles").WithTags("Roles").RequireAuthorization(options.ReadPolicy);
 
         group.MapGet("/", async (
             IQueryHandler<GetRolesQuery, IReadOnlyList<RoleResponse>> handler,
             HttpContext ctx,
             CancellationToken ct) =>
-            ApiResult.Ok(ctx, await handler.HandleAsync(new GetRolesQuery(), ct)))
-            .RequireAuthorization(Permissions.RoleManage);
+            ApiResult.Ok(ctx, await handler.HandleAsync(new GetRolesQuery(), ct)));
 
         group.MapGet("/{name}", async (
             string name,
@@ -40,7 +50,7 @@ public static class RoleEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "ROLE_NOT_FOUND", $"Role {name} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(Permissions.RoleManage);
+        });
 
         group.MapPost("/", async (
             CreateRoleCommand command,
@@ -53,9 +63,16 @@ public static class RoleEndpoints
             if (!validation.IsValid)
                 return ApiResult.ValidationFailed(ctx, validation);
 
-            var result = await handler.HandleAsync(command, ct);
-            return ApiResult.Created(ctx, result, $"/api/roles/{result.Name}");
-        }).RequireAuthorization(Permissions.RoleManage);
+            try
+            {
+                var result = await handler.HandleAsync(command, ct);
+                return ApiResult.Created(ctx, result, $"/api/roles/{result.Name}");
+            }
+            catch (RoleExistsException ex)
+            {
+                return ApiResult.Conflict(ctx, "ROLE_EXISTS", ex.Message);
+            }
+        }).RequireAuthorization(options.WritePolicy);
 
         group.MapPut("/{name}", async (
             string name,
@@ -73,15 +90,14 @@ public static class RoleEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "ROLE_NOT_FOUND", $"Role {name} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(Permissions.RoleManage);
+        }).RequireAuthorization(options.WritePolicy);
 
         group.MapGet("/{roleName}/permissions", async (
             string roleName,
             IQueryHandler<GetRolePermissionsQuery, IReadOnlyList<string>> handler,
             HttpContext ctx,
             CancellationToken ct) =>
-            ApiResult.Ok(ctx, await handler.HandleAsync(new GetRolePermissionsQuery(roleName), ct)))
-            .RequireAuthorization(Permissions.RoleManage);
+            ApiResult.Ok(ctx, await handler.HandleAsync(new GetRolePermissionsQuery(roleName), ct)));
 
         group.MapPut("/{roleName}/permissions", async (
             string roleName,
@@ -92,7 +108,7 @@ public static class RoleEndpoints
         {
             var result = await handler.HandleAsync(new SetRolePermissionsCommand(roleName, request.PermissionCodes), ct);
             return result.ToApiResult(ctx, roleName);
-        }).RequireAuthorization(Permissions.RoleManage);
+        }).RequireAuthorization(options.WritePolicy);
 
         group.MapDelete("/{name}", async (
             string name,
@@ -107,22 +123,18 @@ public static class RoleEndpoints
                 DeleteRoleResult.Protected => ApiResult.Conflict(ctx, "ROLE_PROTECTED", "The default Admin role cannot be deleted."),
                 _ => ApiResult.NoContent(ctx),
             };
-        }).RequireAuthorization(Permissions.RoleManage);
+        }).RequireAuthorization(options.WritePolicy);
 
-        group.MapGet("/{id:int}/audit", async (
-            int id,
-            IQueryHandler<AuditQuery<Role>, IReadOnlyList<AuditEntryResponse>> handler,
-            HttpContext ctx,
-            CancellationToken ct) =>
-            ApiResult.Ok(ctx, await handler.HandleAsync(new AuditQuery<Role>(id.ToString()), ct)))
-            .RequireAuthorization(Permissions.RoleManage);
+        if (options.ServeHistory)
+        {
+            group.MapGet("/{name}/audit", async (
+                string name,
+                IQueryHandler<AuditQuery<Role>, IReadOnlyList<AuditEntryResponse>> handler,
+                HttpContext ctx,
+                CancellationToken ct) =>
+                ApiResult.Ok(ctx, await handler.HandleAsync(new AuditQuery<Role>(name), ct)));
+        }
 
         return app;
     }
 }
-
-
-
-
-
-

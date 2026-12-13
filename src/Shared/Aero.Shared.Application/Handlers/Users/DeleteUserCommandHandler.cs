@@ -12,7 +12,7 @@ public sealed class DeleteUserCommandHandler(IDataStoreContext db) : ICommandHan
         var user = await db.UserSet.FirstOrDefaultAsync(u => u.Id == command.Id, ct);
         if (user is null) return DeleteUserResult.NotFound;
 
-        if (string.Equals(user.Username, "admin", StringComparison.OrdinalIgnoreCase))
+        if (user.IsBuiltInAdmin)
             return DeleteUserResult.Protected;
 
         db.UserSet.Remove(user);

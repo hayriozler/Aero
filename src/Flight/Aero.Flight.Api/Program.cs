@@ -90,7 +90,7 @@ var tenant = app.MapGroup("/{tenantId}");
 tenant.RequireTenantAccessFilter();
 tenant.MapAuthEndpoints();
 tenant.MapClientTokenEndpoint();
-tenant.MapUserEndpoints();
+tenant.MapIdentityUserEndpoints();
 tenant.MapRoleEndpoints();
 tenant.MapMetadataEndpoints();
 tenant.MapAirlineContactEndpoints();

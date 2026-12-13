@@ -5,6 +5,8 @@ public class User : AuditBase<int>
     private readonly List<UserRole> _roles = [];
     private readonly List<RefreshToken> _refreshTokens = [];
     public string Username { get; private set; } = string.Empty;
+    /// <summary>The seeded "admin" account: it cannot be deleted or deactivated, and keeps its roles.</summary>
+    public bool IsBuiltInAdmin => string.Equals(Username, "admin", StringComparison.OrdinalIgnoreCase);
     public string PasswordHash { get; private set; } = string.Empty;
     public string? RealName { get; private set; }
     public DateTimeOffset? PasswordExpirationDate { get; private set; }

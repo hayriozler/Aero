@@ -160,6 +160,9 @@ public static class UserEndpoints
         if (user is null || (!isAirport && profile?.CompanyCode != callerCompanyCode))
             return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
 
+        if (user.IsBuiltInAdmin && !user.Roles.Select(r => r.RoleName).ToHashSet().SetEquals(request.RoleNames))
+            return ApiResult.Conflict(ctx, "USER_PROTECTED", "The admin user is protected and its roles cannot be changed.");
+
         var roleError = await ValidateRolesAsync(request.RoleNames, isAirport, db, ct);
         if (roleError is not null)
             return ApiResult.BadRequest(ctx, "ROLE_INVALID", roleError);
@@ -200,7 +203,7 @@ public static class UserEndpoints
             return ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.");
 
         var user = await db.UserSet.FirstAsync(u => u.Id == id, ct);
-        if (string.Equals(user.Username, "admin", StringComparison.OrdinalIgnoreCase))
+        if (user.IsBuiltInAdmin)
             return ApiResult.Conflict(ctx, "USER_PROTECTED", "The default admin user cannot be deactivated.");
 
         user.Deactivate();

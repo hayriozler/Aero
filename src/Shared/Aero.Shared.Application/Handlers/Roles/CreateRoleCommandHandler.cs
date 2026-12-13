@@ -1,4 +1,5 @@
 ﻿using Aero.Shared.Application.Commands.Roles;
+using Aero.Shared.Application.Exceptions;
 using Aero.Shared.Application.Persistence;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain.Identity;
@@ -11,7 +12,7 @@ public sealed class CreateRoleCommandHandler(IDataStoreContext db) : ICommandHan
     public async Task<RoleResponse> HandleAsync(CreateRoleCommand command, CancellationToken ct)
     {
         var exists = await db.RoleSet.AnyAsync(r => r.Id == command.Name, ct);
-        if (exists) throw new InvalidOperationException($"Role '{command.Name}' already exists.");
+        if (exists) throw new RoleExistsException(command.Name);
 
         var role = Role.Create(command.Name, command.Description);
         db.AddEntity(role);

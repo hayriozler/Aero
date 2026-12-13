@@ -1,4 +1,5 @@
 ﻿using Aero.Shared.Application.Commands.Users;
+using Aero.Shared.Application.Exceptions;
 using Aero.Shared.Application.Persistence;
 using Aero.Shared.Application.Services;
 using Aero.Shared.Contracts.Responses;
@@ -13,7 +14,7 @@ public sealed class CreateUserCommandHandler(IDataStoreContext db, IPasswordHash
     public async Task<UserResponse> HandleAsync(CreateUserCommand command, CancellationToken ct)
     {
         var exists = await db.UserSet.AnyAsync(u => u.Username == command.Username, ct);
-        if (exists) throw new InvalidOperationException($"Username '{command.Username}' is already taken.");
+        if (exists) throw new UsernameTakenException(command.Username);
 
         var user = User.Create(command.Username, passwordHasher.Hash(command.Password), command.RealName);
         db.UserSet.Add(user);

@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Flight\Aero.Flight.Api\Aero.Flight.Api.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Application\Aero.Flight.Application.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Domain\Aero.Flight.Domain.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Infrastructure\Aero.Flight.Infrastructure.csproj" />

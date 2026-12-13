@@ -203,7 +203,7 @@ app.MapBoardEndpoints();
 app.MapCookieAuthEndpoints();
 app.MapAuthEndpoints("/api/fids-auth");
 app.MapDisplayClientEndpoints();
-app.MapUserEndpoints();
+app.MapIdentityUserEndpoints();
 app.MapFieldMappingEndpoints();
 app.MapStatusMappingEndpoints();
 app.MapConnectedClientsEndpoints();

@@ -31,18 +31,22 @@ internal static class TrackingApiHost
     private const string _companyHeader = "X-Test-Company";
     private const string _deviceHeader = "X-Test-Device";
     private const string _tenantHeader = "X-Test-Tenant";
+    /// <summary>Set on a client to make its company an airport operator; without it the caller is a handling agent.</summary>
+    public const string CompanyTypeHeader = "X-Test-Company-Type";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static Task<WebApplication> StartAsync(string cs, Action<WebApplication> map) => StartAsync(cs, map, realTokens: false);
+    public static Task<WebApplication> StartAsync(string cs, Action<WebApplication> map, Action<IServiceCollection>? services = null) =>
+        StartAsync(cs, map, realTokens: false, services);
 
     /// <summary>
-    /// As <see cref="StartAsync(string, Action{WebApplication})"/>, but the caller sends a token the host issues and checks as
+    /// As <see cref="StartAsync(string, Action{WebApplication}, Action{IServiceCollection})"/>, but the caller sends a token the host issues and checks as
     /// the Scanner Api does.
     /// </summary>
     public static Task<WebApplication> StartWithTokensAsync(string cs, Action<WebApplication> map) => StartAsync(cs, map, realTokens: true);
 
-    private static async Task<WebApplication> StartAsync(string cs, Action<WebApplication> map, bool realTokens)
+    private static async Task<WebApplication> StartAsync(
+        string cs, Action<WebApplication> map, bool realTokens, Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -75,6 +79,7 @@ internal static class TrackingApiHost
             builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>("test", _ => { });
         }
 
+        services?.Invoke(builder.Services);
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -84,7 +89,7 @@ internal static class TrackingApiHost
     }
 
     /// <summary>
-    /// As <see cref="StartAsync(string, Action{WebApplication})"/>, with several tenants, each with its own database: the caller's "tenant" claim chooses one
+    /// As <see cref="StartAsync(string, Action{WebApplication}, Action{IServiceCollection})"/>, with several tenants, each with its own database: the caller's "tenant" claim chooses one
     /// through the real tenant middleware.
     /// </summary>
     public static async Task<WebApplication> StartTenantsAsync(IReadOnlyDictionary<string, string> databases, Action<WebApplication> map)
@@ -138,7 +143,12 @@ internal static class TrackingApiHost
             if (role.Length == 0)
                 return Task.FromResult(AuthenticateResult.NoResult());
             List<Claim> claims =
-                [new(ClaimTypes.Role, role), new(ScannerClaimTypes.CompanyType, nameof(CompanyType.HandlingAgent)), new("unique_name", "agent")];
+                [
+                new(ClaimTypes.Role, role),
+                new(ScannerClaimTypes.CompanyType,
+                    Request.Headers[CompanyTypeHeader].ToString() is { Length: > 0 } type ? type : nameof(CompanyType.HandlingAgent)),
+                new("unique_name", "agent"),
+            ];
             if (Request.Headers[_companyHeader].ToString() is { Length: > 0 } company)
                 claims.Add(new(ScannerClaimTypes.CompanyCode, company));
             if (Request.Headers[_deviceHeader].ToString() is { Length: > 0 } device)
