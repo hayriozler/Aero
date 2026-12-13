@@ -87,9 +87,9 @@
 
             if (!string.IsNullOrWhiteSpace(CounterResourceRoute))
             {
-                var counters = await Flights.GetCounterResourcesAsync(CounterResourceRoute);
+                var counters = await Flights.GetFlightResourcesAsync(CounterResourceRoute);
                 rows.AddRange(counters.Select(r => new FinanceRow("Counter", r.Code, r.PayerCompanyCode,
-                    payer => Flights.UpdateCounterResourceAsync($"{CounterResourceRoute}/{r.Id}",
+                    payer => Flights.UpdateFlightResourceAsync($"{CounterResourceRoute}/{r.Id}",
                         new FlightResourceRequest(r.Code, r.BeginPlan, r.EndPlan, r.StatusCode, r.BeginActual, r.EndActual, payer, r.IsComplimentary, r.CheckinClassCode)))));
             }
 

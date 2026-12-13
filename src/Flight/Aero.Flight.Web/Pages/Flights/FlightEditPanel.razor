@@ -245,7 +245,7 @@ else
                             @if (!_isArrival)
                             {
                                 <MudTabPanel Text="Counters">
-                                    <FlightCounterTable RouteBase="@CounterResourceRoute" ReadOnly="@IsLocked" />
+                                    <FlightResourceTable RouteBase="@CounterResourceRoute" Label="Counter" MetadataRoute="@MetadataCatalog.RouteOf("counters")" StatusMetadataRoute="@MetadataCatalog.RouteOf("counterstatuses")" ResourceKind="counter" HasCheckinClass="true" ReadOnly="@IsLocked" />
                                 </MudTabPanel>
                             }
                             <MudTabPanel Text="Park Position">

@@ -48,11 +48,6 @@ public interface IFlightsClient
     Task DeleteFlightResourceAsync(string route, CancellationToken ct = default);
     Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateFlightResourceStatusAsync(string routeBase, string statusCode, CancellationToken ct = default);
 
-    Task<IReadOnlyList<FlightResourceResponse>> GetCounterResourcesAsync(string route, CancellationToken ct = default);
-    Task<FlightResourceResponse> AddCounterResourceAsync(string route, FlightResourceRequest request, CancellationToken ct = default);
-    Task<FlightResourceResponse> UpdateCounterResourceAsync(string route, FlightResourceRequest request, CancellationToken ct = default);
-    Task DeleteCounterResourceAsync(string route, CancellationToken ct = default);
-    Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateCounterResourceStatusAsync(string routeBase, string statusCode, CancellationToken ct = default);
     Task<int> GetResourceDefaultDurationMinutesAsync(string kind, CancellationToken ct = default);
     Task<IReadOnlyDictionary<string, string>> GetFlightStatusColorsAsync(CancellationToken ct = default);
     Task<string> GetResourceGridDateFormatAsync(CancellationToken ct = default);
@@ -206,21 +201,6 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
         => SendAsync(HttpMethod.Delete, route, null, ct);
 
     public Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateFlightResourceStatusAsync(string routeBase, string statusCode, CancellationToken ct = default)
-        => PutForListAsync<FlightResourceResponse>($"{routeBase}/status", new BulkResourceStatusRequest(statusCode), ct);
-
-    public Task<IReadOnlyList<FlightResourceResponse>> GetCounterResourcesAsync(string route, CancellationToken ct = default)
-        => GetListAsync<FlightResourceResponse>(route, ct);
-
-    public Task<FlightResourceResponse> AddCounterResourceAsync(string route, FlightResourceRequest request, CancellationToken ct = default)
-        => PostForResultAsync<FlightResourceResponse>(route, request, ct);
-
-    public Task<FlightResourceResponse> UpdateCounterResourceAsync(string route, FlightResourceRequest request, CancellationToken ct = default)
-        => PutForResultAsync<FlightResourceResponse>(route, request, ct);
-
-    public Task DeleteCounterResourceAsync(string route, CancellationToken ct = default)
-        => SendAsync(HttpMethod.Delete, route, null, ct);
-
-    public Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateCounterResourceStatusAsync(string routeBase, string statusCode, CancellationToken ct = default)
         => PutForListAsync<FlightResourceResponse>($"{routeBase}/status", new BulkResourceStatusRequest(statusCode), ct);
 
     public async Task<int> GetResourceDefaultDurationMinutesAsync(string kind, CancellationToken ct = default)

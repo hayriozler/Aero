@@ -24,6 +24,17 @@
                         }
                     </MudSelect>
                 </MudItem>
+                @if (CheckinClassOptions is not null)
+                {
+                    <MudItem xs="12" md="6">
+                        <MudSelect T="string" @bind-Value="_model.CheckinClassCode" Label="Check-in Class" Clearable="true">
+                            @foreach (var option in CheckinClassOptions)
+                            {
+                                <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                }
                 <MudItem xs="12" md="6">
                     <MudDatePicker @bind-Date="_beginDate" Label="Begin Date" Clearable="true" DateFormat="@_dateFormat" />
                 </MudItem>
@@ -88,6 +99,10 @@
     [Parameter]
     public IReadOnlyList<FlightResourceCodeOption> StatusOptions { get; set; } = [];
 
+    /// <summary>Set for counters only: the form then asks for a check-in class.</summary>
+    [Parameter]
+    public IReadOnlyList<FlightResourceCodeOption>? CheckinClassOptions { get; set; }
+
     [Parameter]
     public int DefaultDurationMinutes { get; set; } = ResourceDefaultsConstants.FallbackDurationMinutes;
 
@@ -117,6 +132,7 @@
         {
             _model.Code = e.Code ?? "";
             _model.StatusCode = e.StatusCode ?? "";
+            _model.CheckinClassCode = e.CheckinClassCode ?? "";
             _model.PayerCompanyCode = e.PayerCompanyCode ?? "";
             _model.IsComplimentary = e.IsComplimentary;
             if (e.BeginPlan is { } bp)
@@ -175,7 +191,8 @@
             beginActual,
             endActual,
             Blank(_model.PayerCompanyCode),
-            _model.IsComplimentary);
+            _model.IsComplimentary,
+            CheckinClassOptions is null ? null : Blank(_model.CheckinClassCode));
 
         MudDialog.Close(DialogResult.Ok(request));
     }
@@ -262,6 +279,7 @@
     {
         public string Code { get; set; } = "";
         public string StatusCode { get; set; } = "";
+        public string CheckinClassCode { get; set; } = "";
         public string PayerCompanyCode { get; set; } = "";
         public bool IsComplimentary { get; set; }
     }
