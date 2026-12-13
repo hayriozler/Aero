@@ -638,20 +638,3 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {}
-
-### ============ Reading the parsed results ============
-
-### Parsed baggage events nobody has acknowledged yet (one entry per bag; a resent message is not listed again)
-GET {{host}}/api/parsedmessages
-Authorization: Bearer {{token}}
-
-### Same, limited to 5 records after id 3
-GET {{host}}/api/parsedmessages?limit=5&afterId=3
-Authorization: Bearer {{token}}
-
-### Mark parsed messages as consumed
-POST {{host}}/api/parsedmessages/consumed
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"ids":[1,2,3]}

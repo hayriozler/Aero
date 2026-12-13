@@ -4,7 +4,7 @@ namespace Aero.TextMessageParser.Contracts.Responses;
 /// What one message said about one inbound-only (terminating) bag. MessageType is BSM, BSMCHG, BSMDEL or BPM. The inbound flight
 /// (<see cref="AirlineCode"/>, <see cref="FlightNumber"/>, <see cref="FlightDate"/>, <see cref="Origin"/>, <see cref="InboundClass"/>) is the
 /// last .I element of the message; <see cref="Inbounds"/> lists all of them in order. <see cref="ArrivalAirport"/> is the .V airport. The id is
-/// the id of the event, used for afterId and the consumed call.
+/// the id of the event, part of the message id of the event.
 /// </summary>
 public sealed record ArrivalBaggageEventResponse(
     long Id,

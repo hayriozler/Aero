@@ -17,9 +17,6 @@ using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using FakeClient = Aero.Scanner.Tests.TextMessageParser.ParserFeedPumpTests.FakeClient;
 
 namespace Aero.Scanner.Tests.TextMessageParser;
 
@@ -29,7 +26,7 @@ namespace Aero.Scanner.Tests.TextMessageParser;
 public class ScannerInboxCollection;
 
 /// <summary>
-/// The pull feed through the BRS inbox against the real Scanner schema (PostgreSQL, Docker), with the registrations of the
+/// Parser events through the BRS inbox against the real Scanner schema (PostgreSQL, Docker), with the registrations of the
 /// DataExchange host.
 /// </summary>
 [Trait("Kind", "Postgres")]
@@ -62,6 +59,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     {
         private static readonly TenantInfo _info = new(_tenant, _tenant, "LTAI", true,
             [new TenantInterfaceInfo(TenantInterfaceSettingConst.ScannerInterfaceCodeKey, []),
+                new TenantInterfaceInfo(TenantInterfaceSettingConst.TextParserInterfaceCodeKey, []),
                 new TenantInterfaceInfo(TenantInterfaceSettingConst.FlightInterfaceCodeKey, [])]);
         /// <summary>How many of the next lookups of the tenant fail, as when the tenant catalog cannot be reached.</summary>
         public int FailingFinds { get; set; }
@@ -143,10 +141,11 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
             return await scope.ServiceProvider.GetRequiredService<IInboxStore>().AcceptAsync(source, envelope, Ct);
         }
 
-        public Task<AcceptResult> PumpAsync(FakeClient client, AcceptInInbox? accept = null)
+        /// <summary>Stores what the feed has not delivered yet, as read from the broker: flight states, then bags, then arrivals.</summary>
+        public async Task DeliverAsync(Feed feed)
         {
-            var pump = new ParserFeedPump(Options.Create(new TextMessageParserSourceOptions()), Clock, NullLogger<ParserFeedPump>.Instance);
-            return pump.PumpToInboxAsync(_tenant, client, accept ?? AcceptAsync, Ct);
+            foreach (var envelope in feed.Take(_tenant))
+                await AcceptAsync(envelope);
         }
 
         public Task<InboxRunResult> ProcessAsync() =>
@@ -201,24 +200,44 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     private static FlightEventResponse Fom(long id) =>
         new(id, id, "FOM", _received, null, 'L', "TK", "400", "12NOV", "IST", "JFK", "JFK", "JFK", ["JFK"], _received, _day);
 
-    private static FakeClient Feed(params ParsedMessageResponse[] bags)
+    /// <summary>What the parser has published for the tenant and the BRS has not received yet.</summary>
+    private sealed class Feed
     {
-        var client = new FakeClient();
-        client.Bags.AddRange(bags);
-        return client;
+        private readonly HashSet<object> _delivered = [with(ReferenceEqualityComparer.Instance)];
+
+        public List<FlightEventResponse> Flights { get; } = [];
+        public List<ParsedMessageResponse> Bags { get; } = [];
+        public List<ArrivalBaggageEventResponse> Arrivals { get; } = [];
+
+        public List<MessageEnvelope> Take(string tenantId) =>
+        [
+            .. Flights.Where(_delivered.Add).Select(e => Wire(tenantId, ParserEnvelopes.For(tenantId, e))),
+            .. Bags.Where(_delivered.Add).Select(e => Wire(tenantId, ParserEnvelopes.For(tenantId, e))),
+            .. Arrivals.Where(_delivered.Add).Select(e => Wire(tenantId, ParserEnvelopes.For(tenantId, e))),
+        ];
     }
 
-    [Fact(DisplayName = "An event is stored once: delivered again, it is acknowledged as a duplicate and applied once")]
+    private static MessageEnvelope Wire(string tenantId, MessageEnvelope sent) =>
+        ParserEnvelopes.FromBroker(tenantId, JsonSerializer.SerializeToUtf8Bytes(sent, JsonSerializerOptions.Web))
+        ?? throw new InvalidOperationException("The message was refused.");
+
+    private static Feed Events(params ParsedMessageResponse[] bags)
+    {
+        var feed = new Feed();
+        feed.Bags.AddRange(bags);
+        return feed;
+    }
+
+    [Fact(DisplayName = "An event is stored once: delivered again, it is recognised as a duplicate and applied once")]
     public async Task Duplicate_is_stored_once()
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Departure());
-        var client = Feed(Bag(1));
+        var envelope = Wire(_tenant, ParserEnvelopes.For(_tenant, Bag(1)));
 
-        Assert.Equal(new AcceptResult(1, 1, 0, 0), await host.PumpAsync(client));
-        client.AckedBags.Clear();
-        Assert.Equal(new AcceptResult(1, 0, 1, 0), await host.PumpAsync(client));
-        Assert.Equal([1L], client.AckedBags);
+        Assert.True(await host.AcceptAsync(envelope));
+        await host.ProcessAsync();
+        Assert.False(await host.AcceptAsync(envelope));
         await host.ProcessAsync();
 
         var row = Assert.Single(await host.RowsAsync());
@@ -228,32 +247,13 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
-    [Fact(DisplayName = "A stop between storing and acknowledging applies the event once")]
-    public async Task Crash_before_the_acknowledgement()
-    {
-        await using var host = await HostAsync();
-        await host.SyncAsync(Departure());
-        var client = Feed(Bag(1));
-        client.FailNextAcknowledge = true;
-
-        await Assert.ThrowsAsync<HttpRequestException>(() => host.PumpAsync(client));
-        await host.ProcessAsync();
-        await host.PumpAsync(client);
-        await host.ProcessAsync();
-
-        Assert.Equal([1L], client.AckedBags);
-        Assert.Equal([InboxStatus.Processed], await host.StatusesAsync());
-        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
-    }
-
     [Fact(DisplayName = "A BSM before its flight waits and holds back its change; the flight sync wakes it and both are applied in order")]
     public async Task Bsm_before_its_flight()
     {
         await using var host = await HostAsync();
-        var client = Feed(Bag(1), Bag(2, "BSMCHG", seat: "14C"));
-        client.Flights.Add(Fom(1));
-        await host.PumpAsync(client);
-        Assert.Equal([1L, 2], client.AckedBags);
+        var feed = Events(Bag(1), Bag(2, "BSMCHG", seat: "14C"));
+        feed.Flights.Add(Fom(1));
+        await host.DeliverAsync(feed);
 
         await host.ProcessAsync();
         var rows = await host.RowsAsync();
@@ -278,7 +278,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     public async Task Delete_does_not_overtake()
     {
         await using var host = await HostAsync();
-        await host.PumpAsync(Feed(Bag(1), Bag(2, "BSMDEL")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, "BSMDEL")));
         await host.ProcessAsync();
         host.Clock.Now = host.Clock.Now.AddMinutes(6);
         await host.ProcessAsync();
@@ -296,7 +296,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Departure());
-        await host.PumpAsync(Feed(Bag(1, days: 7, tag: "0220999999"), Bag(2)));
+        await host.DeliverAsync(Events(Bag(1, days: 7, tag: "0220999999"), Bag(2)));
         await host.ProcessAsync();
 
         Assert.Equal([InboxStatus.Waiting, InboxStatus.Processed], await host.StatusesAsync());
@@ -307,13 +307,13 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Departure());
-        await host.PumpAsync(Feed(Bag(1, "BUM")));
+        await host.DeliverAsync(Events(Bag(1, "BUM")));
         await host.ProcessAsync();
         var waiting = Assert.Single(await host.RowsAsync());
         Assert.Equal("bag:" + _tag, waiting.WaitingFor);
         Assert.False(waiting.BlocksKey);
 
-        await host.PumpAsync(Feed(Bag(2)));
+        await host.DeliverAsync(Events(Bag(2)));
         await host.ProcessAsync();
 
         Assert.All(await host.StatusesAsync(), s => Assert.Equal(InboxStatus.Processed, s));
@@ -325,14 +325,14 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Arriving(0));
-        var client = new FakeClient();
-        client.Arrivals.Add(ArrivalBag(1, "BSMDEL"));
-        await host.PumpAsync(client);
+        var feed = new Feed();
+        feed.Arrivals.Add(ArrivalBag(1, "BSMDEL"));
+        await host.DeliverAsync(feed);
         await host.ProcessAsync();
         Assert.Equal("bag:" + _tag, Assert.Single(await host.RowsAsync()).WaitingFor);
 
-        client.Arrivals.Add(ArrivalBag(2));
-        await host.PumpAsync(client);
+        feed.Arrivals.Add(ArrivalBag(2));
+        await host.DeliverAsync(feed);
         await host.ProcessAsync();
 
         Assert.All(await host.StatusesAsync(), s => Assert.Equal(InboxStatus.Processed, s));
@@ -349,9 +349,9 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
             return await db.SaveChangesAsync(Ct);
         });
         await host.SyncAsync(Arriving(0));
-        var client = new FakeClient();
-        client.Arrivals.Add(ArrivalBag(1));
-        await host.PumpAsync(client);
+        var feed = new Feed();
+        feed.Arrivals.Add(ArrivalBag(1));
+        await host.DeliverAsync(feed);
         await host.ProcessAsync();
 
         var waiting = Assert.Single(await host.RowsAsync());
@@ -371,9 +371,9 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Departure(), Arriving(0));
-        var client = Feed(Bag(1));
-        client.Arrivals.Add(ArrivalBag(1));
-        await host.PumpAsync(client);
+        var feed = Events(Bag(1));
+        feed.Arrivals.Add(ArrivalBag(1));
+        await host.DeliverAsync(feed);
         await host.ProcessAsync();
         await host.QueryAsync(async db =>
         {
@@ -381,12 +381,12 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
             return await db.SaveChangesAsync(Ct);
         });
 
-        client.Bags.Add(Bag(2, "BUM", tag: "0220777777"));
-        await host.PumpAsync(client);
-        client.Bags.Add(Bag(3, "BPM"));
-        client.Bags.Add(Bag(4, "BPM", tag: "0220777777"));
-        client.Arrivals.Add(ArrivalBag(2, "BPM"));
-        await host.PumpAsync(client);
+        feed.Bags.Add(Bag(2, "BUM", tag: "0220777777"));
+        await host.DeliverAsync(feed);
+        feed.Bags.Add(Bag(3, "BPM"));
+        feed.Bags.Add(Bag(4, "BPM", tag: "0220777777"));
+        feed.Arrivals.Add(ArrivalBag(2, "BPM"));
+        await host.DeliverAsync(feed);
         await host.ProcessAsync();
 
         var rows = await host.RowsAsync();
@@ -422,7 +422,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         await using var first = new Host(cs);
         await using var second = new Host(cs);
         await first.SyncAsync(Departure());
-        await first.PumpAsync(Feed([.. Enumerable.Range(1, 40).Select(i => Bag(i, tag: $"02201000{i:00}"))]));
+        await first.DeliverAsync(Events([.. Enumerable.Range(1, 40).Select(i => Bag(i, tag: $"02201000{i:00}"))]));
 
         int one = 0, two = 0;
         for (var round = 0; round < 200 && one + two < 40; round++)
@@ -443,7 +443,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     {
         await using var host = await HostAsync(transientFault: true);
         await host.SyncAsync(Departure());
-        await host.PumpAsync(Feed(Bag(1)));
+        await host.DeliverAsync(Events(Bag(1)));
 
         var run = await host.ProcessAsync();
 
@@ -457,7 +457,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     public async Task Expiry()
     {
         await using var host = await HostAsync();
-        await host.PumpAsync(Feed(Bag(1), Bag(2, "BPM")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, "BPM")));
         host.Clock.Now = new DateTimeOffset(2026, 11, 18, 23, 0, 0, TimeSpan.Zero);
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting, InboxStatus.Pending], await host.StatusesAsync());
@@ -472,27 +472,12 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         Assert.Equal(2, await host.PurgeAsync());
     }
 
-    [Fact(DisplayName = "An event that cannot be stored stays unconsumed and nothing of its flight gets in ahead of it")]
-    public async Task Failed_accept_holds_back_its_key()
-    {
-        await using var host = await HostAsync();
-        var client = Feed(Bag(1), Bag(2, "BSMDEL"), Bag(3, number: "500"));
-        var first = MessageIds.For(_tenant, MessageStreams.Departure, 1);
-
-        var result = await host.PumpAsync(client, m => m.MessageId == first ? throw new InvalidOperationException("boom") : host.AcceptAsync(m));
-
-        Assert.Equal(new AcceptResult(3, 1, 0, 1), result);
-        Assert.Equal([3L], client.AckedBags);
-        await host.PumpAsync(client);
-        Assert.Equal([3L, 1, 2], client.AckedBags);
-    }
-
     [Fact(DisplayName = "The worker of the DataExchange applies what is in the inbox of a Scanner tenant")]
     public async Task Worker_processes_the_inbox()
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Departure());
-        await host.PumpAsync(Feed(Bag(1)));
+        await host.DeliverAsync(Events(Bag(1)));
         using var worker = host.Worker();
 
         await worker.StartAsync(Ct);

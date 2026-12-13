@@ -12,10 +12,11 @@ namespace Aero.Shared.Messaging.Infrastructure.RabbitMq;
 /// <summary>
 /// Consumes one durable queue of a topic exchange. The messages of a tenant are handled one at a time, in order; tenants do not
 /// wait for each other. A message that fails is tried again after each delay of <see cref="RabbitMqConsumerOptions.RetryDelays"/>,
-/// and then goes to the queue "{queue}.dead", as does one with no tenant.
+/// and then goes to the queue "{queue}.dead", as does one with no tenant. A consumer can instead keep a message whose failure is
+/// not its own fault (<see cref="KeepTrying"/>): it goes back to the queue and is tried until it works.
 /// <para>
-/// The queue itself is declared durable with no arguments, as brokers already have it, so no broker has to be changed: the
-/// consumer publishes to the dead-letter queue itself. A message moved from there back to its queue keeps its routing key and id.
+/// The queue itself is declared durable, with the arguments of its binding only, so that a broker that already has a queue
+/// without arguments does not have to be changed: the consumer publishes to the dead-letter queue itself. A message moved from there back to its queue keeps its routing key and id.
 /// </para>
 /// </summary>
 public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, RabbitMqConsumerOptions? options = null) : BackgroundService
@@ -38,6 +39,12 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
 
     /// <summary>Handles one message of a tenant. False refuses it: it is dead-lettered without another attempt.</summary>
     protected abstract Task<bool> HandleAsync(ConsumedMessage message, CancellationToken ct);
+
+    /// <summary>
+    /// True for a failure that says nothing about the message, such as a database that is down: after the retries the message
+    /// is not dead-lettered but put back in its queue. It keeps its place there only with a prefetch of 1.
+    /// </summary>
+    protected virtual bool KeepTrying(Exception failure) => false;
 
     // A broker that cannot be reached must not stop the host: every failure is logged and tried again later.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -100,7 +107,8 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
             new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true), ct);
         _channel = channel;
         await channel.ExchangeDeclareAsync(binding.Exchange, ExchangeType.Topic, durable: true, cancellationToken: ct);
-        await channel.QueueDeclareAsync(binding.Queue, durable: true, exclusive: false, autoDelete: false, cancellationToken: ct);
+        await channel.QueueDeclareAsync(binding.Queue, durable: true, exclusive: false, autoDelete: false,
+            arguments: binding.Arguments is null ? null : new Dictionary<string, object?>(binding.Arguments), cancellationToken: ct);
         await channel.QueueDeclareAsync(DeadLetterQueueOf(binding.Queue), durable: true, exclusive: false, autoDelete: false, cancellationToken: ct);
         foreach (var routingKey in binding.RoutingKeys)
             await channel.QueueBindAsync(binding.Queue, binding.Exchange, routingKey, cancellationToken: ct);
@@ -172,6 +180,7 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
         for (var attempt = 1; ; attempt++)
         {
             string error;
+            var keep = false;
             try
             {
                 var message = new ConsumedMessage(delivery.TenantId, delivery.RoutingKey, delivery.Body, delivery.MessageId);
@@ -186,12 +195,23 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 error = InboxErrors.Describe(ex);
+                keep = KeepTrying(ex);
                 // Without the exception message, which can carry parts of the payload.
                 logger.LogError("Handling a message of {Queue} with routing key {RoutingKey} failed, attempt {Attempt} of {Attempts}: {Error}. {Stack}",
-                    binding.Queue, delivery.RoutingKey, attempt, retries + 1, error, InboxErrors.StackOf(ex));
+                    binding.Queue, delivery.RoutingKey, attempt, (keep ? _options.RetryDelays.Count : retries) + 1, error, InboxErrors.StackOf(ex));
             }
 
-            if (attempt > retries)
+            if (keep)
+            {
+                // Back to the queue after the retries, so that no message stays unacknowledged for long (the broker closes
+                // the channel of a consumer that holds one too long).
+                if (attempt > _options.RetryDelays.Count)
+                {
+                    await RequeueAsync(channel, delivery, ct);
+                    return;
+                }
+            }
+            else if (attempt > retries)
             {
                 lane.GivenUp++;
                 lane.TrialAt = Environment.TickCount64 + (long)_options.TrialEvery.TotalMilliseconds;
@@ -200,6 +220,19 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
             }
 
             await Task.Delay(_options.RetryDelays[attempt - 1], ct);
+        }
+    }
+
+    private async Task RequeueAsync(IChannel channel, Delivery delivery, CancellationToken ct)
+    {
+        await _channelLock.WaitAsync(ct);
+        try
+        {
+            await channel.BasicNackAsync(delivery.Tag, multiple: false, requeue: true, ct);
+        }
+        finally
+        {
+            _channelLock.Release();
         }
     }
 

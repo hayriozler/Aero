@@ -2,7 +2,7 @@ namespace Aero.TextMessageParser.Domain;
 
 /// <summary>
 /// What one BCM said about one flight: FOM (open), FCM (close) or DBM (delete baggage, history only). The same shape as
-/// <see cref="DepartureBaggageEvent"/>; a consumer reads the unconsumed, applied ones in id order and acknowledges them.
+/// <see cref="DepartureBaggageEvent"/>; the applied ones are published to the broker in id order.
 /// </summary>
 public sealed class DepartureFlightEvent
 {

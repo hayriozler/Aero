@@ -13,6 +13,7 @@ using Aero.Shared.WebUtilities.Middlewares;
 using Aero.TextMessageParser.Api.Auth;
 using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Application;
+using Aero.TextMessageParser.Application.Publishing;
 using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Infrastructure;
 using FluentValidation;
@@ -65,6 +66,12 @@ builder.Services.AddOptions<DuplicateDetectionOptions>()
     .ValidateOnStart();
 builder.Services.AddOpenApi();
 builder.Services.AddHostedService<MessageProcessingService>();
+
+// Parsed events go to the BRS over RabbitMQ. Without a configured broker the service still accepts and parses messages.
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("rabbitmq")))
+    builder.AddRabbitMQClient("rabbitmq");
+builder.Services.Configure<EventPublishingOptions>(builder.Configuration.GetSection(EventPublishingOptions.SectionName));
+builder.Services.AddTextMessageParserPublishing();
 
 var app = builder.Build();
 

@@ -1,11 +1,7 @@
-using System.Net;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
-using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
@@ -124,36 +120,27 @@ public class ArrivalBaggageTests(PostgresFixture postgres) : IClassFixture<Postg
         Check.Equal(2, await db.ArrivalBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "No new events.");
     }
 
-    [Fact(DisplayName = "Postgres: the arrival tables, unique indexes and the feed endpoints work on the migrated schema (list, afterId, acknowledge)")]
-    public async Task Api_feed_and_acknowledge()
+    [Fact(DisplayName = "Postgres: the arrival tables and unique indexes work on the migrated schema, and the arrival events are published once, in id order")]
+    public async Task Arrival_events_are_published()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
-        using var factory = new ApiFactory(removeProcessingService: true, cs);
-        using var client = factory.CreateClient();
-        using (var scope = factory.Services.CreateScope())
+        await using (var db = PostgresFixture.CreateContext(cs))
         {
-            var db = scope.ServiceProvider.GetRequiredService<TextMessageParserDbContext>();
             await SendAsync(db, Term(_inbound, N1, P, _seat), T0);
             await SendAsync(db, Term(_inbound, N2, P), T0.AddMinutes(1));
             await SendAsync(db, Term(".I/LH100/11NOV/JFK/Y", N3, P), T0.AddMinutes(2));
-            await SendAsync(db, BsmText(V, F, N1, P), T0.AddMinutes(3)); // departure: not in this feed
+            await SendAsync(db, BsmText(V, F, N1, P), T0.AddMinutes(3)); // departure: not an arrival event
         }
 
-        var feed = await client.GetFromJsonAsync<List<ArrivalBaggageEventResponse>>("/api/arrivalbaggageevents", TestContext.Current.CancellationToken);
-        Check.SequenceEqual(["0220123456", "0220123457", "0220123458"], feed!.Select(e => e.TagNumber), "Arrival events only, in id order.");
-        var first = feed![0];
-        Check.True(first.AirlineCode == "LH" && first.FlightNumber == "100" && first.FlightDate == "11NOV" && first.Origin == "JFK" && first.InboundClass == 'Y', "Inbound flight in the response.");
+        var published = await CapturingPublisher.PublishAllAsync(cs);
+
+        var arrivals = published.Arrivals;
+        Check.SequenceEqual(["0220123456", "0220123457", "0220123458"], arrivals.Select(e => e.TagNumber), "Arrival events only, in id order.");
+        var first = arrivals[0];
+        Check.True(first.AirlineCode == "LH" && first.FlightNumber == "100" && first.FlightDate == "11NOV" && first.Origin == "JFK" && first.InboundClass == 'Y', "Inbound flight in the message.");
         Check.True(first.ArrivalAirport == "FRA" && first.Passenger?.SeatNumber == "12A" && first.Inbounds.Count == 1, "Arrival airport, passenger, inbounds.");
-        var page = await client.GetFromJsonAsync<List<ArrivalBaggageEventResponse>>($"/api/arrivalbaggageevents?afterId={first.Id}&limit=1", TestContext.Current.CancellationToken);
-        Check.SequenceEqual([feed[1].Id], page!.Select(e => e.Id), "afterId and limit page forward.");
-
-        var ack = await client.PostAsJsonAsync("/api/arrivalbaggageevents/consumed", new { ids = new[] { first.Id, feed[1].Id, first.Id } }, TestContext.Current.CancellationToken);
-        Check.Equal(2, (await ack.Content.ReadFromJsonAsync<ConsumedResponse>(TestContext.Current.CancellationToken))?.Updated, "Two acknowledged.");
-        Check.Equal(1, (await client.GetFromJsonAsync<List<ArrivalBaggageEventResponse>>("/api/arrivalbaggageevents", TestContext.Current.CancellationToken))!.Count, "Acknowledged events leave the feed.");
-        Check.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/arrivalbaggageevents/consumed", new { ids = Array.Empty<long>() }, TestContext.Current.CancellationToken)).StatusCode, "Empty ids are rejected.");
-
-        var departure = await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", TestContext.Current.CancellationToken);
-        Check.Equal(1, departure!.Count, "The departure feed has only the departure bag.");
+        Check.Equal(1, published.Departures.Count, "Only the departure bag is a departure event.");
+        Check.Equal(0, (await CapturingPublisher.PublishAllAsync(cs)).Messages.Count, "A confirmed event is not published again.");
     }
 
     [Fact(DisplayName = "Postgres: the unique index on arrival bags is the final guard; two messages for the same bag at the same time end in one row")]

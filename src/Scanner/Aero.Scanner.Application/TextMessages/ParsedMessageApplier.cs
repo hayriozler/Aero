@@ -6,12 +6,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Aero.Scanner.Application.TextMessages;
 
-/// <summary>What happened to one event of the parser feed.</summary>
+/// <summary>What happened to one event of the parser.</summary>
 public enum ApplyOutcome
 {
     /// <summary>It changed (or confirmed) the Scanner data.</summary>
     Applied,
-    /// <summary>The Scanner has nothing to do with it (a message type it does not store, or data it cannot use). Acknowledge it.</summary>
+    /// <summary>The Scanner has nothing to do with it (a message type it does not store, or data it cannot use). It is done with.</summary>
     Skipped,
     /// <summary>The flight it is about is not in the Scanner yet. It has to be applied again once that flight is there.</summary>
     Deferred,
@@ -33,8 +33,8 @@ public interface IParsedMessageApplier
 
 /// <summary>
 /// Writes the events of the Text Message Parser into the BRS (Scanner) tables by handing each event to the handler of its message type
-/// (<see cref="ParserHandlers"/>). Every call can be repeated for the same event (the feed is at-least-once: an event is acknowledged
-/// after it was saved) and gives the same result: flights and bags are looked up by their business key, the data is set rather than
+/// (<see cref="ParserHandlers"/>). Every call can be repeated for the same event (delivery is at-least-once), also
+/// long after it was saved, and gives the same result: flights and bags are looked up by their business key, the data is set rather than
 /// added, the baggage state ignores a message older than the one it holds, and a tracking event is written once per text message, tag,
 /// event type and flight. A message type without a handler is logged and skipped, so a new type is never lost silently.
 /// </summary>
@@ -57,7 +57,7 @@ public sealed class ParsedMessageApplier(IScannerDbContext db, TrackingRecorder 
     {
         if (handlers.TryGetValue(messageType, out var handler))
             return await handler.HandleAsync(parserEvent, ct);
-        logger.LogWarning("The {Feed} feed has an event {EventId} of message type {Type}, which the BRS has no handler for; it is acknowledged without being applied.",
+        logger.LogWarning("The {Feed} stream has an event {EventId} of message type {Type}, which the BRS has no handler for; it is skipped without being applied.",
             feed, eventId, messageType);
         return ApplyOutcome.Skipped;
     }

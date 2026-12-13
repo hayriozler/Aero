@@ -28,10 +28,14 @@ builder.Services.AddTenant(
 builder.Services.AddScannerInfrastructure();
 builder.Services.AddScannerApplication();
 
+// The broker connection, only where it is configured: the Scanner runs without one for other AODBs and without a parser.
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("rabbitmq")))
+    builder.AddRabbitMQClient("rabbitmq");
+
 // Flights from Aero Flight, for the tenants that use it.
 builder.AddAeroFlightSource();
 
-// Baggage and flight events from the Text Message Parser, for the tenants that have the text parser interface.
+// Baggage and flight events from the Text Message Parser over RabbitMQ, for the tenants that have the text parser interface.
 builder.AddTextMessageParserSource();
 
 // Metrics and the health check of the inbox of every Scanner tenant.

@@ -38,6 +38,14 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public Task<List<long>> ClaimPendingAsync(DateTime startedAtUtc, int batchSize, CancellationToken cancellationToken) =>
         Database.SqlQueryRaw<long>(_claimSql, startedAtUtc, batchSize).ToListAsync(cancellationToken);
 
+    public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken) =>
+        Database.CreateExecutionStrategy().ExecuteAsync(async ct =>
+        {
+            await using var transaction = await Database.BeginTransactionAsync(ct);
+            await work(ct);
+            await transaction.CommitAsync(ct);
+        }, cancellationToken);
+
     public virtual async Task<bool> RegisterDuplicateAsync(long textMessageId, DateTime receivedAtUtc, CancellationToken cancellationToken) =>
         await TextMessages
             .Where(m => m.Id == textMessageId)

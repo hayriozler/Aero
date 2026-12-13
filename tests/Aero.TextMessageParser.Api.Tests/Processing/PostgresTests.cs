@@ -1,7 +1,6 @@
 using System.Net;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Extensions;
 using Aero.TextMessageParser.Infrastructure.Persistence;
@@ -151,14 +150,10 @@ public class PostgresTests(PostgresFixture postgres) : IClassFixture<PostgresFix
             await ProcessAsync(db, message.Id);
         }
 
-        var feed = await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", TestContext.Current.CancellationToken);
-        Check.Equal(1, feed!.Count, "One entry for one bag.");
+        var feed = (await CapturingPublisher.PublishAllAsync(cs)).Departures;
+        Check.Equal(1, feed.Count, "One message for one bag.");
         Check.Equal("JOHN DOE", feed[0].Passenger?.Name, "Passenger from the event data (jsonb).");
-
-        var ack = await client.PostAsJsonAsync("/api/parsedmessages/consumed", new { ids = new[] { feed[0].Id } }, TestContext.Current.CancellationToken);
-        Check.Equal(1, (await ack.Content.ReadFromJsonAsync<ConsumedResponse>(TestContext.Current.CancellationToken))!.Updated, "One record acknowledged.");
-        var after = await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", TestContext.Current.CancellationToken);
-        Check.Equal(0, after!.Count, "Acknowledged events leave the feed.");
+        Check.Equal(0, (await CapturingPublisher.PublishAllAsync(cs)).Messages.Count, "A confirmed event is not published again.");
     }
 
     [Fact(DisplayName = "Postgres: the SQL normalisation of the migration gives the same hash as TextMessageHash")]

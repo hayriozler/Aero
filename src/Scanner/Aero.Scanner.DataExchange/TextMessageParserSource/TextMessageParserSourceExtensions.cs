@@ -1,5 +1,4 @@
 using Aero.Scanner.DataExchange.Monitoring;
-using Aero.Scanner.Infrastructure.TextMessageParser;
 using Aero.Shared.Messaging;
 
 namespace Aero.Scanner.DataExchange.TextMessageParserSource;
@@ -7,17 +6,15 @@ namespace Aero.Scanner.DataExchange.TextMessageParserSource;
 public static class TextMessageParserSourceExtensions
 {
     /// <summary>
-    /// The poller that pulls baggage and flight events from the Text Message Parser into the BRS database, with the typed client it
-    /// uses. It only acts for a tenant that has both the TEXTPARSER and SCANNER interfaces, and only when TextMessageParser:ClientSecret is set.
+    /// The RabbitMQ consumers that take the baggage and flight events of the Text Message Parser into the BRS inbox. They act
+    /// only for a tenant that has both the TEXTPARSER and SCANNER interfaces, and only when the host has a RabbitMQ connection.
     /// </summary>
     public static IHostApplicationBuilder AddTextMessageParserSource(this IHostApplicationBuilder builder)
     {
-        builder.Services.AddTextMessageParserClient(builder.Configuration);
-        builder.Services.AddOptions<TextMessageParserSourceOptions>().Bind(builder.Configuration.GetSection(TextMessageParserSourceOptions.SectionName));
         builder.Services.AddSingleton<TextMessageParserTenantScopes>();
-        builder.Services.AddSingleton<ParserFeedPump>();
-        builder.Services.AddHostedService<TextMessageParserSyncWorker>();
+        builder.Services.AddHostedService<BaggageMessageConsumers>();
         builder.Services.AddParsedEventInbox(builder.Configuration);
+        // The Aero Flight source registers the same worker; one runs.
         builder.Services.AddHostedService<InboxWorker>();
         return builder;
     }

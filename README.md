@@ -45,23 +45,41 @@ Start `src/Aspire/Aero.AppHost`. It brings up PostgreSQL, RabbitMQ, the migratio
 Scanner and TextMessageParser services, plus the gateway (`api-gateway`) and `scanner-webapp`.
 
 The gateway only routes and rate limits; each service validates its own tokens. `/api/**` goes to `scanner-api`
-(`/api/textmessages`, `/api/parsedmessages`, `/api/parsedflights` and `/api/flightevents` and `/api/arrivalbaggageevents` to `textmessageparser-api`), `/flight/**` to `flight-api` and
+(`/api/textmessages` and `/api/textparser-auth` to `textmessageparser-api`), `/flight/**` to `flight-api` and
 `/fids/**` to `fids-service`, with the prefix removed. Callers of `textmessageparser-api` first get a client token
 from `POST /api/textparser-auth/client-token` (body `clientId` and `clientSecret` of one of the tenant's client apps,
-header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carries the tenant. Its background
-processor works through every active tenant that has a text parser database.
+header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carries the tenant. Submitting messages is all
+its API does. Its background processor works through every active tenant that has a text parser database.
 
-The BRS data exchange (`scanner-data-exchange`) polls `textmessageparser-api` for baggage events and flight events (BCM FOM / FCM) and
-brings them into the BRS database; `scanner-api` has the same typed client registered. Both log in as the `Aero.Scanner.Client` app
-with the AppHost parameter `scanner-client-secret` (`TextMessageParser__ClientSecret`); the address is `TextMessageParser:BaseUrl`
-(default: the Aspire service name). Without the secret the poller stays idle and logs a warning.
+### Parsed events to the BRS
 
-An event is first stored in the inbox of the tenant's BRS database (`messaging.InboxMessages`) and then acknowledged, so
-`ConsumedAt` at the parser means "accepted by the BRS". The data exchange applies the inbox in order, per flight and date. An event
-whose flight or bag is missing waits for it and expires 7 days after the flight date; one that fails 8 times is marked Dead.
-Settings are in the section `Inbox` (processed and skipped messages are deleted after 30 days, expired after 30, dead after 90;
-the payloads hold passenger names). `TextMessageParserSource:UseInbox = false` goes back to applying events directly, where a
-missing flight or bag drops an event after 24 hours. Run `Aero.Scanner.Migrations` before starting `scanner-api` or the data exchange.
+The parser publishes what it parsed (baggage and flight events) to RabbitMQ, and the BRS data exchange
+(`scanner-data-exchange`) takes it into the inbox of the tenant's BRS database (`messaging.InboxMessages`). Both need the
+connection string `rabbitmq` (the AppHost gives it); without it they log a warning and the events stay in the parser database.
+
+- **Outbox.** The event tables of the parser are the outbox: an event is written in the same transaction as the parsed data
+  and marked (`IsConsumed`, then `ConsumedAt` of the text message) only after the broker confirmed it. A broker or parser
+  that is down or restarting delays events and loses none. Section `EventPublishing` of the parser: `PollInterval` (1 s),
+  `MaxBackoff` (30 s, the longest wait of a failing tenant), `BatchSize` (100).
+- **Routing per tenant.** Topic exchange `aero.baggage.events`, routing key `{tenant}.{message type}`, one durable queue
+  `aeroscanner.baggage.{tenant}` with a single active consumer, and `aeroscanner.baggage.{tenant}.dead`. The data exchange
+  declares them, for tenants with the TEXTPARSER and SCANNER interfaces, within a minute of a tenant getting both. Until
+  a tenant's queue exists its publishes are refused and its events wait in the parser database; other tenants go on.
+- **Order and repeats.** Events of a flight and date arrive in the order the parser stored them. A message can be delivered
+  twice (a restart between the confirmation and the mark); it has the same message id and the inbox stores it once.
+- **Failures.** While the BRS database or the tenant catalog cannot be reached the message stays in the queue and is tried
+  again; it is not dead-lettered. Only a message that can never be stored goes to the dead-letter queue: unreadable, of
+  another tenant, of an unknown type or version, or refused by the database as data. Nothing purges or alerts on that queue.
+- **Getting a dead bag message back.** Look at it in the management UI (queue `aeroscanner.baggage.{tenant}.dead`; headers
+  `x-error`, `x-original-routing-key`; the body holds passenger names). After fixing the cause, move it back to
+  `aeroscanner.baggage.{tenant}` with its properties and headers unchanged, for example with the shovel plugin
+  (`rabbitmq-plugins enable rabbitmq_shovel rabbitmq_shovel_management`, then "Move messages" on the dead queue). It is then
+  behind the newer messages: a moved BSM, delete or unload can undo what they did.
+
+The data exchange applies the inbox in order, per flight and date. An event whose flight or bag is missing waits for it and
+expires 7 days after the flight date; one that fails 8 times is marked Dead. Settings are in the section `Inbox` (processed
+and skipped messages are deleted after 30 days, expired after 30, dead after 90; the payloads hold passenger names). Run
+`Aero.Scanner.Migrations` before starting `scanner-api` or the data exchange.
 
 The RabbitMQ flight updates of Aero Flight go through the same inbox (`Source` `aodb`): an update is acknowledged once it
 is stored, and one that fails is tried again before any later one of that tenant, until it is marked Dead. The order is kept with one

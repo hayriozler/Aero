@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.Scanner.Application.TextMessages.Handlers;
 
 /// <summary>
-/// Arrival (inbound-only) bag events from the parser's arrival feed. The BRS arrival flight comes from the flight system, so the bag is
+/// Arrival (inbound-only) bag events from the parser's arrival stream. The BRS arrival flight comes from the flight system, so the bag is
 /// attached to an existing <see cref="ArrivalFlight"/> that matches the inbound airline, number and date
 /// (<see cref="FlightMatching.ArrivingAsync"/>). When an <see cref="ArrivalDayOffset"/> is configured for the flight number, only the
 /// arrival on that many days after the departure date is taken (<see cref="FlightMatching.DaysAfterDeparture"/>). No arrival flight is

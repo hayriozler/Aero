@@ -108,7 +108,7 @@ internal sealed class DepartureBaggageEventConfiguration : IEntityTypeConfigurat
         builder.Property(e => e.CreatedAtUtc).HasColumnType("TIMESTAMPTZ").IsRequired();
         builder.Property(e => e.ConsumedAt).HasColumnType("TIMESTAMPTZ");
 
-        // The feed (GET /api/parsedmessages): events nobody has acknowledged yet.
+        // The outbox: events the broker has not confirmed yet.
         builder.HasIndex(e => e.Id).HasDatabaseName("IX_DepartureBaggageEvents_Unconsumed")
             .HasFilter("\"IsConsumed\" = false AND (\"Applied\" = true OR \"MessageType\" = '" + Consts.BPM + "')");
         builder.HasIndex(e => e.ParsedDepartureBaggageId);

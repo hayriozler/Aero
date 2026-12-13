@@ -53,10 +53,12 @@ var textMessageParserMigrations = builder.AddDotnetProject(
     .WaitFor(tenantDb)
     .WaitFor(tenantMigrations);
 
+// It publishes the parsed events to RabbitMQ. It starts and accepts messages without the broker; the events wait in its database.
 var textMessageParserApi = builder.AddDotnetProject(
         "textmessageparser-api",
         "../../TextMessageParser/Aero.TextMessageParser.Api/Aero.TextMessageParser.Api.csproj")
     .WithReference(tenantDb)
+    .WithReference(rabbitmq)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", textMessageParserJwtKey)
     .WaitFor(tenantDb)
@@ -123,12 +125,10 @@ var scannerApi = builder.AddDotnetProject(
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", scannerJwtKey)
-    .WithReference(textMessageParserApi)
-    .WithEnvironment("TextMessageParser__ClientSecret", scannerClientSecret)
     .WaitForCompletion(scannerMigrations);
 
-// The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and the baggage and flight events pulled from the
-// Text Message Parser go into the BRS database. The Scanner logs in to the parser as its Aero.Scanner.Client app (same secret as for Flight).
+// The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and the baggage and flight events of the
+// Text Message Parser (RabbitMQ) go into the BRS database.
 // It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API and starts without them.
 builder.AddDotnetProject(
         "scanner-data-exchange",
@@ -137,8 +137,6 @@ builder.AddDotnetProject(
     .WithReference(rabbitmq)
     .WithReference(flightApi)
     .WithEnvironment("FlightApi__ClientSecret", scannerClientSecret)
-    .WithReference(textMessageParserApi)
-    .WithEnvironment("TextMessageParser__ClientSecret", scannerClientSecret)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WaitForCompletion(scannerMigrations);
 

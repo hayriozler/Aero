@@ -87,7 +87,7 @@ public partial class ScannerInboxTests
     public async Task Flight_update_wakes_waiting_bag_messages()
     {
         await using var host = await HostAsync();
-        await host.PumpAsync(Feed(Bag(1)));
+        await host.DeliverAsync(Events(Bag(1)));
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting], await host.StatusesAsync());
 

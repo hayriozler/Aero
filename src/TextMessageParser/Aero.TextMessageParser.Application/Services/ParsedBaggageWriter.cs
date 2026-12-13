@@ -42,7 +42,7 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
                 await ApplyRemovalAsync(message, removal, cancellationToken);
                 break;
             case BcmDto bcm:
-                // The BCM stays in the bag feed (GET /api/parsedmessages) as before; the flight state and its own event feed are new.
+                // The BCM stays in the bag events as before; the flight state has events of its own.
                 await _flightWriter.ApplyAsync(message, bcm, cancellationToken);
                 db.DepartureBaggageEvents.Add(DepartureBaggageEvent.Create(message.Id, message.Header.RoutingKey, null, null,
                     message.ReceivedAtUtc, ParsePart(bcm.PartNumber), true, bcm.AckRequest, bcm.SourceIndicator,

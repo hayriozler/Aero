@@ -1,13 +1,12 @@
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Processing;
 
-public class BaggageStateTests
+public class BaggageStateTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private const string _seat12A = ".S/Y/12A/C/001";
     private const string _seat14C = ".S/Y/14C/C/001";
@@ -148,24 +147,21 @@ public class BaggageStateTests
         Check.True(passengers[0].PassengerKey.StartsWith("P|ABC123|", StringComparison.Ordinal), "PNR key.");
     }
 
-    [Fact(DisplayName = "Feed: GET /api/parsedmessages returns applied, unconsumed events with the old response shape; stale events and duplicates are not in it")]
-    public async Task Feed_serves_applied_events()
+    [Fact(DisplayName = "Outbox: applied events are published; stale events and duplicates are not")]
+    public async Task Applied_events_are_published()
     {
-        using var factory = new ApiFactory(removeProcessingService: true);
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<Aero.TextMessageParser.Infrastructure.Persistence.TextMessageParserDbContext>();
+        var cs = await postgres.CreateMigratedDatabaseAsync();
+        await using var db = PostgresFixture.CreateContext(cs);
         await SendAsync(db, ChgText(V, _flightToLhr, N1, P, _seat14C), T0.AddMinutes(10));
         await SendAsync(db, BsmText(V, F, N1, P, _seat12A), T0);          // stale
         await SendAsync(db, BsmText(V, F, N1, P, _seat12A), T0);          // duplicate
-        using var client = factory.CreateClient();
 
-        var rows = await client.GetFromJsonAsync<List<Aero.TextMessageParser.Contracts.Responses.ParsedMessageResponse>>("/api/parsedmessages", TestContext.Current.CancellationToken);
+        var rows = (await CapturingPublisher.PublishAllAsync(cs)).Departures;
 
-        Check.Equal(1, rows!.Count, "Only the applied CHG is in the feed.");
+        Check.Equal(1, rows.Count, "Only the applied CHG is published.");
         Check.Equal("BSMCHG", rows[0].MessageType, "Message type.");
-        Check.SequenceEqual(["0220123456"], rows[0].BagTags, "One bag per entry.");
+        Check.SequenceEqual(["0220123456"], rows[0].BagTags, "One bag per message.");
         Check.Equal("14C", rows[0].Passenger?.SeatNumber, "Passenger detail comes from the event.");
         Check.Equal("LHR", rows[0].Destination, "Flight detail.");
-
     }
 }

@@ -215,7 +215,7 @@ public class BpmFeedPostgresTests(PostgresFixture postgres) : IClassFixture<Post
         Check.Equal(2, await db.ArrivalBaggageEvents.CountAsync(Ct), "Arrival events.");
     }
 
-    [Fact(DisplayName = "Postgres: .J and the per-bag data, screening included, reach the response of both feeds")]
+    [Fact(DisplayName = "Postgres: .J and the per-bag data, screening included, reach the messages of both streams")]
     public async Task Processing_reaches_the_response()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
@@ -225,11 +225,10 @@ public class BpmFeedPostgresTests(PostgresFixture postgres) : IClassFixture<Post
                 ".N/0125000001001", ".Q/006", ".X/SEL/CLR/D/EDS/JS/OK", ".X//REJ", ".N/0125000002001"), T0);
             await SendAsync(db, Bpm(".V/1XFRA", ".I/LH100/11NOV/JFK", ".N/0125000003001", ".X/SEL/UCL"), T0.AddMinutes(1));
         }
-        using var factory = new ApiFactory(removeProcessingService: true, cs);
-        using var client = factory.CreateClient();
+        var published = await CapturingPublisher.PublishAllAsync(cs);
 
-        var feed = await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", Ct);
-        var screened = Assert.Single(feed!, e => e.BagTags[0] == "0125000001");
+        var feed = published.Departures;
+        var screened = Assert.Single(feed, e => e.BagTags[0] == "0125000001");
         Check.True(screened.Applied && screened.EventTimeUtc == T0, "Time and applied.");
         var p = screened.Processing!;
         Check.True(p is { AgentId: "50377", ScannerId: "T4103", ReadLocation: "T4C3", ProcessedDate: "23JAN", ProcessedTime: "183533L" }, p.ToString());
@@ -237,10 +236,9 @@ public class BpmFeedPostgresTests(PostgresFixture postgres) : IClassFixture<Post
         Check.SequenceEqual(
             [new ParsedScreeningResponse("SEL", "CLR", "D", "EDS", "JS", "OK"), new ParsedScreeningResponse(null, "REJ", null, null, null, null)],
             p.Tag.Screening!, "Both .X of the first group.");
-        Check.Equal(0, Assert.Single(feed!, e => e.BagTags[0] == "0125000002").Processing!.Tag!.Screening!.Count, ".X is per group.");
+        Check.Equal(0, Assert.Single(feed, e => e.BagTags[0] == "0125000002").Processing!.Tag!.Screening!.Count, ".X is per group.");
 
-        var arrival = await client.GetFromJsonAsync<List<ArrivalBaggageEventResponse>>("/api/arrivalbaggageevents", Ct);
-        var inbound = Assert.Single(arrival!);
+        var inbound = Assert.Single(published.Arrivals);
         Check.True(inbound.Applied && inbound.Processing?.Tag?.Screening is [{ Result: "UCL" }], "Arrival screening.");
     }
 
@@ -266,21 +264,16 @@ public class BpmFeedPostgresTests(PostgresFixture postgres) : IClassFixture<Post
                 await db.SaveChangesAsync(Ct);
             }
         }
-        using var factory = new ApiFactory(removeProcessingService: true, cs);
-        using var client = factory.CreateClient();
-
-        var feed = (await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", Ct))!;
-        Check.True(Assert.Single(feed, e => e.TextMessageId == bpm) is { Applied: false, Processing.Tag.StatusCode: "NAL" }, "The late BPM.");
-        Check.True(feed.All(e => e.TextMessageId != lateBsm), "A late BSM stays out of the feed.");
-        var arrival = (await client.GetFromJsonAsync<List<ArrivalBaggageEventResponse>>("/api/arrivalbaggageevents", Ct))!;
-        Check.True(Assert.Single(arrival, e => e.TextMessageId == arrivalBpm) is { Applied: false }, "The late arrival BPM.");
-
         await using var check = PostgresFixture.CreateContext(cs);
         Task<DateTime?> ConsumedAt(long id) => check.TextMessages.AsNoTracking().Where(m => m.Id == id).Select(m => m.ConsumedAt).SingleAsync(Ct);
-        Check.True(await ConsumedAt(bpm) is null && await ConsumedAt(arrivalBpm) is null, "Not yet acknowledged.");
+        Check.True(await ConsumedAt(bpm) is null && await ConsumedAt(arrivalBpm) is null, "Not yet published.");
 
-        await client.PostAsJsonAsync("/api/parsedmessages/consumed", new { ids = feed.Select(e => e.Id).ToArray() }, Ct);
-        await client.PostAsJsonAsync("/api/arrivalbaggageevents/consumed", new { ids = arrival.Select(e => e.Id).ToArray() }, Ct);
+        var published = await CapturingPublisher.PublishAllAsync(cs);
+        var feed = published.Departures;
+        Check.True(Assert.Single(feed, e => e.TextMessageId == bpm) is { Applied: false, Processing.Tag.StatusCode: "NAL" }, "The late BPM.");
+        Check.True(feed.All(e => e.TextMessageId != lateBsm), "A late BSM is not published.");
+        Check.True(Assert.Single(published.Arrivals, e => e.TextMessageId == arrivalBpm) is { Applied: false }, "The late arrival BPM.");
+
         Check.True(await ConsumedAt(bpm) is not null && await ConsumedAt(arrivalBpm) is not null, "Both completed.");
     }
 }

@@ -1,7 +1,11 @@
 namespace Aero.Shared.Messaging.Infrastructure.RabbitMq;
 
 /// <summary>A durable queue and the routing keys that bind it to its topic exchange.</summary>
-public sealed record QueueBinding(string Queue, string Exchange, params IReadOnlyList<string> RoutingKeys);
+public sealed record QueueBinding(string Queue, string Exchange, params IReadOnlyList<string> RoutingKeys)
+{
+    /// <summary>Arguments the queue is declared with. A queue a broker already has cannot be given others.</summary>
+    public IReadOnlyDictionary<string, object?>? Arguments { get; init; }
+}
 
 /// <summary>A message of a tenant. The id is that of the publisher, the same for every delivery of the message.</summary>
 public sealed record ConsumedMessage(string TenantId, string RoutingKey, ReadOnlyMemory<byte> Body, Guid MessageId);

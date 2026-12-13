@@ -20,6 +20,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Contracts\Aero.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\Shared\Aero.Shared.Messaging\Aero.Shared.Messaging.csproj" />
+    <ProjectReference Include="..\Aero.TextMessageParser.Contracts\Aero.TextMessageParser.Contracts.csproj" />
     <ProjectReference Include="..\Aero.TextMessageParser.Domain\Aero.TextMessageParser.Domain.csproj" />
   </ItemGroup>
 

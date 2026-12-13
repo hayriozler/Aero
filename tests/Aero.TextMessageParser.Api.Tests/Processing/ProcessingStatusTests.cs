@@ -1,4 +1,5 @@
 using System.Net;
+using Aero.Shared.Contracts.Messaging;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
@@ -92,8 +93,8 @@ public class ProcessingStatusTests(PostgresFixture postgres) : IClassFixture<Pos
         Check.Equal(TextMessageProcessingStatus.Parsed, status, "The service marked the message PARSED.");
     }
 
-    [Fact(DisplayName = "Postgres: ConsumedAt is set only when every event of the message is acknowledged (departure and arrival feeds), once, and a resend never resets it")]
-    public async Task Consumed_when_all_events_are_acknowledged()
+    [Fact(DisplayName = "Postgres: ConsumedAt is set only when the broker has confirmed every event of the message, once, and a resend never resets it")]
+    public async Task Consumed_when_all_events_are_confirmed()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         using var factory = new ApiFactory(removeProcessingService: true, cs);
@@ -116,30 +117,35 @@ public class ProcessingStatusTests(PostgresFixture postgres) : IClassFixture<Pos
             return await db.TextMessages.Where(m => m.Id == id).Select(m => m.ConsumedAt).SingleAsync(Ct);
         }
 
-        var departure = (await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", Ct))!.Where(e => e.TextMessageId == departureMessage).ToList();
-        Check.True(departure.Count >= 2, "Several departure events from one message.");
+        long lastDeparture;
+        await using (var db = PostgresFixture.CreateContext(cs))
+        {
+            var events = await db.DepartureBaggageEvents.Where(e => e.TextMessageId == departureMessage).OrderBy(e => e.Id).Select(e => e.Id).ToListAsync(Ct);
+            Check.True(events.Count >= 2, "Several departure events from one message.");
+            lastDeparture = events[^1];
+        }
 
-        await client.PostAsJsonAsync("/api/parsedmessages/consumed", new { ids = departure.Take(departure.Count - 1).Select(e => e.Id).ToArray() }, Ct);
-        Check.True(await ConsumedAtAsync(departureMessage) is null, "One of two events acknowledged: not consumed yet.");
+        var publisher = new CapturingPublisher
+        {
+            Refuse = m => m.Type == MessageTypes.DepartureBaggage && m.Data.GetProperty("id").GetInt64() == lastDeparture
+        };
+        await using (var db = PostgresFixture.CreateContext(cs))
+            await Assert.ThrowsAsync<IOException>(() => publisher.RunAsync(db));
+        Check.True(await ConsumedAtAsync(departureMessage) is null, "One of two events confirmed: not consumed yet.");
+        Check.True(await ConsumedAtAsync(arrivalMessage) is null && await ConsumedAtAsync(flightMessage) is null,
+            "The flight event is confirmed, but the same message also produced a bag event that is not.");
 
-        await client.PostAsJsonAsync("/api/parsedmessages/consumed", new { ids = new[] { departure[^1].Id } }, Ct);
+        publisher.Refuse = _ => false;
+        await using (var db = PostgresFixture.CreateContext(cs))
+            await publisher.RunAsync(db);
         var consumedAt = await ConsumedAtAsync(departureMessage);
-        Check.True(consumedAt is not null, "Both acknowledged: consumed.");
-        Check.True(await ConsumedAtAsync(arrivalMessage) is null && await ConsumedAtAsync(flightMessage) is null, "Other messages are not touched.");
+        Check.True(consumedAt is not null, "All confirmed: consumed.");
+        Check.True(await ConsumedAtAsync(arrivalMessage) is not null && await ConsumedAtAsync(flightMessage) is not null, "Every stream counts.");
+        Check.Equal(publisher.Messages.Count, publisher.Messages.Select(m => m.MessageId).Distinct().Count(), "Nothing was published twice.");
 
-        var arrival = await client.GetFromJsonAsync<List<ArrivalBaggageEventResponse>>("/api/arrivalbaggageevents", Ct);
-        await client.PostAsJsonAsync("/api/arrivalbaggageevents/consumed", new { ids = arrival!.Select(e => e.Id).ToArray() }, Ct);
-        Check.True(await ConsumedAtAsync(arrivalMessage) is not null, "The arrival feed counts too.");
-
-        var flights = await client.GetFromJsonAsync<List<FlightEventResponse>>("/api/flightevents", Ct);
-        await client.PostAsJsonAsync("/api/flightevents/consumed", new { ids = flights!.Select(e => e.Id).ToArray() }, Ct);
-        Check.True(await ConsumedAtAsync(flightMessage) is null, "The flight event is acknowledged, but the same message also produced a bag event that is not.");
-        var rest = (await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", Ct))!.Where(e => e.TextMessageId == flightMessage).ToList();
-        await client.PostAsJsonAsync("/api/parsedmessages/consumed", new { ids = rest.Select(e => e.Id).ToArray() }, Ct);
-        Check.True(await ConsumedAtAsync(flightMessage) is not null, "Flight and bag events both acknowledged: consumed.");
-
-        await client.PostAsJsonAsync("/api/parsedmessages/consumed", new { ids = departure.Select(e => e.Id).ToArray() }, Ct);
-        Check.True(await ConsumedAtAsync(departureMessage) == consumedAt, "Acknowledging again does not move ConsumedAt.");
+        await using (var db = PostgresFixture.CreateContext(cs))
+            Check.Equal(0, await publisher.RunAsync(db), "Nothing left.");
+        Check.True(await ConsumedAtAsync(departureMessage) == consumedAt, "A later run does not move ConsumedAt.");
 
         var resend = await client.PostAsJsonAsync("/api/textmessages", new { message = departureRaw }, Ct);
         Check.True((await resend.Content.ReadFromJsonAsync<TextMessageAcceptedResponse>(Ct))!.ProcessingStatus == "DUPLICATE", "The resend is a duplicate.");

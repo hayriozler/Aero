@@ -75,7 +75,7 @@ internal sealed class DepartureFlightEventConfiguration : IEntityTypeConfigurati
         builder.Property(e => e.CreatedAtUtc).HasColumnType("TIMESTAMPTZ").IsRequired();
         builder.Property(e => e.ConsumedAt).HasColumnType("TIMESTAMPTZ");
 
-        // The feed (GET /api/flightevents): events nobody has acknowledged yet.
+        // The outbox: events the broker has not confirmed yet.
         builder.HasIndex(e => e.Id).HasDatabaseName("IX_DepartureFlightEvents_Unconsumed").HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
         builder.HasIndex(e => e.ParsedDepartureFlightId);
         // A text message is processed once: one event per message.

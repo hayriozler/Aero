@@ -81,7 +81,7 @@ public sealed class TextMessage
     /// <summary>RECEIVED, PARSED, FAILED or DUPLICATE, see <see cref="TextMessageProcessingStatus"/>.</summary>
     public string ProcessingStatus { get; private set; } = TextMessageProcessingStatus.Received;
     /// <summary>
-    /// When the last event this message produced was acknowledged by the consumer. Set once by the consumed endpoints; a resend of
+    /// When the last event this message produced was confirmed by the broker. Set once when publishing; a resend of
     /// the same text never touches it. Null while events are outstanding, and for a message that produced none.
     /// </summary>
     public DateTime? ConsumedAt { get; private set; }

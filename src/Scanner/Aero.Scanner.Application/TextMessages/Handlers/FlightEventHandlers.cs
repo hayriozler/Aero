@@ -47,7 +47,7 @@ public sealed class FomHandler(BrsOperations ops) : FlightStateHandler(ops, "FOM
 /// <summary>BCM FCM: the departure flight is closed for baggage.</summary>
 public sealed class FcmHandler(BrsOperations ops) : FlightStateHandler(ops, "FCM", "CLOSED");
 
-/// <summary>Events of a message type the BRS does not store. They are acknowledged (nothing to wait for) and logged, never dropped silently.</summary>
+/// <summary>Events of a message type the BRS does not store. They count as handled (nothing to wait for) and logged, never dropped silently.</summary>
 public sealed class UnsupportedEventHandler<TEvent>(BrsOperations ops, string messageType, string reason) : IParserEventHandler<TEvent>
 {
     public string MessageType { get; } = messageType;

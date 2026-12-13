@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace Aero.Scanner.DataExchange.TextMessageParserSource;
 
 /// <summary>
-/// Works through the inbox of every Scanner tenant and deletes old messages once a day. It runs whatever the pull settings say, so
-/// that messages that were already accepted (and acknowledged at the parser) are still applied.
+/// Works through the inbox of every Scanner tenant and deletes old messages once a day. It runs whether or not the broker can be
+/// reached, so that messages that were already accepted are still applied.
 /// </summary>
 internal sealed class InboxWorker(
     IServiceScopeFactory scopeFactory, ITenantStore tenantStore, InboxProcessor processor, TimeProvider clock,

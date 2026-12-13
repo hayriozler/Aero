@@ -3,7 +3,9 @@ using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Diagnostics;
 using Aero.Shared.Infrastructure.Persistence;
 using Aero.TextMessageParser.Application.Persistence;
+using Aero.TextMessageParser.Application.Publishing;
 using Aero.TextMessageParser.Infrastructure.Persistence;
+using Aero.TextMessageParser.Infrastructure.Publishing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -12,6 +14,17 @@ namespace Aero.TextMessageParser.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>
+    /// Publishes the parsed events to RabbitMQ, when the host has registered a connection (<c>IConnection</c>). Without one
+    /// the events stay in the database.
+    /// </summary>
+    public static IServiceCollection AddTextMessageParserPublishing(this IServiceCollection services)
+    {
+        services.AddSingleton<IParsedEventPublisher, RabbitMqParsedEventPublisher>();
+        services.AddHostedService<ParsedEventDispatcher>();
+        return services;
+    }
+
     public static IServiceCollection AddTextMessageParserInfrastructure(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();

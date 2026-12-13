@@ -1,9 +1,7 @@
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
-using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
@@ -96,27 +94,20 @@ public class FlightDayTests(PostgresFixture postgres) : IClassFixture<PostgresFi
         await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(Ct));
     }
 
-    [Fact(DisplayName = "The departure, arrival and flight event feeds and the flight list carry FlightDay next to FlightDate")]
+    [Fact(DisplayName = "The departure, arrival and flight event messages and the flight row carry FlightDay next to FlightDate")]
     public async Task Responses_carry_the_flight_day()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
-        using var factory = new ApiFactory(removeProcessingService: true, cs);
-        using var client = factory.CreateClient();
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<TextMessageParserDbContext>();
-            await SendAsync(db, BsmText(V, F, N1, P), T0);
-            await SendAsync(db, BsmText(_term, _inbound, N2, P), T0);
-            await SendAsync(db, BcmText("FOM", V, F), T0);
-        }
+        await using var db = PostgresFixture.CreateContext(cs);
+        await SendAsync(db, BsmText(V, F, N1, P), T0);
+        await SendAsync(db, BsmText(_term, _inbound, N2, P), T0);
+        await SendAsync(db, BcmText("FOM", V, F), T0);
 
-        var departure = await client.GetFromJsonAsync<List<ParsedMessageResponse>>("/api/parsedmessages", Ct);
-        Check.True(departure![0].FlightDay == _day && departure[0].FlightDate == "12NOV", "Departure feed.");
-        var arrival = await client.GetFromJsonAsync<List<ArrivalBaggageEventResponse>>("/api/arrivalbaggageevents", Ct);
-        Check.True(arrival!.Single().FlightDay == new DateOnly(2026, 11, 11), "Arrival feed.");
-        var events = await client.GetFromJsonAsync<List<FlightEventResponse>>("/api/flightevents", Ct);
-        Check.True(events!.Single().FlightDay == _day, "Flight event feed.");
-        var flights = await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights", Ct);
-        Check.True(flights!.Single().FlightDay == _day, "Flight list.");
+        var published = await CapturingPublisher.PublishAllAsync(cs);
+
+        Check.True(published.Departures[0].FlightDay == _day && published.Departures[0].FlightDate == "12NOV", "Departure message.");
+        Check.True(published.Arrivals.Single().FlightDay == new DateOnly(2026, 11, 11), "Arrival message.");
+        Check.True(published.Flights.Single().FlightDay == _day, "Flight event message.");
+        Check.True((await db.ParsedDepartureFlights.AsNoTracking().SingleAsync(Ct)).FlightDay == _day, "Flight row.");
     }
 }

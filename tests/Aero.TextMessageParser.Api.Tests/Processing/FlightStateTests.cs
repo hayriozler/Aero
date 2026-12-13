@@ -1,10 +1,6 @@
-using System.Net;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
-using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
-using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
@@ -225,42 +221,23 @@ public class FlightPostgresTests(PostgresFixture postgres) : IClassFixture<Postg
         Check.Equal(FlightState.Closed, (await check.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken)).State, "The newer FCM wins.");
     }
 
-    [Fact(DisplayName = "Postgres: the flight and flight event endpoints list, page, filter and acknowledge")]
-    public async Task Api_flights_feed_and_acknowledge()
+    [Fact(DisplayName = "Postgres: the flight events are published in id order with the destinations of their flight, once")]
+    public async Task Flight_events_are_published()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
-        using var factory = new ApiFactory(removeProcessingService: true, cs);
-        using var client = factory.CreateClient();
+        await using var db = PostgresFixture.CreateContext(cs);
+        await SendAsync(db, BcmText("FOM", V, F), T0);
+        await SendAsync(db, BcmText("FCM", V, F), T0.AddHours(1));
+        await SendAsync(db, BcmText("FOM", V, ".F/LH401/12NOV/JFK/Y"), T0.AddHours(2));
 
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<TextMessageParserDbContext>();
-            await SendAsync(db, BcmText("FOM", V, F), T0);
-            await SendAsync(db, BcmText("FCM", V, F), T0.AddHours(1));
-            await SendAsync(db, BcmText("FOM", V, ".F/LH401/12NOV/JFK/Y"), T0.AddHours(2));
-        }
+        var publisher = new CapturingPublisher();
+        await publisher.RunAsync(db, batchSize: 1);
 
-        var flights = await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights", TestContext.Current.CancellationToken);
-        Check.Equal(2, flights!.Count, "Two flights.");
-        Check.SequenceEqual(["JFK"], flights[0].Destinations, "The destinations list is in the response.");
-        Check.True(flights[0].NextDestination == "JFK" && flights[0].FinalDestination == "JFK", "Next and final destination in the response.");
-        var byDestination = await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights?destination=jfk", TestContext.Current.CancellationToken);
-        Check.Equal(2, byDestination!.Count, "Filter on destination.");
-        Check.Equal(0, (await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights?destination=XXX", TestContext.Current.CancellationToken))!.Count, "No flight to XXX.");
-        var closed = await client.GetFromJsonAsync<List<ParsedFlightResponse>>("/api/parsedflights?state=closed", TestContext.Current.CancellationToken);
-        Check.SequenceEqual(["400"], closed!.Select(f => f.FlightNumber), "Filter on state.");
-
-        var feed = await client.GetFromJsonAsync<List<FlightEventResponse>>("/api/flightevents", TestContext.Current.CancellationToken);
-        Check.SequenceEqual(["FOM", "FCM", "FOM"], feed!.Select(e => e.MessageType), "Events in id order.");
-        Check.True(feed!.All(e => e.Destination == "JFK" && e.NextDestination == "JFK" && e.FinalDestination == "JFK" && e.Destinations.SequenceEqual(["JFK"])), "Destination and destinations on the events.");
-        var page = await client.GetFromJsonAsync<List<FlightEventResponse>>($"/api/flightevents?afterId={feed![0].Id}&limit=1", TestContext.Current.CancellationToken);
-        Check.SequenceEqual([feed![1].Id], page!.Select(e => e.Id), "afterId and limit page forward.");
-
-        var ack = await client.PostAsJsonAsync("/api/flightevents/consumed", new { ids = new[] { feed![0].Id, feed[1].Id } }, TestContext.Current.CancellationToken);
-        Check.Equal(2, (await ack.Content.ReadFromJsonAsync<ConsumedResponse>(TestContext.Current.CancellationToken))?.Updated, "Two acknowledged.");
-        var after = await client.GetFromJsonAsync<List<FlightEventResponse>>("/api/flightevents", TestContext.Current.CancellationToken);
-        Check.Equal(1, after!.Count, "Acknowledged events leave the feed.");
-        var bad = await client.PostAsJsonAsync("/api/flightevents/consumed", new { ids = Array.Empty<long>() }, TestContext.Current.CancellationToken);
-        Check.Equal(HttpStatusCode.BadRequest, bad.StatusCode, "Empty ids are rejected.");
+        var events = publisher.Flights;
+        Check.SequenceEqual(["FOM", "FCM", "FOM"], events.Select(e => e.MessageType), "Events in id order, over several batches.");
+        Check.True(events.All(e => e.Destination == "JFK" && e.NextDestination == "JFK" && e.FinalDestination == "JFK" && e.Destinations.SequenceEqual(["JFK"])), "Destination and destinations on the events.");
+        var again = new CapturingPublisher();
+        await again.RunAsync(db);
+        Check.Equal(0, again.Messages.Count, "Confirmed events are not published again.");
     }
 }

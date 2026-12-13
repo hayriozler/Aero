@@ -25,5 +25,8 @@ public interface ITextMessageParserDbContext
     /// </summary>
     Task<bool> RegisterDuplicateAsync(long textMessageId, DateTime receivedAtUtc, CancellationToken cancellationToken);
 
+    /// <summary>Runs <paramref name="work"/> in one transaction, again from the start after a transient database error.</summary>
+    Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -20,14 +20,10 @@ public static class AeroFlightSourceExtensions
         builder.Services.AddSingleton<AeroFlightLoader>();
         builder.Services.AddSingleton<AeroFlightTenantScopes>();
 
-        // The RabbitMQ connection exists only where it is configured: the Scanner runs without a broker for other AODBs.
-        if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("rabbitmq")))
-            builder.AddRabbitMQClient("rabbitmq");
-
         builder.Services.AddHostedService<AeroFlightSyncWorker>();
         builder.Services.AddHostedService<AeroFlightUpdatesConsumer>();
         builder.Services.AddFlightUpdateInbox();
-        // The parser feed registers the same worker; one runs.
+        // The parser source registers the same worker; one runs.
         builder.Services.AddHostedService<InboxWorker>();
         return builder;
     }

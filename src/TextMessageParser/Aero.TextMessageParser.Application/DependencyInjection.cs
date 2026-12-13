@@ -3,6 +3,7 @@ using Aero.TextMessageParser.Application.Parsers.Messages;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bcms;
 using Aero.TextMessageParser.Application.Parsers.Messages.Bsms;
 using Aero.TextMessageParser.Application.Persistence;
+using Aero.TextMessageParser.Application.Publishing;
 using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Elements;
@@ -15,6 +16,7 @@ public static class DependencyInjection
     public static IServiceCollection AddTextMessageParserApplication(this IServiceCollection services)
         => services.InstallElements().InstallMessages().InstallProcessors()
             .AddScoped<ParsedBaggageWriter>()
+            .AddScoped<ParsedEventOutbox>()
             .AddScoped<ITextMessageIntake, TextMessageIntake>()
             .AddSingleton<RawMessageParser>();
 

@@ -34,8 +34,8 @@ public class TenantHeaderTests
         var token = body.RootElement.GetProperty("data").GetProperty("token").GetString();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var response = await client.GetAsync("/api/parsedmessages", TestContext.Current.CancellationToken);
-        Check.Equal(HttpStatusCode.OK, response.StatusCode, "The issued token must be accepted.");
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SingleTagBsm() }, TestContext.Current.CancellationToken);
+        Check.Equal(HttpStatusCode.Accepted, response.StatusCode, "The issued token must be accepted.");
     }
 
     [Fact(DisplayName = "Auth: a wrong client secret gets no token")]
@@ -81,7 +81,7 @@ public class TenantHeaderTests
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Remove(TenantHeaderMiddleware.TenantHeader);
         client.DefaultRequestHeaders.Add(TenantHeaderMiddleware.TenantHeader, "other");
-        var response = await client.GetAsync("/api/parsedmessages", TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SingleTagBsm() }, TestContext.Current.CancellationToken);
         Check.Equal(HttpStatusCode.Forbidden, response.StatusCode, "The tenant comes from the token; the header cannot switch it.");
     }
 
@@ -91,8 +91,8 @@ public class TenantHeaderTests
         using var factory = new ApiFactory(removeProcessingService: true);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Remove(TenantHeaderMiddleware.TenantHeader);
-        var response = await client.GetAsync("/api/parsedmessages", TestContext.Current.CancellationToken);
-        Check.Equal(HttpStatusCode.OK, response.StatusCode, "The token carries the tenant.");
+        var response = await client.PostAsJsonAsync("/api/textmessages", new { message = SingleTagBsm() }, TestContext.Current.CancellationToken);
+        Check.Equal(HttpStatusCode.Accepted, response.StatusCode, "The token carries the tenant.");
     }
 
     [Fact(DisplayName = "Tenancy: paths outside the message endpoints need no tenant")]

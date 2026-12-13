@@ -39,7 +39,7 @@ public partial class ScannerInboxTests
     public async Task Requeued_messages_are_applied()
     {
         await using var host = await HostAsync();
-        await host.PumpAsync(Feed(Bag(1)));
+        await host.DeliverAsync(Events(Bag(1)));
         host.Clock.Now = new DateTimeOffset(2026, 11, 19, 1, 0, 0, TimeSpan.Zero);
         await host.ProcessAsync();
         var expired = Assert.Single(await host.RowsAsync());
@@ -62,15 +62,15 @@ public partial class ScannerInboxTests
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Departure());
-        await host.PumpAsync(Feed(Bag(1)));
+        await host.DeliverAsync(Events(Bag(1)));
         await host.ProcessAsync();
-        await host.PumpAsync(Feed(Bag(2, "BSMDEL", tag: "0220777777")));
+        await host.DeliverAsync(Events(Bag(2, "BSMDEL", tag: "0220777777")));
         // The delete of a bag that is not there waits for it until it expires.
         host.Clock.Now = new DateTimeOffset(2026, 11, 19, 1, 0, 0, TimeSpan.Zero);
         await host.ProcessAsync();
         var delete = (await host.RowsAsync())[1];
         Assert.Equal(InboxStatus.Expired, delete.Status);
-        await host.PumpAsync(Feed(Bag(3, tag: "0220777777")));
+        await host.DeliverAsync(Events(Bag(3, tag: "0220777777")));
         await host.ProcessAsync();
 
         // The type is read from the envelope the pump stored.
@@ -91,13 +91,13 @@ public partial class ScannerInboxTests
     {
         await using var host = await HostAsync();
         await host.SyncAsync(Departure());
-        await host.PumpAsync(Feed(Bag(1)));
+        await host.DeliverAsync(Events(Bag(1)));
         await host.ProcessAsync();
         // The same BSM again, dead: as if its handling had failed.
-        await host.PumpAsync(Feed(Bag(2)));
+        await host.DeliverAsync(Events(Bag(2)));
         var old = (await host.RowsAsync())[1];
         await MarkDeadAsync(host, old.Id);
-        await host.PumpAsync(Feed(Bag(3, "BSMDEL")));
+        await host.DeliverAsync(Events(Bag(3, "BSMDEL")));
         await host.ProcessAsync();
         Assert.Equal((DepartureBaggageStatus.Deleted, true), await BagStateAsync(host));
 
@@ -137,7 +137,7 @@ public partial class ScannerInboxTests
         await AcceptFlightAsync(host, FlightJson());
         var update = Assert.Single(await host.RowsAsync()).Id;
         await MarkDeadAsync(host, update);
-        await host.PumpAsync(Feed(Bag(1)));
+        await host.DeliverAsync(Events(Bag(1)));
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Dead, InboxStatus.Waiting], await host.StatusesAsync());
 
@@ -168,7 +168,7 @@ public partial class ScannerInboxTests
         Assert.Equal(HealthStatus.Healthy, (await CheckAsync(host)).Status);
 
         // TK400 is missing: the first waits and holds back the second, which therefore is not an old pending one.
-        await host.PumpAsync(Feed(Bag(1), Bag(2, "BPM")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, "BPM")));
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting, InboxStatus.Pending], await host.StatusesAsync());
         host.Clock.Now = host.Clock.Now.AddHours(23);
@@ -180,7 +180,7 @@ public partial class ScannerInboxTests
         Assert.Equal("AYT: a message has waited 25 h for its flight.", waiting.Description);
 
         // Nobody works on the inbox: a message of another flight stays pending.
-        await host.PumpAsync(Feed(Bag(3, number: "500")));
+        await host.DeliverAsync(Events(Bag(3, number: "500")));
         host.Clock.Now = host.Clock.Now.AddMinutes(6);
         Assert.Contains("a pending message is 6 min old", (await CheckAsync(host)).Description);
 
@@ -205,7 +205,7 @@ public partial class ScannerInboxTests
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await using var host = new Host(cs, configure: s => s.Configure<InboxHealthOptions>(o => o.MaxWaiting = 1));
-        await host.PumpAsync(Feed(Bag(1), Bag(2, number: "500")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, number: "500")));
         await host.ProcessAsync();
         Assert.Equal("AYT: 2 messages are waiting.", (await CheckAsync(host)).Description);
 
@@ -237,7 +237,7 @@ public partial class ScannerInboxTests
         listener.Start();
 
         await host.SyncAsync(Departure());
-        await host.PumpAsync(Feed(Bag(1), Bag(2, number: "500")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, number: "500")));
         using var worker = host.Worker();
         await worker.StartAsync(Ct);
         for (var i = 0; i < 300 && (await host.StatusesAsync()).Contains(InboxStatus.Pending); i++)
