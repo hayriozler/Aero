@@ -18,9 +18,10 @@ public static class InboxEndpoints
     private const int _defaultLimit = 100;
     private const int _maxLimit = 500;
     private const string _logCategory = "Aero.Scanner.Api.Inbox";
-    private const string _confirmationNeeded =
-        "Nothing was requeued. These messages change bags when they run again, and can undo what newer messages or handheld " +
-        "actions did. Check the bags, then send the request again with confirm set to true.";
+    private const string _bagReason =
+        "Bag messages change bags when they run again, and can undo what newer messages or handheld actions did.";
+    private const string _flightReason =
+        "Flight updates can overwrite newer flight data, and can wake waiting bag messages, which then change bags.";
 
     public static IEndpointRouteBuilder MapInboxEndpoints(this IEndpointRouteBuilder app)
     {
@@ -116,8 +117,16 @@ public static class InboxEndpoints
 
     private static InboxRequeueResultDto ToDto(InboxRequeue result) => new(result.Requeued, result.NotRequeued);
 
-    private static InboxConfirmationRequiredDto ToRefusal(InboxRequeue result) => new(_confirmationNeeded,
-        [.. result.Unconfirmed.Select(u => new InboxUnconfirmedDto(u.Id, u.MessageType, u.LaterMessagesApplied))]);
+    // Says why for the kinds that are in the request.
+    private static InboxConfirmationRequiredDto ToRefusal(InboxRequeue result)
+    {
+        var reasons = result.Unconfirmed
+            .Select(u => InboxOperations.IsFlightUpdate(u.Type) ? _flightReason : _bagReason)
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+        return new($"Nothing was requeued. {string.Join(' ', reasons)} Check, then send the request again with confirm set to true.",
+            [.. result.Unconfirmed.Select(u => new InboxUnconfirmedDto(u.Id, u.Type, u.MessageType, u.LaterMessagesApplied))]);
+    }
 
     private static InboxMessageDto ToDto(InboxEntry m) => new(m.Id, m.Source, m.MessageId, m.Type, m.Version, m.OrderingKey,
         m.OccurredAtUtc, m.ReceivedAtUtc, m.Replay, m.Status.ToString(), m.WaitingFor, m.BlocksKey, m.Attempts, m.NextAttemptAtUtc,

@@ -202,7 +202,7 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
         return row.Id;
     }
 
-    [Theory(DisplayName = "A message that changes bags is requeued only when the request confirms it")]
+    [Theory(DisplayName = "A message that changes bags, and a flight update, is requeued only when the request confirms it")]
     [InlineData(MessageTypes.DepartureBaggage, "BSM", "BSM")]
     [InlineData(MessageTypes.DepartureBaggage, "BSMCHG", "BSMCHG")]
     [InlineData(MessageTypes.DepartureBaggage, "BSMDEL", "BSMDEL")]
@@ -213,7 +213,9 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
     // A type nobody knows is not taken to be harmless, and is not repeated to the caller.
     [InlineData(MessageTypes.DepartureBaggage, _passenger, null)]
     [InlineData(MessageTypes.DepartureBaggage, null, null)]
-    public async Task Bag_messages_need_confirmation(string type, string? messageType, string? shown)
+    [InlineData(MessageTypes.FlightUpdated, null, null)]
+    [InlineData(MessageTypes.FlightDeleted, null, null)]
+    public async Task Risky_messages_need_confirmation(string type, string? messageType, string? shown)
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         var dead = await AddFailedAsync(cs, type, messageType);
@@ -233,7 +235,10 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
             Assert.DoesNotContain(_passenger, body);
             var refusal = JsonSerializer.Deserialize<InboxConfirmationRequiredDto>(body, JsonSerializerOptions.Web)!;
             Assert.Contains("confirm", refusal.Message);
-            Assert.All(refusal.NeedsConfirmation, m => Assert.Equal(shown, m.MessageType));
+            var flight = type is MessageTypes.FlightUpdated or MessageTypes.FlightDeleted;
+            Assert.Equal(flight, refusal.Message.Contains("overwrite newer flight data, and can wake waiting bag messages", StringComparison.Ordinal));
+            Assert.Equal(!flight, refusal.Message.Contains("handheld", StringComparison.Ordinal));
+            Assert.All(refusal.NeedsConfirmation, m => Assert.Equal((type, shown), (m.Type, m.MessageType)));
             Assert.Contains(dead, refusal.NeedsConfirmation.Select(m => m.Id));
         }
         Assert.Equal([InboxStatus.Dead, InboxStatus.Expired], (await StoredAsync(cs)).Select(m => m.Status));
@@ -243,7 +248,7 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
         Assert.All(await StoredAsync(cs), m => Assert.Equal(InboxStatus.Pending, m.Status));
     }
 
-    [Theory(DisplayName = "A message that changes no bag is requeued without confirmation")]
+    [Theory(DisplayName = "A message that changes no bag and no flight data is requeued without confirmation")]
     [InlineData(MessageTypes.DepartureBaggage, "BPM")]
     [InlineData(MessageTypes.DepartureBaggage, "BCMFOM")]
     [InlineData(MessageTypes.DepartureBaggage, "BCMFCM")]
@@ -251,8 +256,8 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
     [InlineData(MessageTypes.ArrivalBaggage, "BPM")]
     [InlineData(MessageTypes.FlightState, "FOM")]
     [InlineData(MessageTypes.FlightState, "FCM")]
-    [InlineData(MessageTypes.FlightUpdated, null)]
-    [InlineData(MessageTypes.FlightDeleted, null)]
+    // What the BRS could not read as a flight update: no handler takes it.
+    [InlineData("flight.unreadable", null)]
     public async Task Other_messages_need_no_confirmation(string type, string? messageType)
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
@@ -272,17 +277,23 @@ public class InboxEndpointTests(ScannerPostgresFixture postgres) : IClassFixture
     public async Task Mixed_bulk_is_all_or_nothing()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
+        var fom = await AddFailedAsync(cs, MessageTypes.FlightState, "FOM");
         var update = await AddFailedAsync(cs, MessageTypes.FlightUpdated, null);
         var bum = await AddFailedAsync(cs, MessageTypes.DepartureBaggage, "BUM");
         var bpm = await AddFailedAsync(cs, MessageTypes.DepartureBaggage, "BPM");
         await using var app = await StartAsync(("AYT", cs));
         using var admin = Admin(app);
 
-        var response = await admin.PostAsJsonAsync("/api/inbox/requeue", new RequeueInboxMessagesRequest([update, bum, bpm, 999]), Ct);
+        var response = await admin.PostAsJsonAsync("/api/inbox/requeue", new RequeueInboxMessagesRequest([fom, update, bum, bpm, 999]), Ct);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var refusal = (await response.Content.ReadFromJsonAsync<InboxConfirmationRequiredDto>(Ct))!;
-        Assert.Equal(new InboxUnconfirmedDto(bum, "BUM", false), Assert.Single(refusal.NeedsConfirmation));
+        Assert.Equal(
+            [new InboxUnconfirmedDto(update, MessageTypes.FlightUpdated, null, false), new InboxUnconfirmedDto(bum, MessageTypes.DepartureBaggage, "BUM", false)],
+            refusal.NeedsConfirmation);
+        // Both reasons.
+        Assert.Contains("overwrite newer flight data", refusal.Message);
+        Assert.Contains("handheld", refusal.Message);
         Assert.All(await StoredAsync(cs), m => Assert.Equal(InboxStatus.Dead, m.Status));
     }
 

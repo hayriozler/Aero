@@ -71,7 +71,7 @@ instance of the data exchange. The REST load at startup and `/api/flight-interfa
 Inbox operations (`scanner-api`, administrators, the inbox of the own tenant): `GET /api/inbox/summary` (count and oldest age
 per status), `GET /api/inbox/messages?status=Dead` (also `source`, `type`, `afterId`, `limit`), and
 `POST /api/inbox/messages/{id}/requeue` or `POST /api/inbox/requeue` with `{"ids":[...]}` for dead and expired messages.
-A message that changes bags (BSM, BSM CHG, BSM DEL, BUM) is refused with 409 until the request confirms it
+A message that changes bags (BSM, BSM CHG, BSM DEL, BUM) and a flight update are refused with 409 until the request confirms it
 (`?confirm=true`, or `"confirm": true` in the body); a bulk call with one such message then requeues nothing. No
 response carries a payload, and errors are kept as exception types without their message text. Handheld scan records are not
 shown and cannot be requeued. A requeued message is applied as if it were new: an old BSM, delete or unload can undo what

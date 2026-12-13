@@ -16,9 +16,10 @@ public sealed record InboxEntry(
     DateTimeOffset? NextAttemptAtUtc, DateTimeOffset? ProcessedAtUtc, string? Error, bool LaterMessagesApplied);
 
 /// <param name="Id">The message.</param>
-/// <param name="MessageType">BSM, BUM...; null when it cannot be told.</param>
+/// <param name="Type">The inbox type: a bag event or a flight update.</param>
+/// <param name="MessageType">Of a bag event: BSM, BUM..., null when it cannot be told. Null for a flight update.</param>
 /// <param name="LaterMessagesApplied">As on <see cref="InboxEntry"/>.</param>
-public sealed record InboxUnconfirmed(long Id, string? MessageType, bool LaterMessagesApplied);
+public sealed record InboxUnconfirmed(long Id, string Type, string? MessageType, bool LaterMessagesApplied);
 
 /// <param name="Requeued">Pending again.</param>
 /// <param name="NotRequeued">Unknown, or not dead or expired.</param>
@@ -96,8 +97,8 @@ public sealed class InboxOperations(IScannerDbContext db, IInboxStore inbox)
 
     /// <summary>
     /// Puts the dead and expired ones of these messages back, all in one statement, so that the processor takes them oldest
-    /// first. The others are left as they are. A message that changes bags needs <paramref name="confirmed"/>: without it,
-    /// one such message among them means that none is requeued.
+    /// first. The others are left as they are. A message that changes bags, and a flight update, needs
+    /// <paramref name="confirmed"/>: without it, one such message among them means that none is requeued.
     /// </summary>
     public async Task<InboxRequeue> RequeueAsync(IReadOnlyCollection<long> ids, bool confirmed, CancellationToken ct)
     {
@@ -112,16 +113,22 @@ public sealed class InboxOperations(IScannerDbContext db, IInboxStore inbox)
 
         if (!confirmed)
         {
-            var bags = candidates
-                .Where(c => c.Type is MessageTypes.DepartureBaggage or MessageTypes.ArrivalBaggage)
-                .Select(c => new { c.Id, c.OrderingKey, MessageType = BagMessageType(c.Payload) })
-                .Where(c => c.MessageType is null || !ParserHandlers.BagTypesWithoutEffect.Contains(c.MessageType))
+            var risky = candidates
+                .Select(c => new
+                {
+                    c.Id,
+                    c.Type,
+                    c.OrderingKey,
+                    MessageType = IsBagEvent(c.Type) ? BagMessageType(c.Payload) : null
+                })
+                .Where(c => IsFlightUpdate(c.Type)
+                    || (IsBagEvent(c.Type) && (c.MessageType is null || !ParserHandlers.BagTypesWithoutEffect.Contains(c.MessageType))))
                 .ToList();
-            if (bags.Count > 0)
+            if (risky.Count > 0)
             {
-                var applied = await LastAppliedAsync([.. bags.Select(b => b.OrderingKey)], ct);
-                return new InboxRequeue([], notFound, [.. bags.Select(b => new InboxUnconfirmed(
-                    b.Id, b.MessageType, applied.TryGetValue(b.OrderingKey, out var last) && last > b.Id))]);
+                var applied = await LastAppliedAsync([.. risky.Select(r => r.OrderingKey)], ct);
+                return new InboxRequeue([], notFound, [.. risky.Select(r => new InboxUnconfirmed(
+                    r.Id, r.Type, r.MessageType, applied.TryGetValue(r.OrderingKey, out var last) && last > r.Id))]);
             }
         }
 
@@ -130,6 +137,11 @@ public sealed class InboxOperations(IScannerDbContext db, IInboxStore inbox)
             await inbox.RequeueAsync(found, ct);
         return new InboxRequeue(found, notFound, []);
     }
+
+    private static bool IsBagEvent(string type) => type is MessageTypes.DepartureBaggage or MessageTypes.ArrivalBaggage;
+
+    // An update the BRS could not read has a type of its own, which no handler takes.
+    public static bool IsFlightUpdate(string type) => type is MessageTypes.FlightUpdated or MessageTypes.FlightDeleted;
 
     // The newest applied message of each ordering key, of those the inbox still has.
     private async Task<Dictionary<string, long>> LastAppliedAsync(List<string> orderingKeys, CancellationToken ct)

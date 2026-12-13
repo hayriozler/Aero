@@ -4,6 +4,7 @@ using Aero.Scanner.DataExchange.Monitoring;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
 using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
+using Aero.Shared.Contracts.Messaging;
 using Aero.Shared.Messaging;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
@@ -74,7 +75,7 @@ public partial class ScannerInboxTests
 
         // The type is read from the envelope the pump stored.
         var refused = await RequeueAsync(host, delete.Id, confirmed: false);
-        Assert.Equal(new InboxUnconfirmed(delete.Id, "BSMDEL", true), Assert.Single(refused.Unconfirmed));
+        Assert.Equal(new InboxUnconfirmed(delete.Id, MessageTypes.DepartureBaggage, "BSMDEL", true), Assert.Single(refused.Unconfirmed));
         Assert.Empty(refused.Requeued);
         Assert.Equal(InboxStatus.Expired, (await host.RowsAsync())[1].Status);
 
@@ -95,8 +96,7 @@ public partial class ScannerInboxTests
         // The same BSM again, dead: as if its handling had failed.
         await host.PumpAsync(Feed(Bag(2)));
         var old = (await host.RowsAsync())[1];
-        await host.QueryAsync(db => db.InboxMessageSet.Where(m => m.Id == old.Id).ExecuteUpdateAsync(
-            s => s.SetProperty(m => m.Status, InboxStatus.Dead).SetProperty(m => m.ProcessedAtUtc, host.Clock.Now), Ct));
+        await MarkDeadAsync(host, old.Id);
         await host.PumpAsync(Feed(Bag(3, "BSMDEL")));
         await host.ProcessAsync();
         Assert.Equal((DepartureBaggageStatus.Deleted, true), await BagStateAsync(host));
@@ -105,6 +105,47 @@ public partial class ScannerInboxTests
         await host.ProcessAsync();
 
         Assert.Equal((DepartureBaggageStatus.Waiting, false), await BagStateAsync(host));
+    }
+
+    private static Task<int> MarkDeadAsync(Host host, long id) => host.QueryAsync(db => db.InboxMessageSet.Where(m => m.Id == id)
+        .ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, InboxStatus.Dead).SetProperty(m => m.ProcessedAtUtc, host.Clock.Now), Ct));
+
+    [Fact(DisplayName = "A requeued old flight update overwrites what a newer one set")]
+    public async Task Requeued_flight_update_overwrites_newer_data()
+    {
+        await using var host = await HostAsync();
+        await AcceptFlightAsync(host, FlightJson(estimatedHour: 10));
+        var old = Assert.Single(await host.RowsAsync()).Id;
+        await MarkDeadAsync(host, old);
+        await AcceptFlightAsync(host, FlightJson(estimatedHour: 11));
+        await host.ProcessAsync();
+
+        var refused = await RequeueAsync(host, old, confirmed: false);
+        Assert.Equal(new InboxUnconfirmed(old, MessageTypes.FlightUpdated, null, true), Assert.Single(refused.Unconfirmed));
+        await host.ProcessAsync();
+        Assert.Equal([At(11)], await EstimatesAsync(host));
+
+        await RequeueAsync(host, old);
+        await host.ProcessAsync();
+        Assert.Equal([At(10)], await EstimatesAsync(host));
+    }
+
+    [Fact(DisplayName = "A requeued flight update wakes the bag message that waits for its flight")]
+    public async Task Requeued_flight_update_wakes_waiting_bag_messages()
+    {
+        await using var host = await HostAsync();
+        await AcceptFlightAsync(host, FlightJson());
+        var update = Assert.Single(await host.RowsAsync()).Id;
+        await MarkDeadAsync(host, update);
+        await host.PumpAsync(Feed(Bag(1)));
+        await host.ProcessAsync();
+        Assert.Equal([InboxStatus.Dead, InboxStatus.Waiting], await host.StatusesAsync());
+
+        await RequeueAsync(host, update);
+        await host.ProcessAsync();
+
+        Assert.Equal([InboxStatus.Processed, InboxStatus.Processed], await host.StatusesAsync());
+        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "The bag types that need no confirmation are those the BRS has no handler for")]

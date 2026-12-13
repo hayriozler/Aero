@@ -33,13 +33,14 @@ public sealed record InboxMessageDto(
     DateTimeOffset? NextAttemptAtUtc, DateTimeOffset? ProcessedAtUtc, string? Error, bool LaterMessagesApplied);
 
 /// <param name="Id">The message.</param>
-/// <param name="MessageType">BSM, BSMCHG, BSMDEL or BUM; null when it cannot be told.</param>
+/// <param name="Type">The inbox type: a bag event or a flight update.</param>
+/// <param name="MessageType">Of a bag event: BSM, BSMCHG, BSMDEL or BUM, null when it cannot be told. Null for a flight update.</param>
 /// <param name="LaterMessagesApplied">As on <see cref="InboxMessageDto"/>; false does not mean that requeueing is safe.</param>
-public sealed record InboxUnconfirmedDto(long Id, string? MessageType, bool LaterMessagesApplied);
+public sealed record InboxUnconfirmedDto(long Id, string Type, string? MessageType, bool LaterMessagesApplied);
 
 /// <summary>A requeue that was refused because it was not confirmed. Nothing was requeued.</summary>
-/// <param name="Message">What has to be confirmed, and how.</param>
-/// <param name="NeedsConfirmation">The messages of the request that change bags when they run again.</param>
+/// <param name="Message">Why it has to be confirmed, and how.</param>
+/// <param name="NeedsConfirmation">The messages of the request that need it.</param>
 public sealed record InboxConfirmationRequiredDto(string Message, IReadOnlyList<InboxUnconfirmedDto> NeedsConfirmation);
 
 /// <param name="Requeued">The ids that are pending again.</param>
