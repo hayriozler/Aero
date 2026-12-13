@@ -19,9 +19,9 @@ internal sealed class ArrivalDayOffsetConfiguration : IEntityTypeConfiguration<A
         builder.Property(p => p.DaysAfterDeparture).IsRequired();
 
         builder.Property(p => p.CreatedAt).IsRequired();
-        builder.Property(p => p.CreatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(p => p.CreatedBy).HasMaxLength(100).IsRequired();
         builder.Property(p => p.UpdatedAt).IsRequired();
-        builder.Property(p => p.UpdatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(p => p.UpdatedBy).HasMaxLength(100).IsRequired();
 
         builder.HasAuditType<ArrivalDayOffset, ArrivalDayOffsetLog>();
         builder.HasAuditDisplayName(e => e.AirlineCode, "Airline Code");

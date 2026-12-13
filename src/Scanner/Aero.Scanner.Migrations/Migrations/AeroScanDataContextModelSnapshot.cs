@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213112224_RedactSecretSettingHistory";
+    public override string LastMigrationId => "20261213143211_WidenAuditUserNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -393,8 +393,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("Email")
                     .HasMaxLength(150)
@@ -417,8 +417,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.HasKey("Code");
 
@@ -760,8 +760,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("DeviceId")
                     .IsRequired()
@@ -786,8 +786,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.HasKey("Id");
 
@@ -817,8 +817,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("HandlingCompanyCode")
                     .IsRequired()
@@ -836,8 +836,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<DateTime>("ValidFrom")
                     .HasColumnType("timestamp with time zone");
@@ -895,8 +895,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<char>("TargetClass")
                     .HasMaxLength(1)
@@ -907,8 +907,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.HasKey("AirlineCode", "SourceClass");
 
@@ -934,8 +934,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<int>("DaysAfterDeparture")
                     .HasColumnType("integer");
@@ -945,8 +945,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.HasKey("AirlineCode", "FlightNumber");
 
@@ -1172,8 +1172,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("Description")
                     .HasMaxLength(100)
@@ -1184,8 +1184,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("Value")
                     .IsRequired()
@@ -1365,8 +1365,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("Direction")
                     .IsRequired()
@@ -1403,8 +1403,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.HasKey("Id");
 
@@ -1432,8 +1432,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<int>("TrackingPointId")
                     .HasColumnType("integer");
@@ -1443,8 +1443,8 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("UpdatedBy")
                     .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.HasKey("Id");
 

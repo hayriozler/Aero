@@ -32,9 +32,9 @@ public sealed class HandheldTerminalConfiguration : IEntityTypeConfiguration<Han
             .HasMaxLength(100);
 
         builder.Property(h => h.CreatedAt).IsRequired();
-        builder.Property(h => h.CreatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.CreatedBy).HasMaxLength(100).IsRequired();
         builder.Property(h => h.UpdatedAt).IsRequired();
-        builder.Property(h => h.UpdatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.UpdatedBy).HasMaxLength(100).IsRequired();
 
         builder.HasIndex(h => h.DeviceId).IsUnique();
         builder.HasIndex(h => h.AssignedCompanyCode);
@@ -51,9 +51,9 @@ public sealed class HandheldTerminalConfiguration : IEntityTypeConfiguration<Han
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.Property(h => h.CreatedAt).IsRequired();
-        builder.Property(h => h.CreatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.CreatedBy).HasMaxLength(100).IsRequired();
         builder.Property(h => h.UpdatedAt).IsRequired();
-        builder.Property(h => h.UpdatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.UpdatedBy).HasMaxLength(100).IsRequired();
 
     }
 }

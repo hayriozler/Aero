@@ -1,9 +1,8 @@
-﻿namespace Aero.Shared.Domain;
+namespace Aero.Shared.Domain;
 
+/// <summary>A row that records who created it and who last changed it. <c>DataStoreContext</c> stamps it on save.</summary>
 public interface IAuditable
 {
-    DateTime CreatedAt { get; set; }
-    string CreatedBy { get; set; }
-    DateTime UpdatedAt { get; set; }
-    string UpdatedBy { get; set; }
+    void StampCreated(string user, DateTimeOffset now);
+    void StampModified(string user, DateTimeOffset now);
 }

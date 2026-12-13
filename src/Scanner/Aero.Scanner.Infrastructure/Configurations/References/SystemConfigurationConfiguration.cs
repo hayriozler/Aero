@@ -23,9 +23,9 @@ internal sealed class SystemConfigurationConfiguration : IEntityTypeConfiguratio
             .HasMaxLength(100);
 
         builder.Property(h => h.CreatedAt).IsRequired();
-        builder.Property(h => h.CreatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.CreatedBy).HasMaxLength(100).IsRequired();
         builder.Property(h => h.UpdatedAt).IsRequired();
-        builder.Property(h => h.UpdatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.UpdatedBy).HasMaxLength(100).IsRequired();
 
         builder.HasAuditType<SystemConfiguration, SystemConfigurationLog>();
         builder.HasAuditDisplayName(e => e.Key, "Name");

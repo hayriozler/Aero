@@ -1,10 +1,10 @@
 ﻿using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Extensions;
+using Aero.Shared.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Linq.Expressions;
-using System.Security.Claims;
 using System.Text.Json;
 
 namespace Aero.Shared.Infrastructure.Interceptors;
@@ -53,16 +53,8 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
             return;
 
         _pending.Clear();
-        var now = timeProvider.GetUtcNow();
-        var username = ResolveUser();
-
         foreach (var entry in context.ChangeTracker.Entries())
         {
-            if (entry.State == EntityState.Added)
-                ApplyCreate(entry.Entity, username, now);
-            if (entry.State is EntityState.Modified or EntityState.Deleted)
-                ApplyUpdate(entry.Entity, username, now);
-
             if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
                 && _auditFactoriesLazy.Value.ContainsKey(entry.Entity.GetType()))
             {
@@ -233,24 +225,7 @@ public sealed class AuditInterceptor(IHttpContextAccessor httpContextAccessor, T
                 p => AuditDisplayNameRegistry.IsRedacted(entity, p.Name) ? _redacted : ForDisplay(entry.CurrentValues[p]));
     }
 
-    private static void ApplyCreate(object entity, string username, DateTimeOffset now)
-    {
-        if (entity is AuditBase<long> l) l.SetOnCreate(username, now);
-        else if (entity is AuditBase<int> i) i.SetOnCreate(username, now);
-        else if (entity is AuditBase<string> s) s.SetOnCreate(username, now);
-    }
-
-    private static void ApplyUpdate(object entity, string username, DateTimeOffset now)
-    {
-        if (entity is AuditBase<long> l) l.SetOnUpdate(username, now);
-        else if (entity is AuditBase<int> i) i.SetOnUpdate(username, now);
-        else if (entity is AuditBase<string> s) s.SetOnUpdate(username, now);
-    }
-
-    private string ResolveUser() =>
-        httpContextAccessor.HttpContext?.User.FindFirst(ClaimTypes.Name)?.Value
-        ?? httpContextAccessor.HttpContext?.User.FindFirst("unique_name")?.Value
-        ?? "system";
+    private string ResolveUser() => AuditUser.Name(httpContextAccessor.HttpContext);
 
     private sealed class PendingAudit
     {

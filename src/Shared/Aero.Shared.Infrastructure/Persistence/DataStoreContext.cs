@@ -1,8 +1,8 @@
-﻿using Aero.Shared.Application.Persistence;
+using Aero.Shared.Application.Persistence;
 using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Aero.Shared.Infrastructure.Persistence;
 
@@ -25,31 +25,32 @@ public abstract class DataStoreContext(DbContextOptions options)
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
     }
-    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    // The one place where audit fields are stamped. Every save goes through these two overloads, so this also covers
+    // contexts built without the audit interceptor (FIDS, migrators, tools).
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        var now = DateTime.UtcNow;
+        StampAuditFields();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        StampAuditFields();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void StampAuditFields()
+    {
+        // HttpContextAccessor keeps the request in a static AsyncLocal, so a new one reads the current request.
+        var user = AuditUser.Name(new HttpContextAccessor().HttpContext);
+        var now = DateTimeOffset.UtcNow;
         foreach (var entry in ChangeTracker.Entries<IAuditable>())
         {
-            switch (entry.State)
-            {
-                case EntityState.Added:
-                    entry.Entity.CreatedAt = now;
-                    entry.Entity.UpdatedAt = now;
-                    if (string.IsNullOrEmpty(entry.Entity.CreatedBy))
-                        entry.Entity.CreatedBy = "SYSTEM";
-                    if (string.IsNullOrEmpty(entry.Entity.UpdatedBy))
-                        entry.Entity.UpdatedBy = "SYSTEM";
-                    break;
-                case EntityState.Modified:
-                    entry.Entity.UpdatedAt = now;
-                    if (string.IsNullOrEmpty(entry.Entity.UpdatedBy))
-                        entry.Entity.UpdatedBy = "SYSTEM";
-                    break;
-            }
+            if (entry.State == EntityState.Added)
+                entry.Entity.StampCreated(user, now);
+            else if (entry.State == EntityState.Modified)
+                entry.Entity.StampModified(user, now);
         }
-
-        var result = await base.SaveChangesAsync(cancellationToken);
-        return result;
     }
 
     public IQueryable<TEntity> Query<TEntity>() where TEntity : class => Set<TEntity>();

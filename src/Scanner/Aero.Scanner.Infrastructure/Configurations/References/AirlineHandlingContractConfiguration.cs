@@ -27,9 +27,9 @@ internal sealed class AirlineHandlingContractConfiguration
 
 
         builder.Property(h => h.CreatedAt).IsRequired();
-        builder.Property(h => h.CreatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.CreatedBy).HasMaxLength(100).IsRequired();
         builder.Property(h => h.UpdatedAt).IsRequired();
-        builder.Property(h => h.UpdatedBy).HasMaxLength(20).IsRequired();
+        builder.Property(h => h.UpdatedBy).HasMaxLength(100).IsRequired();
 
 
         builder.HasOne(c => c.HandlingCompany)

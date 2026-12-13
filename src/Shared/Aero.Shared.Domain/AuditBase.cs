@@ -1,6 +1,6 @@
 namespace Aero.Shared.Domain;
 
-public abstract class AuditBase<TKey>
+public abstract class AuditBase<TKey> : IAuditable
 {
     public TKey Id { get; private set; } = default!;
 
@@ -10,15 +10,15 @@ public abstract class AuditBase<TKey>
     public DateTimeOffset? UpdatedAt { get; private set; }
     public string? UpdatedBy { get; private set; }
 
-    public void SetOnCreate(string createdBy, DateTimeOffset createdAt)
+    public void StampCreated(string user, DateTimeOffset now)
     {
-        CreatedBy = createdBy;
-        CreatedAt = createdAt;
+        CreatedBy = user;
+        CreatedAt = now;
     }
 
-    public void SetOnUpdate(string updatedBy, DateTimeOffset updatedAt)
+    public void StampModified(string user, DateTimeOffset now)
     {
-        UpdatedBy = updatedBy;
-        UpdatedAt = updatedAt;
+        UpdatedBy = user;
+        UpdatedAt = now;
     }
 }

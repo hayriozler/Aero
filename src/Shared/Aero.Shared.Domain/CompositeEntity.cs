@@ -1,4 +1,4 @@
-﻿namespace Aero.Shared.Domain;
+namespace Aero.Shared.Domain;
 
 public abstract class CompositeEntity : IAuditable
 {
@@ -6,4 +6,16 @@ public abstract class CompositeEntity : IAuditable
     public string CreatedBy { get; set; } = string.Empty;
     public DateTime UpdatedAt { get; set; }
     public string UpdatedBy { get; set; } = string.Empty;
+
+    public void StampCreated(string user, DateTimeOffset now)
+    {
+        CreatedBy = UpdatedBy = user;
+        CreatedAt = UpdatedAt = now.UtcDateTime;
+    }
+
+    public void StampModified(string user, DateTimeOffset now)
+    {
+        UpdatedBy = user;
+        UpdatedAt = now.UtcDateTime;
+    }
 }
