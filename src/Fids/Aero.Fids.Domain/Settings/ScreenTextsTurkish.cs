@@ -2,7 +2,7 @@ using Aero.Fids.Domain.Flights;
 
 namespace Aero.Fids.Domain.Settings;
 
-/// <summary>The Turkish wording of <see cref="ScreenTexts"/>, by key. A key missing here shows its English text.</summary>
+/// <summary>The Turkish wording a new airport database is seeded with, by key. See <see cref="BuiltInLanguages"/>.</summary>
 internal static class ScreenTextsTurkish
 {
     public static readonly IReadOnlyDictionary<string, string> Texts = new Dictionary<string, string>
@@ -68,5 +68,20 @@ internal static class ScreenTextsTurkish
         ["BELT_LATER_DEPARTURE"] = "Bu bantta daha sonra",
         ["BELT_FOOT_ARRIVAL"] = "Kayıp veya hasarlı bagajı bagaj hizmetleri masasına bildirin.",
         ["BELT_FOOT_DEPARTURE"] = "Bagaj yalnızca check-in sırasında kabul edilir.",
+
+        ["TITLE_FLIGHTS"] = "Uçuş bilgileri",
+        ["CONNECTING_TITLE"] = "Bağlanılıyor",
+        ["CONNECTING_TEXT"] = "Ekran \"{name}\"",
+        ["SETUP_TITLE"] = "Ekran ayarlanmamış",
+        ["SETUP_HELP"] = "Bu sayfayı {address} adresiyle açın",
+        ["UNSUPPORTED_TITLE"] = "Ekran türü desteklenmiyor",
+        ["UNSUPPORTED_TEXT"] = "\"{name}\" ekranı {type} türünde.",
+        ["UNAVAILABLE_TITLE"] = "Bu ekran kullanılamıyor",
+        ["ERROR_NOT_REGISTERED"] = "\"{tenant}\" için \"{name}\" adlı bir ekran kayıtlı değil.",
+        ["ERROR_INACTIVE"] = "\"{name}\" ekranı kayıtlı ancak etkin değil.",
+        ["ERROR_BANK_POSITION"] = "\"{name}\" {count} ekranlık bir dizidir: bu ekranın hangisi olduğunu belirtmek için adrese &screen=1 ile &screen={count} arasında bir değer ekleyin.",
+        ["CONNECTION_LOST"] = "BAĞLANTI KESİLDİ",
+        ["BANK_SCREEN"] = "Ekran {position} / {total}",
+        ["BANK_PART"] = "{part}. bölüm gösteriliyor ({online} ekran açık)",
     };
 }

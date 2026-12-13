@@ -1,3 +1,4 @@
+using Aero.Fids.Application.Languages;
 using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain;
 using Aero.Fids.Domain.Settings;
@@ -6,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Fids.Application.Settings;
 
-public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZones, ITenantContext tenant) : ISettingsService
+public sealed class SettingsService(
+    IFidsDbContext db, ITenantTimeZones timeZones, ITenantContext tenant, IScreenLanguageRegistry languages) : ISettingsService
 {
     public async Task<string> GetTimeZoneAsync(CancellationToken ct) =>
         await db.FidsSettingSet.AsNoTracking()
@@ -77,23 +79,59 @@ public sealed class SettingsService(IFidsDbContext db, ITenantTimeZones timeZone
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<string> GetDefaultLanguageAsync(CancellationToken ct) =>
-        ScreenTexts.NormalizeLanguage(await db.FidsSettingSet.AsNoTracking()
-            .Where(s => s.Key == FidsSettingKeys.DefaultLanguage)
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync(ct)) ?? ScreenTexts.DefaultLanguage;
+    public async Task<string> GetDefaultLanguageAsync(CancellationToken ct)
+    {
+        var saved = await ValueAsync(FidsSettingKeys.DefaultLanguage, ct);
+        return saved is not null && await db.ScreenLanguageSet.AnyAsync(l => l.Code == saved, ct) ? saved : ScreenTexts.DefaultLanguage;
+    }
 
     public async Task SetDefaultLanguageAsync(string language, CancellationToken ct)
     {
-        var code = ScreenTexts.NormalizeLanguage(language)
-            ?? throw new FidsValidationException($"'{language}' is not a language of the screens. Use one of: {string.Join(", ", ScreenTexts.Languages.Select(l => l.Code))}.");
+        var code = await RequireLanguageAsync(language, ct);
+        await SaveValueAsync(FidsSettingKeys.DefaultLanguage, code, ct);
+    }
 
-        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.DefaultLanguage, ct);
+    public async Task<LanguageRotation> GetLanguageRotationAsync(CancellationToken ct) =>
+        LanguageRotationJson.Read(await ValueAsync(FidsSettingKeys.LanguageRotation, ct));
+
+    public async Task SetLanguageRotationAsync(LanguageRotation rotation, CancellationToken ct)
+    {
+        if (rotation.Seconds is < LanguageRotation.MinSeconds or > LanguageRotation.MaxSeconds)
+            throw new FidsValidationException(
+                $"Each language stays between {LanguageRotation.MinSeconds} and {LanguageRotation.MaxSeconds} seconds.");
+
+        var codes = new List<string>();
+        foreach (var language in rotation.Languages)
+            codes.Add(await RequireLanguageAsync(language, ct));
+        codes = [.. codes.Distinct()];
+
+        if (rotation.Enabled && codes.Count < 2)
+            throw new FidsValidationException("Choose at least two languages to rotate through.");
+
+        await SaveValueAsync(FidsSettingKeys.LanguageRotation, LanguageRotationJson.Write(rotation with { Languages = codes }), ct);
+    }
+
+    private async Task<string> RequireLanguageAsync(string? language, CancellationToken ct)
+    {
+        var code = ScreenLanguage.NormalizeCode(language);
+        if (code is null || !await db.ScreenLanguageSet.AnyAsync(l => l.Code == code, ct))
+            throw new FidsValidationException($"'{language}' is not a language of the screens. Add it under Languages first.");
+        return code;
+    }
+
+    private Task<string?> ValueAsync(string key, CancellationToken ct) =>
+        db.FidsSettingSet.AsNoTracking().Where(s => s.Key == key).Select(s => (string?)s.Value).FirstOrDefaultAsync(ct);
+
+    // For the language settings: screens pick the change up at once.
+    private async Task SaveValueAsync(string key, string value, CancellationToken ct)
+    {
+        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == key, ct);
         if (setting is null)
-            db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.DefaultLanguage, code));
+            db.FidsSettingSet.Add(FidsSetting.Create(key, value));
         else
-            setting.UpdateValue(code);
+            setting.UpdateValue(value);
 
         await db.SaveChangesAsync(ct);
+        languages.Invalidate(tenant.TenantId);
     }
 }

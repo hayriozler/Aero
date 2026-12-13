@@ -6,6 +6,10 @@ internal static class BoardGroups
     public static string NameForTenant(string tenantId) =>
         $"{tenantId.ToLowerInvariant()}:screens";
 
+    // The screens of the tenant that show the airport's language, so a change of it reaches them and not the others.
+    public static string NameForFollowingLanguage(string tenantId) =>
+        $"{tenantId.ToLowerInvariant()}:screens:language";
+
     public static string NameForList(string tenantId, string type) =>
         $"{tenantId.ToLowerInvariant()}:board:{type.ToLowerInvariant()}";
 

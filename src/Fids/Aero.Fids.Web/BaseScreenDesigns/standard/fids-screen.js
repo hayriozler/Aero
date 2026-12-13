@@ -28,8 +28,23 @@
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    // A value inside a right-to-left screen that must keep its own left-to-right order: times, flight numbers, codes.
+    function ltr(value) {
+        return '<bdi dir="ltr">' + esc(value) + '</bdi>';
+    }
+
+    // A name in whatever language the flight data has it.
+    function bdi(value) {
+        return '<bdi>' + esc(value) + '</bdi>';
+    }
+
+    // The same two for a value put into a text with {placeholders} (Unicode isolates, since the text is not markup).
+    function isolate(value, leftToRight) {
+        return (leftToRight ? '\u2066' : '\u2068') + value + '\u2069';
+    }
+
     function showMessage(title, text) {
-        el('message').innerHTML = '<strong>' + esc(title) + '</strong><div>' + esc(text) + '</div>';
+        el('message').innerHTML = '<strong dir="auto">' + esc(title) + '</strong><div dir="auto">' + esc(text) + '</div>';
         el('message').hidden = false;
     }
 
@@ -40,12 +55,14 @@
     // The airport's wall clock (FidsClient.clock), set once the server has sent the tenant's time zone. Until then
     // it is blank: this PC may be set to any time zone, so its own is never used.
     var airportClock = null;
+    // The same clock writing the date in the screen's language.
+    var airportDate = null;
 
     function tick() {
         if (!airportClock) return;
         var now = new Date();
         el('clock').textContent = airportClock.time(now);
-        el('date').textContent = airportClock.date(now);
+        el('date').textContent = airportDate.date(now);
     }
 
     function designators(list) {
@@ -91,10 +108,21 @@
         return consecutive ? codes[0] + '-' + codes[codes.length - 1] : codes.join(', ');
     }
 
-    // Every word on the screen comes from displayInfo.texts, which the server fills from the airport's Settings (the defaults
-    // where nothing was changed). {time}, {flight} and {place} in a text are replaced with the values in vars.
+    // Every word on the screen comes from displayInfo.texts, which the server fills in the screen's language (see the
+    // Languages admin page). These few are needed before the server has said anything, so they are also here in English.
+    var BEFORE_CONNECT = {
+        TITLE_FLIGHTS: 'Flight information',
+        CONNECTING_TITLE: 'Connecting',
+        CONNECTING_TEXT: 'Display client "{name}"',
+        SETUP_TITLE: 'Screen not set up',
+        SETUP_HELP: 'Open this page as {address}',
+        UNAVAILABLE_TITLE: 'This screen is not available'
+    };
+
+    // {time}, {flight}, {place} and the like in a text are replaced with the values in vars.
     function T(key, vars) {
-        var text = String((info && info.texts && info.texts[key]) || '');
+        var sent = info && info.texts ? info.texts[key] : undefined;
+        var text = String(sent === undefined ? BEFORE_CONNECT[key] || '' : sent);
         Object.keys(vars || {}).forEach(function (name) { text = text.split('{' + name + '}').join(vars[name] == null ? '' : vars[name]); });
         return text.trim();
     }
@@ -143,11 +171,11 @@
         var res = dep ? counterRange(codesOf(f, 'Counter')) : codesOf(f, 'Belt').join(', ');
         var gate = dep ? codesOf(f, 'Gate').join(', ') : '';
         return '<tr' + cancelled + '>' +
-            '<td class="c-time">' + esc(f.scheduledTimeLocal) + '</td>' +
-            '<td class="c-place">' + esc(placeOf(f)) + '</td>' +
-            '<td class="c-flight">' + esc(designators(f.designators)) + '</td>' +
-            '<td class="c-res">' + (res ? '<span class="chip">' + esc(res) + '</span>' : '') + '</td>' +
-            (dep ? '<td class="c-gate">' + esc(gate) + '</td>' : '') +
+            '<td class="c-time">' + ltr(f.scheduledTimeLocal) + '</td>' +
+            '<td class="c-place">' + bdi(placeOf(f)) + '</td>' +
+            '<td class="c-flight">' + ltr(designators(f.designators)) + '</td>' +
+            '<td class="c-res">' + (res ? '<span class="chip">' + ltr(res) + '</span>' : '') + '</td>' +
+            (dep ? '<td class="c-gate">' + ltr(gate) + '</td>' : '') +
             '<td class="c-remark remark--' + remark.tone + '">' + esc(remark.text) + '</td>' +
             '</tr>';
     }
@@ -211,8 +239,8 @@
         if (flights.length === 0) return '';
         return '<div class="desk__next"><h3>' + esc(title) + '</h3>' +
             flights.slice(0, 4).map(function (f) {
-                return '<div><span>' + esc(f.scheduledTimeLocal) + '</span><span>' + esc(designators(f.designators)) +
-                    '</span><span>' + esc(placeOf(f)) + '</span></div>';
+                return '<div><span>' + ltr(f.scheduledTimeLocal) + '</span><span>' + ltr(designators(f.designators)) +
+                    '</span><span>' + bdi(placeOf(f)) + '</span></div>';
             }).join('') + '</div>';
     }
 
@@ -226,9 +254,9 @@
         if (current) {
             main = '<div class="desk__main desk__main--open">' +
                 logoImg(mainAirline(current.designators)) +
-                '<div class="desk__airline">' + esc(airlineOf(current)) + '</div>' +
+                '<div class="desk__airline">' + bdi(airlineOf(current)) + '</div>' +
                 '<div class="desk__service">' + esc(current.counterDisplayCode || T('TITLE_CHECKIN')) + '</div>' +
-                '<div class="desk__flight"><span>' + esc(designators(current.designators)) + '</span><span>' + esc(placeOf(current)) + '</span>' +
+                '<div class="desk__flight"><span>' + ltr(designators(current.designators)) + '</span><span>' + bdi(placeOf(current)) + '</span>' +
                 '<span class="muted">' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
                 (isLate(current) ? '<span class="remark--alert">' + esc(T('DELAYED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
                 '</div>';
@@ -236,7 +264,8 @@
             main = '<div class="desk__main desk__main--closed"><div class="desk__closed">' + esc(T('COUNTER_CLOSED')) + '</div>' +
                 (upcoming.length > 0
                     ? '<div class="desk__flight"><span class="muted">' + esc(T('COUNTER_NEXT_FLIGHT', {
-                          flight: designators(upcoming[0].designators), place: placeOf(upcoming[0]), time: upcoming[0].scheduledTimeLocal })) + '</span></div>'
+                          flight: isolate(designators(upcoming[0].designators), true), place: isolate(placeOf(upcoming[0])),
+                          time: upcoming[0].scheduledTimeLocal })) + '</span></div>'
                     : '') +
                 '</div>';
         }
@@ -260,10 +289,10 @@
             var status = remarkOf(current.remark);
             main = '<div class="desk__main desk__main--open">' +
                 logoImg(mainAirline(current.designators)) +
-                '<div class="desk__airline">' + esc(designators(current.designators)) +
-                (current.airlineName ? ' <span class="desk__airline-name">' + esc(current.airlineName) + '</span>' : '') + '</div>' +
-                '<div class="desk__service">' + esc(placeOf(current)) + '</div>' +
-                (current.routeCountryName ? '<div class="desk__country">' + esc(current.routeCountryName) + '</div>' : '') +
+                '<div class="desk__airline">' + ltr(designators(current.designators)) +
+                (current.airlineName ? ' <span class="desk__airline-name">' + bdi(current.airlineName) + '</span>' : '') + '</div>' +
+                '<div class="desk__service">' + bdi(placeOf(current)) + '</div>' +
+                (current.routeCountryName ? '<div class="desk__country">' + bdi(current.routeCountryName) + '</div>' : '') +
                 '<div class="desk__flight"><span>' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
                 (isLate(current) ? '<span class="muted">' + esc(T('EXPECTED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
                 '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
@@ -293,10 +322,10 @@
             var status = remarkOf(current.remark);
             main = '<div class="desk__main desk__main--open">' +
                 logoImg(mainAirline(current.designators)) +
-                '<div class="desk__airline">' + esc(designators(current.designators)) +
-                (current.airlineName ? ' <span class="desk__airline-name">' + esc(current.airlineName) + '</span>' : '') + '</div>' +
-                '<div class="desk__service">' + esc(placeOf(current)) + '</div>' +
-                (current.routeCountryName ? '<div class="desk__country">' + esc(current.routeCountryName) + '</div>' : '') +
+                '<div class="desk__airline">' + ltr(designators(current.designators)) +
+                (current.airlineName ? ' <span class="desk__airline-name">' + bdi(current.airlineName) + '</span>' : '') + '</div>' +
+                '<div class="desk__service">' + bdi(placeOf(current)) + '</div>' +
+                (current.routeCountryName ? '<div class="desk__country">' + bdi(current.routeCountryName) + '</div>' : '') +
                 '<div class="desk__flight"><span>' + esc(T(arrival ? 'LABEL_ARRIVAL' : 'LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
                 (isLate(current) ? '<span class="muted">' + esc(T('EXPECTED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
                 '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
@@ -334,7 +363,7 @@
                 renderBelt(false);
                 break;
             default:
-                showMessage('Screen type not supported', 'Display client "' + info.name + '" is a ' + info.type + ' screen.');
+                showMessage(T('UNSUPPORTED_TITLE'), T('UNSUPPORTED_TEXT', { name: info.name, type: info.type }));
         }
     }
 
@@ -347,10 +376,18 @@
         if (info && info.bankName) renderBoard();
     }
 
+    // Right-to-left languages mirror the whole layout.
+    function setLanguage() {
+        document.documentElement.lang = info.language || 'en';
+        document.documentElement.dir = info.rightToLeft ? 'rtl' : 'ltr';
+    }
+
     function onDisplayInfo(value) {
         info = value;
         bankSlot = null;
         airportClock = FidsClient.clock(info);
+        airportDate = FidsClient.clock(info, FidsClient.locale(info));
+        setLanguage();
         applyRemarkColors(info.remarkColors);
         hideMessage();
         rowsLaidOut = false;
@@ -367,12 +404,14 @@
         render();
     }
 
+    el('headTitle').textContent = T('TITLE_FLIGHTS');
+
     if ((!tenant || !name) && !params.sample) {
-        showMessage('Screen not set up', 'Open this page as /screen/?tenant=<tenant id>&name=<display client name>.');
+        showMessage(T('SETUP_TITLE'), T('SETUP_HELP', { address: '/screen/?tenant=<tenant id>&name=<display client name>' }));
         return;
     }
 
-    showMessage('Connecting', 'Display client "' + name + '"');
+    showMessage(T('CONNECTING_TITLE'), T('CONNECTING_TEXT', { name: name || params.sample }));
     tick();
     setInterval(tick, 1000);
     window.addEventListener('resize', function () {
@@ -384,6 +423,7 @@
         tenant: tenant,
         name: name,
         screen: params.screen,
+        lang: params.lang,
         debug: params.debug,
         logMessages: params.logMessages,
         onDisplayInfo: onDisplayInfo,
@@ -393,7 +433,7 @@
             render();
         },
         onError: function (err) {
-            showMessage('This screen is not available', err && err.message ? err.message : String(err));
+            showMessage((err && err.title) || T('UNAVAILABLE_TITLE'), err && err.message ? err.message : String(err));
         }
     });
 })();

@@ -15,6 +15,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
     public DbSet<User> FidsUserSet => Set<User>();
     public DbSet<DisplayClient> DisplayClientSet => Set<DisplayClient>();
     public DbSet<FidsSetting> FidsSettingSet => Set<FidsSetting>();
+    public DbSet<ScreenLanguage> ScreenLanguageSet => Set<ScreenLanguage>();
+    public DbSet<ScreenTranslation> ScreenTranslationSet => Set<ScreenTranslation>();
     public DbSet<FieldMapping> FieldMappingSet => Set<FieldMapping>();
     public DbSet<StatusMapping> StatusMappingSet => Set<StatusMapping>();
     public DbSet<SignageImage> SignageImageSet => Set<SignageImage>();
@@ -63,7 +65,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.Property(d => d.Type).IsRequired().HasMaxLength(20);
             entity.Property(d => d.ResourceCode).HasMaxLength(20);
             entity.Property(d => d.Location).HasMaxLength(200);
-            entity.Property(d => d.Language).HasMaxLength(5);
+            entity.Property(d => d.Language).HasMaxLength(ScreenLanguage.MaxCodeLength);
             entity.Property(d => d.ScreenCount).HasDefaultValue(1);
             entity.Ignore(d => d.IsBank);
             entity.Property(d => d.IsActive).HasDefaultValue(true);
@@ -149,6 +151,24 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.HasKey(s => s.Key);
             entity.Property(s => s.Key).HasMaxLength(100);
             entity.Property(s => s.Value).IsRequired();
+        });
+
+        modelBuilder.Entity<ScreenLanguage>(entity =>
+        {
+            entity.ToTable("ScreenLanguage");
+            entity.HasKey(l => l.Code);
+            entity.Property(l => l.Code).HasMaxLength(ScreenLanguage.MaxCodeLength);
+            entity.Property(l => l.Name).IsRequired().HasMaxLength(ScreenLanguage.MaxNameLength);
+        });
+
+        modelBuilder.Entity<ScreenTranslation>(entity =>
+        {
+            entity.ToTable("ScreenTranslation");
+            entity.HasKey(t => new { t.LanguageCode, t.Key });
+            entity.Property(t => t.LanguageCode).HasMaxLength(ScreenLanguage.MaxCodeLength);
+            entity.Property(t => t.Key).HasMaxLength(50);
+            entity.Property(t => t.Text).IsRequired().HasMaxLength(ScreenTexts.MaxLength);
+            entity.HasOne<ScreenLanguage>().WithMany().HasForeignKey(t => t.LanguageCode).OnDelete(DeleteBehavior.Cascade);
         });
 
         base.OnModelCreating(modelBuilder);

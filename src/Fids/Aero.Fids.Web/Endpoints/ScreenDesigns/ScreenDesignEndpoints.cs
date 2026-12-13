@@ -2,6 +2,7 @@ using Aero.Fids.Application;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.Languages;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.ScreenDesigns;
 using Aero.Fids.Application.Settings;
@@ -104,7 +105,7 @@ public static class ScreenDesignEndpoints
             string clientName, string? lang, ITenantContext tenant, IDisplayClientRegistry displayClients,
             IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
             IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader, IRemarkStyleReader remarkColors, TimeProvider clock,
-            CancellationToken ct) =>
+            IScreenLanguageRegistry screenLanguages, CancellationToken ct) =>
         {
             var display = await displayClients.FindByNameAsync(tenant.TenantId, clientName, ct);
             if (display is null)
@@ -112,8 +113,9 @@ public static class ScreenDesignEndpoints
 
             if (!timeZones.IsKnown(tenant.TenantId))
                 await timeZoneLoader.LoadAsync(tenant.TenantId, ct);
+            var language = (await screenLanguages.GetAsync(tenant.TenantId, ct)).Resolve(lang, display.Language, clock.GetUtcNow());
             var info = await DisplayInfoBuilder.BuildAsync(
-                tenant.TenantId, display, display.IsBank ? 1 : null, null, lang, referenceData, timeZones, remarkColors, clock, ct);
+                tenant.TenantId, display, display.IsBank ? 1 : null, null, language, referenceData, timeZones, remarkColors, clock, ct);
             var items = await BoardEndpoints.BuildBoardAsync(
                 tenant.TenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, ct);
             var json = JsonSerializer.Serialize(new { displayInfo = info, items }, _sampleJson);

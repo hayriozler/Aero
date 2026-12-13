@@ -1,3 +1,5 @@
+using Aero.Fids.Domain.Settings;
+
 namespace Aero.Fids.Application.Settings;
 
 public interface ISettingsService
@@ -17,4 +19,12 @@ public interface ISettingsService
     Task<string> GetDefaultLanguageAsync(CancellationToken ct);
 
     Task SetDefaultLanguageAsync(string language, CancellationToken ct);
+
+    Task<LanguageRotation> GetLanguageRotationAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Saves the rotation. Turned on, it needs at least two of the airport's languages and between
+    /// <see cref="LanguageRotation.MinSeconds"/> and <see cref="LanguageRotation.MaxSeconds"/> seconds for each.
+    /// </summary>
+    Task SetLanguageRotationAsync(LanguageRotation rotation, CancellationToken ct);
 }

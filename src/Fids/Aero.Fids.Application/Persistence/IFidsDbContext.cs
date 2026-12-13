@@ -12,6 +12,8 @@ public interface IFidsDbContext : IDataStoreContext, IDisposable, IAsyncDisposab
 {
     DbSet<DisplayClient> DisplayClientSet { get; }
     DbSet<FidsSetting> FidsSettingSet { get; }
+    DbSet<ScreenLanguage> ScreenLanguageSet { get; }
+    DbSet<ScreenTranslation> ScreenTranslationSet { get; }
     DbSet<FieldMapping> FieldMappingSet { get; }
     DbSet<StatusMapping> StatusMappingSet { get; }
     DbSet<SignageImage> SignageImageSet { get; }

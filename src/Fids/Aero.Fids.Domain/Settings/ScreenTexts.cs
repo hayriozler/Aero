@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Aero.Fids.Domain.Flights;
 
 namespace Aero.Fids.Domain.Settings;
@@ -5,28 +6,19 @@ namespace Aero.Fids.Domain.Settings;
 /// <summary>One piece of wording on the screens, in English. <see cref="Optional"/> texts are notes and footers a language may leave out.</summary>
 public sealed record ScreenText(string Group, string Key, string Default, bool Optional = false);
 
-/// <summary>A language the screens can be shown in: its code (en, tr) and its own name.</summary>
-public sealed record ScreenLanguage(string Code, string Name);
-
 /// <summary>
-/// Every word the standard screens show, in each language. A screen receives the set of its language in <c>displayInfo.texts</c> and
-/// looks each text up by key; a key a language does not have shows its English text. {time}, {flight} and {place} stand for
-/// values the screen fills in. To add a language, add its file next to <c>ScreenTextsTurkish</c> and list it in <see cref="Languages"/>.
+/// The catalog of every word the standard screens show, with its built-in English. The languages of an airport and their
+/// wording are stored in its FIDS database (<see cref="ScreenLanguage"/>, <see cref="ScreenTranslation"/>); a screen receives
+/// the set of its language in <c>displayInfo.texts</c> and looks each text up by key. Words in braces, such as {time},
+/// stand for values the screen fills in.
 /// </summary>
-public static class ScreenTexts
+public static partial class ScreenTexts
 {
+    /// <summary>The language every other one falls back to. It always exists.</summary>
     public const string DefaultLanguage = "en";
 
-    public static readonly IReadOnlyList<ScreenLanguage> Languages =
-    [
-        new(DefaultLanguage, "English"),
-        new("tr", "Türkçe"),
-    ];
-
-    private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> _byLanguage = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["tr"] = ScreenTextsTurkish.Texts,
-    };
+    /// <summary>The longest text a translation may be.</summary>
+    public const int MaxLength = 300;
 
     public const string Remarks = "Remarks";
     public const string Headings = "Headings";
@@ -34,6 +26,7 @@ public static class ScreenTexts
     public const string CheckIn = "Check-in desks";
     public const string Gates = "Gates";
     public const string Belts = "Baggage belts";
+    public const string Messages = "Screen messages";
 
     public static readonly IReadOnlyList<ScreenText> All =
     [
@@ -98,6 +91,21 @@ public static class ScreenTexts
         new(Belts, "BELT_LATER_DEPARTURE", "Later on this belt"),
         new(Belts, "BELT_FOOT_ARRIVAL", "Report missing or damaged baggage to the baggage service desk.", Optional: true),
         new(Belts, "BELT_FOOT_DEPARTURE", "Baggage is accepted at check-in only.", Optional: true),
+
+        new(Messages, "TITLE_FLIGHTS", "Flight information"),
+        new(Messages, "CONNECTING_TITLE", "Connecting"),
+        new(Messages, "CONNECTING_TEXT", "Display client \"{name}\""),
+        new(Messages, "SETUP_TITLE", "Screen not set up"),
+        new(Messages, "SETUP_HELP", "Open this page as {address}"),
+        new(Messages, "UNSUPPORTED_TITLE", "Screen type not supported"),
+        new(Messages, "UNSUPPORTED_TEXT", "Display client \"{name}\" is a {type} screen."),
+        new(Messages, "UNAVAILABLE_TITLE", "This screen is not available"),
+        new(Messages, "ERROR_NOT_REGISTERED", "No display client named \"{name}\" is registered for tenant \"{tenant}\"."),
+        new(Messages, "ERROR_INACTIVE", "Display client \"{name}\" is registered but inactive."),
+        new(Messages, "ERROR_BANK_POSITION", "\"{name}\" is a bank of {count} screens: add &screen=1 to &screen={count} to the address to say which one this is."),
+        new(Messages, "CONNECTION_LOST", "CONNECTION LOST"),
+        new(Messages, "BANK_SCREEN", "Screen {position} of {total}"),
+        new(Messages, "BANK_PART", "showing part {part} ({online} online)"),
     ];
 
     public static readonly IReadOnlyDictionary<string, string> Defaults = All.ToDictionary(t => t.Key, t => t.Default);
@@ -106,21 +114,12 @@ public static class ScreenTexts
 
     public static bool IsKnown(string key) => _byKey.ContainsKey(key);
 
-    /// <summary>The supported language code for a code such as "tr", "TR" or "tr-TR"; null when it is blank or not supported.</summary>
-    public static string? NormalizeLanguage(string? code)
-    {
-        var primary = code?.Trim().Split('-', '_')[0];
-        return Languages.FirstOrDefault(l => string.Equals(l.Code, primary, StringComparison.OrdinalIgnoreCase))?.Code;
-    }
+    public static ScreenText? Find(string key) => _byKey.GetValueOrDefault(key);
 
-    /// <summary>The complete set of texts in a language: its own wording over the English one. An unknown language gives English.</summary>
-    public static IReadOnlyDictionary<string, string> For(string? language)
-    {
-        var texts = new Dictionary<string, string>(Defaults);
-        if (NormalizeLanguage(language) is { } code && _byLanguage.TryGetValue(code, out var own))
-            foreach (var (key, text) in own)
-                if (texts.ContainsKey(key))
-                    texts[key] = text;
-        return texts;
-    }
+    /// <summary>The {placeholders} of a text.</summary>
+    public static IReadOnlyList<string> PlaceholdersOf(string text) =>
+        [.. PlaceholderPattern().Matches(text).Select(m => m.Value).Distinct()];
+
+    [GeneratedRegex(@"\{[A-Za-z_]+\}")]
+    private static partial Regex PlaceholderPattern();
 }

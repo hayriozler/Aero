@@ -8,6 +8,13 @@ public static class FidsSettingKeys
     // JSON object tone name -> CSS colour ("ok", "info", "warn", "alert", "muted"). Tones not in it keep their default.
     public const string RemarkColors = "Display.RemarkColors";
 
-    // The language of the screens that do not name one: a code of ScreenTexts.Languages ("en", "tr"). English when not set.
+    // The language of the screens that do not name one: the code of a ScreenLanguage. English when not set.
     public const string DefaultLanguage = "Display.Language";
+
+    // JSON of LanguageRotation: whether the screens change language by themselves. Off when not set.
+    public const string LanguageRotation = "Display.LanguageRotation";
+
+    // JSON array of the built-in languages and texts ("tr", "tr/COL_TIME") already seeded, so a seeding run never brings
+    // back what an admin removed.
+    public const string SeededTexts = "Display.SeededTexts";
 }
