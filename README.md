@@ -144,24 +144,20 @@ The load, force load and unload requests of a handheld may carry a `ScanId`. `sc
 nothing. A refused or failed request records nothing. The record is kept as long as other processed inbox rows (30 days).
 
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
-password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create only
-`Aero.Fids` (FIDS calling the Flight API), from the AppHost parameter `fids-client-secret`. For an external system,
-generate a secret, share it, and insert the row with the hash this prints:
-
-```powershell
-$secret = '<the generated secret>'
-$salt = [Security.Cryptography.RandomNumberGenerator]::GetBytes(16)
-$hash = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2($secret, $salt, 100000, 'SHA256', 32)
-"$([Convert]::ToBase64String($salt)).$([Convert]::ToBase64String($hash))"
-```
+password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create three:
+`Aero.Fids.Client` (FIDS calling the Flight API), `Aero.Scanner.Client` (the Scanner calling the Flight API) and
+`Aero.TextMessageParser.Client`, from the AppHost parameters `fids-client-secret`, `scanner-client-secret` and
+`textmessageparser-client-secret`. To add one for another application (secret, hash, insert, token), follow
+[Clients](src/TextMessageParser/README.md#clients-client-id-and-secret) in the parser README.
 
 `TextMessageParser.http` reads the secret of `Aero.TextMessageParser.Client` from the environment variable
 `AERO_PARSER_CLIENT_SECRET`; set it before starting the editor. Do not write secrets into `.http` files.
 
 The AppHost reads these parameters from its user secrets: `postgres-password`, `rabbitmq-password`,
 `seed-admin-password`, `seed-normal-password`, `seed-readonly-password`, `tenancy-encryption-key`
-(base64, 32 bytes), `fids-jwt-key`, `flight-jwt-key`, `textparser-jwt-key` and `fids-client-secret`. The JWT keys must be at
-least 32 bytes long.
+(base64, 32 bytes), `fids-jwt-key`, `flight-jwt-key`, `textmessageparser-jwt-key`, `scanner-jwt-key`,
+`fids-client-secret`, `scanner-client-secret` and `textmessageparser-client-secret`. The JWT keys must be at least
+32 bytes long.
 
 ## Database migrations
 

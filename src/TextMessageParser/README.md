@@ -269,4 +269,94 @@ before it are not converted.
 The API takes messages and nothing else: `POST /api/textmessages` (needs a client token) and
 `POST /api/textparser-auth/client-token`. The consumer of the events is `Aero.Scanner.DataExchange`
 (`BaggageMessageConsumers`), which receives them for every tenant that has the TEXTPARSER and SCANNER interfaces and writes
-them to the BRS (Scanner) database through its inbox.
+them to the BRS (Scanner) database through its inbox. How an application gets a client id and secret is below.
+
+## Clients: client id and secret
+
+Clients are not parser configuration. Each one is a row in the `ClientApps` table of the tenant catalog database
+(`tenant`), read on every token request, so adding or changing one needs no restart. There is no admin screen or command
+for it; use SQL.
+
+An application needs two values: a `client_id` and a `secret`.
+
+| Column | Content |
+|---|---|
+| `Name` | The `client_id`, up to 35 characters, case-sensitive |
+| `TenantId` | The tenant (airport). It must exist, be active and have a text parser database |
+| `Secret` | PBKDF2-SHA256 hash of the secret (100,000 iterations) as `base64(salt).base64(hash)`, never the secret itself |
+| `BeginDateTime`, `EndDateTime` | Validity period; `EndDateTime` may be empty |
+
+The key is (`Name`, `TenantId`): a client that serves two airports needs one row per airport.
+
+The tenant migrations seed the built-in clients `Aero.Fids.Client`, `Aero.Scanner.Client` and
+`Aero.TextMessageParser.Client` and set their secrets from configuration (for the last one
+`ClientApps:TextMessageParser:Secret`, in development the AppHost parameter `textmessageparser-client-secret`). Give a
+new application its own `client_id`.
+
+### 1. Generate the secret and its hash
+
+PowerShell 7:
+
+```powershell
+$secret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$salt   = [Security.Cryptography.RandomNumberGenerator]::GetBytes(16)
+$hash   = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2($secret, $salt, 100000, 'SHA256', 32)
+"$([Convert]::ToBase64String($salt)).$([Convert]::ToBase64String($hash))"   # goes into the database
+$secret                                                                    # goes to the application
+```
+
+Hand the secret to the application's owner over a safe channel. It cannot be read back from the database.
+
+### 2. Insert the row
+
+In development the AppHost's PostgreSQL listens on port 5050; `psql` asks for the password (AppHost parameter
+`postgres-password`). Another environment has its own `tenant` database, so add the client there too.
+
+```powershell
+psql -h localhost -p 5050 -U postgres -d tenant
+```
+
+```sql
+INSERT INTO "ClientApps" ("Name", "TenantId", "Secret", "BeginDateTime", "EndDateTime")
+VALUES ('<client_id>', '<TENANT>', '<hash from step 1>', now(), NULL);
+```
+
+### 3. Get a token
+
+The direct development address is `http://localhost:5112`. To go through the gateway, use the address the Aspire
+dashboard shows for `api-gateway`.
+
+```powershell
+$base  = '<parser or gateway address>'
+$body  = @{ clientId = '<client_id>'; clientSecret = '<secret>' } | ConvertTo-Json
+$token = (Invoke-RestMethod -Method Post -Uri "$base/api/textparser-auth/client-token" `
+            -Headers @{ 'X-Tenant-Id' = '<TENANT>' } -ContentType 'application/json' -Body $body).data.token
+```
+
+A wrong client id or secret, or a row outside its validity period, is answered with 401.
+
+### 4. Submit a message
+
+The tenant comes from the token, so `X-Tenant-Id` is not needed.
+
+```powershell
+$message = "BSM`n.V/1L<AIRPORT>`n.F/<flight>/<date>/<destination>/<class>`n.N/<13-digit tag number>`nENDBSM"
+Invoke-RestMethod -Method Post -Uri "$base/api/textmessages" `
+    -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' `
+    -Body (@{ message = $message } | ConvertTo-Json)
+```
+
+`<13-digit tag number>` is the 10-digit bag tag followed by the 3-digit number of consecutive tags. The answer is 202,
+or 200 with `alreadyProcessed = true` for a resend (duplicates are detected per `client_id`). When the token expires
+(`Jwt:ExpiryMinutes`), request a new one; there is no refresh token.
+
+### Change or end a client
+
+Set a new secret (run step 1 again and store the new hash), or end the validity:
+
+```sql
+UPDATE "ClientApps" SET "Secret" = '<new hash>' WHERE "Name" = '<client_id>' AND "TenantId" = '<TENANT>';
+UPDATE "ClientApps" SET "EndDateTime" = now()   WHERE "Name" = '<client_id>' AND "TenantId" = '<TENANT>';
+```
+
+A token issued before the change stays valid until it expires.
