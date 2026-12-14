@@ -79,6 +79,15 @@ body {
     box-shadow: none !important;
 }
 
+/* No page scrolling behind the open flight detail pane; the reserved gutter keeps the grid from shifting. */
+html:has(.aero-detail-drawer) {
+    scrollbar-gutter: stable;
+}
+
+html:has(.aero-detail-drawer.mud-drawer--open) {
+    overflow: hidden;
+}
+
 /* Only the main menu is navy; other drawers (the flight detail panel) keep the light page color. */
 .mud-drawer.aero-nav-drawer {
     --mud-palette-drawer-background: #0f2a4a;

@@ -3,7 +3,7 @@
 
 @* The flight detail drawer shared by Movements and the Gantt: same docking, size and panel everywhere. *@
 <MudDrawer Open="@(Id is not null)" OpenChanged="OnOpenChangedAsync" Anchor="@_anchor"
-           Variant="DrawerVariant.Temporary" Elevation="4"
+           Variant="DrawerVariant.Temporary" Elevation="4" Class="aero-detail-drawer"
            Width="@(_anchor == Anchor.Bottom ? "100%" : _width)"
            Height="@(_anchor == Anchor.Bottom ? _height : "100%")"
            Style="@(_anchor == Anchor.Bottom ? "max-height:95vh" : "max-width:95vw")">
