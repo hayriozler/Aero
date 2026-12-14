@@ -171,6 +171,9 @@ public static class MetadataCatalog
 
     public static IEnumerable<IGrouping<string, MetadataEntity>> Groups => All.GroupBy(e => e.Group);
 
+    /// <summary>The menu group that a group sits inside, or null for a top-level group.</summary>
+    public static string? ParentGroup(string group) => group == _baggageGroup ? _layoutGroup : null;
+
     public static string GroupIcon(string group) => group switch
     {
         _layoutGroup => Icons.Material.Filled.Domain,

@@ -6,12 +6,21 @@
     <MudNavLink Href="rules" Icon="@Icons.Material.Outlined.Rule">Rules</MudNavLink>
 
     <MudNavGroup Title="Metadata Data" Icon="@Icons.Material.Filled.Storage" Expanded="false">
-        @foreach (var group in MetadataCatalog.Groups)
+        @foreach (var group in MetadataCatalog.Groups.Where(g => MetadataCatalog.ParentGroup(g.Key) is null))
         {
             <MudNavGroup Title="@group.Key" Icon="@MetadataCatalog.GroupIcon(group.Key)" Expanded="false">
                 @foreach (var entity in group)
                 {
                     <MudNavLink Href="@($"Metadata/{entity.Key}")" Icon="@entity.Icon">@entity.Title</MudNavLink>
+                }
+                @foreach (var child in MetadataCatalog.Groups.Where(g => MetadataCatalog.ParentGroup(g.Key) == group.Key))
+                {
+                    <MudNavGroup Title="@child.Key" Icon="@MetadataCatalog.GroupIcon(child.Key)" Expanded="false">
+                        @foreach (var entity in child)
+                        {
+                            <MudNavLink Href="@($"Metadata/{entity.Key}")" Icon="@entity.Icon">@entity.Title</MudNavLink>
+                        }
+                    </MudNavGroup>
                 }
             </MudNavGroup>
         }
