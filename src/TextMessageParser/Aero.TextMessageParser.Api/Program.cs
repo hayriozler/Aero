@@ -64,8 +64,13 @@ builder.Services.AddOptions<DuplicateDetectionOptions>()
     .Bind(builder.Configuration.GetSection(DuplicateDetectionOptions.Section))
     .Validate(o => o.Window > TimeSpan.Zero, "DuplicateDetection:Window must be a positive time span.")
     .ValidateOnStart();
+builder.Services.AddOptions<MessageRetentionOptions>()
+    .Bind(builder.Configuration.GetSection(MessageRetentionOptions.Section))
+    .Validate(o => o.Days > 0, "MessageRetention:Days must be a positive number of days.")
+    .ValidateOnStart();
 builder.Services.AddOpenApi();
 builder.Services.AddHostedService<MessageProcessingService>();
+builder.Services.AddHostedService<MessageRetentionService>();
 
 // Parsed events go to the BRS over RabbitMQ. Without a configured broker the service still accepts and parses messages.
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("rabbitmq")))
