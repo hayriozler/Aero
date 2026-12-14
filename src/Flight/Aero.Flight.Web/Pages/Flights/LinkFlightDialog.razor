@@ -65,11 +65,11 @@
     private FlightOption? ToOption(MergedFlightRow row)
     {
         if (IsArrival)
-            return row.DepartureId is { } departureId && row.Std is { } std && std > MetadataTime
+            return row.DepartureId is { } departureId && !BilledFlight.Is(row.DepartureStatus) && row.Std is { } std && std > MetadataTime
                 ? new FlightOption(departureId, $"{row.FlightCode} — {row.FlightDate:dd/MM/yyyy} STD {row.Std:HH:mm}")
                 : null;
 
-        return row.ArrivalId is { } arrivalId && row.Sta is { } sta && sta < MetadataTime
+        return row.ArrivalId is { } arrivalId && !BilledFlight.Is(row.ArrivalStatus) && row.Sta is { } sta && sta < MetadataTime
             ? new FlightOption(arrivalId, $"{row.FlightCode} — {row.FlightDate:dd/MM/yyyy} STA {row.Sta:HH:mm}")
             : null;
     }

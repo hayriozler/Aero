@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,11 +17,13 @@ public sealed class FlightAutoLinker(IFlightDbContext db) : IFlightAutoLinker
 {
     public async Task TryLinkArrivalAsync(ArrivalFlight flight, CancellationToken ct)
     {
-        if (flight.DepartureFlightId is not null || string.IsNullOrWhiteSpace(flight.AircraftCode))
+        if (flight.DepartureFlightId is not null || string.IsNullOrWhiteSpace(flight.AircraftCode)
+            || flight.Status == FlightStatusCodes.Billed)
             return;
 
         var match = await db.Query<DepartureFlight>()
-            .Where(d => d.AircraftCode == flight.AircraftCode && d.ArrivalFlightId == null && d.Std > flight.Sta)
+            .Where(d => d.AircraftCode == flight.AircraftCode && d.ArrivalFlightId == null && d.Std > flight.Sta
+                && d.Status != FlightStatusCodes.Billed)
             .OrderBy(d => d.Std)
             .FirstOrDefaultAsync(ct);
         if (match is null)
@@ -33,11 +36,13 @@ public sealed class FlightAutoLinker(IFlightDbContext db) : IFlightAutoLinker
 
     public async Task TryLinkDepartureAsync(DepartureFlight flight, CancellationToken ct)
     {
-        if (flight.ArrivalFlightId is not null || string.IsNullOrWhiteSpace(flight.AircraftCode))
+        if (flight.ArrivalFlightId is not null || string.IsNullOrWhiteSpace(flight.AircraftCode)
+            || flight.Status == FlightStatusCodes.Billed)
             return;
 
         var match = await db.Query<ArrivalFlight>()
-            .Where(a => a.AircraftCode == flight.AircraftCode && a.DepartureFlightId == null && a.Sta < flight.Std)
+            .Where(a => a.AircraftCode == flight.AircraftCode && a.DepartureFlightId == null && a.Sta < flight.Std
+                && a.Status != FlightStatusCodes.Billed)
             .OrderByDescending(a => a.Sta)
             .FirstOrDefaultAsync(ct);
         if (match is null)

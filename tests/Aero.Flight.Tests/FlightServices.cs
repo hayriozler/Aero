@@ -24,6 +24,9 @@ internal static class FlightServices
         public Task CloseAllIfCompletedAsync(DepartureFlight flight, CancellationToken ct) => Task.CompletedTask;
     }
 
+    public static IRuleEngine Rules { get; } = new NoRules();
+    public static IResourceAutoCloseService AutoClose { get; } = new NoAutoClose();
+
     // AYT is domestic (D, lower severity), LHR and JFK international (I).
     public static async Task<AeroFlightDbContext> ContextAsync(string name)
     {

@@ -80,6 +80,7 @@ public partial class FlightEditPanel
 
         _model.FlightNumber = d.FlightNumber;
         _model.StatusCode = d.Status;
+        _storedStatus = d.Status;
 
         var local = TimeZoneManager.ToLocal(d.Sta, _timeZoneManager);
         _model.ScheduledDate = local.Date;
@@ -130,6 +131,7 @@ public partial class FlightEditPanel
 
         _model.FlightNumber = d.FlightNumber;
         _model.StatusCode = d.Status;
+        _storedStatus = d.Status;
 
         var local = TimeZoneManager.ToLocal(d.Std, _timeZoneManager);
         _model.ScheduledDate = local.Date;

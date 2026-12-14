@@ -248,7 +248,7 @@ window.ganttTimeline = (function () {
                 const itemData = instance.itemDataSet.get(props.item);
                 if (!itemData) return;
 
-                showContextMenu(e.clientX, e.clientY, [
+                const entries = [
                     {
                         label: 'Flight detail',
                         onClick: () => {
@@ -289,7 +289,9 @@ window.ganttTimeline = (function () {
                                 .catch((err) => console.warn('ganttTimeline: OnDeleteResourceAsync invoke failed.', err));
                         },
                     },
-                ]);
+                ];
+                // A billed flight's bar only opens the flight.
+                showContextMenu(e.clientX, e.clientY, itemData.billed ? entries.slice(0, 1) : entries);
                 return;
             }
 

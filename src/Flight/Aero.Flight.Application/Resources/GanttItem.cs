@@ -10,4 +10,5 @@ public sealed record GanttItem(
     string FlightDisplay,
     string Direction,
     string? State = null,
-    string? Color = null);
+    string? Color = null,
+    bool Billed = false);

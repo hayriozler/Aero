@@ -61,7 +61,8 @@
                 <div @onclick:stopPropagation="true">
                     <MudTextField T="string" Value="@(context.Item.Registration ?? "")"
                                   ValueChanged="@(v => UpdateRegistrationAsync(context.Item, v))"
-                                  Immediate="false" Margin="Margin.Dense" Variant="Variant.Text" Style="min-width:100px" />
+                                  Immediate="false" Margin="Margin.Dense" Variant="Variant.Text" Style="min-width:100px"
+                                  Disabled="@(!CanEditRegistration(context.Item))" />
                 </div>
             </CellTemplate>
         </TemplateColumn>
@@ -79,6 +80,7 @@
                     <div @onclick:stopPropagation="true">
                         <CodeSelect Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: true, v ?? ""))"
+                                    Disabled="@BilledFlight.Is(context.Item.ArrivalStatus)"
                                     InputClass="@StatusColorClass(context.Item.ArrivalStatus)"
                                     ColorFunc="@StatusColor" Style="min-width:110px" />
                     </div>
@@ -98,6 +100,7 @@
                     <div @onclick:stopPropagation="true">
                         <CodeSelect Options="TerminalSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalTerminalCode ?? "")"
                                     ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: true, v ?? ""))"
+                                    Disabled="@BilledFlight.Is(context.Item.ArrivalStatus)"
                                     Clearable="true" Style="min-width:90px" />
                     </div>
                 }
@@ -122,6 +125,7 @@
                     <div @onclick:stopPropagation="true">
                         <CodeSelect Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: false, v ?? ""))"
+                                    Disabled="@BilledFlight.Is(context.Item.DepartureStatus)"
                                     InputClass="@StatusColorClass(context.Item.DepartureStatus)"
                                     ColorFunc="@StatusColor" Style="min-width:110px" />
                     </div>
@@ -141,6 +145,7 @@
                     <div @onclick:stopPropagation="true">
                         <CodeSelect Options="TerminalSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureTerminalCode ?? "")"
                                     ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: false, v ?? ""))"
+                                    Disabled="@BilledFlight.Is(context.Item.DepartureStatus)"
                                     Clearable="true" Style="min-width:90px" />
                     </div>
                 }
@@ -503,9 +508,9 @@
         try
         {
             var code = Blank(newRegistration);
-            if (row.ArrivalId is { } arrivalId)
+            if (row.ArrivalId is { } arrivalId && !BilledFlight.Is(row.ArrivalStatus))
                 await Flights.UpdateFlightRegistrationAsync("arrivals", arrivalId, code);
-            if (row.DepartureId is { } departureId)
+            if (row.DepartureId is { } departureId && !BilledFlight.Is(row.DepartureStatus))
                 await Flights.UpdateFlightRegistrationAsync("departures", departureId, code);
 
             Snackbar.Add("Registration updated.", Severity.Success);
@@ -520,6 +525,11 @@
             Snackbar.Add("Could not reach the API while updating registration.", Severity.Error);
         }
     }
+
+    // The registration cell serves both legs of the row; a billed leg keeps its own.
+    private static bool CanEditRegistration(MergedFlightRow row) =>
+        (row.ArrivalId is not null && !BilledFlight.Is(row.ArrivalStatus))
+        || (row.DepartureId is not null && !BilledFlight.Is(row.DepartureStatus));
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

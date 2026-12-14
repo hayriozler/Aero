@@ -1,4 +1,5 @@
 using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Web.Services.Flights;
 using Aero.Flight.Web.Services.Metadatas;
 using Aero.Shared.Application.Managers;
 using Microsoft.AspNetCore.Components;
@@ -87,13 +88,17 @@ public partial class FlightEditPanel : IAsyncDisposable
     private string _airlineCode = "";
     private DateOnly _flightDate;
     private long? _linkedFlightId;
+    private string _storedStatus = "";
     private List<MetadataOption> _countryTypes = [];
     private List<MetadataOption> _flightTypes = [];
     private List<FlightStatusOption> _flightStatuses = [];
     private List<MetadataOption> _terminals = [];
     private IReadOnlyDictionary<string, string> _statusColors = new Dictionary<string, string>();
 
-    private bool IsLocked => _flightStatuses.Any(s =>
+    // The stored status, so picking BIL in the list does not lock the panel before the save.
+    private bool IsBilled => BilledFlight.Is(_storedStatus);
+
+    private bool IsLocked => IsBilled || _flightStatuses.Any(s =>
         string.Equals(s.Code, _model.StatusCode, StringComparison.OrdinalIgnoreCase) && !s.IsUpdatable);
 
     private string GateResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/gates";

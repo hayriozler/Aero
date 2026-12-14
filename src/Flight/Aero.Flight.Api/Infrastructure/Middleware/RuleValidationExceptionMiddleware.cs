@@ -1,3 +1,4 @@
+using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
 using Aero.Shared.WebUtilities;
 
@@ -14,6 +15,10 @@ public sealed class RuleValidationExceptionMiddleware(RequestDelegate next)
         catch (RuleValidationException ex)
         {
             await ApiResult.BadRequest(ctx, "RULE_VALIDATION_FAILED", ex.Message).ExecuteAsync(ctx);
+        }
+        catch (BilledFlightException ex)
+        {
+            await ApiResult.Conflict(ctx, "FLIGHT_BILLED", ex.Message).ExecuteAsync(ctx);
         }
     }
 }

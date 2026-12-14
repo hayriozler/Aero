@@ -1,5 +1,6 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.OpsFlights.Queries;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
 using Aero.Shared.Application;
@@ -90,9 +91,12 @@ public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
         return [.. arrivals.Concat(departures).OrderBy(i => i.ScheduledTime)];
     }
 
-    private IQueryable<ArrivalFlight> Arrivals(GetUnassignedFlightsQuery query) => (query.Filter ?? FlightFilter.None).Arrivals(db.Query<ArrivalFlight>());
+    // A billed flight takes no new resource, so it is not offered.
+    private IQueryable<ArrivalFlight> Arrivals(GetUnassignedFlightsQuery query) =>
+        (query.Filter ?? FlightFilter.None).Arrivals(db.Query<ArrivalFlight>()).Where(f => f.Status != FlightStatusCodes.Billed);
 
-    private IQueryable<DepartureFlight> Departures(GetUnassignedFlightsQuery query) => (query.Filter ?? FlightFilter.None).Departures(db.Query<DepartureFlight>());
+    private IQueryable<DepartureFlight> Departures(GetUnassignedFlightsQuery query) =>
+        (query.Filter ?? FlightFilter.None).Departures(db.Query<DepartureFlight>()).Where(f => f.Status != FlightStatusCodes.Billed);
 
     private static (DateTimeOffset From, DateTimeOffset To) Range(GetUnassignedFlightsQuery query) => (
         new DateTimeOffset(query.FromDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),

@@ -7,6 +7,7 @@ public static class FlightStatusCodes
 {
     public const string Scheduled = "SKD";
     public const string Cancelled = "XLD";
+    public const string Billed = "BIL";
     public const string OffBlock = "OFB";
     public const string Departed = "OFF";
 }

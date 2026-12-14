@@ -40,7 +40,8 @@ public sealed record GanttItem(
     string FlightDisplay,
     string Direction,
     string? State = null,
-    string? Color = null);
+    string? Color = null,
+    bool Billed = false);
 
 public sealed record GanttColors(string Open, string Closed, string Other);
 

@@ -252,21 +252,7 @@
                 .Select(code => (object)new { id = code, content = code })
                 .ToArray();
 
-            items = ganttItems
-                .Select(item => (object)new
-                {
-                    id = item.Id,
-                    flightId = item.FlightId,
-                    itemDirection = item.Direction,
-                    group = item.ResourceCode,
-                    content = $"{item.FlightDisplay} ({DirectionLetter(item.Direction)}) · {FormatLocal(item.Start)}–{FormatLocal(item.End)}",
-                    title = $"{item.FlightDisplay} ({item.Direction})\n{FormatFull(item.Start)} – {FormatFull(item.End)}" + (item.State is null ? "" : $"\n{item.State}"),
-                    start = ToLocalWallClock(item.Start),
-                    end = ToLocalWallClock(item.End),
-                    className = "gantt-item",
-                    style = item.Color is null ? null : $"background-color:{item.Color} !important;border-color:{item.Color} !important;",
-                })
-                .ToArray();
+            items = ganttItems.Select(ToTimelineItem).ToArray();
 
             try
             {
@@ -681,6 +667,33 @@
         {
             Snackbar.Add("Could not reach the API while pasting the resource.", Severity.Error);
         }
+    }
+
+    private object ToTimelineItem(GanttItem item)
+    {
+        var bar = new Dictionary<string, object?>
+        {
+            ["id"] = item.Id,
+            ["flightId"] = item.FlightId,
+            ["itemDirection"] = item.Direction,
+            ["group"] = item.ResourceCode,
+            ["content"] = $"{item.FlightDisplay} ({DirectionLetter(item.Direction)}) · {FormatLocal(item.Start)}–{FormatLocal(item.End)}",
+            ["title"] = $"{item.FlightDisplay} ({item.Direction})\n{FormatFull(item.Start)} – {FormatFull(item.End)}"
+                + (item.State is null ? "" : $"\n{item.State}") + (item.Billed ? "\nBilled, read-only" : ""),
+            ["start"] = ToLocalWallClock(item.Start),
+            ["end"] = ToLocalWallClock(item.End),
+            ["className"] = "gantt-item",
+            ["style"] = item.Color is null ? null : $"background-color:{item.Color} !important;border-color:{item.Color} !important;",
+        };
+
+        // Only set on a billed bar: the key, even when true, would override what the chart allows.
+        if (item.Billed)
+        {
+            bar["editable"] = false;
+            bar["billed"] = true;
+        }
+
+        return bar;
     }
 
     private string ToLocalWallClock(DateTimeOffset value) =>

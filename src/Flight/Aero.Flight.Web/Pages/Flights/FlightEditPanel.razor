@@ -47,11 +47,11 @@ else
                 </MudTooltip>
                 <MudTooltip Text="Delete">
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
-                                   OnClick="DeleteAsync" Disabled="@(_saving || _deleting)" />
+                                   OnClick="DeleteAsync" Disabled="@(IsBilled || _saving || _deleting)" />
                 </MudTooltip>
                 <MudTooltip Text="Save">
                     <MudIconButton Icon="@Icons.Material.Filled.Save" Color="Color.Primary"
-                                   OnClick="SaveAsync" Disabled="@(_saving || _deleting)" />
+                                   OnClick="SaveAsync" Disabled="@(IsBilled || _saving || _deleting)" />
                 </MudTooltip>
             </div>
         </div>
@@ -83,7 +83,13 @@ else
             </div>
         }
 
-        @if (IsLocked)
+        @if (IsBilled)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
+                This flight is billed. It is read-only and its status cannot change.
+            </MudAlert>
+        }
+        else if (IsLocked)
         {
             <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
                 Status "@_model.StatusCode" is locked — only Status can be changed. Pick a different status to edit the rest of the flight.
@@ -107,7 +113,7 @@ else
                         </MudItem>
                         <MudItem xs="12" md="3">
                             <CodeSelect Options="@(_flightStatuses.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.StatusCode" Label="Status" Required="true"
-                                        RequiredError="Status is required" />
+                                        RequiredError="Status is required" Disabled="@IsBilled" />
                             <div class="mt-1">
                                 <MudChip T="string" Size="Size.Small" Color="@StatusColor(_model.StatusCode)">@_model.StatusCode</MudChip>
                             </div>
