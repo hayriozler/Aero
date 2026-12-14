@@ -15,7 +15,7 @@
 </div>
 
 <div class="d-flex align-center mb-3" style="gap:16px; flex-wrap:wrap">
-    <CodeSelect Options="@(_resourceTypes.Select(o => new CodeSelectOption(o.ApiType, o.Label)))" Value="_selectedType" ValueChanged="OnTypeChangedAsync" Label="Resource Type"
+    <CodeSelect Options="@(_resourceTypes.Select(o => new CodeSelectOption(o.ApiType, o.Label)))" Value="@_selectedType" ValueChanged="@(v => OnTypeChangedAsync(v!))" Label="Resource Type"
                 Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px" />
     <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
