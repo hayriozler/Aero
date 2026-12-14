@@ -46,6 +46,12 @@
                                                     Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                         break;
 
+                                    case RefFieldType.Autocomplete when IsAirlineField(field):
+                                        <AirlineSelect Value="@GetString(field.Name)" ValueChanged="@(v => _values[field.Name] = v)"
+                                                       Label="@field.Label" Required="@field.Required" RequiredError="@($"{field.Label} is required")"
+                                                       Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                        break;
+
                                     case RefFieldType.Autocomplete:
                                         <CodeSelect Value="@GetString(field.Name)" ValueChanged="@(v => _values[field.Name] = v)"
                                                     SearchFunc="@((string search, CancellationToken _) => SearchOptionsAsync(field.Name, search))"
@@ -159,13 +165,16 @@
         foreach (var field in Entity.Fields.Where(f => f.Options is not null))
             _options[field.Name] = [.. field.Options!.Select(o => (o.Code, o.Label))];
 
-        var selectFields = Entity.Fields.Where(f => f.Type is RefFieldType.Select or RefFieldType.Autocomplete && f.OptionsRoute is not null).ToList();
+        var selectFields = Entity.Fields.Where(f => f.Type is RefFieldType.Select or RefFieldType.Autocomplete && f.OptionsRoute is not null && !IsAirlineField(f)).ToList();
         var loaded = await Task.WhenAll(selectFields.Select(f => LoadOptionsAsync(f.OptionsRoute!)));
         for (var i = 0; i < selectFields.Count; i++)
             _options[selectFields[i].Name] = loaded[i];
 
         _ready = true;
     }
+
+    // AirlineSelect loads and labels its own list.
+    private static bool IsAirlineField(RefField field) => field.OptionsRoute == MetadataCatalog.RouteOf("airlines");
 
     private async Task<List<(string Code, string Label)>> LoadOptionsAsync(string route)
     {
@@ -219,7 +228,7 @@
 
     // Options are already fully loaded in-memory (see OnInitializedAsync) — filtering here is a
     // synchronous in-memory scan, not a network round trip, so this stays fast even for a lookup
-    // with thousands of rows (e.g. parent airline) where rendering every option as a MudSelectItem
+    // with thousands of rows (e.g. airports) where rendering every option as a MudSelectItem
     // would not.
     private Task<IEnumerable<string>> SearchOptionsAsync(string fieldName, string? search)
     {

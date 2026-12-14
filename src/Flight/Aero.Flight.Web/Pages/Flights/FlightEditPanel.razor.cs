@@ -202,12 +202,11 @@ public partial class FlightEditPanel : IAsyncDisposable
         }
     }
 
-    // Aircraft (~28k rows) and Airlines (~5.6k rows) are far too large for a fully-enumerated
+    // Aircraft (~28k rows) is far too large for a fully-enumerated
     // dropdown — rendering every option freezes the page. These search the server (small paged
     // result) as the user types instead of preloading the whole Metadata table into the browser.
     private Task<IEnumerable<string>> SearchAircraftAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("aircraft"), search, ct);
     private Task<IEnumerable<string>> SearchAircraftTypesAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("aircrafttypes"), search, ct);
-    private Task<IEnumerable<string>> SearchAirlinesAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("airlines"), search, ct);
 
     // Origin/Destination and Divert all pick from the same airports list and share the same
     // code -> "Code — Name" label lookup, unlike the plain-code SearchCodesAsync above.

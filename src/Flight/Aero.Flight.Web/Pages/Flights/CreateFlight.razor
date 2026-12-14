@@ -38,9 +38,8 @@
                               Placeholder="e.g., TK 2563" />
             </MudItem>
             <MudItem xs="12" md="4">
-                <CodeSelect @bind-Value="_model.AirlineCode" Label="Carrier" Required="true"
-                            RequiredError="Carrier is required" SearchFunc="SearchAirlinesAsync"
-                            ToStringFunc="@(code => LabelFor(_airlineLabels, code))" />
+                <AirlineSelect @bind-Value="_model.AirlineCode" Label="Carrier" Required="true"
+                               RequiredError="Carrier is required" />
             </MudItem>
         </MudGrid>
 
@@ -111,7 +110,6 @@
     private readonly FlightFormModel _model = new();
     private static readonly string[] _movementTypes = ["Arrival", "Departure"];
     private List<MetadataOption> _flightTypes = [];
-    private Dictionary<string, string> _airlineLabels = [];
     private Dictionary<string, string> _airportLabels = [];
     private Dictionary<string, string> _aircraftTypeLabels = [];
     private Dictionary<string, string> _aircraftLabels = [];
@@ -129,15 +127,13 @@
         try
         {
             var flightTypesTask = LoadMetadataOptionsAsync(MetadataCatalog.RouteOf("flighttypes"));
-            var airlineLabelsTask = LoadCodeLabelsAsync(MetadataCatalog.RouteOf("airlines"), "name");
             var airportLabelsTask = LoadCodeLabelsAsync(MetadataCatalog.RouteOf("airports"), "name");
             var aircraftTypeLabelsTask = LoadCodeLabelsAsync(MetadataCatalog.RouteOf("aircrafttypes"), "model");
             var aircraftLabelsTask = LoadCodeLabelsAsync(MetadataCatalog.RouteOf("aircraft"), "owner");
 
-            await Task.WhenAll(flightTypesTask, airlineLabelsTask, airportLabelsTask, aircraftTypeLabelsTask, aircraftLabelsTask);
+            await Task.WhenAll(flightTypesTask, airportLabelsTask, aircraftTypeLabelsTask, aircraftLabelsTask);
 
             _flightTypes = await flightTypesTask;
-            _airlineLabels = await airlineLabelsTask;
             _airportLabels = await airportLabelsTask;
             _aircraftTypeLabels = await aircraftTypeLabelsTask;
             _aircraftLabels = await aircraftLabelsTask;
@@ -148,11 +144,10 @@
         }
     }
 
-    // Airlines (~5.6k rows), Aircraft (~28k rows), Airports and AircraftTypes are far too large for
+    // Aircraft (~28k rows), Airports and AircraftTypes are far too large for
     // a fully-enumerated dropdown — rendering every option freezes the page. These search the
     // cached full list (one fetch per tenant, see MetadataDataClient.GetAllAsync) as the
     // user types instead.
-    private Task<IEnumerable<string>> SearchAirlinesAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("airlines"), search, ct);
     private Task<IEnumerable<string>> SearchAircraftAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("aircraft"), search, ct);
     private Task<IEnumerable<string>> SearchAircraftTypesAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("aircrafttypes"), search, ct);
     private Task<IEnumerable<string>> SearchAirportsAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("airports"), search, ct);

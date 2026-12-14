@@ -96,7 +96,7 @@ else
                     <MudText Typo="Typo.subtitle2" Class="mb-3">Core Identifiers</MudText>
                     <MudGrid Spacing="3" Class="mb-4">
                         <MudItem xs="12" md="3">
-                            <MudTextField Value="@_airlineCode" Label="Airline" ReadOnly="true" />
+                            <AirlineSelect Value="@_airlineCode" Label="Airline" ReadOnly="true" />
                         </MudItem>
                         <MudItem xs="12" md="3">
                             <MudTextField @bind-Value="_model.FlightNumber" Label="Flight Number" Required="true"
@@ -166,8 +166,8 @@ else
                                         SearchFunc="SearchAircraftTypesAsync" Disabled="@IsLocked" />
                         </MudItem>
                         <MudItem xs="12" md="4">
-                            <CodeSelect @bind-Value="_model.OperatingAirlineCode" Label="Operating Airline" Clearable="true"
-                                        SearchFunc="SearchAirlinesAsync" Disabled="@IsLocked" />
+                            <AirlineSelect @bind-Value="_model.OperatingAirlineCode" Label="Operating Airline" Clearable="true"
+                                           Disabled="@IsLocked" />
                         </MudItem>
                     </MudGrid>
 

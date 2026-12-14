@@ -1,0 +1,82 @@
+@using Aero.Flight.Web.Services.Metadatas
+@inject IMetadataClient Metadata
+
+@* The one airline picker of this app: lists and shows "CODE — Name", searches by code or name, and
+   the value stays the airline code. *@
+@if (ReadOnly)
+{
+    <MudTextField T="string" Value="@LabelOf(Value)" Label="@Label" ReadOnly="true" />
+}
+else
+{
+    @* The key redraws the text of the current value once the names have arrived. *@
+    <CodeSelect @key="_airlines.Count" Value="@Value" ValueChanged="ValueChanged" SearchFunc="SearchAsync"
+                ToStringFunc="LabelOf" Label="@Label" Required="@Required" RequiredError="@RequiredError"
+                Clearable="@Clearable" Disabled="@Disabled" Margin="@Margin" Variant="@Variant" Style="@Style" />
+}
+
+@code {
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public string RequiredError { get; set; } = "Required";
+
+    [Parameter]
+    public bool Clearable { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public Margin Margin { get; set; } = Margin.None;
+
+    [Parameter]
+    public Variant Variant { get; set; } = Variant.Text;
+
+    [Parameter]
+    public string? Style { get; set; }
+
+    // There are thousands of airlines: rendering them all freezes the page, typing narrows the list.
+    private const int _listLimit = 50;
+
+    private IReadOnlyList<AirlineOption> _airlines = [];
+    private Dictionary<string, string> _labels = [];
+    private Task _load = Task.CompletedTask;
+
+    protected override Task OnInitializedAsync() => _load = LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _airlines = AirlineOptions.FromRows(await Metadata.GetAllAsync(MetadataCatalog.RouteOf("airlines")));
+            _labels = _airlines.ToDictionary(a => a.Code, a => a.Label, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            // The picker then shows bare codes and offers no matches.
+        }
+    }
+
+    private async Task<IEnumerable<string>> SearchAsync(string search, CancellationToken ct)
+    {
+        await _load;
+        return AirlineOptions.Search(_airlines, search, _listLimit);
+    }
+
+    private string LabelOf(string? code) =>
+        string.IsNullOrWhiteSpace(code) ? "" : _labels.GetValueOrDefault(code, code);
+}

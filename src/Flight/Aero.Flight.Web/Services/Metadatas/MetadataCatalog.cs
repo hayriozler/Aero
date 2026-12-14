@@ -52,7 +52,7 @@ public static class MetadataCatalog
         new("parkpositions", "Parking Positions", _layoutGroup, Icons.Material.Filled.LocalParking, "/api/metadata/parkpositions", false,
             [C("code", "Code"),  C("parkingPositionTypeCode", "Type"), C("description", "Description"), C("capacity", "Capacity")],
             [T("code", "Code", true, 10), T("parkingPositionTypeCode", "Parking Position Type Code", false, 10),
-             T("description", "Description", false, 200), N("capacity", "Capacity"),T("airlineCode", "Airline Code", false, 3),
+             T("description", "Description", false, 200), N("capacity", "Capacity"),A("airlineCode", "Airline Code", "/api/metadata/airlines"),
              D("latitude", "Latitude"), D("longitude", "Longitude"), D("angle", "Angle")]),
 
         new("runways", "Runways", _layoutGroup, Icons.Material.Filled.Straighten, "/api/metadata/runways", false,

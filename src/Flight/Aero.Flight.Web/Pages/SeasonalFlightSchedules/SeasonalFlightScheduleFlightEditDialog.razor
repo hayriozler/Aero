@@ -17,7 +17,7 @@
                 </MudItem>
 
                 <MudItem xs="12" md="4">
-                    <MudTextField @bind-Value="_model.AirlineCode" Label="Airline Code" Required="true" MaxLength="3" />
+                    <AirlineSelect @bind-Value="_model.AirlineCode" Label="Airline" Required="true" />
                 </MudItem>
                 <MudItem xs="12" md="4">
                     <MudTextField @bind-Value="_model.FlightNumber" Label="Flight Number" Required="true" MaxLength="10" />

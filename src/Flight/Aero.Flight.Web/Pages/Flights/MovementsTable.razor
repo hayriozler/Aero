@@ -23,9 +23,8 @@
                   MaxLength="FlightNumberFormat.MaxLength" OnBlur="@(() => _search = FlightNumberFormat.Normalize(_search))"
                   Immediate="true" OnKeyDown="SearchOnEnterAsync"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:200px" />
-    <MudTextField T="string" @bind-Value="_airlineCode" Label="Airline" Placeholder="e.g. TK"
-                  Immediate="true" OnKeyDown="SearchOnEnterAsync"
-                  Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:160px" />
+    <AirlineSelect Value="@_airlineCode" ValueChanged="@(code => _airlineCode = code ?? "")" Label="Airline" Clearable="true"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:260px" />
     <CodeMultiSelect Options="@(_directionOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedDirections" SelectedValuesChanged="@(values => _selectedDirections = NormalizeMultiSelection(_selectedDirections, values, _allOption))" Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
     <CodeMultiSelect Options="@(_terminalOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedTerminals" SelectedValuesChanged="@(values => _selectedTerminals = NormalizeMultiSelection(_selectedTerminals, values, _allOption))" Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
     <CodeMultiSelect Options="@(_countryTypeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedCountryTypes" SelectedValuesChanged="@(values => _selectedCountryTypes = NormalizeMultiSelection(_selectedCountryTypes, values, _allOption))" Label="International/Domestic" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />

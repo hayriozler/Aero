@@ -1,18 +1,14 @@
 @using Aero.Flight.Contracts.Requests.Flights
 @using Aero.Flight.Contracts.Responses.Flights
 @using Aero.Flight.Web.Services.Flights
-@using Aero.Flight.Web.Services.Metadatas
-@inject IMetadataClient MetadataData
 
 <MudDialog>
     <DialogContent>
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="6">
-                    <CodeSelect @bind-Value="_model.AirlineCode" Label="Airline" Required="true"
-                                RequiredError="Airline is required" SearchFunc="SearchAirlinesAsync" ToStringFunc="@(code => code)">
-                        <ItemTemplate Context="code">@_airlineLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                    </CodeSelect>
+                    <AirlineSelect @bind-Value="_model.AirlineCode" Label="Airline" Required="true"
+                                   RequiredError="Airline is required" />
                 </MudItem>
                 <MudItem xs="12" md="6">
                     <MudTextField @bind-Value="_model.FlightNumber" Label="Flight Number" Required="true"
@@ -52,11 +48,6 @@
             _model.FlightNumber = e.FlightNumber;
         }
     }
-
-    private readonly Dictionary<string, string> _airlineLabels = new();
-
-    private Task<IEnumerable<string>> SearchAirlinesAsync(string search, CancellationToken ct) =>
-        MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("airlines"), search, _airlineLabels, ct);
 
     private async Task SubmitAsync()
     {
