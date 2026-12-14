@@ -1,10 +1,13 @@
+using Aero.Flight.Contracts.Metadatas;
+using Aero.Flight.Web.Shared;
 using MudBlazor;
 
 namespace Aero.Flight.Web.Services.Metadatas;
 
 public enum RefFieldType { Text, Number, Decimal, Bool, Select, Autocomplete }
 
-public sealed record RefField(string Name, string Label, RefFieldType Type, bool Required = false, int? MaxLength = null, string? OptionsRoute = null);
+public sealed record RefField(string Name, string Label, RefFieldType Type, bool Required = false, int? MaxLength = null, string? OptionsRoute = null,
+    IReadOnlyList<CodeSelectOption>? Options = null);
 
 public sealed record RefColumn(string Name, string Label);
 
@@ -27,6 +30,10 @@ public static class MetadataCatalog
     private const string _opsGroup = "Operations";
     private const string _statusGroup = "Statuses";
     private const string _lookupGroup = "Lookups";
+
+    // Declared before All, which reads it while it is being initialised.
+    private static readonly IReadOnlyList<CodeSelectOption> _unitOptions =
+        [.. HandlingUnits.All.Select(u => new CodeSelectOption(u.Code, $"{u.Code} — {u.Name}"))];
 
     public static readonly IReadOnlyList<MetadataEntity> All =
     [
@@ -132,7 +139,7 @@ public static class MetadataCatalog
 
         new("handlingservices", "Handling Services", _opsGroup, Icons.Material.Filled.Handyman, "/api/metadata/handlingservices", false,
             [C("code", "Code"), C("description", "Description"), C("unit", "Unit")],
-            [T("code", "Code", true, 10), T("description", "Description", false, 200), T("unit", "Unit", false, 20)]),
+            [T("code", "Code", true, 10), T("description", "Description", false, 200), F("unit", "Unit", _unitOptions, required: true)]),
 
 
         new("remarks", "Remarks", _opsGroup, Icons.Material.Filled.Comment, "/api/metadata/remarks", false,
@@ -187,5 +194,8 @@ public static class MetadataCatalog
         new(name, label, RefFieldType.Select, required, OptionsRoute: optionsRoute);
     private static RefField A(string name, string label, string optionsRoute, bool required = false) =>
         new(name, label, RefFieldType.Autocomplete, required, OptionsRoute: optionsRoute);
+    // A combo box over a fixed list, not over another metadata route.
+    private static RefField F(string name, string label, IReadOnlyList<CodeSelectOption> options, bool required = false) =>
+        new(name, label, RefFieldType.Select, required, Options: options);
     private static RefColumn C(string name, string label) => new(name, label);
 }

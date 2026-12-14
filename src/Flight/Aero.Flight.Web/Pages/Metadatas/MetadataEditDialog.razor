@@ -156,6 +156,9 @@
         // (`_ready`) until they've all landed — MudSelect only resolves its Value against whatever
         // MudSelectItems exist at the moment it's first rendered, so rendering it before its options
         // have loaded leaves it permanently blank even after the items arrive on a later render.
+        foreach (var field in Entity.Fields.Where(f => f.Options is not null))
+            _options[field.Name] = [.. field.Options!.Select(o => (o.Code, o.Label))];
+
         var selectFields = Entity.Fields.Where(f => f.Type is RefFieldType.Select or RefFieldType.Autocomplete && f.OptionsRoute is not null).ToList();
         var loaded = await Task.WhenAll(selectFields.Select(f => LoadOptionsAsync(f.OptionsRoute!)));
         for (var i = 0; i < selectFields.Count; i++)
