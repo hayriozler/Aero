@@ -232,12 +232,6 @@ else
                     </div>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Finance">
-                    <FlightFinanceTable GateResourceRoute="@GateResourceRoute" BeltResourceRoute="@BeltResourceRoute"
-                                        CounterResourceRoute="@(_isArrival ? null : CounterResourceRoute)"
-                                        ParkPositionResourceRoute="@ParkPositionResourceRoute" ServiceResourceRoute="@ServiceResourceRoute" />
-                </MudTabPanel>
-
                 <MudTabPanel Text="Load & Pax">
                     <MudText Typo="Typo.subtitle2" Class="mb-3">Passengers & Crew</MudText>
                     <MudGrid Spacing="3" Class="mb-6">

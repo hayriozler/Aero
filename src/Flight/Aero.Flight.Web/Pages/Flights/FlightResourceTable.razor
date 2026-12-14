@@ -44,10 +44,7 @@
         <MudTh>Actual Begin</MudTh>
         <MudTh>Plan End</MudTh>
         <MudTh>Actual End</MudTh>
-        @if (!HasCheckinClass)
-        {
-            <MudTh>Payer</MudTh>
-        }
+        <MudTh>Payer</MudTh>
         <MudTh>Free</MudTh>
         <MudTh></MudTh>
     </HeaderContent>
@@ -101,10 +98,7 @@
                                    OnDoubleClick="@(() => StampActualEndNowAsync(context))" />
             </div>
         </MudTd>
-        @if (!HasCheckinClass)
-        {
-            <MudTd DataLabel="Payer">@(context.PayerCompanyCode ?? "—")</MudTd>
-        }
+        <MudTd DataLabel="Payer">@(context.PayerCompanyCode ?? "—")</MudTd>
         <MudTd DataLabel="Free">
             @if (context.IsComplimentary)
             {
