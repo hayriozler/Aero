@@ -17,6 +17,7 @@ public static class DependencyInjection
         => services.InstallElements().InstallMessages().InstallProcessors()
             .AddScoped<ParsedBaggageWriter>()
             .AddScoped<ParsedEventOutbox>()
+            .AddScoped<TextMessagePurge>()
             .AddScoped<ITextMessageIntake, TextMessageIntake>()
             .AddSingleton<RawMessageParser>();
 

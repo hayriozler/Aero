@@ -56,6 +56,10 @@ internal sealed class ApiFactory(bool removeProcessingService, string? postgresC
                 services.AddSingleton(_ => new DbContextOptionsBuilder<TextMessageParserDbContext>().UseNpgsql(postgresConnectionString).Options);
                 services.AddScoped<TextMessageParserDbContext>();
             }
+            // Tests call the purge themselves.
+            foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
+                         && d.ImplementationType == typeof(MessageRetentionService)).ToList())
+                services.Remove(d);
             if (removeProcessingService)
             {
                 foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)

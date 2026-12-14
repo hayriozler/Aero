@@ -218,6 +218,26 @@ version. `id` is the id of the event and `bagTags` holds its one tag (empty for 
 **Migrations.** The older migrations were removed, the model starts from a new baseline; see the Migrations `README.md`.
 A new baseline does not upgrade a parser database that an older version created.
 
+## Retention
+
+Text messages are kept for `MessageRetention:Days` days (default 90) from their first receipt, because they hold passenger names,
+PNR and seat. Once a day, starting a minute after the service starts, `TextMessagePurge` deletes the older ones in the database of
+every active tenant that has one. Errors and events go with their message (cascade). Those hold the only other copies in this
+database: the quoted line in `ElementErrors`, the error text in `MessageErrors` and the event JSON. A tenant that fails is tried
+again after an hour.
+
+A message stays, however old, while:
+
+- it waits to be processed (`NOT_PROCESSED`, `PROCESSING`);
+- one of its events is not published yet. Without a RabbitMQ connection, or for a tenant without the Scanner interface, nothing is
+  published, so messages with events are never deleted there. The service logs a warning with the number held back;
+- it was received again within `DuplicateDetection:Window`. A sender that keeps retransmitting keeps the row;
+- it holds the last FOM or FCM of a flight dated yesterday (UTC, for airports behind UTC) or later, whose destinations the next BCM
+  carries on.
+
+Not covered: inactive tenants, database backups, application logs (Debug builds log SQL parameters), the RabbitMQ queues and the
+databases of the receivers.
+
 ## Publishing (outbox)
 
 `ParsedEventDispatcher` publishes, per tenant with a parser database and the Scanner interface, the events that are not marked
