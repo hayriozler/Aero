@@ -94,7 +94,7 @@ else
             <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Class="pa-4">
                 <MudTabPanel Text="General">
                     <MudText Typo="Typo.subtitle2" Class="mb-3">Core Identifiers</MudText>
-                    <MudGrid Spacing="3" Class="mb-6">
+                    <MudGrid Spacing="3" Class="mb-4">
                         <MudItem xs="12" md="3">
                             <MudTextField Value="@_airlineCode" Label="Airline" ReadOnly="true" />
                         </MudItem>
@@ -128,7 +128,7 @@ else
                     </MudGrid>
 
                     <MudText Typo="Typo.subtitle2" Class="mb-3">Schedule</MudText>
-                    <MudGrid Spacing="3" Class="mb-6">
+                    <MudGrid Spacing="3" Class="mb-4">
                         <MudItem xs="12" md="3">
                             <MudDatePicker @bind-Date="_model.ScheduledDate" Label="@(_isArrival ? "Scheduled Arrival Date" : "Scheduled Departure Date")" Required="true" Disabled="@IsLocked" DateFormat="@_dateFormat" />
                         </MudItem>
@@ -139,12 +139,36 @@ else
                         {
                             <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.EtaDate" Label="ETA Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
                             <MudItem xs="12" md="3"><TimeMaskTextField Time="_model.EtaTime" TimeChanged="OnEtaTimeChanged" Label="ETA Time" Disabled="@IsLocked" /></MudItem>
+                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.AtaDate" Label="ATA Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
+                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.AtaTime" Label="ATA Time" Disabled="@IsLocked" /></MudItem>
+                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.OnBlockDate" Label="On Block Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
+                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.OnBlockTime" Label="On Block Time" Disabled="@IsLocked" /></MudItem>
                         }
                         else
                         {
                             <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.EtdDate" Label="ETD Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
                             <MudItem xs="12" md="3"><TimeMaskTextField Time="_model.EtdTime" TimeChanged="OnEtdTimeChanged" Label="ETD Time" Disabled="@IsLocked" /></MudItem>
+                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.AtdDate" Label="ATD Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
+                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.AtdTime" Label="ATD Time" Disabled="@IsLocked" /></MudItem>
+                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.OffBlockDate" Label="Off Block Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
+                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.OffBlockTime" Label="Off Block Time" Disabled="@IsLocked" /></MudItem>
                         }
+                    </MudGrid>
+
+                    <MudText Typo="Typo.subtitle2" Class="mb-3">Aircraft & Handling</MudText>
+                    <MudGrid Spacing="3" Class="mb-4">
+                        <MudItem xs="12" md="4">
+                            <CodeSelect @bind-Value="_model.AircraftCode" Label="Aircraft Registration" Clearable="true"
+                                        SearchFunc="SearchAircraftAsync" Disabled="@IsLocked" />
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <CodeSelect @bind-Value="_model.AircraftTypeCode" Label="Aircraft Type" Clearable="true"
+                                        SearchFunc="SearchAircraftTypesAsync" Disabled="@IsLocked" />
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <CodeSelect @bind-Value="_model.OperatingAirlineCode" Label="Operating Airline" Clearable="true"
+                                        SearchFunc="SearchAirlinesAsync" Disabled="@IsLocked" />
+                        </MudItem>
                     </MudGrid>
 
                     <MudText Typo="Typo.subtitle2" Class="mb-3">Routing</MudText>
@@ -178,44 +202,6 @@ else
                     <MudDivider Class="my-4" />
 
                     <FlightRoutingTable RouteBase="@RoutingResourceRoute" ReadOnly="@IsLocked" OnRoutingChanged="RefreshCountryTypeAsync" />
-                </MudTabPanel>
-
-                <MudTabPanel Text="Operational Times">
-                    @if (_isArrival)
-                    {
-                        <MudGrid Spacing="3">
-                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.AtaDate" Label="ATA Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
-                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.AtaTime" Label="ATA Time" Disabled="@IsLocked" /></MudItem>
-                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.OnBlockDate" Label="On Block Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
-                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.OnBlockTime" Label="On Block Time" Disabled="@IsLocked" /></MudItem>
-                        </MudGrid>
-                    }
-                    else
-                    {
-                        <MudGrid Spacing="3">
-                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.AtdDate" Label="ATD Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
-                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.AtdTime" Label="ATD Time" Disabled="@IsLocked" /></MudItem>
-                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.OffBlockDate" Label="Off Block Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
-                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.OffBlockTime" Label="Off Block Time" Disabled="@IsLocked" /></MudItem>
-                        </MudGrid>
-                    }
-                </MudTabPanel>
-
-                <MudTabPanel Text="Aircraft & Handling">
-                    <MudGrid Spacing="3">
-                        <MudItem xs="12" md="4">
-                            <CodeSelect @bind-Value="_model.AircraftCode" Label="Aircraft Registration" Clearable="true"
-                                        SearchFunc="SearchAircraftAsync" Disabled="@IsLocked" />
-                        </MudItem>
-                        <MudItem xs="12" md="4">
-                            <CodeSelect @bind-Value="_model.AircraftTypeCode" Label="Aircraft Type" Clearable="true"
-                                        SearchFunc="SearchAircraftTypesAsync" Disabled="@IsLocked" />
-                        </MudItem>
-                        <MudItem xs="12" md="4">
-                            <CodeSelect @bind-Value="_model.OperatingAirlineCode" Label="Operating Airline" Clearable="true"
-                                        SearchFunc="SearchAirlinesAsync" Disabled="@IsLocked" />
-                        </MudItem>
-                    </MudGrid>
                 </MudTabPanel>
 
                 <MudTabPanel Text="Resources">
@@ -273,14 +259,6 @@ else
                         <MudItem xs="12" md="3"><MudNumericField T="decimal?" @bind-Value="_model.TotalWeight" Label="Total Weight" Min="0" Disabled="@IsLocked" /></MudItem>
                         <MudItem xs="12" md="3"><MudNumericField T="decimal?" @bind-Value="_model.EquipmentWeight" Label="Equipment Weight" Min="0" Disabled="@IsLocked" /></MudItem>
                         <MudItem xs="12" md="3"><MudNumericField T="decimal?" @bind-Value="_model.CabinLuggage" Label="Cabin Luggage" Min="0" Disabled="@IsLocked" /></MudItem>
-                    </MudGrid>
-                </MudTabPanel>
-
-                <MudTabPanel Text="Remarks">
-                    <MudGrid Spacing="3">
-                        <MudItem xs="12" md="8">
-                            <MudTextField @bind-Value="_model.Comment" Label="Public Comment" Lines="2" Disabled="@IsLocked" />
-                        </MudItem>
                     </MudGrid>
                 </MudTabPanel>
 
