@@ -56,12 +56,11 @@ public static class ParsedEventMessages
             Processing(data.Processing, data.Tag));
     }
 
-    /// <summary>The event must be loaded with its flight and the flight's destinations, when it has one.</summary>
     public static FlightEventResponse Response(DepartureFlightEvent e) =>
         new(e.Id, e.TextMessageId, e.MessageType, e.EventTimeUtc, e.AckRequest, e.SourceIndicator, e.AirlineCode,
             e.FlightNumber, e.FlightDate, e.Airport, e.Destination,
-            e.Flight?.NextDestination, e.Flight?.FinalDestination,
-            e.Flight is null ? (e.Destination is null ? [] : [e.Destination]) : [.. e.Flight.Destinations.OrderBy(d => d.Sequence).Select(d => d.Airport)],
+            e.Destinations.FirstOrDefault(), e.Destinations.LastOrDefault(),
+            e.Destinations.Count > 0 ? [.. e.Destinations] : e.Destination is null ? [] : [e.Destination],
             e.CreatedAtUtc, e.FlightDay);
 
     // Informational: the receiver decides what it keeps in order.

@@ -168,8 +168,7 @@ public class SpecAlignmentTests
         Check.Equal(expectedType, parsed.MessageType, "Message type.");
         Check.Equal("LH", parsed.AirlineCode, "Airline code.");
         Check.Equal("400", parsed.FlightNumber, "Flight number.");
-        Check.True(parsed.TagNumber is null && parsed.ParsedDepartureBaggageId is null, "A BCM names no bag.");
-        Check.True(!await db.ParsedDepartureBaggages.AnyAsync(TestContext.Current.CancellationToken), "A BCM creates no bag.");
+        Check.True(parsed.TagNumber is null, "A BCM names no bag.");
     }
 
     [Fact(DisplayName = "BRS policy: an invalid element that BRS does not use is skipped with a warning and the message is still processed")]

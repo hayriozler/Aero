@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Extensions;
@@ -13,43 +14,22 @@ namespace Aero.TextMessageParser.Api.Tests.Processing;
 /// <summary>
 /// The data migration on a real PostgreSQL database: a database in the state of the first migration, with the rows the old
 /// service wrote (one ParsedMessages row per text message, resends included), is migrated to the bag model and then the old
-/// tables are dropped.
+/// tables are dropped. The bag tables of that time are read with SQL: they were removed later.
 /// </summary>
 [Trait("Kind", "Postgres")]
 public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private const string _initial = "20261203113557_InitialCreate";
 
-    /// <summary>
-    /// The production model with its tables in the "messages" schema, which is where the database is until MoveSchemaToOps runs.
-    /// The conversion test stops at ParsedBaggageModel (the drop migration comes next) and reads the result through this model.
-    /// </summary>
-    private sealed class PreOpsSchemaContext(DbContextOptions<TextMessageParserDbContext> options) : TextMessageParserDbContext(options)
-    {
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-            // Same wiring as TestParserDbContext: the base class scans its own assembly only, the subclass lives in this one.
-            modelBuilder.ApplyConfigurationsFromAssembly(typeof(TextMessageParserDbContext).Assembly);
-            foreach (var type in modelBuilder.Model.GetEntityTypes().Where(e => e.ClrType.Assembly != typeof(TextMessage).Assembly).Select(e => e.ClrType).ToList())
-                modelBuilder.Ignore(type);
-            modelBuilder.Entity<TextMessage>().Ignore(nameof(TextMessage.ProcessingStatus)).Ignore(nameof(TextMessage.ConsumedAt)).Ignore(nameof(TextMessage.DedupSequence)); // added by later migrations
-            // The full flight date is added by a later migration.
-            foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => e.FindProperty("FlightDay") is not null).Select(e => e.ClrType).ToList())
-                modelBuilder.Entity(entity).Ignore("FlightDay");
-            // Before MoveSchemaToOps the tables are in the messages schema, and before RenameToDeparture they have no Departure prefix.
-            foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => e.GetSchema() == "ops"))
-            {
-                entity.SetSchema("messages");
-                entity.SetTableName(entity.GetTableName()!.Replace("Departure", string.Empty));
-                foreach (var property in entity.GetProperties())
-                    property.SetColumnName(property.GetColumnName().Replace("Departure", string.Empty));
-            }
-        }
-    }
+    private sealed record Message(long Id, string MessageType, string Text, string TextHash, int DuplicateCount, DateTime LastReceivedAt, string Identifier);
+    private sealed record Bag(string TagNumber, string Status, string? Destination, bool? AuthorityToLoad, string? Name, string? Seat, int Onwards, long LastTextMessageId);
+    private sealed record Event(long Id, long TextMessageId, string? TagNumber, string MessageType, long? BagId, bool IsConsumed, DateTime? ConsumedAt, string Data);
 
-    private static PreOpsSchemaContext CreatePreOpsContext(string connectionString) =>
-        new(new DbContextOptionsBuilder<TextMessageParserDbContext>().UseNpgsql(connectionString).Options);
+    private static async Task<int> CountAsync(TextMessageParserDbContext db, string table)
+    {
+        var sql = "SELECT COUNT(*)::int AS \"Value\" FROM " + table;
+        return (await db.Database.SqlQueryRaw<int>(sql).ToListAsync(TestContext.Current.CancellationToken)).Single();
+    }
 
     private static string MigrationEndingWith(TextMessageParserDbContext db, string suffix) =>
         db.Database.GetMigrations().Single(m => m.EndsWith(suffix, StringComparison.Ordinal));
@@ -124,50 +104,61 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
         await SeedLegacyAsync(db);
 
         await MigrateToAsync(db, MigrationEndingWith(db, "_ParsedBaggageModel"));
-        await using var legacy = CreatePreOpsContext(cs);
+        var ct = TestContext.Current.CancellationToken;
 
         // TextMessages: the log is intact (7 rows), the first copy counts the resends, hashes equal the C# hash.
-        var messages = await legacy.TextMessages.OrderBy(m => m.Id).ToListAsync(TestContext.Current.CancellationToken);
+        var messages = await db.Database.SqlQuery<Message>($"""
+            SELECT "Id", "MessageType", "Message" AS "Text", "TextHash", "DuplicateCount", "LastReceivedAt", "Header_Identifier" AS "Identifier"
+            FROM messages."TextMessages" ORDER BY "Id"
+            """).ToListAsync(ct);
         Check.Equal(7, messages.Count, "No text message is deleted.");
         Check.Equal(2, messages[0].DuplicateCount, "The first BSM counts the two resends.");
         Check.True(messages[0].LastReceivedAt == T0.AddMinutes(2), "Last receipt of the group.");
-        Check.Equal(TextMessageHash.Compute(messages[0].Message, "BSM"), messages[0].TextHash, "SQL hash equals the C# hash.");
+        Check.Equal(TextMessageHash.Compute(messages[0].Text, "BSM"), messages[0].TextHash, "SQL hash equals the C# hash.");
         Check.True(messages[1].TextHash == messages[0].TextHash + "#" + messages[1].Id && messages[2].TextHash == messages[0].TextHash + "#" + messages[2].Id,
             "Later legacy copies keep a suffixed hash so the unique index can exist.");
         Check.SequenceEqual(["BSM", "BSM", "BSM", "BSMCHG", "BSMDEL", "BUM", "BCMFOM"], messages.Select(m => m.MessageType), "Message types.");
-        Check.True(messages.Skip(3).All(m => m.TextHash == TextMessageHash.Compute(m.Message, m.Header.Identifier)), "Hash of the other messages.");
+        Check.True(messages.Skip(3).All(m => m.TextHash == TextMessageHash.Compute(m.Text, m.Identifier)), "Hash of the other messages.");
 
         // Bags.
-        var bags = await legacy.ParsedDepartureBaggages.Include(b => b.Passenger).Include(b => b.Onwards).OrderBy(b => b.TagNumber).ToListAsync(TestContext.Current.CancellationToken);
+        var bags = await db.Database.SqlQuery<Bag>($"""
+            SELECT b."TagNumber", b."Status", b."Destination", b."AuthorityToLoad", p."Name", p."SeatNumber" AS "Seat",
+                (SELECT COUNT(*)::int FROM messages."ParsedBaggageOnwards" o WHERE o."ParsedBaggageId" = b."Id") AS "Onwards", b."LastTextMessageId"
+            FROM messages."ParsedBaggages" b LEFT JOIN messages."ParsedPassengers" p ON p."Id" = b."PassengerId"
+            ORDER BY b."TagNumber"
+            """).ToListAsync(ct);
         Check.SequenceEqual(["0220123456", "0220123457", "0220999999"], bags.Select(b => b.TagNumber), "One bag per tag, not per message.");
-        Check.SequenceEqual([BaggageStatus.Active, BaggageStatus.Deleted, BaggageStatus.Unloaded], bags.Select(b => b.Status), "Status of the latest message.");
+        Check.SequenceEqual(["ACTIVE", "DELETED", "UNLOADED"], bags.Select(b => b.Status), "Status of the latest message.");
         Check.Equal("LHR", bags[0].Destination, "The CHG destination wins.");
-        Check.Equal("14C", bags[0].Passenger?.SeatNumber, "The CHG seat wins.");
-        Check.Equal("JOHN DOE", bags[1].Passenger?.Name, "A deleted bag keeps the data of its last BSM.");
+        Check.Equal("14C", bags[0].Seat, "The CHG seat wins.");
+        Check.Equal("JOHN DOE", bags[1].Name, "A deleted bag keeps the data of its last BSM.");
         Check.True(bags[1].AuthorityToLoad == true, "Authority from the BSM.");
-        Check.True(bags[2].PassengerId is null, "A BUM-only bag has no passenger.");
-        Check.SequenceEqual([1, 1, 0], bags.Select(b => b.Onwards.Count), "Onward flights survive a later CHG without .O.");
+        Check.True(bags[2].Name is null, "A BUM-only bag has no passenger.");
+        Check.SequenceEqual([1, 1, 0], bags.Select(b => b.Onwards), "Onward flights survive a later CHG without .O.");
         Check.True(bags[0].LastTextMessageId == messages[3].Id, "LastTextMessageId is the latest message of the bag.");
-        Check.Equal(1, await legacy.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken), "One passenger for the many rows.");
+        Check.Equal(1, await CountAsync(db, "messages.\"ParsedPassengers\""), "One passenger for the many rows.");
 
         // Events: one per (message, tag), the first tag keeps the id of the old row.
-        var events = await legacy.DepartureBaggageEvents.OrderBy(e => e.Id).ToListAsync(TestContext.Current.CancellationToken);
+        var events = await db.Database.SqlQuery<Event>($"""
+            SELECT "Id", "TextMessageId", "TagNumber", "MessageType", "ParsedBaggageId" AS "BagId", "IsConsumed", "ConsumedAt", "Data"::text AS "Data"
+            FROM messages."BaggageEvents" ORDER BY "Id"
+            """).ToListAsync(ct);
         Check.Equal(10, events.Count, "3 BSM x 2 tags + CHG + DEL + BUM + BCM.");
         Check.SequenceEqual([1L, 2, 3, 4, 5, 6, 7], events.Take(7).Select(e => e.Id), "Ids of the old rows are kept for the first tag.");
         Check.True(events[0].IsConsumed && events[0].ConsumedAt == T0.AddHours(1), "Consumed state is kept.");
         Check.True(events.Where(e => e.TextMessageId != messages[0].Id).All(e => !e.IsConsumed), "Unconsumed rows stay unconsumed, so consumers still get them.");
-        Check.True(events[6].TagNumber is null && events[6].ParsedDepartureBaggageId is null && events[6].MessageType == "BCMFOM", "The BCM has an event without a bag.");
-        var data = events[0].ReadData();
+        Check.True(events[6].TagNumber is null && events[6].BagId is null && events[6].MessageType == "BCMFOM", "The BCM has an event without a bag.");
+        var data = JsonSerializer.Deserialize<BaggageEventData>(events[0].Data, BaggageEventData.JsonOptions)!;
         Check.True(data.Passenger?.Name == "JOHN DOE" && data.Passenger.SeatNumber == "12A" && data.Onwards.Count == 1 && data.AuthorityToLoad == true,
             "The event data carries the passenger, the onward flight and the authority of the old row.");
 
         // The old tables are untouched.
-        Check.Equal(7, await legacy.Database.SqlQuery<int>($"""SELECT COUNT(*)::int AS "Value" FROM messages."ParsedMessages" """).SingleAsync(TestContext.Current.CancellationToken), "Old rows stay until the drop migration.");
+        Check.Equal(7, await CountAsync(db, "messages.\"ParsedMessages\""), "Old rows stay until the drop migration.");
 
         // New rows after the conversion: the event sequence continues after the kept ids. The pipeline needs the latest schema.
-        await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        await db.Database.MigrateAsync(ct);
         await SendAsync(db, BsmText(V, F, ".N/0220555555001", P), T0.AddDays(1));
-        Check.True((await db.DepartureBaggageEvents.MaxAsync(e => e.Id, TestContext.Current.CancellationToken)) > 10, "New events get ids after the converted ones.");
+        Check.True((await db.DepartureBaggageEvents.MaxAsync(e => e.Id, ct)) > 10, "New events get ids after the converted ones.");
     }
 
     [Fact(DisplayName = "Migration: the drop migration removes the old tables after the conversion, and refuses when an old row has no event")]
@@ -192,11 +183,12 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
             SELECT 'BCMFOM', "TextMessageId", {T0}, 0, true, 'FRA', 'LH', '400', '12NOV', jsonb_build_object(), {T0}, false
             FROM messages."ParsedMessages" WHERE "MessageType" = 'BCMFOM'
             """, TestContext.Current.CancellationToken);
+        await MigrateToAsync(db, MigrationEndingWith(db, "_BpmFeed"));
+        Check.Equal(3, await CountAsync(db, "ops.\"ParsedDepartureBaggages\""), "The new data is intact.");
         await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
         Check.True(!await TableExistsAsync(db, "ParsedMessages") && !await TableExistsAsync(db, "ParsedBagTags") && !await TableExistsAsync(db, "ParsedOnwardFlights"),
             "The old tables are gone.");
-        Check.Equal(3, await db.ParsedDepartureBaggages.CountAsync(TestContext.Current.CancellationToken), "The new data is intact.");
         Check.True(!(await db.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken)).Any(), "All migrations applied.");
     }
 
@@ -224,13 +216,13 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
             SELECT f."Id", 'FOM', f."LastTextMessageId", {T0}, 0, true, 'LH', '400', '12NOV', 'FRA', {T0}, false FROM ops."ParsedFlights" f
             """, ct);
 
-        await db.Database.MigrateAsync(ct);
+        await MigrateToAsync(db, MigrationEndingWith(db, "_BpmFeed"));
 
-        Check.Equal(1, await db.ParsedDepartureBaggages.CountAsync(ct), "The bag survived the rename.");
-        Check.Equal(1, await db.DepartureBaggageEvents.CountAsync(e => e.ParsedDepartureBaggageId != null, ct), "The bag event still points at its bag.");
-        Check.Equal(1, await db.ParsedDepartureBaggages.Include(b => b.Onwards).SelectMany(b => b.Onwards).CountAsync(ct), "The onward flight survived.");
-        Check.Equal(1, await db.ParsedDepartureFlights.Include(f => f.Destinations).SelectMany(f => f.Destinations).CountAsync(ct), "The destination survived.");
-        Check.Equal(1, await db.DepartureFlightEvents.CountAsync(e => e.ParsedDepartureFlightId != null, ct), "The flight event still points at its flight.");
+        Check.Equal(1, await CountAsync(db, "ops.\"ParsedDepartureBaggages\""), "The bag survived the rename.");
+        Check.Equal(1, await CountAsync(db, "ops.\"DepartureBaggageEvents\" WHERE \"ParsedDepartureBaggageId\" IS NOT NULL"), "The bag event still points at its bag.");
+        Check.Equal(1, await CountAsync(db, "ops.\"ParsedDepartureBaggageOnwards\""), "The onward flight survived.");
+        Check.Equal(1, await CountAsync(db, "ops.\"ParsedDepartureFlightDestinations\""), "The destination survived.");
+        Check.Equal(1, await CountAsync(db, "ops.\"DepartureFlightEvents\" WHERE \"ParsedDepartureFlightId\" IS NOT NULL"), "The flight event still points at its flight.");
 
         var oldNames = await db.Database.SqlQuery<string>($"""
             SELECT name AS "Value" FROM (
@@ -244,8 +236,11 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
         Check.True(oldNames.Count == 0, "No table, column, index, key or sequence keeps an old name: " + string.Join(", ", oldNames));
 
         // New rows get ids from the renamed sequence, which continues after the existing row.
-        await SendAsync(db, BsmText(V, F, ".N/0220555555001", P), T0.AddMinutes(5));
-        Check.Equal(2, await db.ParsedDepartureBaggages.CountAsync(ct), "The pipeline writes to the renamed tables.");
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO ops."ParsedDepartureBaggages" ("TagNumber", "AirlineCode", "FlightNumber", "FlightDate", "Status", "StatusChangedAtUtc", "LastTextMessageId", "LastMessageAtUtc", "LastPartNumber", "CreatedAtUtc", "UpdatedAtUtc")
+            SELECT '0220555555', 'LH', '400', '12NOV', 'ACTIVE', {T0}, "Id", {T0}, 0, {T0}, {T0} FROM ops."TextMessages"
+            """, ct);
+        Check.Equal(2, await CountAsync(db, "ops.\"ParsedDepartureBaggages\""), "Rows are written to the renamed tables.");
 
         await MigrateToAsync(db, MigrationEndingWith(db, "_ParsedFlightDestinations"));
         Check.Equal(1, await db.Database.SqlQuery<int>($"""SELECT COUNT(*)::int AS "Value" FROM ops."ParsedFlights" """).SingleAsync(ct), "Down renames back and keeps the rows.");
@@ -286,7 +281,7 @@ public class MigrationConversionTests(PostgresFixture postgres) : IClassFixture<
         await using var db = PostgresFixture.CreateContext(cs);
         Check.True(!db.Database.HasPendingModelChanges(), "The migrations describe the model.");
         await SendAsync(db, BsmText(V, F, N1, P), T0);
-        Check.Equal(1, await db.ParsedDepartureBaggages.CountAsync(TestContext.Current.CancellationToken), "The pipeline works on the migrated schema.");
+        Check.Equal(1, await db.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "The pipeline works on the migrated schema.");
     }
 
     private static async Task<bool> TableExistsAsync(TextMessageParserDbContext db, string table) =>

@@ -11,14 +11,12 @@ public sealed class DepartureBaggageEvent
     private DepartureBaggageEvent() { }
 
     public long Id { get; private set; }
-    public long? ParsedDepartureBaggageId { get; private set; }
-    public ParsedDepartureBaggage? Baggage { get; private set; }
     public string? TagNumber { get; private set; }
     public string MessageType { get; private set; } = null!;
     public long TextMessageId { get; private set; }
     public DateTime EventTimeUtc { get; private set; }
     public int PartNumber { get; private set; }
-    /// <summary>False when a newer message had already been applied to the bag: the event is history only.</summary>
+    /// <summary>False only on events from before the order check was removed: a newer message had already been applied. Not published, except a BPM.</summary>
     public bool Applied { get; private set; }
     public char? AckRequest { get; private set; }
     public char? SourceIndicator { get; private set; }
@@ -35,18 +33,17 @@ public sealed class DepartureBaggageEvent
     public bool IsConsumed { get; private set; }
     public DateTime? ConsumedAt { get; private set; }
 
-    public static DepartureBaggageEvent Create(long textMessageId, string messageType, string? tagNumber, ParsedDepartureBaggage? baggage,
-        DateTime eventTimeUtc, int partNumber, bool applied, char? ackRequest, char? sourceIndicator, string sourceAirport,
+    public static DepartureBaggageEvent Create(long textMessageId, string messageType, string? tagNumber,
+        DateTime eventTimeUtc, int partNumber, char? ackRequest, char? sourceIndicator, string sourceAirport,
         string airlineCode, string flightNumber, string flightDate, DateOnly? flightDay, string? destination, BaggageEventData data) =>
         new()
         {
             TextMessageId = textMessageId,
             MessageType = messageType,
             TagNumber = tagNumber,
-            Baggage = baggage,
             EventTimeUtc = eventTimeUtc,
             PartNumber = partNumber,
-            Applied = applied,
+            Applied = true,
             AckRequest = ackRequest,
             SourceIndicator = sourceIndicator,
             SourceAirport = sourceAirport,

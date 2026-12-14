@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
-using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Processing;
 
@@ -56,13 +55,22 @@ public class FlightDayMigrationTests(PostgresFixture postgres) : IClassFixture<P
             SELECT v.tag, 'LH', '400', v.day, 'ACTIVE', v.at, 1, v.at, 0, v.at, v.at FROM unnest({tags}, {dates}, {times}) AS v(tag, day, at)
             """, Ct);
 
-        await db.Database.MigrateAsync(Ct);
+        await MigrateToAsync(db, "_BpmFeed");
 
-        var rows = await db.ParsedDepartureBaggages.AsNoTracking().ToListAsync(Ct);
+        var rows = await db.Database.SqlQuery<DatedRow>($"""SELECT "FlightDate", "FlightDay", "CreatedAtUtc" FROM ops."ParsedDepartureBaggages" """).ToListAsync(Ct);
         Check.Equal(cases.Count, rows.Count, "Every row is kept.");
         var wrong = rows.Where(b => b.FlightDay != FlightDateResolver.Resolve(b.FlightDate, b.CreatedAtUtc))
             .Select(b => $"'{b.FlightDate}' at {b.CreatedAtUtc:O}: SQL {b.FlightDay:O}").Take(10).ToList();
         Check.True(wrong.Count == 0, "SQL and C# differ: " + string.Join("; ", wrong));
+    }
+
+    private sealed record DatedRow(string FlightDate, DateOnly? FlightDay, DateTime CreatedAtUtc);
+    private sealed record Passenger(string PassengerKey, string? PnrAddress, string Name, string AirlineCode, string FlightNumber, string FlightDate, DateOnly? FlightDay);
+
+    private static async Task<DateOnly?> FlightDayAsync(TextMessageParserDbContext db, string table)
+    {
+        var sql = "SELECT \"FlightDay\" AS \"Value\" FROM ops.\"" + table + "\"";
+        return (await db.Database.SqlQueryRaw<DateOnly?>(sql).ToListAsync(Ct)).Single();
     }
 
     private static async Task SeedAsync(TextMessageParserDbContext db)
@@ -94,40 +102,29 @@ public class FlightDayMigrationTests(PostgresFixture postgres) : IClassFixture<P
     private static Task<List<string>> PassengerKeysAsync(TextMessageParserDbContext db) =>
         db.Database.SqlQuery<string>($"""SELECT "PassengerKey" AS "Value" FROM ops."ParsedPassengers" ORDER BY "Id" """).ToListAsync(Ct);
 
-    [Fact(DisplayName = "Migration: old rows of every table get their full date, passenger keys are rewritten, new messages find the old rows, and Down restores the keys")]
+    [Fact(DisplayName = "Migration: old rows of every table get their full date, passenger keys are rewritten, and Down restores the keys")]
     public async Task Old_rows_are_filled_and_still_found()
     {
         var cs = await CreateOldDatabaseAsync();
         await using var db = PostgresFixture.CreateContext(cs);
         await SeedAsync(db);
 
-        await db.Database.MigrateAsync(Ct);
+        await MigrateToAsync(db, "_BpmFeed");
 
         var day = new DateOnly(2026, 11, 12);
         var inboundDay = new DateOnly(2026, 11, 11);
-        Check.True((await db.ParsedDepartureBaggages.AsNoTracking().Include(b => b.Onwards).SingleAsync(Ct)) is { } bag
-            && bag.FlightDay == day && bag.Onwards.Single().FlightDay == new DateOnly(2026, 11, 13), "Departure bag and onward flight.");
-        Check.True((await db.DepartureBaggageEvents.AsNoTracking().SingleAsync(Ct)).FlightDay == day, "Departure event.");
-        Check.True((await db.ParsedArrivalBaggages.AsNoTracking().SingleAsync(Ct)).FlightDay == inboundDay, "Arrival bag.");
-        Check.True((await db.ArrivalBaggageEvents.AsNoTracking().SingleAsync(Ct)).FlightDay == inboundDay, "Arrival event.");
-        Check.True((await db.ParsedDepartureFlights.AsNoTracking().SingleAsync(Ct)).FlightDay == day, "Flight.");
-        Check.True((await db.DepartureFlightEvents.AsNoTracking().SingleAsync(Ct)).FlightDay == day, "Flight event.");
-        var passengers = await db.ParsedPassengers.AsNoTracking().OrderBy(p => p.Id).ToListAsync(Ct);
+        foreach (var table in new[] { "ParsedDepartureBaggages", "DepartureBaggageEvents", "ParsedDepartureFlights", "DepartureFlightEvents" })
+            Check.True(await FlightDayAsync(db, table) == day, table);
+        foreach (var table in new[] { "ParsedArrivalBaggages", "ArrivalBaggageEvents" })
+            Check.True(await FlightDayAsync(db, table) == inboundDay, table);
+        Check.True(await FlightDayAsync(db, "ParsedDepartureBaggageOnwards") == new DateOnly(2026, 11, 13), "Onward flight.");
+        var passengers = await db.Database.SqlQuery<Passenger>($"""
+            SELECT "PassengerKey", "PnrAddress", "Name", "AirlineCode", "FlightNumber", "FlightDate", "FlightDay" FROM ops."ParsedPassengers" ORDER BY "Id"
+            """).ToListAsync(Ct);
         Check.SequenceEqual([day, day, null], passengers.Select(p => p.FlightDay), "Passengers; no date stays empty.");
         Check.SequenceEqual(["N|JOHN DOE|LH400/2026-11-12", "P|ABC123|JANE DOE|LH400/2026-11-12", "N|NO DATE|/"], passengers.Select(p => p.PassengerKey), "Keys.");
-        Check.SequenceEqual(
-            passengers.Select(p => ParsedPassenger.BuildKey(p.PnrAddress, p.Name, p.AirlineCode, p.FlightNumber, p.FlightDate, p.FlightDay)),
-            passengers.Select(p => p.PassengerKey), "The rewritten keys are the ones the code builds.");
         Check.Equal(0, await db.Database.SqlQuery<int>($"""SELECT COUNT(*)::int AS "Value" FROM pg_proc WHERE proname = 'resolve_flight_day' """).SingleAsync(Ct),
             "The backfill function is dropped.");
-
-        await SendAsync(db, BsmText(V, F, N1, P), T0.AddMinutes(5));
-        await SendAsync(db, BsmText(".V/1XFRA", ".I/LH100/11NOV/JFK/Y", N2), T0.AddMinutes(5));
-        await SendAsync(db, BcmText("FCM", V, F), T0.AddMinutes(5));
-        Check.Equal(1, await db.ParsedDepartureBaggages.CountAsync(Ct), "The migrated bag is updated, not added again.");
-        Check.Equal(3, await db.ParsedPassengers.CountAsync(Ct), "The migrated passenger is reused.");
-        Check.Equal(1, await db.ParsedArrivalBaggages.CountAsync(Ct), "Arrival bag.");
-        Check.Equal(FlightState.Closed, (await db.ParsedDepartureFlights.AsNoTracking().SingleAsync(Ct)).State, "The migrated flight is closed.");
 
         await MigrateToAsync(db, "_TextMessageProcessingStatus");
         Check.SequenceEqual(["N|JOHN DOE|LH400/12NOV", "P|ABC123|JANE DOE|LH400/12NOV", "N|NO DATE|/"], await PassengerKeysAsync(db), "Down restores the keys.");

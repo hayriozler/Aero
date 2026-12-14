@@ -1,5 +1,4 @@
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
-using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
@@ -8,20 +7,18 @@ namespace Aero.TextMessageParser.Api.Tests.Processing;
 
 public class ParsedMessageTests
 {
-    [Fact(DisplayName = "Bug 14: a BSM with .V .F .N .P is stored as a bag with its tag, flight and passenger name, plus one event")]
+    [Fact(DisplayName = "Bug 14: a BSM with .V .F .N .P is stored as one event with its tag, flight and passenger name")]
     [Trait("Bug", "14")]
     public async Task Parsed_message_carries_the_parsed_values()
     {
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, BsmText(V, F, N1, P));
 
-        var bag = await db.ParsedDepartureBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken);
-        Check.Equal("0220123456", bag.TagNumber, "Bag tag.");
-        Check.Equal("LH", bag.AirlineCode, "Airline code.");
-        Check.Equal("400", bag.FlightNumber, "Flight number.");
-        Check.Equal("JOHN DOE", bag.Passenger?.Name, "Passenger name.");
-        Check.Equal(BaggageStatus.Active, bag.Status, "A BSM makes the bag active.");
         var ev = await db.DepartureBaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
+        Check.Equal("0220123456", ev.TagNumber, "Bag tag.");
+        Check.Equal("LH", ev.AirlineCode, "Airline code.");
+        Check.Equal("400", ev.FlightNumber, "Flight number.");
+        Check.Equal("JOHN DOE", ev.ReadData().Passenger?.Name, "Passenger name.");
         Check.True(!ev.IsConsumed && ev.Applied, "A new event is applied and not consumed.");
     }
 
@@ -34,7 +31,6 @@ public class ParsedMessageTests
 
         var data = (await db.DepartureBaggageEvents.SingleAsync(TestContext.Current.CancellationToken)).ReadData();
         Check.True(data.Passenger is null, "Without .S and .P there is no passenger, not a passenger with '\\0' and empty strings.");
-        Check.True(await db.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken) == 0, "No passenger row.");
     }
 
     [Fact(DisplayName = "Bug 14: MarkConsumed sets the flag and the time")]

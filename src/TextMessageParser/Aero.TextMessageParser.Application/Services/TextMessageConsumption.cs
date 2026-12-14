@@ -7,7 +7,7 @@ namespace Aero.TextMessageParser.Application.Services;
 /// <summary>
 /// Sets <see cref="TextMessage.ConsumedAt"/> once every event a text message produced (departure and arrival bag events, departure
 /// flight events) is confirmed by the broker. Only events that are published count (<c>Applied</c>, and every BPM
-/// bag event): any other out-of-order event is never published and so never waited for. The column is written once (only while it is null), so a later call, a
+/// bag event): an old event with <c>Applied</c> = false is never published and so never waited for. The column is written once (only while it is null), so a later call, a
 /// repeated publish or a resend of the same text never moves or resets it.
 /// </summary>
 public static class TextMessageConsumption
