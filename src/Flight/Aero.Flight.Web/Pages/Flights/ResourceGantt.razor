@@ -1,6 +1,7 @@
 @using System.Text.Json
 @using Aero.Flight.Web.Services.Flights
 @using Aero.Flight.Web.Services.Metadatas
+@using Aero.Flight.Web.Shared
 @implements IAsyncDisposable
 @inject IFlightsClient Flights
 @inject MovementsFilterState FilterState
@@ -14,6 +15,10 @@
                 Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:220px; flex:0 0 auto" />
     <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:180px; flex:0 0 auto" />
+    <CodeMultiSelect Options="_terminalOptions" SelectedValues="AllSelection.From(FilterState.Current.TerminalCodes)" SelectedValuesChanged="OnTerminalsChangedAsync"
+                     Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:220px; flex:0 0 auto" />
+    <CodeMultiSelect Options="_countryTypeOptions" SelectedValues="AllSelection.From(FilterState.Current.CountryTypes)" SelectedValuesChanged="OnCountryTypesChangedAsync"
+                     Label="International/Domestic" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:240px; flex:0 0 auto" />
     <MudTooltip Text="Refresh">
         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => LoadAsync())" />
     </MudTooltip>
@@ -32,7 +37,7 @@
 @if (!FilterState.Current.IsEmpty)
 {
     <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" ContentAlignment="HorizontalAlignment.Left">
-        Showing only flights that match the Movements filter: @FilterState.Current.Describe()
+        Showing only flights that match the filter shared with Movements: @FilterState.Current.Describe()
         <MudButton Size="Size.Small" Variant="Variant.Text" Class="ml-2" OnClick="ClearFilterAsync">Clear filter</MudButton>
     </MudAlert>
 }
@@ -44,7 +49,9 @@
     <div class="gantt-pool" id="gantt-flight-pool">
         @if (!_poolLoading && _pool.Count == 0)
         {
-            <div class="gantt-pool-empty">Every flight on this day already has a @CurrentOption.Label.ToLowerInvariant() assigned.</div>
+            <div class="gantt-pool-empty">
+                @(FilterState.Current.IsEmpty ? "Every flight" : "Every flight matching the filter") on this day already has a @CurrentOption.Label.ToLowerInvariant() assigned.
+            </div>
         }
         else
         {
@@ -100,6 +107,9 @@
     private int _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
     private DotNetObjectReference<ResourceGantt>? _dotNetRef;
 
+    private List<CodeSelectOption> _terminalOptions = [new(AllSelection.All, AllSelection.All)];
+    private List<CodeSelectOption> _countryTypeOptions = [new(AllSelection.All, AllSelection.All)];
+
     private object[] _groups = [];
     private object[] _items = [];
     private List<UnassignedFlightItem> _pool = [];
@@ -117,7 +127,34 @@
         }
 
         FilterState.Changed += OnFilterChangedAsync;
+        await LoadFilterOptionsAsync();
         await LoadAsync();
+    }
+
+    private async Task LoadFilterOptionsAsync()
+    {
+        try
+        {
+            _terminalOptions = [_terminalOptions[0], .. CodeSelectOption.FromRows(await Metadata.GetAllAsync(MetadataCatalog.RouteOf("terminals")))];
+            _countryTypeOptions = [_countryTypeOptions[0], .. CodeSelectOption.FromRows(await Metadata.GetAllAsync(MetadataCatalog.RouteOf("country-types")))];
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Could not load Terminal/International-Domestic filter options.", Severity.Warning);
+        }
+    }
+
+    // The filters are the Movements ones, so a change here shows there too.
+    private Task OnTerminalsChangedAsync(IReadOnlyCollection<string> values)
+    {
+        var selection = AllSelection.Normalize(AllSelection.From(FilterState.Current.TerminalCodes), values);
+        return FilterState.SetAsync(FilterState.Current with { TerminalCodes = AllSelection.ToFilter(selection) });
+    }
+
+    private Task OnCountryTypesChangedAsync(IReadOnlyCollection<string> values)
+    {
+        var selection = AllSelection.Normalize(AllSelection.From(FilterState.Current.CountryTypes), values);
+        return FilterState.SetAsync(FilterState.Current with { CountryTypes = AllSelection.ToFilter(selection) });
     }
 
     private Task OnFilterChangedAsync() => InvokeAsync(async () =>
@@ -202,16 +239,7 @@
             var codes = new List<string>();
             foreach (var route in option.MetadataRoutes)
             {
-                var rows = await Metadata.GetAllAsync(route);
-                foreach (var row in rows)
-                {
-                    if (row.TryGetValue("code", out var codeElement) && codeElement.ValueKind == JsonValueKind.String)
-                    {
-                        var code = codeElement.GetString();
-                        if (!string.IsNullOrWhiteSpace(code))
-                            codes.Add(code);
-                    }
-                }
+                codes.AddRange(GanttRows.ResourceCodes(await Metadata.GetAllAsync(route), filter.TerminalCodes));
             }
 
             var ganttItems = await Flights.GetGanttItemsAsync(option.ApiType, day, day, filter);

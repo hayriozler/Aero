@@ -2,6 +2,7 @@
 @using System.Text.Json
 @using Aero.Flight.Web.Services.Flights
 @using Aero.Flight.Web.Services.Metadatas
+@using Aero.Flight.Web.Shared
 @inject IFlightsClient Flights
 @inject MovementsFilterState FilterState
 @inject IMetadataClient Metadata
@@ -25,10 +26,10 @@
                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:200px" />
     <AirlineSelect Value="@_airlineCode" ValueChanged="@(code => _airlineCode = code ?? "")" Label="Airline" Clearable="true"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:260px" />
-    <CodeMultiSelect Options="@(_directionOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedDirections" SelectedValuesChanged="@(values => _selectedDirections = NormalizeMultiSelection(_selectedDirections, values, _allOption))" Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
-    <CodeMultiSelect Options="@(_terminalOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedTerminals" SelectedValuesChanged="@(values => _selectedTerminals = NormalizeMultiSelection(_selectedTerminals, values, _allOption))" Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
-    <CodeMultiSelect Options="@(_countryTypeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedCountryTypes" SelectedValuesChanged="@(values => _selectedCountryTypes = NormalizeMultiSelection(_selectedCountryTypes, values, _allOption))" Label="International/Domestic" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />
-    <CodeMultiSelect Options="@(_statusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedStatuses" SelectedValuesChanged="@(values => _selectedStatuses = NormalizeMultiSelection(_selectedStatuses, values, _allOption))" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />
+    <CodeMultiSelect Options="@(_directionOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedDirections" SelectedValuesChanged="@(values => _selectedDirections = AllSelection.Normalize(_selectedDirections, values))" Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
+    <CodeMultiSelect Options="@(_terminalOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedTerminals" SelectedValuesChanged="@(values => _selectedTerminals = AllSelection.Normalize(_selectedTerminals, values))" Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
+    <CodeMultiSelect Options="@(_countryTypeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedCountryTypes" SelectedValuesChanged="@(values => _selectedCountryTypes = AllSelection.Normalize(_selectedCountryTypes, values))" Label="International/Domestic" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />
+    <CodeMultiSelect Options="@(_statusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedStatuses" SelectedValuesChanged="@(values => _selectedStatuses = AllSelection.Normalize(_selectedStatuses, values))" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />
 </div>
 
 <div class="d-flex align-center mb-3" style="gap:16px; flex-wrap:wrap">
@@ -223,7 +224,7 @@
     private string? _selectedDirection;
     private long? _selectedId;
 
-    private const string _allOption = "All";
+    private const string _allOption = AllSelection.All;
 
     private List<MetadataOption> _statusOptions = [new(_allOption, _allOption)];
 
@@ -252,10 +253,10 @@
     {
         _search = filter.Search ?? "";
         _airlineCode = filter.AirlineCode ?? "";
-        _selectedDirections = filter.Directions is { Count: > 0 } d ? [.. d] : [_allOption];
-        _selectedTerminals = filter.TerminalCodes is { Count: > 0 } t ? [.. t] : [_allOption];
-        _selectedCountryTypes = filter.CountryTypes is { Count: > 0 } c ? [.. c] : [_allOption];
-        _selectedStatuses = filter.Statuses is { Count: > 0 } s ? [.. s] : [_allOption];
+        _selectedDirections = AllSelection.From(filter.Directions);
+        _selectedTerminals = AllSelection.From(filter.TerminalCodes);
+        _selectedCountryTypes = AllSelection.From(filter.CountryTypes);
+        _selectedStatuses = AllSelection.From(filter.Statuses);
     }
 
     private async Task LoadGridDateFormatAsync()
@@ -314,52 +315,8 @@
         }
     }
 
-    private async Task<List<MetadataOption>> LoadMetadataOptionsAsync(string route)
-    {
-        var rows = await Metadata.GetAllAsync(route);
-        var options = new List<MetadataOption>();
-        foreach (var row in rows)
-        {
-            if (!row.TryGetValue("code", out var codeElement) || codeElement.ValueKind != JsonValueKind.String)
-                continue;
-
-            var code = codeElement.GetString();
-            if (string.IsNullOrWhiteSpace(code))
-                continue;
-
-            var label = code;
-            if (row.TryGetValue("description", out var descriptionElement) && descriptionElement.ValueKind == JsonValueKind.String)
-            {
-                var description = descriptionElement.GetString();
-                if (!string.IsNullOrWhiteSpace(description))
-                    label = $"{code} — {description}";
-            }
-
-            options.Add(new MetadataOption(code, label));
-        }
-
-        return options;
-    }
-
-    private static List<string> NormalizeMultiSelection(IReadOnlyCollection<string> current, IEnumerable<string> values, string allOption)
-    {
-        var newSelection = values.ToList();
-        var wasAllSelected = current.Contains(allOption);
-        var isAllSelected = newSelection.Contains(allOption);
-
-        if (newSelection.Count == 0)
-        {
-            newSelection = [allOption];
-        }
-        else if (isAllSelected && newSelection.Count > 1)
-        {
-            newSelection = wasAllSelected
-                ? newSelection.Where(s => s != allOption).ToList()
-                : [allOption];
-        }
-
-        return newSelection;
-    }
+    private async Task<List<MetadataOption>> LoadMetadataOptionsAsync(string route) =>
+        [.. CodeSelectOption.FromRows(await Metadata.GetAllAsync(route)).Select(o => new MetadataOption(o.Code, o.Label))];
 
     private void SelectFlight(string direction, long id)
     {
@@ -448,12 +405,12 @@
         {
             var fromDateOnly = _fromDate is { } from ? DateOnly.FromDateTime(from) : (DateOnly?)null;
             var toDateOnly = _toDate is { } to ? DateOnly.FromDateTime(to) : (DateOnly?)null;
-            var directions = _selectedDirections.Contains(_allOption) ? null : _selectedDirections.ToList();
-            var terminalCodes = _selectedTerminals.Contains(_allOption) ? null : _selectedTerminals.ToList();
-            var countryTypes = _selectedCountryTypes.Contains(_allOption) ? null : _selectedCountryTypes.ToList();
+            var directions = AllSelection.ToFilter(_selectedDirections);
+            var terminalCodes = AllSelection.ToFilter(_selectedTerminals);
+            var countryTypes = AllSelection.ToFilter(_selectedCountryTypes);
             var search = string.IsNullOrWhiteSpace(_search) ? null : _search;
             var airlineCode = string.IsNullOrWhiteSpace(_airlineCode) ? null : _airlineCode;
-            var statuses = _selectedStatuses.Contains(_allOption) ? null : _selectedStatuses.ToList();
+            var statuses = AllSelection.ToFilter(_selectedStatuses);
             await FilterState.SetAsync(new MovementsFilter(directions, airlineCode, search, terminalCodes, countryTypes, statuses));
             _result = await Flights.GetFlightsAsync(
                 directions, fromDateOnly, toDateOnly,
