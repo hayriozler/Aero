@@ -110,6 +110,16 @@
     min-height: 26px;
 }
 
+/* The pill holds a combo box: keep the code off the rounded edge and the arrow in the pill's text colour. */
+.status-select-pill.mud-input {
+    padding-inline: 10px 4px;
+}
+
+.status-select-pill.mud-input .mud-icon-button,
+.status-select-pill.mud-input .mud-icon-root {
+    color: inherit;
+}
+
 .status-select-pill.mud-input:before,
 .status-select-pill.mud-input:after {
     border-bottom: none !important;
