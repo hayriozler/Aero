@@ -52,7 +52,7 @@ public sealed class FlightUpdateService(
                 r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage),
             ct);
         flight.UpdateEta(r.Eta);
-        flight.RecordTouchDown(r.TouchDown);
+        if (r.TouchDown is { } touchDown) flight.RecordTouchDown(touchDown);
         if (r.Ata is { } ata) flight.RecordAta(ata);
         if (r.OnBlock is { } onBlock) flight.RecordOnBlock(onBlock);
 
