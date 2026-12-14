@@ -310,7 +310,7 @@
 
         try
         {
-            var request = new OpsParkPositionRequest(Blank(code), bp, ep, beginActual, endActual);
+            var request = new OpsParkPositionRequest(Blank(code), bp, ep, beginActual, endActual, item.PayerCompanyCode);
             await Flights.UpdateParkPositionAsync($"{RouteBase}/{item.Id}", request);
             await LoadAsync();
         }
