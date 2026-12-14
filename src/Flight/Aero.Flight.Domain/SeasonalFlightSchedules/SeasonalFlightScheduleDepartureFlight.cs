@@ -2,16 +2,15 @@ namespace Aero.Flight.Domain.SeasonalFlightSchedules;
 
 public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightScheduleFlight
 {
-    private readonly List<SeasonalFlightScheduleDepartureFlightRouting> _routings = [];
-
     public DateTimeOffset Std { get; private set; }
     public DateTimeOffset? Ptd { get; private set; }
     public DateTimeOffset PeriodBegin { get; private set; }
     public DateTimeOffset PeriodEnd { get; private set; }
+    // The final destination.
     public string DestinationAirportCode { get; private set; } = string.Empty;
+    // The next stop after this airport; the destination itself for a direct flight.
+    public string NextAirportCode { get; private set; } = string.Empty;
     public int? LinkedArrivalFlightId { get; private set; }
-
-    public IReadOnlyCollection<SeasonalFlightScheduleDepartureFlightRouting> Routings => _routings;
 
     private SeasonalFlightScheduleDepartureFlight() { }
 
@@ -23,6 +22,7 @@ public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightSchedu
         PeriodBegin = periodBegin;
         PeriodEnd = periodEnd;
         DestinationAirportCode = destinationAirportCode;
+        NextAirportCode = destinationAirportCode;
     }
 
     public static SeasonalFlightScheduleDepartureFlight Create(string scheduleSeasonCode, string airlineCode, string flightNumber,
@@ -41,18 +41,11 @@ public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightSchedu
         PeriodEnd = periodEnd;
     }
 
-    public void UpdateDestination(string destinationAirportCode) => DestinationAirportCode = destinationAirportCode;
+    public void UpdateDestination(string destinationAirportCode, string? nextAirportCode = null)
+    {
+        DestinationAirportCode = destinationAirportCode;
+        NextAirportCode = string.IsNullOrWhiteSpace(nextAirportCode) ? destinationAirportCode : nextAirportCode;
+    }
 
     public void LinkArrivalFlight(int arrivalFlightId) => LinkedArrivalFlightId = arrivalFlightId;
-
-    public void ReplaceRoutings(IEnumerable<(string AirportCode, int LegNumber, string DirectionCode, DateTimeOffset? Sta, DateTimeOffset? Std)> routings)
-    {
-        _routings.Clear();
-        foreach (var r in routings)
-        {
-            var routing = SeasonalFlightScheduleDepartureFlightRouting.Create(Id, r.AirportCode, r.LegNumber, r.DirectionCode);
-            routing.UpdateTimes(r.Sta, r.Std);
-            _routings.Add(routing);
-        }
-    }
 }

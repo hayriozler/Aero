@@ -13,7 +13,6 @@ public sealed class UpdateSeasonalFlightScheduleArrivalFlightCommandHandler(IFli
     public async Task<SeasonalFlightScheduleArrivalFlightResponse?> HandleAsync(UpdateSeasonalFlightScheduleArrivalFlightCommand command, CancellationToken ct)
     {
         var flight = await db.Query<SeasonalFlightScheduleArrivalFlight>()
-            .Include(f => f.Routings)
             .FirstOrDefaultAsync(f => f.Id == command.Id, ct);
         if (flight is null)
             return null;

@@ -8,7 +8,6 @@ using Aero.Flight.Domain.Ops.Delays;
 using Aero.Flight.Domain.Ops.MovementMessages;
 using Aero.Flight.Domain.Ops.Passengers;
 using Aero.Flight.Domain.Ops.Resources;
-using Aero.Flight.Domain.Ops.Routing;
 using Aero.Flight.Domain.Ops.Services;
 using Aero.Flight.Domain.Rules;
 using Aero.Flight.Domain.Scheduling;
@@ -49,14 +48,10 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
     public DbSet<OpsDeparturePassenger> DeparturePassengerSet => Set<OpsDeparturePassenger>();
     public DbSet<OpsTransferPassenger> TransferPassengerSet => Set<OpsTransferPassenger>();
 
-    public DbSet<OpsArrivalRouting> ArrivalRoutingSet => Set<OpsArrivalRouting>();
-    public DbSet<OpsDepartureRouting> DepartureRoutingSet => Set<OpsDepartureRouting>();
 
     public DbSet<ScheduleSeason> ScheduleSeasonSet => Set<ScheduleSeason>();
     public DbSet<SeasonalFlightScheduleArrivalFlight> SeasonalFlightScheduleArrivalFlightSet => Set<SeasonalFlightScheduleArrivalFlight>();
     public DbSet<SeasonalFlightScheduleDepartureFlight> SeasonalFlightScheduleDepartureFlightSet => Set<SeasonalFlightScheduleDepartureFlight>();
-    public DbSet<SeasonalFlightScheduleArrivalFlightRouting> SeasonalFlightScheduleArrivalFlightRoutingSet => Set<SeasonalFlightScheduleArrivalFlightRouting>();
-    public DbSet<SeasonalFlightScheduleDepartureFlightRouting> SeasonalFlightScheduleDepartureFlightRoutingSet => Set<SeasonalFlightScheduleDepartureFlightRouting>();
 
     public DbSet<Airport> AirportSet => Set<Airport>();
     public DbSet<Airline> AirlineSet => Set<Airline>();
@@ -144,10 +139,8 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
         modelBuilder.Entity<MovementMessage>().UseTpcMappingStrategy();
         modelBuilder.Entity<OpsService>().UseTpcMappingStrategy();
         modelBuilder.Entity<OpsPassenger>().UseTpcMappingStrategy();
-        modelBuilder.Entity<OpsRouting>().UseTpcMappingStrategy();
         modelBuilder.Entity<OpsCodeShare>().UseTpcMappingStrategy();
         modelBuilder.Entity<SeasonalFlightScheduleFlight>().UseTpcMappingStrategy();
-        modelBuilder.Entity<SeasonalFlightScheduleRouting>().UseTpcMappingStrategy();
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AeroFlightDbContext).Assembly);
         // The user, role and permission audit tables are mapped in the shared project.

@@ -16,13 +16,13 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205111254_MoveTimezonesToTenantCatalog";
+    public override string LastMigrationId => "20261214133218_ReplaceRoutingLegsWithNextAndFinal";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
@@ -30,11 +30,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.HasSequence("DepartureFlightSequence");
 
-        modelBuilder.HasSequence("DepartureRoutingSequence");
-
         modelBuilder.HasSequence("FlightResourceSequence");
-
-        modelBuilder.HasSequence("SeasonalFlightScheduleDepartureFlightRoutingSequence");
 
         modelBuilder.HasSequence("SeasonalFlightScheduleDepartureFlightSequence");
 
@@ -3002,44 +2998,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.UseTpcMappingStrategy();
             });
 
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.Routing.OpsRouting", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint")
-                    .HasDefaultValueSql("nextval('\"DepartureRoutingSequence\"')");
-
-                NpgsqlPropertyBuilderExtensions.UseSequence(id, "DepartureRoutingSequence");
-
-                b.Property<string>("Code")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<long>("FlightId")
-                    .HasColumnType("bigint");
-
-                b.Property<int>("LegNumber")
-                    .HasColumnType("integer");
-
-                b.Property<DateTimeOffset?>("OffBlock")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTimeOffset?>("OnBlock")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTimeOffset?>("Sta")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTimeOffset?>("Std")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
-
-                b.ToTable((string)null);
-
-                b.UseTpcMappingStrategy();
-            });
-
         modelBuilder.Entity("Aero.Flight.Domain.Ops.Services.OpsService", b =>
             {
                 var id = b.Property<long>("Id")
@@ -3418,59 +3376,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("ScheduleSeasonCode");
-
-                b.ToTable((string)null);
-
-                b.UseTpcMappingStrategy();
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleRouting", b =>
-            {
-                var id = b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasDefaultValueSql("nextval('\"SeasonalFlightScheduleDepartureFlightRoutingSequence\"')");
-
-                NpgsqlPropertyBuilderExtensions.UseSequence(id, "SeasonalFlightScheduleDepartureFlightRoutingSequence");
-
-                b.Property<string>("AirportCode")
-                    .IsRequired()
-                    .HasMaxLength(4)
-                    .HasColumnType("character varying(4)");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("CreatedBy")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("DirectionCode")
-                    .IsRequired()
-                    .HasMaxLength(3)
-                    .HasColumnType("character varying(3)");
-
-                b.Property<int>("LegNumber")
-                    .HasColumnType("integer");
-
-                b.Property<int>("SeasonalFlightScheduleFlightId")
-                    .HasColumnType("integer");
-
-                b.Property<DateTimeOffset?>("Sta")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTimeOffset?>("Std")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTimeOffset?>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("UpdatedBy")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.HasKey("Id");
 
                 b.ToTable((string)null);
 
@@ -3952,6 +3857,16 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("OnBlock")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("OriginAirportCode")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
+                b.Property<string>("PreviousAirportCode")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
                 b.Property<DateTimeOffset>("Sta")
                     .HasColumnType("timestamp with time zone");
 
@@ -3976,11 +3891,21 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("Atd")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("DestinationAirportCode")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
                 b.Property<DateTimeOffset?>("Etd")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTimeOffset?>("FinalCall")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("NextAirportCode")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
 
                 b.Property<DateTimeOffset?>("OffBlock")
                     .HasColumnType("timestamp with time zone");
@@ -4111,24 +4036,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DepartureGate", "ops");
             });
 
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.Routing.OpsArrivalRouting", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.Ops.Routing.OpsRouting");
-
-                b.HasIndex("FlightId");
-
-                b.ToTable("ArrivalRouting", "ops");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.Routing.OpsDepartureRouting", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.Ops.Routing.OpsRouting");
-
-                b.HasIndex("FlightId");
-
-                b.ToTable("DepartureRouting", "ops");
-            });
-
         modelBuilder.Entity("Aero.Flight.Domain.Ops.Services.OpsArrivalService", b =>
             {
                 b.HasBaseType("Aero.Flight.Domain.Ops.Services.OpsService");
@@ -4165,6 +4072,11 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("PeriodEnd")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("PreviousAirportCode")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
                 b.Property<DateTimeOffset>("Sta")
                     .HasColumnType("timestamp with time zone");
 
@@ -4183,6 +4095,11 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("LinkedArrivalFlightId")
                     .HasColumnType("integer");
 
+                b.Property<string>("NextAirportCode")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
                 b.Property<DateTimeOffset>("PeriodBegin")
                     .HasColumnType("timestamp with time zone");
 
@@ -4196,24 +4113,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.ToTable("SeasonalFlightScheduleDepartureFlight", "ops");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleArrivalFlightRouting", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleRouting");
-
-                b.HasIndex("SeasonalFlightScheduleFlightId");
-
-                b.ToTable("SeasonalFlightScheduleArrivalFlightRouting", "ops");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleDepartureFlightRouting", b =>
-            {
-                b.HasBaseType("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleRouting");
-
-                b.HasIndex("SeasonalFlightScheduleFlightId");
-
-                b.ToTable("SeasonalFlightScheduleDepartureFlightRouting", "ops");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Metadatas.Aircraft", b =>
@@ -4794,24 +4693,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("StatusCode");
             });
 
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.Routing.OpsArrivalRouting", b =>
-            {
-                b.HasOne("Aero.Flight.Domain.Ops.ArrivalFlight", null)
-                    .WithMany("Routings")
-                    .HasForeignKey("FlightId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Ops.Routing.OpsDepartureRouting", b =>
-            {
-                b.HasOne("Aero.Flight.Domain.Ops.DepartureFlight", null)
-                    .WithMany("Routings")
-                    .HasForeignKey("FlightId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-            });
-
         modelBuilder.Entity("Aero.Flight.Domain.Ops.Services.OpsArrivalService", b =>
             {
                 b.HasOne("Aero.Flight.Domain.Ops.ArrivalFlight", null)
@@ -4828,28 +4709,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("FlightId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleArrivalFlightRouting", b =>
-            {
-                b.HasOne("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleArrivalFlight", "Flight")
-                    .WithMany("Routings")
-                    .HasForeignKey("SeasonalFlightScheduleFlightId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.Navigation("Flight");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleDepartureFlightRouting", b =>
-            {
-                b.HasOne("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleDepartureFlight", "Flight")
-                    .WithMany("Routings")
-                    .HasForeignKey("SeasonalFlightScheduleFlightId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.Navigation("Flight");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Rules.Rule", b =>
@@ -4892,8 +4751,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Passengers");
 
-                b.Navigation("Routings");
-
                 b.Navigation("Services");
             });
 
@@ -4913,19 +4770,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Passengers");
 
-                b.Navigation("Routings");
-
                 b.Navigation("Services");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleArrivalFlight", b =>
-            {
-                b.Navigation("Routings");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.SeasonalFlightSchedules.SeasonalFlightScheduleDepartureFlight", b =>
-            {
-                b.Navigation("Routings");
             });
 #pragma warning restore 612, 618
     }

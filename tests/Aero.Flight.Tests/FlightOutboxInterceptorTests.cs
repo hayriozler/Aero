@@ -49,7 +49,7 @@ public class FlightOutboxInterceptorTests
     public async Task A_created_arrival_event_carries_the_assigned_flight_and_resource_ids()
     {
         await using var context = CreateContext(nameof(A_created_arrival_event_carries_the_assigned_flight_and_resource_ids));
-        var flight = ArrivalFlight.Create("TK", "TK100", _time, "LHR");
+        var flight = ArrivalFlight.Create("TK", "TK100", _time, "JFK", "LHR");
         flight.AddGate("A1");
         context.Add(flight);
 
@@ -62,9 +62,9 @@ public class FlightOutboxInterceptorTests
         Assert.Equal(flight.Id, root.GetProperty("flight").GetProperty("id").GetInt64());
         Assert.NotEqual(0, flight.Id);
 
-        var routing = root.GetProperty("routingsResources")[0].GetProperty("resource");
-        Assert.Equal(flight.Id, routing.GetProperty("flightId").GetInt64());
-        Assert.Equal(flight.Routings.Single().Id, routing.GetProperty("id").GetInt64());
+        Assert.Equal("JFK", root.GetProperty("flight").GetProperty("originAirportCode").GetString());
+        Assert.Equal("LHR", root.GetProperty("flight").GetProperty("previousAirportCode").GetString());
+        Assert.False(root.TryGetProperty("routingsResources", out _));
 
         var gate = root.GetProperty("gatesResources")[0].GetProperty("resource");
         Assert.Equal(flight.Id, gate.GetProperty("flightId").GetInt64());
@@ -103,7 +103,7 @@ public class FlightOutboxInterceptorTests
         }
 
         await using var context = CreateContext(database, 5000);
-        var loaded = await context.Set<ArrivalFlight>().Include(f => f.Routings).SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
+        var loaded = await context.Set<ArrivalFlight>().SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
         loaded.UpdateComment("changed");
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -126,7 +126,7 @@ public class FlightOutboxInterceptorTests
         }
 
         await using var context = CreateContext(database, 5000);
-        var loaded = await context.Set<ArrivalFlight>().Include(f => f.Routings).Include(f => f.OpsGates).SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
+        var loaded = await context.Set<ArrivalFlight>().Include(f => f.OpsGates).SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
         var before = await context.OutboxMessageSet.CountAsync(TestContext.Current.CancellationToken);
         context.Remove(loaded);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -154,7 +154,7 @@ public class FlightOutboxInterceptorTests
         }
 
         await using var context = CreateContext(database, 5000);
-        var loaded = await context.Set<DepartureFlight>().Include(f => f.Routings).SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
+        var loaded = await context.Set<DepartureFlight>().SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
         context.Remove(loaded);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 

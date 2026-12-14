@@ -18,7 +18,6 @@ public abstract record FlightChanged(
     IReadOnlyList<ResourceChanged>? GatesResources = null,
     IReadOnlyList<ResourceChanged>? BeltsResources = null,
     IReadOnlyList<ResourceChanged>? ParkPositionsResources = null,
-    IReadOnlyList<ResourceChanged>? RoutingsResources = null,
     IReadOnlyList<ResourceChanged>? PassengersResources = null);
 
 public sealed record ArrivalFlightChanged(
@@ -32,9 +31,8 @@ public sealed record ArrivalFlightChanged(
     IReadOnlyList<ResourceChanged>? GatesResources = null,
     IReadOnlyList<ResourceChanged>? BeltsResources = null,
     IReadOnlyList<ResourceChanged>? ParkPositionsResources = null,
-    IReadOnlyList<ResourceChanged>? RoutingsResources = null,
     IReadOnlyList<ResourceChanged>? PassengersResources = null)
-    : FlightChanged(EventId, EventType, "Arrival", OccurredAt, ChangedBy, TenantTimeZone, Flight, Changes, GatesResources, BeltsResources, ParkPositionsResources, RoutingsResources, PassengersResources);
+    : FlightChanged(EventId, EventType, "Arrival", OccurredAt, ChangedBy, TenantTimeZone, Flight, Changes, GatesResources, BeltsResources, ParkPositionsResources, PassengersResources);
 
 public sealed record DepartureFlightChanged(
     Guid EventId,
@@ -47,7 +45,6 @@ public sealed record DepartureFlightChanged(
     IReadOnlyList<ResourceChanged>? GatesResources = null,
     IReadOnlyList<ResourceChanged>? BeltsResources = null,
     IReadOnlyList<ResourceChanged>? ParkPositionsResources = null,
-    IReadOnlyList<ResourceChanged>? RoutingsResources = null,
     IReadOnlyList<ResourceChanged>? CountersResources = null,
     IReadOnlyList<ResourceChanged>? PassengersResources = null)
-    : FlightChanged(EventId, EventType, "Departure", OccurredAt, ChangedBy, TenantTimeZone, Flight, Changes, GatesResources, BeltsResources, ParkPositionsResources, RoutingsResources, PassengersResources);
+    : FlightChanged(EventId, EventType, "Departure", OccurredAt, ChangedBy, TenantTimeZone, Flight, Changes, GatesResources, BeltsResources, ParkPositionsResources, PassengersResources);

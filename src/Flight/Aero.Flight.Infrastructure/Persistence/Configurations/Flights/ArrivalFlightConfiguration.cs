@@ -16,7 +16,8 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
         builder.HasMany(f => f.Passengers).WithOne().HasForeignKey(p => p.FlightId);
         builder.HasMany(f => f.OpsBelts).WithOne().HasForeignKey(b => b.FlightId);
         builder.HasMany(f => f.OpsGates).WithOne().HasForeignKey(g => g.FlightId);
-        builder.HasMany(f => f.Routings).WithOne().HasForeignKey(r => r.FlightId);
+        builder.Property(f => f.OriginAirportCode).IsRequired().HasMaxLength(4);
+        builder.Property(f => f.PreviousAirportCode).IsRequired().HasMaxLength(4);
         builder.HasMany(f => f.Services).WithOne().HasForeignKey(s => s.FlightId);
         builder.HasMany(f => f.CodeShares).WithOne().HasForeignKey(c => c.FlightId);
         builder.HasMany(f => f.Delays).WithOne().HasForeignKey(d => d.FlightId);

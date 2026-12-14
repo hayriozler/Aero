@@ -33,6 +33,20 @@ public class AeroFlightSourceTests
     }
 
     [Fact]
+    public void The_previous_and_next_airport_of_a_message_are_read()
+    {
+        var arrival = AeroFlightMessageMapper.Map(Parse("""
+            {"flightType":"Arrival","flight":{"id":1,"airlineCode":"TK","flightNumber":"8","sta":"2026-12-06T10:00:00+00:00","originAirportCode":"JFK","previousAirportCode":"LHR"}}
+            """));
+        var departure = AeroFlightMessageMapper.Map(Parse("""
+            {"flightType":"Departure","flight":{"id":2,"airlineCode":"TK","flightNumber":"9","std":"2026-12-06T10:00:00+00:00","destinationAirportCode":"JFK","nextAirportCode":"AMS"}}
+            """));
+
+        Assert.Equal(("JFK", "LHR"), (arrival!.OtherAirport, arrival.StopAirport));
+        Assert.Equal(("JFK", "AMS"), (departure!.OtherAirport, departure.StopAirport));
+    }
+
+    [Fact]
     public void A_message_without_a_belt_list_leaves_the_belts_unchanged()
     {
         var flight = AeroFlightMessageMapper.Map(Parse("""

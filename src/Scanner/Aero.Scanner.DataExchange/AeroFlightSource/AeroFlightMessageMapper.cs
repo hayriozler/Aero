@@ -28,7 +28,8 @@ internal static class AeroFlightMessageMapper
             direction, id, airline, number, scheduled.Value.UtcDateTime, Time(flight, arrival ? "eta" : "etd")?.UtcDateTime,
             Text(flight, arrival ? "originAirportCode" : "destinationAirportCode"),
             Text(flight, "status"), Text(flight, "terminalCode"), Text(flight, "aircraftCode"),
-            Codes(root, "parkPositionsResources"), Codes(root, "beltsResources"), Text(flight, "countryType"));
+            Codes(root, "parkPositionsResources"), Codes(root, "beltsResources"), Text(flight, "countryType"),
+            Text(flight, arrival ? "previousAirportCode" : "nextAirportCode"));
     }
 
     public static (string Direction, string Id)? MapDeleted(JsonElement root)

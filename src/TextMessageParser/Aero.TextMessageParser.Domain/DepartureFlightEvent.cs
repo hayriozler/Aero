@@ -27,8 +27,8 @@ public sealed class DepartureFlightEvent
     /// <summary>The destination of the .F element of this message (IATA airport code), null when the message had none.</summary>
     public string? Destination { get; private set; }
     /// <summary>
-    /// Every destination the FOM and FCM messages of this flight had named up to this event, in the order first seen: the first is
-    /// the next sector airport, the last the final one (multi-sector flights). Empty while no message named one.
+    /// The next and final destination as the FOM and FCM messages of this flight had named them up to this event: at most two,
+    /// the first named and the last named. One when only one was named, empty while no message named one.
     /// </summary>
     public List<string> Destinations { get; private set; } = [];
     public DateTime CreatedAtUtc { get; private set; }

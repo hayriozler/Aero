@@ -57,6 +57,17 @@ public class FlightEventTests
         Check.True(events[3].Destination is null, "The destination of the message itself stays null.");
     }
 
+    [Fact(DisplayName = "A third destination replaces the final one: only the next and the final are kept")]
+    public async Task At_most_two_destinations_are_kept()
+    {
+        using var db = TestDbContextFactory.Create();
+        await SendAsync(db, Fom(), T0);                                                              // JFK
+        await SendAsync(db, BcmText("FOM", ".V/2LFRA", ".F/LH400/12NOV/EWR/Y"), T0.AddHours(1));     // EWR
+        await SendAsync(db, BcmText("FOM", ".V/3LFRA", ".F/LH400/12NOV/BOS/Y"), T0.AddHours(2));     // BOS
+
+        Check.SequenceEqual(["JFK", "BOS"], (await EventsAsync(db))[2].Destinations, "First and last.");
+    }
+
     [Fact(DisplayName = "Destinations are per flight: another airport, date or number starts empty")]
     public async Task Destinations_are_per_flight()
     {

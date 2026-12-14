@@ -19,7 +19,7 @@ public sealed record SeasonalFlightScheduleDepartureFlightRequest(
     DateTimeOffset PeriodBegin,
     DateTimeOffset PeriodEnd,
     string DestinationAirportCode,
-    IReadOnlyList<SeasonalFlightScheduleRoutingRequest> Routings);
+    string? NextAirportCode = null);
 
 public sealed record SeasonalFlightScheduleDepartureFlightResponse(
     int Id,
@@ -41,5 +41,5 @@ public sealed record SeasonalFlightScheduleDepartureFlightResponse(
     DateTimeOffset PeriodBegin,
     DateTimeOffset PeriodEnd,
     string DestinationAirportCode,
-    int? LinkedArrivalFlightId,
-    IReadOnlyList<SeasonalFlightScheduleRoutingResponse> Routings);
+    string NextAirportCode,
+    int? LinkedArrivalFlightId);

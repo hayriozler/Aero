@@ -34,4 +34,7 @@ public sealed record MergedFlightRow(
     // The airline codes above are Aero Flight's own keys (often the ICAO code); these are the IATA codes, which baggage
     // messages and handling contracts use.
     string? ArrivalAirlineIataCode = null,
-    string? DepartureAirlineIataCode = null);
+    string? DepartureAirlineIataCode = null,
+    // The last stop before this airport and the next one after it; the origin / destination itself for a direct flight.
+    string? PreviousAirportCode = null,
+    string? NextAirportCode = null);

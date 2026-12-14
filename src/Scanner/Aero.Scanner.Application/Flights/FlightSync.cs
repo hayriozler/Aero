@@ -11,14 +11,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.Scanner.Application.Flights;
 
 // A flight as the flight system (an AODB such as Aero Flight) reports it, from its API or from an update message.
-// Direction is FlightStatusMap.Arrival or Departure. OtherAirport is the origin of an arrival or the destination of a departure.
+// Direction is FlightStatusMap.Arrival or Departure. OtherAirport is the origin of an arrival or the final destination of a departure.
+// StopAirport is the last stop before an arrival gets here or the next stop of a departure; empty means a direct flight.
 // StatusCode is the AODB's status code, translated through the Flight Status Maps. Belts are the baggage belt codes
 // separated by commas: empty clears them, null leaves them as they are. CountryType is the type of the route (international,
 // domestic...) as the flight system worked it out from the routing; null leaves it as it is.
 public sealed record SyncedFlight(
     string Direction, string RemoteId, string AirlineCode, string FlightNumber,
     DateTime ScheduledUtc, DateTime? EstimatedUtc, string? OtherAirport, string? StatusCode,
-    string? Terminal, string? Registration, string? ParkPosition, string? Belts, string? CountryType = null);
+    string? Terminal, string? Registration, string? ParkPosition, string? Belts, string? CountryType = null,
+    string? StopAirport = null);
 
 public interface IFlightSyncService
 {
@@ -127,18 +129,19 @@ public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone time
         foreach (var row in rows)
         {
             var airport = Airport(row.OtherAirport);
+            var stop = string.IsNullOrWhiteSpace(row.StopAirport) ? airport : Airport(row.StopAirport);
             var status = Translate(maps, row, out ArrivalFlightStatus mapped) ? mapped : (ArrivalFlightStatus?)null;
             var localDate = timeZone.LocalDate(row.ScheduledUtc);
             if (!existing.TryGetValue(row.RemoteId, out var flight))
             {
-                flight = ArrivalFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), row.FlightNumber, airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
+                flight = ArrivalFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), row.FlightNumber, stop, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
                 db.ArrivalFlightSet.Add(flight);
             }
             else
             {
                 flight.SetFlightData(Trim(row.AirlineCode, 6), row.FlightNumber);
                 flight.SetOperationsDateTime(row.ScheduledUtc, localDate, row.EstimatedUtc);
-                flight.SetRoute(airport, airport);
+                flight.SetRoute(stop, airport);
             }
 
             wake.Add(InboxKeys.FlightWait(MessageStreams.Arrival, flight.AirlineCode, flight.FlightNumber));
@@ -164,18 +167,19 @@ public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone time
         foreach (var row in rows)
         {
             var airport = Airport(row.OtherAirport);
+            var stop = string.IsNullOrWhiteSpace(row.StopAirport) ? airport : Airport(row.StopAirport);
             var status = Translate(maps, row, out DepartureFlightStatus mapped) ? mapped : (DepartureFlightStatus?)null;
             var localDate = timeZone.LocalDate(row.ScheduledUtc);
             if (!existing.TryGetValue(row.RemoteId, out var flight))
             {
-                flight = DepartureFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), row.FlightNumber, airport, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
+                flight = DepartureFlight.Create(row.RemoteId, Trim(row.AirlineCode, 6), row.FlightNumber, stop, airport, row.ScheduledUtc, localDate, row.EstimatedUtc);
                 db.DepartureFlightSet.Add(flight);
             }
             else
             {
                 flight.SetFlightData(Trim(row.AirlineCode, 6), row.FlightNumber);
                 flight.SetOperationsDateTime(row.ScheduledUtc, localDate, row.EstimatedUtc);
-                flight.SetRoute(airport, airport);
+                flight.SetRoute(stop, airport);
             }
 
             wake.Add(InboxKeys.FlightWait(MessageStreams.Departure, flight.AirlineCode, flight.FlightNumber));

@@ -27,7 +27,7 @@ public sealed class FlightUpdateService(
 {
     public async Task<UpdateFlightResult> ReplaceArrivalAsync(long id, UpdateArrivalFlightRequest request, CancellationToken ct)
     {
-        var flight = await db.Query<ArrivalFlight>().Include(f => f.Routings).FirstOrDefaultAsync(f => f.Id == id, ct);
+        var flight = await db.Query<ArrivalFlight>().FirstOrDefaultAsync(f => f.Id == id, ct);
         if (flight is null)
             return new UpdateFlightResult(UpdateFlightOutcome.NotFound, null);
 
@@ -42,10 +42,10 @@ public sealed class FlightUpdateService(
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
         UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);
         flight.UpdateSta(r.Sta);
-        flight.UpdateOrigin(r.OriginAirportCode, r.DivertAirportCode);
+        flight.UpdateOrigin(r.OriginAirportCode, r.DivertAirportCode, r.PreviousAirportCode);
 
         var previousAircraftCode = flight.AircraftCode;
-        await UpdateFlightSteps.ApplyCommonFieldsAsync(flight, countryTypeResolver, flight.Routings.Select(s => s.Code),
+        await UpdateFlightSteps.ApplyCommonFieldsAsync(flight, countryTypeResolver, [flight.OriginAirportCode, flight.PreviousAirportCode],
             new CommonFlightUpdateFields(r.CallSign, r.CodeshareNumber, r.FlightTypeCode, r.AircraftCode, r.AircraftTypeCode,
                 r.OperatingAirlineCode, r.TerminalCode, r.ParkPositionCode, r.HandlingAgentCode, r.Comment,
                 r.PaxTotal, r.PaxTransit, r.PaxAssistanceRequired, r.Pax1, r.Pax2, r.Pax3, r.CrewNumber, r.CrewCockpit,
@@ -63,7 +63,7 @@ public sealed class FlightUpdateService(
 
     public async Task<UpdateFlightResult> ReplaceDepartureAsync(long id, UpdateDepartureFlightRequest request, CancellationToken ct)
     {
-        var flight = await db.Query<DepartureFlight>().Include(f => f.Routings).FirstOrDefaultAsync(f => f.Id == id, ct);
+        var flight = await db.Query<DepartureFlight>().FirstOrDefaultAsync(f => f.Id == id, ct);
         if (flight is null)
             return new UpdateFlightResult(UpdateFlightOutcome.NotFound, null);
 
@@ -78,10 +78,10 @@ public sealed class FlightUpdateService(
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
         UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);
         flight.UpdateStd(r.Std);
-        flight.UpdateDestination(r.DestinationAirportCode);
+        flight.UpdateDestination(r.DestinationAirportCode, r.NextAirportCode);
 
         var previousAircraftCode = flight.AircraftCode;
-        await UpdateFlightSteps.ApplyCommonFieldsAsync(flight, countryTypeResolver, flight.Routings.Select(s => s.Code),
+        await UpdateFlightSteps.ApplyCommonFieldsAsync(flight, countryTypeResolver, [flight.DestinationAirportCode, flight.NextAirportCode],
             new CommonFlightUpdateFields(r.CallSign, r.CodeshareNumber, r.FlightTypeCode, r.AircraftCode, r.AircraftTypeCode,
                 r.OperatingAirlineCode, r.TerminalCode, r.ParkPositionCode, r.HandlingAgentCode, r.Comment,
                 r.PaxTotal, r.PaxTransit, r.PaxAssistanceRequired, r.Pax1, r.Pax2, r.Pax3, r.CrewNumber, r.CrewCockpit,

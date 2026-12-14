@@ -9,7 +9,7 @@ namespace Aero.Flight.Application.OpsFlights.Commands;
 
 public sealed record ArrivalFlightCreationInput(
     string AirlineCode, string FlightNumber, DateTimeOffset Sta, string OriginAirportCode,
-    IReadOnlyList<(string AirportCode, int LegNumber)>? ExtraRoutings = null,
+    string? PreviousAirportCode = null,
     string? FlightTypeCode = null, string? StatusCode = null,
     string? CallSign = null, int? CodeshareNumber = null,
     IReadOnlyList<(string AirlineCode, string FlightNumber)>? Codeshares = null,
@@ -19,7 +19,7 @@ public sealed record ArrivalFlightCreationInput(
 
 public sealed record DepartureFlightCreationInput(
     string AirlineCode, string FlightNumber, DateTimeOffset Std, string DestinationAirportCode,
-    IReadOnlyList<(string AirportCode, int LegNumber)>? ExtraRoutings = null,
+    string? NextAirportCode = null,
     string? FlightTypeCode = null, string? StatusCode = null,
     string? CallSign = null, int? CodeshareNumber = null,
     IReadOnlyList<(string AirlineCode, string FlightNumber)>? Codeshares = null,
@@ -48,16 +48,14 @@ public sealed class FlightCreationService(
         if (duplicate)
             return (CreateFlightOutcome.DuplicateFlight, null);
 
-        var flight = ArrivalFlight.Create(input.AirlineCode, flightNumber, input.Sta, input.OriginAirportCode);
-        foreach (var (code, legNumber) in input.ExtraRoutings ?? [])
-            flight.AddRouting(code, legNumber);
+        var flight = ArrivalFlight.Create(input.AirlineCode, flightNumber, input.Sta, input.OriginAirportCode, input.PreviousAirportCode);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);
         flight.UpdateCallSign(input.CallSign);
         flight.UpdateCodeshareNumber(input.CodeshareNumber);
         foreach (var cs in input.Codeshares ?? []) flight.AddCodeShare(cs.AirlineCode, cs.FlightNumber);
-        flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([.. flight.Routings.Select(s => s.Code)], ct));
+        flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([flight.OriginAirportCode, flight.PreviousAirportCode], ct));
         flight.UpdateAircraft(input.AircraftCode, input.AircraftTypeCode, input.OperatingAirlineCode, null);
         flight.UpdateTerminal(input.TerminalCode);
         flight.UpdateHandling(input.HandlingAgentCode);
@@ -88,16 +86,14 @@ public sealed class FlightCreationService(
         if (duplicate)
             return (CreateFlightOutcome.DuplicateFlight, null);
 
-        var flight = DepartureFlight.Create(input.AirlineCode, flightNumber, input.Std, input.DestinationAirportCode);
-        foreach (var (code, legNumber) in input.ExtraRoutings ?? [])
-            flight.AddRouting(code, legNumber);
+        var flight = DepartureFlight.Create(input.AirlineCode, flightNumber, input.Std, input.DestinationAirportCode, input.NextAirportCode);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);
         flight.UpdateCallSign(input.CallSign);
         flight.UpdateCodeshareNumber(input.CodeshareNumber);
         foreach (var cs in input.Codeshares ?? []) flight.AddCodeShare(cs.AirlineCode, cs.FlightNumber);
-        flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([.. flight.Routings.Select(s => s.Code)], ct));
+        flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([flight.DestinationAirportCode, flight.NextAirportCode], ct));
         flight.UpdateAircraft(input.AircraftCode, input.AircraftTypeCode, input.OperatingAirlineCode, null);
         flight.UpdateTerminal(input.TerminalCode);
         flight.UpdateHandling(input.HandlingAgentCode);

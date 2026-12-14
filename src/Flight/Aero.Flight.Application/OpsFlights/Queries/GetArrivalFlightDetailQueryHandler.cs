@@ -11,7 +11,7 @@ public sealed class GetArrivalFlightDetailQueryHandler(IFlightDbContext db)
 {
     public async Task<ArrivalFlightDetail?> HandleAsync(GetArrivalFlightDetailQuery query, CancellationToken ct)
     {
-        var f = await db.Query<ArrivalFlight>().Include(x => x.Routings).FirstOrDefaultAsync(x => x.Id == query.Id, ct);
+        var f = await db.Query<ArrivalFlight>().FirstOrDefaultAsync(x => x.Id == query.Id, ct);
         if (f is null) return null;
 
         return new ArrivalFlightDetail(
@@ -22,7 +22,7 @@ public sealed class GetArrivalFlightDetailQueryHandler(IFlightDbContext db)
             f.IsGeneralAviation,
             f.CancellationDateTime, f.LoadInfo.PaxTotal,
             f.DepartureFlightId, f.Sta, f.Eta, f.Ata, f.TouchDown, f.OnBlock, f.FlightDate,
-            f.OriginAirportCode, f.DivertAirportCode, f.RoutingSummary,
+            f.OriginAirportCode, f.PreviousAirportCode, f.DivertAirportCode,
             null, f.DeboardingBegin, f.DeboardingEnd, f.CountryType,
             new FlightLoadInfoResponse(
                 f.LoadInfo.PaxTransit, f.LoadInfo.PaxAssistanceRequired, f.LoadInfo.Pax1, f.LoadInfo.Pax2, f.LoadInfo.Pax3,

@@ -12,7 +12,6 @@ using Aero.Flight.Application.OpsFlights.MovementMessages;
 using Aero.Flight.Application.OpsFlights.ParkPositiions;
 using Aero.Flight.Application.OpsFlights.Queries;
 using Aero.Flight.Application.OpsFlights.Resources;
-using Aero.Flight.Application.OpsFlights.Routings;
 using Aero.Flight.Application.OpsFlights.Services;
 using Aero.Flight.Application.Resources;
 using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
@@ -26,7 +25,6 @@ using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Delays;
 using Aero.Flight.Domain.Ops.MovementMessages;
 using Aero.Flight.Domain.Ops.Resources;
-using Aero.Flight.Domain.Ops.Routing;
 using Aero.Flight.Domain.Ops.Services;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.Logins;
@@ -131,9 +129,6 @@ public static class DependencyInjectionService
 
     private static IServiceCollection AddFlightSubResourceCrud(this IServiceCollection services)
     {
-        services.AddRoutingCrud<OpsArrivalRouting, ArrivalRoutingFactory, ArrivalRoutingCountryTypeUpdater>();
-        services.AddRoutingCrud<OpsDepartureRouting, DepartureRoutingFactory, DepartureRoutingCountryTypeUpdater>();
-
         services.AddCodeShareCrud<OpsArrivalCodeShare, ArrivalCodeShareFactory>();
         services.AddCodeShareCrud<OpsDepartureCodeShare, DepartureCodeShareFactory>();
 
@@ -238,20 +233,6 @@ public static class DependencyInjectionService
         services.AddScoped<ICommandHandler<UpdateFlightResourceCommand<TResource>, FlightResourceResponse?>, UpdateFlightResourceCommandHandler<TResource>>();
         services.AddScoped<ICommandHandler<DeleteFlightResourceCommand<TResource>, bool>, DeleteFlightResourceCommandHandler<TResource>>();
         services.AddScoped<ICommandHandler<BulkUpdateResourceStatusCommand<TResource>, IReadOnlyList<FlightResourceResponse>>, BulkUpdateResourceStatusCommandHandler<TResource>>();
-        return services;
-    }
-
-    private static IServiceCollection AddRoutingCrud<TRouting, TFactory, TCountryTypeUpdater>(this IServiceCollection services)
-        where TRouting : OpsRouting
-        where TFactory : class, IRoutingFactory<TRouting>
-        where TCountryTypeUpdater : class, IRoutingCountryTypeUpdater<TRouting>
-    {
-        services.AddSingleton<IRoutingFactory<TRouting>, TFactory>();
-        services.AddScoped<IRoutingCountryTypeUpdater<TRouting>, TCountryTypeUpdater>();
-        services.AddScoped<IQueryHandler<ListRoutingsQuery<TRouting>, IReadOnlyList<OpsRoutingResponse>>, ListRoutingsQueryHandler<TRouting>>();
-        services.AddScoped<ICommandHandler<AddRoutingCommand<TRouting>, AddRoutingResult>, AddRoutingCommandHandler<TRouting>>();
-        services.AddScoped<ICommandHandler<UpdateRoutingCommand<TRouting>, OpsRoutingResponse?>, UpdateRoutingCommandHandler<TRouting>>();
-        services.AddScoped<ICommandHandler<DeleteRoutingCommand<TRouting>, DeleteRoutingOutcome>, DeleteRoutingCommandHandler<TRouting>>();
         return services;
     }
 

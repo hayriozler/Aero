@@ -23,7 +23,7 @@ public sealed class CreateSeasonalFlightScheduleArrivalFlightCommandHandler(IFli
 
     internal static SeasonalFlightScheduleArrivalFlight Build(SeasonalFlightScheduleArrivalFlight flight, SeasonalFlightScheduleArrivalFlightRequest r)
     {
-        flight.UpdateOrigin(r.OriginAirportCode);
+        flight.UpdateOrigin(r.OriginAirportCode, r.PreviousAirportCode);
         flight.UpdateCallSign(r.CallSign);
         flight.UpdateStatus(r.ScheduleFlightStatusCode);
         flight.UpdateCountryType(r.CountryType);
@@ -31,7 +31,6 @@ public sealed class CreateSeasonalFlightScheduleArrivalFlightCommandHandler(IFli
         flight.UpdateOperationalDays(r.OpsDays ?? string.Empty, r.Frequency, r.IsOverMidnight);
         flight.UpdateDirection(r.DirectionCode, r.IsTransit);
         flight.UpdateComment(r.Comment);
-        flight.ReplaceRoutings(r.Routings.Select(x => (x.AirportCode, x.LegNumber, x.DirectionCode, x.Sta, x.Std)));
         return flight;
     }
 }

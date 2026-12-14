@@ -34,4 +34,5 @@ public sealed record UpdateArrivalFlightRequest(
     decimal? TotalWeight = null,
     decimal? EquipmentWeight = null,
     decimal? CabinLuggage = null,
-    string? ParkPositionCode = null);
+    string? ParkPositionCode = null,
+    string? PreviousAirportCode = null);

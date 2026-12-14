@@ -103,7 +103,6 @@ public partial class FlightEditPanel : IAsyncDisposable
     private string BeltMetadataRoute => MetadataCatalog.RouteOf(_isArrival ? "arrivalbelts" : "departurebelts");
     private static string GateStatusMetadataRoute => MetadataCatalog.RouteOf("gatestatuses");
     private string BeltStatusMetadataRoute => MetadataCatalog.RouteOf(_isArrival ? "arrivalbeltstatuses" : "departurebeltstatuses");
-    private string RoutingResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/routings";
     private string CodeShareResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/codeshares";
     private string DelayResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/delays";
     private string MovementMessageResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/movement-messages";

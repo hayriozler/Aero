@@ -4,7 +4,6 @@ using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Delays;
 using Aero.Flight.Domain.Ops.Passengers;
 using Aero.Flight.Domain.Ops.Resources;
-using Aero.Flight.Domain.Ops.Routing;
 using Aero.Flight.Domain.Ops.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -63,16 +62,11 @@ public sealed class AirportUsageGuard(IFlightDbContext db) : IMetadataUsageGuard
     {
         var code = entity.Id;
 
-        // OriginAirportCode/DestinationAirportCode aren't stored columns — they're computed from
-        // the leg-0 OpsRouting row (see ArrivalFlight.OriginAirportCode/DepartureFlight.
-        // DestinationAirportCode), and OpsRouting.Code has no FK to Airport either (same loose
-        // string-code situation as Gate/Counter/HandlingService), so every routing leg needs checking
-        // here, not just DivertAirportCode/DepDestination which do have real FKs.
+        // The route airports of a flight are plain codes without a foreign key to Airport, so they are checked here.
         var inUse =
-            await db.Query<ArrivalFlight>().AnyAsync(f => f.DivertAirportCode == code, ct)
-            || await db.Query<OpsTransferPassenger>().AnyAsync(t => t.DepDestination == code, ct)
-            || await db.Query<OpsArrivalRouting>().AnyAsync(r => r.Code == code, ct)
-            || await db.Query<OpsDepartureRouting>().AnyAsync(r => r.Code == code, ct);
+            await db.Query<ArrivalFlight>().AnyAsync(f => f.DivertAirportCode == code || f.OriginAirportCode == code || f.PreviousAirportCode == code, ct)
+            || await db.Query<DepartureFlight>().AnyAsync(f => f.DestinationAirportCode == code || f.NextAirportCode == code, ct)
+            || await db.Query<OpsTransferPassenger>().AnyAsync(t => t.DepDestination == code, ct);
 
         return inUse ? $"Airport '{code}' is in use and cannot be deleted." : null;
     }

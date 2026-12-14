@@ -20,7 +20,7 @@ public sealed class GetOpsOverviewQueryHandler(IFlightDbContext db) : IQueryHand
             .Where(a => a.FlightDate == date)
             .Select(a => new ArrivalRaw(
                 a.Id, a.FlightNumber, a.Sta, a.Eta, a.OnBlock, a.Status,
-                a.Routings.Where(r => r.LegNumber == 0).Select(r => r.Code).FirstOrDefault() ?? "",
+                a.OriginAirportCode,
                 a.OpsGates.Where(g => g.Code != null).Select(g => g.Code!).ToList(),
                 a.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList()))
             .ToListAsync(ct);
@@ -29,7 +29,7 @@ public sealed class GetOpsOverviewQueryHandler(IFlightDbContext db) : IQueryHand
             .Where(d => d.FlightDate == date)
             .Select(d => new DepartureRaw(
                 d.Id, d.FlightNumber, d.Std, d.Etd, d.Status,
-                d.Routings.Where(r => r.LegNumber == 0).Select(r => r.Code).FirstOrDefault() ?? "",
+                d.DestinationAirportCode,
                 d.OpsGates.Where(g => g.Code != null).Select(g => g.Code!).ToList(),
                 d.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
                 d.OpsCounters.Where(c => c.Code != null).Select(c => c.Code!).ToList()))

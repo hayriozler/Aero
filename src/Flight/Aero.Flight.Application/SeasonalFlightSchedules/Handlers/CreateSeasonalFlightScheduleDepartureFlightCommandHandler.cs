@@ -26,7 +26,7 @@ public sealed class CreateSeasonalFlightScheduleDepartureFlightCommandHandler(IF
 
     internal static SeasonalFlightScheduleDepartureFlight Build(SeasonalFlightScheduleDepartureFlight flight, SeasonalFlightScheduleDepartureFlightRequest r)
     {
-        flight.UpdateDestination(r.DestinationAirportCode);
+        flight.UpdateDestination(r.DestinationAirportCode, r.NextAirportCode);
         flight.UpdateCallSign(r.CallSign);
         flight.UpdateStatus(r.ScheduleFlightStatusCode);
         flight.UpdateCountryType(r.CountryType);
@@ -34,7 +34,6 @@ public sealed class CreateSeasonalFlightScheduleDepartureFlightCommandHandler(IF
         flight.UpdateOperationalDays(r.OpsDays ?? string.Empty, r.Frequency, r.IsOverMidnight);
         flight.UpdateDirection(r.DirectionCode, r.IsTransit);
         flight.UpdateComment(r.Comment);
-        flight.ReplaceRoutings(r.Routings.Select(x => (x.AirportCode, x.LegNumber, x.DirectionCode, x.Sta, x.Std)));
         return flight;
     }
 }

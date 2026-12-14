@@ -47,7 +47,6 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
     {
         var candidates = await db.SeasonalFlightScheduleArrivalFlightSet
             .AsNoTracking()
-            .Include(f => f.Routings)
             .Include(f => f.Season)
             .Where(f => f.PeriodBegin < targetEnd && f.PeriodEnd >= targetStart
                 && f.Season!.BeginDate < targetEnd && f.Season.EndDate >= targetStart)
@@ -64,7 +63,7 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
             var time = OnTargetDate(candidate.Sta, targetDate);
             var input = new ArrivalFlightCreationInput(
                 candidate.AirlineCode, candidate.FlightNumber, time, candidate.OriginAirportCode,
-                ExtraRoutings: [.. candidate.Routings.Where(r => r.LegNumber > 0).OrderBy(r => r.LegNumber).Select(r => (r.AirportCode, r.LegNumber))],
+                PreviousAirportCode: candidate.PreviousAirportCode,
                 CallSign: candidate.CallSign,
                 AircraftTypeCode: candidate.AircraftTypeCode,
                 Comment: candidate.Comment);
@@ -82,7 +81,6 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
     {
         var candidates = await db.SeasonalFlightScheduleDepartureFlightSet
             .AsNoTracking()
-            .Include(f => f.Routings)
             .Include(f => f.Season)
             .Where(f => f.PeriodBegin < targetEnd && f.PeriodEnd >= targetStart
                 && f.Season!.BeginDate < targetEnd && f.Season.EndDate >= targetStart)
@@ -99,7 +97,7 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
             var time = OnTargetDate(candidate.Std, targetDate);
             var input = new DepartureFlightCreationInput(
                 candidate.AirlineCode, candidate.FlightNumber, time, candidate.DestinationAirportCode,
-                ExtraRoutings: [.. candidate.Routings.Where(r => r.LegNumber > 0).OrderBy(r => r.LegNumber).Select(r => (r.AirportCode, r.LegNumber))],
+                NextAirportCode: candidate.NextAirportCode,
                 CallSign: candidate.CallSign,
                 AircraftTypeCode: candidate.AircraftTypeCode,
                 Comment: candidate.Comment);

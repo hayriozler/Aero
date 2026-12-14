@@ -174,15 +174,19 @@ else
                     <MudText Typo="Typo.subtitle2" Class="mb-3">Routing</MudText>
                     <MudGrid Spacing="3">
                         <MudItem xs="12" md="4">
-                            <CodeSelect @bind-Value="_model.AirportCode" Label="@(_isArrival ? "Origin (IATA)" : "Destination (IATA)")"
-                                        Required="true" RequiredError="@(_isArrival ? "Origin is required" : "Destination is required")"
+                            <CodeSelect @bind-Value="_model.AirportCode" Label="@(_isArrival ? "Origin (IATA)" : "Final Dest. (IATA)")"
+                                        Required="true" RequiredError="@(_isArrival ? "Origin is required" : "Final destination is required")"
                                         SearchFunc="SearchAirportsAsync"
                                         ToStringFunc="@(code => code)" Disabled="@IsLocked">
                                 <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
                             </CodeSelect>
                         </MudItem>
                         <MudItem xs="12" md="4">
-                            <MudTextField Value="@(_model.RoutingSummary ?? "—")" Label="Routing (first / last leg)" ReadOnly="true" />
+                            <CodeSelect @bind-Value="_model.StopAirportCode" Label="@(_isArrival ? "Previous (IATA)" : "Next (IATA)")" Clearable="true"
+                                        SearchFunc="SearchAirportsAsync"
+                                        ToStringFunc="@(code => code)" Disabled="@IsLocked">
+                                <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
+                            </CodeSelect>
                         </MudItem>
                         <MudItem xs="12" md="4">
                             <MudTextField Value="@CountryTypeLabel(_model.CountryType)" Label="International/Domestic" ReadOnly="true" />
@@ -198,10 +202,6 @@ else
                             </MudItem>
                         }
                     </MudGrid>
-
-                    <MudDivider Class="my-4" />
-
-                    <FlightRoutingTable RouteBase="@RoutingResourceRoute" ReadOnly="@IsLocked" OnRoutingChanged="RefreshCountryTypeAsync" />
                 </MudTabPanel>
 
                 <MudTabPanel Text="Resources">

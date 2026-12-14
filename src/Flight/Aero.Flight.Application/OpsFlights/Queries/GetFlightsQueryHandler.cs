@@ -20,7 +20,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
     private static readonly Expression<Func<ArrivalFlight, ArrivalRaw>> _toArrivalRaw = a => new ArrivalRaw(
         a.Id, a.DepartureFlightId, a.AirlineCode, a.FlightNumber, a.FlightDate, a.Status,
         a.Sta, a.Eta,
-        a.Routings.Where(r => r.LegNumber == 0).Select(r => r.Code).FirstOrDefault() ?? "",
+        a.OriginAirportCode, a.PreviousAirportCode,
         a.OpsGates.Where(g => g.Code != null).Select(g => g.Code!).ToList(),
         a.TerminalCode, a.AircraftCode, a.AircraftTypeCode, a.CountryType,
         a.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
@@ -29,7 +29,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
     private static readonly Expression<Func<DepartureFlight, DepartureRaw>> _toDepartureRaw = d => new DepartureRaw(
         d.Id, d.ArrivalFlightId, d.AirlineCode, d.FlightNumber, d.FlightDate, d.Status,
         d.Std, d.Etd,
-        d.Routings.Where(r => r.LegNumber == 0).Select(r => r.Code).FirstOrDefault() ?? "",
+        d.DestinationAirportCode, d.NextAirportCode,
         d.OpsGates.Where(g => g.Code != null).Select(g => g.Code!).ToList(),
         d.TerminalCode, d.AircraftCode, d.AircraftTypeCode, d.CountryType,
         d.OpsCounters.Where(c => c.Code != null).Select(c => c.Code!).ToList(),
@@ -155,7 +155,8 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         ResourceRangeFormatter.Format(Join(a?.BaggageBelts)), ResourceRangeFormatter.Format(Join(d?.Counters)),
         ResourceRangeFormatter.Format(Join(a?.ParkPositions)), ResourceRangeFormatter.Format(Join(d?.ParkPositions)),
         ResourceRangeFormatter.Format(Join(d?.Belts)),
-        a?.CountryType, d?.CountryType);
+        a?.CountryType, d?.CountryType,
+        PreviousAirportCode: a?.PreviousAirportCode, NextAirportCode: d?.NextAirportCode);
 
     private static string? Join(List<string>? codes) => codes is null || codes.Count == 0 ? null : string.Join(",", codes);
 
@@ -175,13 +176,13 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
 
     private sealed record ArrivalRaw(
         long Id, long? DepartureFlightId, string AirlineCode, string FlightNumber, DateOnly FlightDate,
-        string Status, DateTimeOffset Sta, DateTimeOffset? Eta, string OriginAirportCode,
+        string Status, DateTimeOffset Sta, DateTimeOffset? Eta, string OriginAirportCode, string PreviousAirportCode,
         List<string> Gates, string? TerminalCode, string? AircraftCode, string? AircraftTypeCode, string? CountryType, List<string> BaggageBelts,
         List<string> ParkPositions);
 
     private sealed record DepartureRaw(
         long Id, long? ArrivalFlightId, string AirlineCode, string FlightNumber, DateOnly FlightDate,
-        string Status, DateTimeOffset Std, DateTimeOffset? Etd, string DestinationAirportCode,
+        string Status, DateTimeOffset Std, DateTimeOffset? Etd, string DestinationAirportCode, string NextAirportCode,
         List<string> Gates, string? TerminalCode, string? AircraftCode, string? AircraftTypeCode, string? CountryType, List<string> Counters,
         List<string> ParkPositions, List<string> Belts);
 

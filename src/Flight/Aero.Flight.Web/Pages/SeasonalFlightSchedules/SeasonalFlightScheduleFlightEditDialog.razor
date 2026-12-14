@@ -50,7 +50,7 @@
                 else
                 {
                     <MudItem xs="12" md="6">
-                        <CodeSelect @bind-Value="_model.DestinationAirportCode" Label="Destination Airport" Required="true"
+                        <CodeSelect @bind-Value="_model.DestinationAirportCode" Label="Final Destination Airport" Required="true"
                                     SearchFunc="SearchAirportsAsync"
                                     ToStringFunc="@(code => code)">
                             <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
@@ -88,20 +88,6 @@
 
                 <MudItem xs="12">
                     <MudTextField @bind-Value="_model.Comment" Label="Comment" Lines="2" MaxLength="500" />
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">Additional Routing Legs</MudText>
-                    @foreach (var leg in _model.Routings)
-                    {
-                        <div class="d-flex align-center mb-2" style="gap:8px">
-                            <MudNumericField T="int" @bind-Value="leg.LegNumber" Label="Leg #" Min="1" Style="max-width:100px" />
-                            <MudTextField @bind-Value="leg.AirportCode" Label="Airport" MaxLength="4" Style="max-width:140px" />
-                            <MudTextField @bind-Value="leg.DirectionCode" Label="Direction" MaxLength="3" Style="max-width:120px" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => _model.Routings.Remove(leg))" />
-                        </div>
-                    }
-                    <MudButton StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddRoutingLeg">Add Leg</MudButton>
                 </MudItem>
             </MudGrid>
         </MudForm>
@@ -186,7 +172,7 @@
             _model.AirlineCode = a.AirlineCode;
             _model.FlightNumber = a.FlightNumber;
             _model.OriginAirportCode = a.OriginAirportCode;
-            _model.PreviousAirportCode = a.Routings.FirstOrDefault(r => r.LegNumber == 1)?.AirportCode ?? "";
+            _model.PreviousAirportCode = a.PreviousAirportCode == a.OriginAirportCode ? "" : a.PreviousAirportCode;
             _model.Time = a.Sta.TimeOfDay;
             _model.PeriodBegin = a.PeriodBegin.Date;
             _model.PeriodEnd = a.PeriodEnd.Date;
@@ -194,8 +180,6 @@
             _model.IsOverMidnight = a.IsOverMidnight;
             _model.AircraftTypeCode = a.AircraftTypeCode ?? "";
             _model.Comment = a.Comment ?? "";
-            _model.Routings = a.Routings.Where(r => r.LegNumber > 1)
-                .Select(r => new RoutingLegModel { LegNumber = r.LegNumber, AirportCode = r.AirportCode, DirectionCode = r.DirectionCode }).ToList();
         }
         else if (ExistingDeparture is { } d)
         {
@@ -205,7 +189,7 @@
             _model.AirlineCode = d.AirlineCode;
             _model.FlightNumber = d.FlightNumber;
             _model.DestinationAirportCode = d.DestinationAirportCode;
-            _model.NextAirportCode = d.Routings.FirstOrDefault(r => r.LegNumber == 1)?.AirportCode ?? "";
+            _model.NextAirportCode = d.NextAirportCode == d.DestinationAirportCode ? "" : d.NextAirportCode;
             _model.Time = d.Std.TimeOfDay;
             _model.PeriodBegin = d.PeriodBegin.Date;
             _model.PeriodEnd = d.PeriodEnd.Date;
@@ -213,8 +197,6 @@
             _model.IsOverMidnight = d.IsOverMidnight;
             _model.AircraftTypeCode = d.AircraftTypeCode ?? "";
             _model.Comment = d.Comment ?? "";
-            _model.Routings = d.Routings.Where(r => r.LegNumber > 1)
-                .Select(r => new RoutingLegModel { LegNumber = r.LegNumber, AirportCode = r.AirportCode, DirectionCode = r.DirectionCode }).ToList();
         }
         else
         {
@@ -223,10 +205,6 @@
                 _model.ScheduleSeasonCode = DefaultScheduleSeasonCode;
         }
     }
-
-    // Leg 1 is reserved for the Previous/Next Airport field above — additional manually-entered
-    // legs start at 2.
-    private void AddRoutingLeg() => _model.Routings.Add(new RoutingLegModel { LegNumber = _model.Routings.Count + 2 });
 
     private readonly Dictionary<string, string> _airportLabels = new();
     private readonly Dictionary<string, string> _aircraftTypeLabels = new();
@@ -246,7 +224,6 @@
             return;
 
         var opsDays = BuildOpsDays(_selectedDays);
-        var routings = BuildRoutings();
 
         SeasonalFlightScheduleFlightEditResult result;
         if (IsArrival)
@@ -258,7 +235,7 @@
                 _model.AircraftTypeCode, opsDays, Frequency: 0, _model.IsOverMidnight,
                 DirectionCode: null, IsTransit: false, Blank(_model.Comment),
                 sta, ToUtcMidnight(_model.PeriodBegin.Value), ToUtcMidnight(_model.PeriodEnd.Value), _model.OriginAirportCode,
-                routings);
+                Blank(_model.PreviousAirportCode));
             result = new SeasonalFlightScheduleFlightEditResult(SeasonalFlightScheduleFlightsPage.DirectionArrival, request, null);
         }
         else
@@ -270,30 +247,11 @@
                 _model.AircraftTypeCode, opsDays, Frequency: 0, _model.IsOverMidnight,
                 DirectionCode: null, IsTransit: false, Blank(_model.Comment),
                 std, Ptd: null, ToUtcMidnight(_model.PeriodBegin.Value), ToUtcMidnight(_model.PeriodEnd.Value), _model.DestinationAirportCode,
-                routings);
+                Blank(_model.NextAirportCode));
             result = new SeasonalFlightScheduleFlightEditResult(SeasonalFlightScheduleFlightsPage.DirectionDeparture, null, request);
         }
 
         MudDialog.Close(DialogResult.Ok(result));
-    }
-
-    // The dedicated Previous/Next Airport field is just leg 1 of the routing table by convention —
-    // there's no separate column for it anymore (it used to live on the main table; see
-    // SeasonalFlightScheduleArrivalFlight/DepartureFlight). Manually-entered extra legs (>=2) are
-    // renumbered to sit behind it, same convention the real flight's routing uses.
-    private IReadOnlyList<SeasonalFlightScheduleRoutingRequest> BuildRoutings()
-    {
-        var result = new List<SeasonalFlightScheduleRoutingRequest>();
-        var legNumber = 1;
-
-        var immediateStop = IsArrival ? _model.PreviousAirportCode : _model.NextAirportCode;
-        if (!string.IsNullOrWhiteSpace(immediateStop))
-            result.Add(new SeasonalFlightScheduleRoutingRequest(immediateStop, legNumber++, "", null, null));
-
-        foreach (var leg in _model.Routings.OrderBy(r => r.LegNumber))
-            result.Add(new SeasonalFlightScheduleRoutingRequest(leg.AirportCode, legNumber++, leg.DirectionCode, null, null));
-
-        return result;
     }
 
     private void Cancel() => MudDialog.Cancel();
@@ -319,13 +277,5 @@
         public bool IsOverMidnight { get; set; }
         public string AircraftTypeCode { get; set; } = "";
         public string Comment { get; set; } = "";
-        public List<RoutingLegModel> Routings { get; set; } = [];
-    }
-
-    private sealed class RoutingLegModel
-    {
-        public int LegNumber { get; set; } = 1;
-        public string AirportCode { get; set; } = "";
-        public string DirectionCode { get; set; } = "";
     }
 }

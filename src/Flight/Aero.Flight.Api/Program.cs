@@ -101,7 +101,6 @@ tenant.MapRuleEndpoints();
 tenant.MapSettingEndpoints();
 tenant.MapFlightEndpoints();
 tenant.MapFlightResourceEndpoints();
-tenant.MapFlightRoutingEndpoints();
 tenant.MapFlightParkPositionEndpoints();
 tenant.MapFlightCodeShareEndpoints();
 tenant.MapFlightDelayEndpoints();

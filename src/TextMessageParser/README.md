@@ -237,10 +237,11 @@ produced no events keeps it null.
 
 ## Flight state (BCM FOM, FCM, DBM)
 
-`ParsedFlightWriter` runs inside the same `SaveChanges` as the bag writer and writes one `DepartureFlightEvent` per BCM. A flight can
-have several destinations (multi-sector) and a message names one at most, so each event carries the destinations of the
-flight's last FOM or FCM (airline, number, date and `.V` airport), and a FOM or FCM adds its own. The published
-`nextDestination` is the first of them and `finalDestination` the last. A DBM (delete baggage) adds none. The same text sent twice
+`ParsedFlightWriter` runs inside the same `SaveChanges` as the bag writer and writes one `DepartureFlightEvent` per BCM. A flight has
+a next and a final destination and a message names one at most, so each event carries the destinations of the flight's
+last FOM or FCM (airline, number, date and `.V` airport), and a FOM or FCM adds its own. At most two are kept: the
+published `nextDestination` is the first named and `finalDestination` the last named (the same airport while only one was
+named). A DBM (delete baggage) adds none. The same text sent twice
 within the duplicate window never gets here (text de-duplication).
 
 The BCM is also a departure bag event without a tag.

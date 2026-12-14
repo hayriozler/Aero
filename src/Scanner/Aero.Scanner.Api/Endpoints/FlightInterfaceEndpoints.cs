@@ -39,7 +39,7 @@ public static class FlightInterfaceEndpoints
         await sync.ApplyAsync(
             [.. flights.Select(f => new SyncedFlight(
                 f.Direction, f.RemoteId.Trim(), f.AirlineCode.Trim(), f.FlightNumber.Trim(), f.Scheduled.UtcDateTime, f.Estimated?.UtcDateTime,
-                f.OtherAirport, f.Status, f.Terminal, f.Registration, f.ParkingPosition, f.Belts, f.CountryType))],
+                f.OtherAirport, f.Status, f.Terminal, f.Registration, f.ParkingPosition, f.Belts, f.CountryType, f.StopAirport))],
             ct);
         return TypedResults.NoContent();
     }

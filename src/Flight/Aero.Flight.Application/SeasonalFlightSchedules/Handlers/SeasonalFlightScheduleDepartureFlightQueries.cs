@@ -13,7 +13,6 @@ public sealed class ListSeasonalFlightScheduleDepartureFlightsQueryHandler(IFlig
     public async Task<IReadOnlyList<SeasonalFlightScheduleDepartureFlightResponse>> HandleAsync(ListSeasonalFlightScheduleDepartureFlightsQuery query, CancellationToken ct)
     {
         var items = await db.Query<SeasonalFlightScheduleDepartureFlight>()
-            .Include(f => f.Routings)
             .Where(f => query.ScheduleSeasonCode == null || f.ScheduleSeasonCode == query.ScheduleSeasonCode)
             .OrderBy(f => f.Id)
             .ToListAsync(ct);
@@ -27,7 +26,6 @@ public sealed class GetSeasonalFlightScheduleDepartureFlightQueryHandler(IFlight
     public async Task<SeasonalFlightScheduleDepartureFlightResponse?> HandleAsync(GetSeasonalFlightScheduleDepartureFlightQuery query, CancellationToken ct)
     {
         var flight = await db.Query<SeasonalFlightScheduleDepartureFlight>()
-            .Include(f => f.Routings)
             .FirstOrDefaultAsync(f => f.Id == query.Id, ct);
         return flight is null ? null : SeasonalFlightScheduleDepartureFlightQueryHandlers.ToResponse(flight);
     }
@@ -39,6 +37,5 @@ internal static class SeasonalFlightScheduleDepartureFlightQueryHandlers
         f.Id, f.ScheduleSeasonCode, f.AirlineCode, f.FlightNumber, f.CallSign, f.ScheduleFlightStatusCode,
         f.CountryType, f.AircraftTypeCode, f.OpsDays, f.Frequency, f.IsOverMidnight,
         f.DirectionCode, f.IsTransit, f.Comment,
-        f.Std, f.Ptd, f.PeriodBegin, f.PeriodEnd, f.DestinationAirportCode, f.LinkedArrivalFlightId,
-        [.. f.Routings.Select(r => new SeasonalFlightScheduleRoutingResponse(r.Id, r.AirportCode, r.LegNumber, r.DirectionCode, r.Sta, r.Std))]);
+        f.Std, f.Ptd, f.PeriodBegin, f.PeriodEnd, f.DestinationAirportCode, f.NextAirportCode, f.LinkedArrivalFlightId);
 }

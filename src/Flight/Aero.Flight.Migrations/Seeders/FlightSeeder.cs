@@ -21,6 +21,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
     private const int _departureTarget = 850;
     private const int _linkedPairs = 720; // (720*2)/(800+850) ≈ 87% of all flights linked, clears the 85% bar
     private const double _completedFraction = 0.15; // buffer over the "at least 10%" ask
+    private const double _stopFraction = 0.30;
 
     private static readonly string[] _narrowBodyTypes =
     [
@@ -87,13 +88,13 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             var arrivalAirline = Pick(airlines);
             var arrival = ArrivalFlight.Create(arrivalAirline, NextNumber(arrivalNumbers, arrivalAirline), sta, Pick(airports));
             ConfigureCommon(arrival, aircraftType, registration);
-            AddExtraRouting(arrival, airports);
+            AddStop(arrival, airports);
             await AddArrivalResourcesAsync(arrival, aircraftType, sta, gates, arrivalBelts, ct);
 
             var departureAirline = Pick(airlines);
             var departure = DepartureFlight.Create(departureAirline, NextNumber(departureNumbers, departureAirline), std, Pick(airports));
             ConfigureCommon(departure, aircraftType, registration);
-            AddExtraRouting(departure, airports);
+            AddStop(departure, airports);
             await AddDepartureResourcesAsync(departure, aircraftType, std, gates, counters, departureBelts, ct);
 
             pairs.Add((arrival, departure));
@@ -112,7 +113,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             var airline = Pick(airlines);
             var arrival = ArrivalFlight.Create(airline, NextNumber(arrivalNumbers, airline), sta, Pick(airports));
             ConfigureCommon(arrival, aircraftType, registration);
-            AddExtraRouting(arrival, airports);
+            AddStop(arrival, airports);
             await AddArrivalResourcesAsync(arrival, aircraftType, sta, gates, arrivalBelts, ct);
 
             allFlights.Add(arrival);
@@ -128,7 +129,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             var airline = Pick(airlines);
             var departure = DepartureFlight.Create(airline, NextNumber(departureNumbers, airline), std, Pick(airports));
             ConfigureCommon(departure, aircraftType, registration);
-            AddExtraRouting(departure, airports);
+            AddStop(departure, airports);
             await AddDepartureResourcesAsync(departure, aircraftType, std, gates, counters, departureBelts, ct);
 
             allFlights.Add(departure);
@@ -157,35 +158,17 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             _arrivalTarget, _departureTarget, _linkedPairs, completedCount);
     }
 
-    // Leg 0 (Origin/Destination) always exists by construction — this gives a realistic slice of
-    // seeded flights an actual multi-sector itinerary too, so the Routing legs UI has real data to
-    // show instead of every flight looking like a single-hop rotation.
-    private void AddExtraRouting(ArrivalFlight arrival, List<string> airports)
+    // A direct flight by default; this gives some seeded flights a previous / next stop, so the UI has real data to show.
+    private void AddStop(ArrivalFlight arrival, List<string> airports)
     {
-        var roll = _rng.NextDouble();
-        if (roll < 0.05)
-        {
-            arrival.AddRouting(PickDistinctFrom(airports), 1);
-            arrival.AddRouting(PickDistinctFrom(airports), 2);
-        }
-        else if (roll < 0.30)
-        {
-            arrival.AddRouting(PickDistinctFrom(airports), 1);
-        }
+        if (_rng.NextDouble() < _stopFraction)
+            arrival.UpdateOrigin(arrival.OriginAirportCode, previousAirportCode: PickDistinctFrom(airports));
     }
 
-    private void AddExtraRouting(DepartureFlight departure, List<string> airports)
+    private void AddStop(DepartureFlight departure, List<string> airports)
     {
-        var roll = _rng.NextDouble();
-        if (roll < 0.05)
-        {
-            departure.AddRouting(PickDistinctFrom(airports), 1);
-            departure.AddRouting(PickDistinctFrom(airports), 2);
-        }
-        else if (roll < 0.30)
-        {
-            departure.AddRouting(PickDistinctFrom(airports), 1);
-        }
+        if (_rng.NextDouble() < _stopFraction)
+            departure.UpdateDestination(departure.DestinationAirportCode, PickDistinctFrom(airports));
     }
 
     private void ConfigureCommon(OpsFlight flight, string aircraftType, string registration)

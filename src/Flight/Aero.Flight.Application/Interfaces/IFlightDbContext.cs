@@ -7,7 +7,6 @@ using Aero.Flight.Domain.Ops.Delays;
 using Aero.Flight.Domain.Ops.MovementMessages;
 using Aero.Flight.Domain.Ops.Passengers;
 using Aero.Flight.Domain.Ops.Resources;
-using Aero.Flight.Domain.Ops.Routing;
 using Aero.Flight.Domain.Ops.Services;
 using Aero.Flight.Domain.Rules;
 using Aero.Flight.Domain.Scheduling;
@@ -51,13 +50,9 @@ public interface IFlightDbContext : IDataStoreContext
     DbSet<OpsArrivalPassenger> ArrivalPassengerSet { get; }
     DbSet<OpsDeparturePassenger> DeparturePassengerSet { get; }
     DbSet<OpsTransferPassenger> TransferPassengerSet { get; }
-    DbSet<OpsArrivalRouting> ArrivalRoutingSet { get; }
-    DbSet<OpsDepartureRouting> DepartureRoutingSet { get; }
     DbSet<ScheduleSeason> ScheduleSeasonSet { get; }
     DbSet<SeasonalFlightScheduleArrivalFlight> SeasonalFlightScheduleArrivalFlightSet { get; }
     DbSet<SeasonalFlightScheduleDepartureFlight> SeasonalFlightScheduleDepartureFlightSet { get; }
-    DbSet<SeasonalFlightScheduleArrivalFlightRouting> SeasonalFlightScheduleArrivalFlightRoutingSet { get; }
-    DbSet<SeasonalFlightScheduleDepartureFlightRouting> SeasonalFlightScheduleDepartureFlightRoutingSet { get; }
     DbSet<Airport> AirportSet { get; }
     DbSet<Airline> AirlineSet { get; }
     DbSet<AirlineContact> AirlineContactSet { get; }

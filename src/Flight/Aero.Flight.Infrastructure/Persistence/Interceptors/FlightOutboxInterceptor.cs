@@ -6,7 +6,6 @@ using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Passengers;
 using Aero.Flight.Domain.Ops.Resources;
-using Aero.Flight.Domain.Ops.Routing;
 using Aero.Shared.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -93,11 +92,6 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 if (parkPosition.DepartureFlightId is { } departureFlightId)
                     GroupFor(typeof(DepartureFlight), departureFlightId).TrackParkPosition(entry, parkPosition);
             }
-            else if (entry.Entity is OpsRouting routing && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            {
-                var flightType = routing is OpsArrivalRouting ? typeof(ArrivalFlight) : typeof(DepartureFlight);
-                GroupFor(flightType, routing.FlightId).Track(ResourceKind.Routings, entry, routing);
-            }
             else if (entry.Entity is OpsPassenger passenger && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             {
                 var flightType = passenger is OpsArrivalPassenger ? typeof(ArrivalFlight) : typeof(DepartureFlight);
@@ -146,9 +140,9 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
 
             FlightChanged payload = isArrival
                 ? new ArrivalFlightChanged(Guid.NewGuid(), routingKey, now, changedBy, tenantTimeZone, flightJson, changes,
-                    group.GatesResources, group.BeltsResources, group.ParkPositionsResources, group.RoutingsResources, group.PassengersResources)
+                    group.GatesResources, group.BeltsResources, group.ParkPositionsResources, group.PassengersResources)
                 : new DepartureFlightChanged(Guid.NewGuid(), routingKey, now, changedBy, tenantTimeZone, flightJson, changes,
-                    group.GatesResources, group.BeltsResources, group.ParkPositionsResources, group.RoutingsResources, group.CountersResources, group.PassengersResources);
+                    group.GatesResources, group.BeltsResources, group.ParkPositionsResources, group.CountersResources, group.PassengersResources);
 
             context.Add(OutboxMessage.Create(ExchangeNames.Flights, routingKey, payload.GetType().Name,
                 JsonSerializer.Serialize(payload, payload.GetType(), _jsonOptions), now));
@@ -159,7 +153,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
     {
         var added = context.ChangeTracker.Entries()
             .Where(e => e.State == EntityState.Added
-                && e.Entity is OpsFlight or ResourceBase or OpsFlightParkPosition or OpsRouting or OpsPassenger)
+                && e.Entity is OpsFlight or ResourceBase or OpsFlightParkPosition or OpsPassenger)
             .ToList();
         if (added.Count > 0)
             await keyAllocator.AssignAsync(context, added, ct);
@@ -174,7 +168,6 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             var belts = BuildCurrentEntities<OpsArrivalBelt>(stored, flightId, group.Belts);
             group.GatesResources = group.ToResourceChanged(gates.After);
             group.BeltsResources = group.ToResourceChanged(belts.After);
-            group.RoutingsResources = group.ToResourceChanged(BuildCurrentEntities<OpsArrivalRouting>(stored, flightId, group.Routings).After);
             group.PassengersResources = group.ToResourceChanged(BuildCurrentEntities<OpsArrivalPassenger>(stored, flightId, group.Passengers).After);
 
             ApplyRollup(group, "gates", "gateStatusCode", "deboardingBegin", "deboardingEnd", gates);
@@ -188,7 +181,6 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             group.GatesResources = group.ToResourceChanged(gates.After);
             group.BeltsResources = group.ToResourceChanged(belts.After);
             group.CountersResources = group.ToResourceChanged(counters.After);
-            group.RoutingsResources = group.ToResourceChanged(BuildCurrentEntities<OpsDepartureRouting>(stored, flightId, group.Routings).After);
             group.PassengersResources = group.ToResourceChanged(BuildCurrentEntities<OpsDeparturePassenger>(stored, flightId, group.Passengers).After);
 
             ApplyRollup(group, "gates", "gateStatusCode", "gateBegin", "gateEnd", gates);
@@ -311,8 +303,6 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
 
         if (flight is ArrivalFlight arrival)
         {
-            snapshot["originAirportCode"] = arrival.OriginAirportCode;
-            snapshot["routingSummary"] = arrival.RoutingSummary;
             snapshot["gates"] = arrival.Gates;
             snapshot["gateStatusCode"] = arrival.GateStatusCode;
             snapshot["deboardingBegin"] = arrival.DeboardingBegin;
@@ -324,8 +314,6 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         }
         else if (flight is DepartureFlight departure)
         {
-            snapshot["destinationAirportCode"] = departure.DestinationAirportCode;
-            snapshot["routingSummary"] = departure.RoutingSummary;
             snapshot["gates"] = departure.Gates;
             snapshot["gateStatusCode"] = departure.GateStatusCode;
             snapshot["gateBegin"] = departure.GateBegin;
@@ -357,7 +345,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         var arrivalIds = MissingSnapshotIds(groups, typeof(ArrivalFlight));
         if (arrivalIds.Count > 0)
         {
-            var arrivals = await context.Set<ArrivalFlight>().AsNoTracking().Include(x => x.Routings)
+            var arrivals = await context.Set<ArrivalFlight>().AsNoTracking()
                 .Where(x => arrivalIds.Contains(x.Id)).ToListAsync(ct);
             foreach (var flight in arrivals)
                 groups[(typeof(ArrivalFlight), flight.Id)].Snapshot = BuildSnapshot(context.Entry(flight), flight);
@@ -366,7 +354,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         var departureIds = MissingSnapshotIds(groups, typeof(DepartureFlight));
         if (departureIds.Count > 0)
         {
-            var departures = await context.Set<DepartureFlight>().AsNoTracking().Include(x => x.Routings)
+            var departures = await context.Set<DepartureFlight>().AsNoTracking()
                 .Where(x => departureIds.Contains(x.Id)).ToListAsync(ct);
             foreach (var flight in departures)
                 groups[(typeof(DepartureFlight), flight.Id)].Snapshot = BuildSnapshot(context.Entry(flight), flight);
@@ -435,7 +423,6 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
             {
                 await stored.LoadAsync<OpsArrivalGate>(context, arrivalIds, ct);
                 await stored.LoadAsync<OpsArrivalBelt>(context, arrivalIds, ct);
-                await stored.LoadAsync<OpsArrivalRouting>(context, arrivalIds, ct);
                 await stored.LoadAsync<OpsArrivalPassenger>(context, arrivalIds, ct);
                 stored._arrivalPositions = (await context.Set<OpsFlightParkPosition>().AsNoTracking()
                     .Where(p => p.ArrivalFlightId != null && arrivalIds.Contains(p.ArrivalFlightId.Value)).ToListAsync(ct))
@@ -448,7 +435,6 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 await stored.LoadAsync<OpsDepartureGate>(context, departureIds, ct);
                 await stored.LoadAsync<OpsDepartureBelt>(context, departureIds, ct);
                 await stored.LoadAsync<OpsCounter>(context, departureIds, ct);
-                await stored.LoadAsync<OpsDepartureRouting>(context, departureIds, ct);
                 await stored.LoadAsync<OpsDeparturePassenger>(context, departureIds, ct);
                 stored._departurePositions = (await context.Set<OpsFlightParkPosition>().AsNoTracking()
                     .Where(p => p.DepartureFlightId != null && departureIds.Contains(p.DepartureFlightId.Value)).ToListAsync(ct))
@@ -463,7 +449,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 .ToLookup(r => r.FlightId, r => (FlightResourceBase)r);
     }
 
-    private enum ResourceKind { Gates, Belts, Counters, Routings, Passengers }
+    private enum ResourceKind { Gates, Belts, Counters, Passengers }
 
     private sealed class FlightEventGroup
     {
@@ -475,13 +461,11 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         public IReadOnlyList<ResourceChanged>? BeltsResources;
         public IReadOnlyList<ResourceChanged>? CountersResources;
         public IReadOnlyList<ResourceChanged>? ParkPositionsResources;
-        public IReadOnlyList<ResourceChanged>? RoutingsResources;
         public IReadOnlyList<ResourceChanged>? PassengersResources;
 
         public List<(EntityState State, FlightResourceBase Entity)> Gates { get; } = [];
         public List<(EntityState State, FlightResourceBase Entity)> Belts { get; } = [];
         public List<(EntityState State, FlightResourceBase Entity)> Counters { get; } = [];
-        public List<(EntityState State, FlightResourceBase Entity)> Routings { get; } = [];
         public List<(EntityState State, FlightResourceBase Entity)> Passengers { get; } = [];
         public List<(EntityState State, OpsFlightParkPosition Entity)> ParkPositions { get; } = [];
 
@@ -497,8 +481,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 ResourceKind.Gates => Gates,
                 ResourceKind.Belts => Belts,
                 ResourceKind.Counters => Counters,
-                ResourceKind.Passengers => Passengers,
-                _ => Routings,
+                _ => Passengers,
             };
             list.Add((state, entity));
         }

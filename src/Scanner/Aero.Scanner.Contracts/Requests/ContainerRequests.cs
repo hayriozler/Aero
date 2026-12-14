@@ -79,7 +79,8 @@ public sealed record FlightInterfaceFlight(
     string? Registration,
     string? ParkingPosition,
     string? Belts,
-    string? CountryType = null);
+    string? CountryType = null,
+    string? StopAirport = null);
 
 public sealed record CreateArrivalDayOffsetRequest(
     string AirlineCode,

@@ -1,7 +1,6 @@
 using Aero.Flight.Domain.Ops.Delays;
 using Aero.Flight.Domain.Ops.Passengers;
 using Aero.Flight.Domain.Ops.Resources;
-using Aero.Flight.Domain.Ops.Routing;
 using Aero.Flight.Domain.Ops.Services;
 
 namespace Aero.Flight.Domain.Ops;
@@ -12,7 +11,6 @@ public sealed class DepartureFlight : OpsFlight
     private readonly List<OpsDepartureBelt> _opsBelts = [];
     private readonly List<OpsDepartureGate> _opsGates = [];
     private readonly List<OpsCounter> _opsCounters = [];
-    private readonly List<OpsDepartureRouting> _routings = [];
     private readonly List<OpsDepartureService> _services = [];
     private readonly List<OpsDepartureCodeShare> _codeShares = [];
     private readonly List<OpsDepartureDelay> _delays = [];
@@ -26,9 +24,10 @@ public sealed class DepartureFlight : OpsFlight
     public DateTimeOffset? TakeOff { get; private set; }
 
 
-    // Destination is not a stored scalar — it's the routing leg immediately after this departure
-    // (LegNumber 0), so it lives in the same place as every other leg of the itinerary.
-    public string DestinationAirportCode => _routings.FirstOrDefault(r => r.LegNumber == 0)?.Code ?? string.Empty;
+    // The final destination.
+    public string DestinationAirportCode { get; private set; } = string.Empty;
+    // The next stop after this airport; the destination itself for a direct flight.
+    public string NextAirportCode { get; private set; } = string.Empty;
 
     // Derived from the actual OpsDepartureGate/OpsDepartureBelt/OpsCounter rows — not stored — so
     // there's no way for these to drift from what's really assigned. See ResourceRollup.
@@ -48,45 +47,28 @@ public sealed class DepartureFlight : OpsFlight
 
     public DateTimeOffset FlightDateTime => Etd ?? Std;
 
-    // Quick-glance summary of the routing legs so a user doesn't need to open the leg table to
-    // see the extent of a multi-sector itinerary. Departures read forwards in time — leg 0
-    // (Destination) is the immediate next stop, higher leg numbers are further ahead — so
-    // Destination is "first" and the furthest leg is "last", collapsed to one code when they're the same.
-    public string? RoutingSummary
-    {
-        get
-        {
-            if (_routings.Count == 0)
-                return null;
-
-            var ordered = _routings.OrderBy(r => r.LegNumber).ToList();
-            var first = ordered[0].Code;
-            var last = ordered[^1].Code;
-            return first == last ? first : $"{first} / {last}";
-        }
-    }
-
     public IReadOnlyCollection<OpsDeparturePassenger> Passengers => _passengers;
     public IReadOnlyCollection<OpsDepartureBelt> OpsBelts => _opsBelts;
     public IReadOnlyCollection<OpsDepartureGate> OpsGates => _opsGates;
     public IReadOnlyCollection<OpsCounter> OpsCounters => _opsCounters;
-    public IReadOnlyCollection<OpsDepartureRouting> Routings => _routings;
     public IReadOnlyCollection<OpsDepartureService> Services => _services;
     public IReadOnlyCollection<OpsDepartureCodeShare> CodeShares => _codeShares;
     public IReadOnlyCollection<OpsDepartureDelay> Delays => _delays;
     public IReadOnlyCollection<OpsFlightParkPosition> ParkPositions => _parkPositions;
     private DepartureFlight() { }
 
-    private DepartureFlight(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode)
+    private DepartureFlight(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode, string? nextAirportCode)
         : base(airlineCode, flightNumber)
     {
         Std = std;
         UpdateFlightDate(std.Date);
-        _routings.Add(OpsDepartureRouting.Create(Id, destinationAirportCode, 0));
+        DestinationAirportCode = destinationAirportCode;
+        NextAirportCode = string.IsNullOrWhiteSpace(nextAirportCode) ? destinationAirportCode : nextAirportCode;
     }
 
-    public static DepartureFlight Create(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode)
-        => new(airlineCode, flightNumber, std, destinationAirportCode);
+    public static DepartureFlight Create(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode,
+        string? nextAirportCode = null)
+        => new(airlineCode, flightNumber, std, destinationAirportCode, nextAirportCode);
 
     public void UpdateStd(DateTimeOffset std)
     {
@@ -130,19 +112,15 @@ public sealed class DepartureFlight : OpsFlight
         ArrivalFlightId = null;
     }
 
-    public void UpdateDestination(string destinationAirportCode)
+    // Without a next airport the stop stays as it is; that of a direct flight follows the destination.
+    public void UpdateDestination(string destinationAirportCode, string? nextAirportCode = null)
     {
-        var anchor = _routings.FirstOrDefault(r => r.LegNumber == 0);
-        if (anchor is null)
-            _routings.Add(OpsDepartureRouting.Create(Id, destinationAirportCode, 0));
-        else if (anchor.Code != destinationAirportCode)
-            anchor.UpdateLeg(destinationAirportCode, 0);
+        if (!string.IsNullOrWhiteSpace(nextAirportCode))
+            NextAirportCode = nextAirportCode;
+        else if (NextAirportCode == DestinationAirportCode)
+            NextAirportCode = destinationAirportCode;
+        DestinationAirportCode = destinationAirportCode;
     }
-
-    // Additional leg beyond Destination — e.g. the "Next" stop entered at creation time, or any
-    // further-ahead leg of a multi-sector rotation. LegNumber must be > 0; 0 is reserved for Destination.
-    public void AddRouting(string code, int legNumber)
-        => _routings.Add(OpsDepartureRouting.Create(Id, code, legNumber));
 
     public void AddCodeShare(string airlineCode, string flightNumber)
         => _codeShares.Add(OpsDepartureCodeShare.Create(Id, airlineCode, flightNumber));

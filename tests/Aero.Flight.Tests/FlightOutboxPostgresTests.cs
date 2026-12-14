@@ -62,13 +62,12 @@ public class FlightOutboxPostgresTests
             var gate = firstPayload.RootElement.GetProperty("gatesResources")[0].GetProperty("resource");
             Assert.Equal(first.Id, gate.GetProperty("flightId").GetInt64());
             Assert.Equal(first.OpsGates.Single().Id, gate.GetProperty("id").GetInt64());
-            Assert.Equal(first.Routings.Single().Id, firstPayload.RootElement.GetProperty("routingsResources")[0].GetProperty("resource").GetProperty("id").GetInt64());
 
             var stored = await context.Set<ArrivalFlight>().AsNoTracking().Select(f => f.Id).ToListAsync();
             Assert.Equal([first.Id, second.Id], stored.Order());
 
             context.ChangeTracker.Clear();
-            var loaded = await context.Set<ArrivalFlight>().Include(f => f.Routings).Include(f => f.OpsGates).SingleAsync(f => f.Id == first.Id);
+            var loaded = await context.Set<ArrivalFlight>().Include(f => f.OpsGates).SingleAsync(f => f.Id == first.Id);
             context.Remove(loaded);
             await context.SaveChangesAsync();
 

@@ -12,7 +12,7 @@ public sealed class CreateDepartureFlightCommandHandler(IFlightCreationService c
         var r = command.Request;
         var input = new DepartureFlightCreationInput(
             r.AirlineCode, r.FlightNumber, r.Std, r.DestinationAirportCode,
-            ExtraRoutings: string.IsNullOrWhiteSpace(r.NextAirportCode) ? null : [(r.NextAirportCode, 1)],
+            NextAirportCode: r.NextAirportCode,
             FlightTypeCode: r.FlightTypeCode,
             CallSign: r.CallSign,
             CodeshareNumber: r.CodeshareNumber,

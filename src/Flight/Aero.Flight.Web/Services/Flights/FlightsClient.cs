@@ -52,11 +52,6 @@ public interface IFlightsClient
     Task<IReadOnlyDictionary<string, string>> GetFlightStatusColorsAsync(CancellationToken ct = default);
     Task<string> GetResourceGridDateFormatAsync(CancellationToken ct = default);
 
-    Task<IReadOnlyList<OpsRoutingResponse>> GetRoutingsAsync(string route, CancellationToken ct = default);
-    Task<OpsRoutingResponse> AddRoutingAsync(string route, OpsRoutingRequest request, CancellationToken ct = default);
-    Task<OpsRoutingResponse> UpdateRoutingAsync(string route, OpsRoutingRequest request, CancellationToken ct = default);
-    Task DeleteRoutingAsync(string route, CancellationToken ct = default);
-
     Task<IReadOnlyList<OpsParkPositionResponse>> GetParkPositionsAsync(string route, CancellationToken ct = default);
     Task<OpsParkPositionResponse> AddParkPositionAsync(string route, OpsParkPositionRequest request, CancellationToken ct = default);
     Task<OpsParkPositionResponse> UpdateParkPositionAsync(string route, OpsParkPositionRequest request, CancellationToken ct = default);
@@ -223,18 +218,6 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
     }
 
     private sealed record ResourceGridDateFormatResponse(string DateFormat);
-
-    public Task<IReadOnlyList<OpsRoutingResponse>> GetRoutingsAsync(string route, CancellationToken ct = default)
-        => GetListAsync<OpsRoutingResponse>(route, ct);
-
-    public Task<OpsRoutingResponse> AddRoutingAsync(string route, OpsRoutingRequest request, CancellationToken ct = default)
-        => PostForResultAsync<OpsRoutingResponse>(route, request, ct);
-
-    public Task<OpsRoutingResponse> UpdateRoutingAsync(string route, OpsRoutingRequest request, CancellationToken ct = default)
-        => PutForResultAsync<OpsRoutingResponse>(route, request, ct);
-
-    public Task DeleteRoutingAsync(string route, CancellationToken ct = default)
-        => SendAsync(HttpMethod.Delete, route, null, ct);
 
     public Task<IReadOnlyList<OpsParkPositionResponse>> GetParkPositionsAsync(string route, CancellationToken ct = default)
         => GetListAsync<OpsParkPositionResponse>(route, ct);

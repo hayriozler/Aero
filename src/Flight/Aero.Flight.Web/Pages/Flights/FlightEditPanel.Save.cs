@@ -9,39 +9,6 @@ namespace Aero.Flight.Web.Pages.Flights;
 
 public partial class FlightEditPanel
 {
-    // Adding/editing/deleting a routing leg recomputes CountryType server-side — refresh just that
-    // (and the routing summary) without reloading the whole form, so in-progress edits on other
-    // fields aren't clobbered by a full LoadAsync().
-    private async Task RefreshCountryTypeAsync()
-    {
-        if (Id is null)
-            return;
-
-        try
-        {
-            if (_isArrival)
-            {
-                var d = await Flights.GetArrivalDetailAsync(Id.Value);
-                _model.CountryType = d.CountryType ?? "";
-                _model.RoutingSummary = d.RoutingSummary;
-            }
-            else
-            {
-                var d = await Flights.GetDepartureDetailAsync(Id.Value);
-                _model.CountryType = d.CountryType ?? "";
-                _model.RoutingSummary = d.RoutingSummary;
-            }
-        }
-        catch (ApiException ex)
-        {
-            Snackbar.Add($"Failed to refresh International/Domestic: {ex.Message}", Severity.Error);
-        }
-        catch (Exception)
-        {
-            Snackbar.Add("Could not reach the API while refreshing International/Domestic.", Severity.Error);
-        }
-    }
-
     private async Task LoadAsync()
     {
         _loading = true;
@@ -118,6 +85,7 @@ public partial class FlightEditPanel
         _model.ScheduledDate = local.Date;
         _model.ScheduledTime = local.TimeOfDay;
         _model.AirportCode = d.OriginAirportCode;
+        _model.StopAirportCode = d.PreviousAirportCode == d.OriginAirportCode ? "" : d.PreviousAirportCode;
         _model.CallSign = d.CallSign ?? "";
         _model.OperatingAirlineCode = d.OperatingAirlineCode ?? "";
         _model.FlightTypeCode = d.FlightTypeCode ?? "";
@@ -130,7 +98,6 @@ public partial class FlightEditPanel
         _model.CodeshareNumber = d.CodeshareNumber;
         _model.CountryType = d.CountryType ?? "";
         _model.ParkPositionCode = d.ParkPositionCode ?? "";
-        _model.RoutingSummary = d.RoutingSummary;
 
         _model.DivertAirportCode = d.DivertAirportCode ?? "";
 
@@ -168,6 +135,7 @@ public partial class FlightEditPanel
         _model.ScheduledDate = local.Date;
         _model.ScheduledTime = local.TimeOfDay;
         _model.AirportCode = d.DestinationAirportCode;
+        _model.StopAirportCode = d.NextAirportCode == d.DestinationAirportCode ? "" : d.NextAirportCode;
         _model.CallSign = d.CallSign ?? "";
         _model.OperatingAirlineCode = d.OperatingAirlineCode ?? "";
         _model.FlightTypeCode = d.FlightTypeCode ?? "";
@@ -180,7 +148,6 @@ public partial class FlightEditPanel
         _model.CodeshareNumber = d.CodeshareNumber;
         _model.CountryType = d.CountryType ?? "";
         _model.ParkPositionCode = d.ParkPositionCode ?? "";
-        _model.RoutingSummary = d.RoutingSummary;
 
         (_model.EtdDate, _model.EtdTime) = ToLocalPair(d.Etd);
         (_model.AtdDate, _model.AtdTime) = ToLocalPair(d.Atd);
@@ -257,7 +224,8 @@ public partial class FlightEditPanel
                     _model.TotalWeight,
                     _model.EquipmentWeight,
                     _model.CabinLuggage,
-                    Blank(_model.ParkPositionCode));
+                    Blank(_model.ParkPositionCode),
+                    Blank(_model.StopAirportCode) ?? _model.AirportCode);
                 response = await Flights.UpdateArrivalAsync(Id.Value, request);
             }
             else
@@ -295,7 +263,8 @@ public partial class FlightEditPanel
                     _model.TotalWeight,
                     _model.EquipmentWeight,
                     _model.CabinLuggage,
-                    Blank(_model.ParkPositionCode));
+                    Blank(_model.ParkPositionCode),
+                    Blank(_model.StopAirportCode) ?? _model.AirportCode);
                 response = await Flights.UpdateDepartureAsync(Id.Value, request);
             }
 

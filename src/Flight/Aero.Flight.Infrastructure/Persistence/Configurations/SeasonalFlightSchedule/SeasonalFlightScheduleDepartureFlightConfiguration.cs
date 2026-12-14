@@ -10,9 +10,9 @@ internal sealed class SeasonalFlightScheduleDepartureFlightConfiguration : IEnti
     {
         builder.ToTable("SeasonalFlightScheduleDepartureFlight", "ops");
 
-        builder.HasMany(f => f.Routings).WithOne(r => r.Flight).HasForeignKey(r => r.SeasonalFlightScheduleFlightId);
 
         builder.Property(f => f.Id).UseSequence("SeasonalFlightScheduleDepartureFlightSequence");
         builder.Property(f => f.DestinationAirportCode).IsRequired().HasMaxLength(4);
+        builder.Property(f => f.NextAirportCode).IsRequired().HasMaxLength(4);
     }
 }

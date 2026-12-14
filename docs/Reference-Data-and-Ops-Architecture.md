@@ -3,7 +3,7 @@
 This document explains, in detail, how the two main endpoint families in `AeroFlight.Api` are built:
 
 - **Reference Data** — the generic CRUD/lookup engine behind every dropdown-backing table (Countries, Airports, Airlines, Gate Types, Time Zones, ...).
-- **Ops** — the flight-operations domain (Flights, Gates/Belts/Counters, Routing, Delays, Park Positions), which follows the same CQRS foundation but is largely hand-written per feature rather than generic.
+- **Ops** — the flight-operations domain (Flights, Gates/Belts/Counters, Delays, Park Positions), which follows the same CQRS foundation but is largely hand-written per feature rather than generic.
 
 Both sit on the same Clean Architecture layering: `Domain` → `Application` → `Infrastructure` → `Api`/`Web`.
 
@@ -70,7 +70,6 @@ tenant.MapReferenceDataEndpoints();   // ← Reference Data (§2)
 tenant.MapBusinessRuleEndpoints();
 tenant.MapFlightEndpoints();          // ← Ops (§3)
 tenant.MapFlightResourceEndpoints();
-tenant.MapFlightRoutingEndpoints();
 tenant.MapFlightParkPositionEndpoints();
 tenant.MapFlightCodeShareEndpoints();
 tenant.MapFlightDelayEndpoints();
@@ -324,7 +323,7 @@ A **CRUD** entity (like `Airport`) additionally needs: a domain `Update()` metho
 
 ## 3. Ops subsystem
 
-Ops covers `ArrivalFlight`/`DepartureFlight` and everything hanging off them: Gates, Belts, Counters, Park Positions, Routing legs, Delays, Code Shares. Unlike Reference Data, most of this is **hand-written per feature** — there's no single generic engine — but two sub-patterns repeat throughout:
+Ops covers `ArrivalFlight`/`DepartureFlight` and everything hanging off them: Gates, Belts, Counters, Park Positions, Delays, Code Shares. Unlike Reference Data, most of this is **hand-written per feature** — there's no single generic engine — but two sub-patterns repeat throughout:
 
 1. **Direction-generic resource CRUD** — one set of command/handler classes parameterized by `TResource : ResourceBase`, instantiated once per concrete resource type (`OpsArrivalGate`, `OpsDepartureGate`, `OpsArrivalBelt`, `OpsDepartureBelt`, `OpsCounter`).
 2. **Flight-specific handlers** — one handler class per operation, not generic (`CreateArrivalFlightCommandHandler`, `UpdateDepartureFlightCommandHandler`, ...), because arrival/departure flights genuinely have different fields.
@@ -346,7 +345,7 @@ group.MapPost("/departures", ...);                // CreateDepartureFlightComman
 
 Each `Create*`/`Update*`/`Delete*FlightCommandHandler` lives in its own file under `AeroFlight.Application/Flights/` and, in addition to the EF `SaveChangesAsync`, typically also:
 
-- Resolves `CountryType` via `IFlightCountryTypeResolver` (worst-severity-wins across the flight's routing legs — see §3.4 for the bug this had).
+- Resolves `CountryType` via `IFlightCountryTypeResolver` (worst-severity-wins across the flight's two route airports: origin and previous, or next and final destination — see §3.4).
 - Runs the Business Rules engine: `await ruleEngine.EvaluateAsync(RuleTrigger.ArrivalCreated /* or */ FlightUpdated, flight, ct)`.
 - Attempts auto-linking the paired arrival/departure by aircraft registration: `await autoLinker.TryLinkArrivalAsync(flight, ct)`.
 
@@ -409,30 +408,11 @@ Adding a **sixth** resource type (say, a new `OpsJetbridge`) means: one factory 
 
 ### 3.3 One-off sub-resources (not generic)
 
-Routing (`RoutingCommands.cs`), Park Position (`ParkPositonCommands.cs`), Delay, and Code Share follow the same *shape* as §3.2 (List/Add/Update/Delete records + handlers, injected `IAppDbContext`) but are **not** type-parameterized — each is its own concrete set of classes, because their domain rules differ enough that genericizing them wasn't worth it (e.g. Park Position's `OpsFlightParkPosition` can belong to an arrival, a departure, or both — a shape none of the other resources have).
-
-Example — adding a routing leg also triggers a side-effect the generic resource CRUD doesn't have (`AeroFlight.Application/Flights/Routings/RoutingCommands.cs`):
-
-```csharp
-public sealed class AddRoutingCommandHandler<TRouting>(
-    IAppDbContext db, IRoutingFactory<TRouting> factory, IRoutingCountryTypeUpdater<TRouting> countryTypeUpdater)
-    : ICommandHandler<AddRoutingCommand<TRouting>, AddRoutingResult>
-    where TRouting : OpsRouting
-{
-    public async Task<AddRoutingResult> HandleAsync(AddRoutingCommand<TRouting> command, CancellationToken ct)
-    {
-        // ... create + save the leg ...
-        await countryTypeUpdater.RefreshAsync(command.FlightId, ct); // recompute Int'l/Domestic
-        return new AddRoutingResult(AddRoutingOutcome.Created, ListRoutingsQueryHandler<TRouting>.ToResponse(routing));
-    }
-}
-```
-
-(Routing *is* generic over `TRouting : OpsRouting` — arrival vs departure — it just isn't generic over "which sub-resource" the way §3.2 is.)
+Park Position (`ParkPositonCommands.cs`), Delay, and Code Share follow the same *shape* as §3.2 (List/Add/Update/Delete records + handlers, injected `IAppDbContext`) but are **not** type-parameterized — each is its own concrete set of classes, because their domain rules differ enough that genericizing them wasn't worth it (e.g. Park Position's `OpsFlightParkPosition` can belong to an arrival, a departure, or both — a shape none of the other resources have).
 
 ### 3.4 Cross-cutting: `IFlightCountryTypeResolver`
 
-Shared by both the main flight save path and the routing-leg CRUD above (`AeroFlight.Application/Flights/FlightCountryTypeResolver.cs`):
+Used by the flight create and update paths (`AeroFlight.Application/Flights/FlightCountryTypeResolver.cs`):
 
 ```csharp
 public interface IFlightCountryTypeResolver
@@ -441,7 +421,7 @@ public interface IFlightCountryTypeResolver
 }
 ```
 
-Joins `Airport → Country → CountryType`, groups by distinct `CountryType.Code`, and returns the one with the highest `Severity` ("worst wins" — International > Transborder > Domestic). This is why `Country.CountryTypeCode` (not `Airport`'s own now-removed dead `CountryTypeCode` column) is the actual source of truth for a flight's Int'l/Domestic badge — editing it via **Reference Data → Countries** immediately affects every flight that touches that country on its next save/routing-leg edit.
+Joins `Airport → Country → CountryType`, groups by distinct `CountryType.Code`, and returns the one with the highest `Severity` ("worst wins" — International > Transborder > Domestic). This is why `Country.CountryTypeCode` (not `Airport`'s own now-removed dead `CountryTypeCode` column) is the actual source of truth for a flight's Int'l/Domestic badge — editing it via **Reference Data → Countries** immediately affects every flight that touches that country on its next save.
 
 ### 3.5 Audit trail
 

@@ -29,7 +29,7 @@ public sealed record DepartureFlightDetail(
     DateTimeOffset? TakeOff,
     DateOnly FlightDate,
     string DestinationAirportCode,
-    string? RoutingSummary,
+    string NextAirportCode,
     string? Counters,
     string? CounterStatusCode,
     DateTimeOffset? GateBegin,

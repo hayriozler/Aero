@@ -20,7 +20,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
   in exact 1:1 correspondence by construction.
 - `changes` is a map of only the fields that actually changed on this event, each as `{ "old": ..., "new": ... }`.
   On a `.created` event this is always `{}` — every field is new, so there's nothing to diff.
-- Resource collections (`gatesResources`, `beltsResources`, `parkPositionsResources`, `routingsResources`, and
+- Resource collections (`gatesResources`, `beltsResources`, `parkPositionsResources`, and
   — departure only — `countersResources`) carry their own per-item `operation` (`inserted` / `updated` /
   `deleted`) instead of appearing in `changes`. Resources assigned in the *same* SaveChanges call as a
   flight's own creation are included too, tagged `inserted`.
@@ -29,10 +29,8 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
   flight-level summary (`counters`, `counterStatusCode`, `counterBegin`, `counterEnd` and the gate and belt
   equivalents), that field appears in the flight's own `changes` too. `old` is always the value saved by the
   previous change, so consecutive events chain: one event's `new` is the next event's `old`.
-- `routingsResources`: the individual routing legs (`OpsArrivalRouting`/`OpsDepartureRouting` — `code`,
-  `legNumber`, per-leg `sta`/`std`, etc.), not just the flattened `originAirportCode`/`routingSummary` on
-  `flight`. `OpsRouting` isn't a `ResourceBase` subtype (different base, `FlightResourceBase`), so this is a
-  separate collection rather than folding into gates/belts.
+- The route is on `flight` itself: an arrival has `originAirportCode` and `previousAirportCode`, a departure
+  `destinationAirportCode` (the final one) and `nextAirportCode`. A direct flight has the same code in both.
 - `parkPositionsResources`: `OpsFlightParkPosition` rows can reference an arrival leg, a departure leg, or
   both (turnaround). A turnaround change is reported as two independent events — one for the arrival flight,
   one for the departure flight — never merged into one message, even though they share the same park-position
@@ -67,6 +65,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
     "gateStatusCode": "A",
     "sta": "2026-08-29T14:00:00Z",
     "originAirportCode": "AMS",
+    "previousAirportCode": "AMS",
     "createdAt": "2026-08-29T08:00:00Z",
     "createdBy": "operator1"
   },
@@ -115,6 +114,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
     "counterStatusCode": "A",
     "std": "2026-08-28T13:00:00Z",
     "destinationAirportCode": "LHR",
+    "nextAirportCode": "LHR",
     "updatedAt": "2026-08-28T12:05:30Z",
     "updatedBy": "operator2"
   },

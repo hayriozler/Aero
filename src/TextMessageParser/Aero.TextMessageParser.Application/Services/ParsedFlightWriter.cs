@@ -10,8 +10,9 @@ namespace Aero.TextMessageParser.Application.Services;
 /// everything with the text message status in one transaction.
 /// </summary>
 /// <remarks>
-/// A flight can have several destinations (multi-sector or multi-leg) and a message names one at most. Each event therefore carries
-/// the destinations of the flight's last FOM or FCM (airline, number, date and airport), and a FOM or FCM adds its own. A DBM adds none.
+/// A flight has a next and a final destination and a message names one at most. Each event therefore carries the destinations of
+/// the flight's last FOM or FCM (airline, number, date and airport), and a FOM or FCM adds its own. At most two are kept: the first
+/// named is the next destination and the last named the final one. A DBM adds none.
 /// </remarks>
 public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
 {
@@ -36,6 +37,8 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
         var named = bcm.Destination?.Trim().ToUpperInvariant();
         if (type is Consts.FOM or Consts.FCM && !string.IsNullOrEmpty(named) && !destinations.Contains(named))
             destinations.Add(named);
+        if (destinations.Count > 2)
+            destinations = [destinations[0], destinations[^1]];
 
         db.DepartureFlightEvents.Add(DepartureFlightEvent.Create(message.Id, type, at, part, bcm.AckRequest, bcm.SourceIndicator,
             airline, number, date, day, airport, bcm.Destination, destinations));
