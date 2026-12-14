@@ -7,6 +7,7 @@
 @inject MovementsFilterState FilterState
 @inject IMetadataClient Metadata
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
 
@@ -78,7 +79,7 @@
                 @if (context.Item.ArrivalId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalStatus ?? "")"
+                        <CodeSelect @key="(context.Item.ArrivalId, _statusRevision)" Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: true, v ?? ""))"
                                     Disabled="@BilledFlight.Is(context.Item.ArrivalStatus)"
                                     InputClass="@StatusColorClass(context.Item.ArrivalStatus)"
@@ -123,7 +124,7 @@
                 @if (context.Item.DepartureId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureStatus ?? "")"
+                        <CodeSelect @key="(context.Item.DepartureId, _statusRevision)" Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: false, v ?? ""))"
                                     Disabled="@BilledFlight.Is(context.Item.DepartureStatus)"
                                     InputClass="@StatusColorClass(context.Item.DepartureStatus)"
@@ -460,6 +461,14 @@
         if (id is null || string.IsNullOrWhiteSpace(newStatus))
             return;
 
+        var current = isArrival ? row.ArrivalStatus : row.DepartureStatus;
+        var flight = $"{(isArrival ? "Arrival" : "Departure")} {row.FlightCode}";
+        if (!await BilledFlight.MaySetStatusAsync(current, newStatus, flight, AskAsync))
+        {
+            _statusRevision++;
+            return;
+        }
+
         try
         {
             await Flights.UpdateFlightStatusAsync(isArrival ? "arrivals" : "departures", id.Value, newStatus);
@@ -468,13 +477,21 @@
         }
         catch (ApiException ex)
         {
+            _statusRevision++;
             Snackbar.Add($"Failed to update status: {ex.Message}", Severity.Error);
         }
         catch (Exception)
         {
+            _statusRevision++;
             Snackbar.Add("Could not reach the API while updating status.", Severity.Error);
         }
     }
+
+    private Task<bool?> AskAsync(string title, string message) =>
+        DialogService.ShowMessageBoxAsync(title, message, yesText: BilledFlight.ConfirmYes, cancelText: "Cancel");
+
+    // A new key redraws the status boxes from the rows, dropping a choice that was not saved.
+    private int _statusRevision;
 
     private async Task UpdateTerminalAsync(MergedFlightRow row, bool isArrival, string? newTerminal)
     {

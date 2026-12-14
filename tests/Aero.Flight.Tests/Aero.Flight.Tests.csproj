@@ -26,6 +26,7 @@
 
   <!-- Linked rather than referenced: the web host has its own Program class, which the Api tests also use. -->
   <ItemGroup>
+    <Compile Include="..\..\src\Flight\Aero.Flight.Web\Services\Flights\BilledFlight.cs" Link="Web\BilledFlight.cs" />
     <Compile Include="..\..\src\Flight\Aero.Flight.Web\Services\Flights\GanttRows.cs" Link="Web\GanttRows.cs" />
     <Compile Include="..\..\src\Flight\Aero.Flight.Web\Services\Flights\MovementsFilter.cs" Link="Web\MovementsFilter.cs" />
     <Compile Include="..\..\src\Flight\Aero.Flight.Web\Shared\AirlineOptions.cs" Link="Web\AirlineOptions.cs" />

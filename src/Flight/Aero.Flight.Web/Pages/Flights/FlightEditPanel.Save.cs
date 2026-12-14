@@ -182,6 +182,12 @@ public partial class FlightEditPanel
             return;
         }
 
+        if (!await BilledFlight.MaySetStatusAsync(_storedStatus, _model.StatusCode, _title, AskAsync))
+        {
+            _model.StatusCode = _storedStatus;
+            return;
+        }
+
         var localDate = _model.ScheduledDate ?? DateTime.Today;
         var localTime = _model.ScheduledTime ?? TimeSpan.Zero;
         var scheduled = TimeZoneManager.ToUtcOffset(localDate.Date + localTime, _timeZoneManager);
@@ -286,6 +292,9 @@ public partial class FlightEditPanel
             _saving = false;
         }
     }
+
+    private Task<bool?> AskAsync(string title, string message) =>
+        DialogService.ShowMessageBoxAsync(title, message, yesText: BilledFlight.ConfirmYes, cancelText: "Cancel");
 
     private async Task DeleteAsync()
     {
