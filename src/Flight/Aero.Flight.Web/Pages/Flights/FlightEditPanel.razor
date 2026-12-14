@@ -262,16 +262,18 @@ else
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="CodeShare">
-                    <FlightCodeShareTable RouteBase="@CodeShareResourceRoute" ReadOnly="@IsLocked" />
-                </MudTabPanel>
-
-                <MudTabPanel Text="Delays">
-                    <FlightDelayTable RouteBase="@DelayResourceRoute" ReadOnly="@IsLocked" />
-                </MudTabPanel>
-
-                <MudTabPanel Text="Movement Messages">
-                    <MovementMessagesGrid RouteBase="@MovementMessageResourceRoute" />
+                <MudTabPanel Text="Operations">
+                    <MudTabs Elevation="0" Rounded="true">
+                        <MudTabPanel Text="Codeshare">
+                            <FlightCodeShareTable RouteBase="@CodeShareResourceRoute" ReadOnly="@IsLocked" />
+                        </MudTabPanel>
+                        <MudTabPanel Text="Delays">
+                            <FlightDelayTable RouteBase="@DelayResourceRoute" ReadOnly="@IsLocked" />
+                        </MudTabPanel>
+                        <MudTabPanel Text="Movement Messages">
+                            <MovementMessagesGrid RouteBase="@MovementMessageResourceRoute" />
+                        </MudTabPanel>
+                    </MudTabs>
                 </MudTabPanel>
 
                 <MudTabPanel Text="Audit">
