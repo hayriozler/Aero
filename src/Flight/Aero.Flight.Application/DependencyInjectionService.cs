@@ -233,6 +233,7 @@ public static class DependencyInjectionService
         services.AddScoped<ICommandHandler<UpdateFlightResourceCommand<TResource>, FlightResourceResponse?>, UpdateFlightResourceCommandHandler<TResource>>();
         services.AddScoped<ICommandHandler<DeleteFlightResourceCommand<TResource>, bool>, DeleteFlightResourceCommandHandler<TResource>>();
         services.AddScoped<ICommandHandler<BulkUpdateResourceStatusCommand<TResource>, IReadOnlyList<FlightResourceResponse>>, BulkUpdateResourceStatusCommandHandler<TResource>>();
+        services.AddScoped<ICommandHandler<BulkUpdateResourcePayerCommand<TResource>, IReadOnlyList<FlightResourceResponse>>, BulkUpdateResourcePayerCommandHandler<TResource>>();
         return services;
     }
 

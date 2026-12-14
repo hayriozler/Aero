@@ -13,6 +13,14 @@ public sealed class FlightResourceRequestValidator : AbstractValidator<FlightRes
     }
 }
 
+public sealed class BulkResourcePayerRequestValidator : AbstractValidator<BulkResourcePayerRequest>
+{
+    public BulkResourcePayerRequestValidator()
+    {
+        RuleFor(x => x.PayerCompanyCode).NotEmpty().MaximumLength(10);
+    }
+}
+
 public sealed class BulkResourceStatusRequestValidator : AbstractValidator<BulkResourceStatusRequest>
 {
     public BulkResourceStatusRequestValidator()

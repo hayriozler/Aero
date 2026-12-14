@@ -47,6 +47,7 @@ public interface IFlightsClient
     Task<FlightResourceResponse> UpdateFlightResourceAsync(string route, FlightResourceRequest request, CancellationToken ct = default);
     Task DeleteFlightResourceAsync(string route, CancellationToken ct = default);
     Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateFlightResourceStatusAsync(string routeBase, string statusCode, CancellationToken ct = default);
+    Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateFlightResourcePayerAsync(string routeBase, string payerCompanyCode, CancellationToken ct = default);
 
     Task<int> GetResourceDefaultDurationMinutesAsync(string kind, CancellationToken ct = default);
     Task<IReadOnlyDictionary<string, string>> GetFlightStatusColorsAsync(CancellationToken ct = default);
@@ -197,6 +198,9 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
 
     public Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateFlightResourceStatusAsync(string routeBase, string statusCode, CancellationToken ct = default)
         => PutForListAsync<FlightResourceResponse>($"{routeBase}/status", new BulkResourceStatusRequest(statusCode), ct);
+
+    public Task<IReadOnlyList<FlightResourceResponse>> BulkUpdateFlightResourcePayerAsync(string routeBase, string payerCompanyCode, CancellationToken ct = default)
+        => PutForListAsync<FlightResourceResponse>($"{routeBase}/payer", new BulkResourcePayerRequest(payerCompanyCode), ct);
 
     public async Task<int> GetResourceDefaultDurationMinutesAsync(string kind, CancellationToken ct = default)
     {

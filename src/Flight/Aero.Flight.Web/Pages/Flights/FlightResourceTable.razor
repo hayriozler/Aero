@@ -15,6 +15,12 @@
             <MudIconButton Icon="@Icons.Material.Filled.PlaylistAddCheck" Size="Size.Small" OnClick="BulkUpdateStatusAsync"
                            Disabled="@(ReadOnly || string.IsNullOrWhiteSpace(_bulkStatusCode) || _items.Count == 0)" />
         </MudTooltip>
+        <CodeSelect @bind-Value="_bulkPayerCode" SearchFunc="SearchPayerCompaniesAsync" Label="Bulk payer" Clearable="true"
+                    Margin="Margin.Dense" Dense="true" Style="min-width:140px" />
+        <MudTooltip Text="@($"Set payer for all {Label} allocations")">
+            <MudIconButton Icon="@Icons.Material.Filled.Payments" Size="Size.Small" OnClick="BulkUpdatePayerAsync"
+                           Disabled="@(ReadOnly || string.IsNullOrWhiteSpace(_bulkPayerCode) || _items.Count == 0)" />
+        </MudTooltip>
         <MudTooltip Text="@($"Add {Label}")">
             <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddAsync" Disabled="@ReadOnly" />
         </MudTooltip>
@@ -155,6 +161,7 @@
     private bool _loading;
     private string? _loadedRoute;
     private string? _bulkStatusCode;
+    private string? _bulkPayerCode;
     private TimeZoneInfo _TimeZoneManager = TimeZoneInfo.Utc;
     private string _dateFormat = DateTimeFormatter.DefaultDateFormat;
     private string _timeFormat = DateTimeFormatter.DefaultTimeFormat;
@@ -346,6 +353,31 @@
         catch (ApiException ex)
         {
             Snackbar.Add($"Failed to update {Label.ToLowerInvariant()} statuses: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task<IEnumerable<string>> SearchPayerCompaniesAsync(string search, CancellationToken ct) =>
+        await MetadataCodeSearch.SearchAsync(Metadata, MetadataCatalog.RouteOf("companies"), search, ct);
+
+    private async Task BulkUpdatePayerAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_bulkPayerCode) || _items.Count == 0)
+            return;
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Set payer for all?", $"Set all {_items.Count} {Label.ToLowerInvariant()} allocations to payer '{_bulkPayerCode}'?", yesText: "Apply", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            var result = await Flights.BulkUpdateFlightResourcePayerAsync(RouteBase, _bulkPayerCode);
+            _items = result.ToList();
+            Snackbar.Add($"{Label} payers updated.", Severity.Success);
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add($"Failed to update {Label.ToLowerInvariant()} payers: {ex.Message}", Severity.Error);
         }
     }
 

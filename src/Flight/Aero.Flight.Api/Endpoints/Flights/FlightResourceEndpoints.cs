@@ -131,6 +131,22 @@ public static class FlightResourceEndpoints
                 : ApiResult.NotFound(ctx, "RESOURCE_NOT_FOUND", $"Resource {resourceId} not found.");
         }).RequireAuthorization(FlightPermissions.FlightWrite);
 
+        app.MapPut($"{basePath}/payer", async (
+            long flightId,
+            BulkResourcePayerRequest request,
+            ICommandHandler<BulkUpdateResourcePayerCommand<TResource>, IReadOnlyList<FlightResourceResponse>> handler,
+            IValidator<BulkResourcePayerRequest> validator,
+            HttpContext ctx,
+            CancellationToken ct) =>
+        {
+            var validation = await validator.ValidateAsync(request, ct);
+            if (!validation.IsValid)
+                return ApiResult.ValidationFailed(ctx, validation);
+
+            var result = await handler.HandleAsync(new BulkUpdateResourcePayerCommand<TResource>(flightId, request.PayerCompanyCode), ct);
+            return ApiResult.Ok(ctx, result);
+        }).RequireAuthorization(FlightPermissions.FlightWrite);
+
         app.MapPut($"{basePath}/status", async (
             long flightId,
             BulkResourceStatusRequest request,

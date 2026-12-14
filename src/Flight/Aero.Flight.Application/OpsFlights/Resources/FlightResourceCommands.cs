@@ -13,6 +13,8 @@ public sealed record UpdateFlightResourceCommand<TResource>(long FlightId, long 
 public sealed record DeleteFlightResourceCommand<TResource>(long FlightId, long ResourceId) where TResource : ResourceBase;
 public sealed record BulkUpdateResourceStatusCommand<TResource>(long FlightId, string StatusCode) where TResource : ResourceBase;
 
+public sealed record BulkUpdateResourcePayerCommand<TResource>(long FlightId, string PayerCompanyCode) where TResource : ResourceBase;
+
 public sealed class ListFlightResourcesQueryHandler<TResource>(IFlightDbContext db)
     : IQueryHandler<ListFlightResourcesQuery<TResource>, IReadOnlyList<FlightResourceResponse>>
     where TResource : ResourceBase
@@ -88,6 +90,21 @@ public sealed class BulkUpdateResourceStatusCommandHandler<TResource>(IFlightDbC
             else if (status?.IsCloseValue == true)
                 resource.RecordActual(resource.BeginActual, now);
         }
+
+        await db.SaveChangesAsync(ct);
+        return [.. resources.Select(ListFlightResourcesQueryHandler<TResource>.ToResponse)];
+    }
+}
+
+public sealed class BulkUpdateResourcePayerCommandHandler<TResource>(IFlightDbContext db)
+    : ICommandHandler<BulkUpdateResourcePayerCommand<TResource>, IReadOnlyList<FlightResourceResponse>>
+    where TResource : ResourceBase
+{
+    public async Task<IReadOnlyList<FlightResourceResponse>> HandleAsync(BulkUpdateResourcePayerCommand<TResource> command, CancellationToken ct)
+    {
+        var resources = await db.Query<TResource>().Where(r => r.FlightId == command.FlightId).ToListAsync(ct);
+        foreach (var resource in resources)
+            resource.UpdatePayer(command.PayerCompanyCode);
 
         await db.SaveChangesAsync(ct);
         return [.. resources.Select(ListFlightResourcesQueryHandler<TResource>.ToResponse)];
