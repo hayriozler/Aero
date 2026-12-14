@@ -47,6 +47,17 @@ window.ganttTimeline = (function () {
 
         instances[elementId] = { timeline, groupDataSet, itemDataSet };
 
+        // vis-timeline keeps the chart hidden behind its loading screen until a redraw that comes after its
+        // first 'rangechanged'. When the data is already there, that event is the last thing to happen and
+        // nothing redraws again, so the chart stayed blank until the window was resized or reloaded.
+        const reveal = () => {
+            timeline.off('rangechanged', reveal);
+            setTimeout(() => {
+                if (instances[elementId]?.timeline === timeline) timeline.redraw();
+            });
+        };
+        timeline.on('rangechanged', reveal);
+
         // Row/item heights are measured against whatever font is active at this point. The Inter
         // webfont (Google Fonts) can still be loading here and swap in afterwards with different
         // metrics than the fallback — leaving item boxes taller than the row spacing computed
