@@ -25,14 +25,9 @@
                                       RequiredError="Name is required" Variant="Variant.Outlined" Margin="Margin.Dense" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudSelect T="string" @bind-SelectedValues="_triggers" Label="Triggers" Required="true"
-                                   RequiredError="At least one trigger is required" MultiSelection="true"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense">
-                            @foreach (var t in _metadata.Triggers)
-                            {
-                                <MudSelectItem T="string" Value="@t.Key">@t.Label</MudSelectItem>
-                            }
-                        </MudSelect>
+                        <CodeMultiSelect Options="@(_metadata.Triggers.Select(o => new CodeSelectOption(o.Key, o.Label)))" @bind-SelectedValues="_triggers" Label="Triggers" Required="true"
+                                         RequiredError="At least one trigger is required"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" />
                     </MudItem>
                     <MudItem xs="12">
                         <MudTextField T="string" @bind-Value="_description" Label="Description" Lines="2"
@@ -73,11 +68,8 @@
                     }
                     <MudPaper Outlined="true" Class="pa-3 mb-2">
                         <div class="d-flex justify-space-between align-center mb-2" style="gap:8px">
-                            <MudSelect T="string" @bind-Value="group.Operator" Label="Match" Variant="Variant.Outlined"
-                                       Margin="Margin.Dense" Style="max-width:220px">
-                                <MudSelectItem T="string" Value="@("And")">All conditions (AND)</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("Or")">Any condition (OR)</MudSelectItem>
-                            </MudSelect>
+                            <CodeSelect Options="@(_matchOptions)" @bind-Value="group.Operator" Label="Match" Variant="Variant.Outlined"
+                                        Margin="Margin.Dense" Style="max-width:220px" />
                             <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
                                            OnClick="@(() => _groups.RemoveAt(groupIdx))" />
                         </div>
@@ -92,22 +84,12 @@
                             var idx = i;
                             <MudGrid Spacing="2" Class="mb-1 align-center">
                                 <MudItem xs="12" sm="4">
-                                    <MudSelect T="string" Value="@row.Field" ValueChanged="@(v => OnConditionFieldChanged(row, v))"
-                                               Label="Field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                        @foreach (var f in FieldsForCondition())
-                                        {
-                                            <MudSelectItem T="string" Value="@f.Key">@f.Label</MudSelectItem>
-                                        }
-                                    </MudSelect>
+                                    <CodeSelect Options="@(FieldsForCondition().Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.Field" ValueChanged="@(v => OnConditionFieldChanged(row, v))"
+                                                Label="Field" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                 </MudItem>
                                 <MudItem xs="12" sm="3">
-                                    <MudSelect T="string" Value="@row.Operator" ValueChanged="@(v => row.Operator = v)"
-                                               Label="Operator" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                        @foreach (var op in _metadata.Operators)
-                                        {
-                                            <MudSelectItem T="string" Value="@op.Key">@op.Label</MudSelectItem>
-                                        }
-                                    </MudSelect>
+                                    <CodeSelect Options="@(_metadata.Operators.Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.Operator" ValueChanged="@(v => row.Operator = v)"
+                                                Label="Operator" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                 </MudItem>
                                 <MudItem xs="12" sm="4">
                                     @{
@@ -120,12 +102,7 @@
                                     }
                                     else if (enumValues is not null)
                                     {
-                                        <MudSelect T="string" @bind-Value="row.Value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                            @foreach (var ev in enumValues)
-                                            {
-                                                <MudSelectItem T="string" Value="@ev.Value">@ev.Label</MudSelectItem>
-                                            }
-                                        </MudSelect>
+                                        <CodeSelect Options="@(enumValues.Select(o => new CodeSelectOption(o.Value, o.Label)))" @bind-Value="row.Value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                     }
                                     else if (arity == "list")
                                     {
@@ -167,22 +144,12 @@
                     var matchValueField = FieldsForAction(row.ActionType).FirstOrDefault(f => f.Key == row.TargetField);
                     <MudGrid Spacing="2" Class="mb-1 align-center">
                         <MudItem xs="12" sm="2">
-                            <MudSelect T="string" Value="@row.ActionType" ValueChanged="@(v => OnActionTypeChanged(row, v))"
-                                       Label="Action Type" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                @foreach (var a in _metadata.ActionTypes)
-                                {
-                                    <MudSelectItem T="string" Value="@a.Key">@a.Label</MudSelectItem>
-                                }
-                            </MudSelect>
+                            <CodeSelect Options="@(_metadata.ActionTypes.Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.ActionType" ValueChanged="@(v => OnActionTypeChanged(row, v))"
+                                        Label="Action Type" Variant="Variant.Outlined" Margin="Margin.Dense" />
                         </MudItem>
                         <MudItem xs="12" sm="3">
-                            <MudSelect T="string" Value="@row.TargetField" ValueChanged="@(v => OnActionTargetFieldChanged(row, v))"
-                                       Label="Target Field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                @foreach (var f in FieldsForAction(row.ActionType))
-                                {
-                                    <MudSelectItem T="string" Value="@f.Key">@f.Label</MudSelectItem>
-                                }
-                            </MudSelect>
+                            <CodeSelect Options="@(FieldsForAction(row.ActionType).Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.TargetField" ValueChanged="@(v => OnActionTargetFieldChanged(row, v))"
+                                        Label="Target Field" Variant="Variant.Outlined" Margin="Margin.Dense" />
                         </MudItem>
                         <MudItem xs="12" sm="@(matchValueField?.SupportsMatchValue == true ? 3 : 5)">
                             @{
@@ -190,12 +157,7 @@
                             }
                             @if (enumValues is not null)
                             {
-                                <MudSelect T="string" @bind-Value="row.Value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                    @foreach (var ev in enumValues)
-                                    {
-                                        <MudSelectItem T="string" Value="@ev.Value">@ev.Label</MudSelectItem>
-                                    }
-                                </MudSelect>
+                                <CodeSelect Options="@(enumValues.Select(o => new CodeSelectOption(o.Value, o.Label)))" @bind-Value="row.Value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" />
                             }
                             else
                             {
@@ -256,6 +218,9 @@
     public RuleResponse? CopyFrom { get; set; }
 
     private bool IsEdit => Existing is not null;
+
+    private static readonly CodeSelectOption[] _matchOptions =
+        [new("And", "All conditions (AND)"), new("Or", "Any condition (OR)")];
 
     private MudForm _form = null!;
     private RuleMetadataResponse? _metadata;

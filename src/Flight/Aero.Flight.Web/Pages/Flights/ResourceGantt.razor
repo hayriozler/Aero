@@ -15,13 +15,8 @@
 </div>
 
 <div class="d-flex align-center mb-3" style="gap:16px; flex-wrap:wrap">
-    <MudSelect T="string" Value="_selectedType" ValueChanged="OnTypeChangedAsync" Label="Resource Type"
-               Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px">
-        @foreach (var option in _resourceTypes)
-        {
-            <MudSelectItem T="string" Value="@option.ApiType">@option.Label</MudSelectItem>
-        }
-    </MudSelect>
+    <CodeSelect Options="@(_resourceTypes.Select(o => new CodeSelectOption(o.ApiType, o.Label)))" Value="_selectedType" ValueChanged="OnTypeChangedAsync" Label="Resource Type"
+                Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px" />
     <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
 </div>

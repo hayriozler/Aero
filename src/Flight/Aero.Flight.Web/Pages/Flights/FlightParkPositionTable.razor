@@ -34,13 +34,8 @@
     </HeaderContent>
     <RowTemplate>
         <MudTd DataLabel="Code">
-            <MudSelect T="string" Value="@(context.Code ?? "")" ValueChanged="@(v => UpdateCodeAsync(context, v))"
-                       Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px">
-                @foreach (var option in CodeOptions)
-                {
-                    <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
-                }
-            </MudSelect>
+            <CodeSelect Options="@(CodeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.Code ?? "")" ValueChanged="@(v => UpdateCodeAsync(context, v))"
+                        Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px" />
         </MudTd>
         <MudTd DataLabel="Plan Begin">
             <div class="d-flex" style="gap:4px">

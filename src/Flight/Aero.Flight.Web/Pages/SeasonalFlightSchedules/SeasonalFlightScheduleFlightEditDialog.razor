@@ -7,18 +7,10 @@
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="4">
-                    <MudSelect T="string" @bind-Value="_model.Direction" Label="Direction" Required="true" Disabled="@(!_directionEditable)">
-                        <MudSelectItem T="string" Value="@SeasonalFlightScheduleFlightsPage.DirectionArrival">Arrival</MudSelectItem>
-                        <MudSelectItem T="string" Value="@SeasonalFlightScheduleFlightsPage.DirectionDeparture">Departure</MudSelectItem>
-                    </MudSelect>
+                    <CodeSelect Options="@(_directionOptions)" @bind-Value="_model.Direction" Label="Direction" Required="true" Disabled="@(!_directionEditable)" />
                 </MudItem>
                 <MudItem xs="12" md="4">
-                    <MudSelect T="string" @bind-Value="_model.ScheduleSeasonCode" Label="Season" Required="true" ToStringFunc="@(code => code)">
-                        @foreach (var season in Seasons)
-                        {
-                            <MudSelectItem T="string" Value="@season.Code">@SeasonLabel(season)</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <CodeSelect Options="@(Seasons.Select(s => new CodeSelectOption(s.Code, SeasonLabel(s))))" @bind-Value="_model.ScheduleSeasonCode" Label="Season" Required="true" ToStringFunc="@(code => code)" />
                 </MudItem>
                 <MudItem xs="12" md="4">
                     <TimeMaskTextField @bind-Time="_model.Time" Label="@(IsArrival ? "STA (Time)" : "STD (Time)")" Required="true" />
@@ -31,45 +23,45 @@
                     <MudTextField @bind-Value="_model.FlightNumber" Label="Flight Number" Required="true" MaxLength="10" />
                 </MudItem>
                 <MudItem xs="12" md="4">
-                    <MudAutocomplete T="string" @bind-Value="_model.AircraftTypeCode" Label="Aircraft Type" Clearable="true"
-                                     SearchFunc="SearchAircraftTypesAsync" MinCharacters="0" CoerceText="false"
-                                     ToStringFunc="@(code => code)">
+                    <CodeSelect @bind-Value="_model.AircraftTypeCode" Label="Aircraft Type" Clearable="true"
+                                SearchFunc="SearchAircraftTypesAsync"
+                                ToStringFunc="@(code => code)">
                         <ItemTemplate Context="code">@_aircraftTypeLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                    </MudAutocomplete>
+                    </CodeSelect>
                 </MudItem>
 
                 @if (IsArrival)
                 {
                     <MudItem xs="12" md="6">
-                        <MudAutocomplete T="string" @bind-Value="_model.OriginAirportCode" Label="Origin Airport" Required="true"
-                                         SearchFunc="SearchAirportsAsync" MinCharacters="0" CoerceText="false"
-                                         ToStringFunc="@(code => code)">
+                        <CodeSelect @bind-Value="_model.OriginAirportCode" Label="Origin Airport" Required="true"
+                                    SearchFunc="SearchAirportsAsync"
+                                    ToStringFunc="@(code => code)">
                             <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                        </MudAutocomplete>
+                        </CodeSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <MudAutocomplete T="string" @bind-Value="_model.PreviousAirportCode" Label="Previous Airport" Clearable="true"
-                                         SearchFunc="SearchAirportsAsync" MinCharacters="0" CoerceText="false"
-                                         ToStringFunc="@(code => code)">
+                        <CodeSelect @bind-Value="_model.PreviousAirportCode" Label="Previous Airport" Clearable="true"
+                                    SearchFunc="SearchAirportsAsync"
+                                    ToStringFunc="@(code => code)">
                             <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                        </MudAutocomplete>
+                        </CodeSelect>
                     </MudItem>
                 }
                 else
                 {
                     <MudItem xs="12" md="6">
-                        <MudAutocomplete T="string" @bind-Value="_model.DestinationAirportCode" Label="Destination Airport" Required="true"
-                                         SearchFunc="SearchAirportsAsync" MinCharacters="0" CoerceText="false"
-                                         ToStringFunc="@(code => code)">
+                        <CodeSelect @bind-Value="_model.DestinationAirportCode" Label="Destination Airport" Required="true"
+                                    SearchFunc="SearchAirportsAsync"
+                                    ToStringFunc="@(code => code)">
                             <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                        </MudAutocomplete>
+                        </CodeSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <MudAutocomplete T="string" @bind-Value="_model.NextAirportCode" Label="Next Airport" Clearable="true"
-                                         SearchFunc="SearchAirportsAsync" MinCharacters="0" CoerceText="false"
-                                         ToStringFunc="@(code => code)">
+                        <CodeSelect @bind-Value="_model.NextAirportCode" Label="Next Airport" Clearable="true"
+                                    SearchFunc="SearchAirportsAsync"
+                                    ToStringFunc="@(code => code)">
                             <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                        </MudAutocomplete>
+                        </CodeSelect>
                     </MudItem>
                 }
 
@@ -125,6 +117,12 @@
 </MudDialog>
 
 @code {
+    private static readonly CodeSelectOption[] _directionOptions =
+    [
+        new(SeasonalFlightScheduleFlightsPage.DirectionArrival, "Arrival"),
+        new(SeasonalFlightScheduleFlightsPage.DirectionDeparture, "Departure")
+    ];
+
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = null!;
 

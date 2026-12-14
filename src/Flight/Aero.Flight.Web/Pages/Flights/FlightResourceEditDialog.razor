@@ -8,31 +8,16 @@
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="6">
-                    <MudSelect T="string" @bind-Value="_model.Code" Label="Code" Clearable="true"
-                               HelperText="Optional — leave blank to add a placeholder and assign a code later">
-                        @foreach (var option in CodeOptions)
-                        {
-                            <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <CodeSelect Options="@(CodeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.Code" Label="Code" Clearable="true"
+                                HelperText="Optional — leave blank to add a placeholder and assign a code later" />
                 </MudItem>
                 <MudItem xs="12" md="6">
-                    <MudSelect T="string" Value="@_model.StatusCode" ValueChanged="OnStatusCodeChanged" Label="Status">
-                        @foreach (var status in StatusOptions)
-                        {
-                            <MudSelectItem T="string" Value="@status.Code">@status.Label</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <CodeSelect Options="@(StatusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@_model.StatusCode" ValueChanged="OnStatusCodeChanged" Label="Status" />
                 </MudItem>
                 @if (CheckinClassOptions is not null)
                 {
                     <MudItem xs="12" md="6">
-                        <MudSelect T="string" @bind-Value="_model.CheckinClassCode" Label="Check-in Class" Clearable="true">
-                            @foreach (var option in CheckinClassOptions)
-                            {
-                                <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
-                            }
-                        </MudSelect>
+                        <CodeSelect Options="@(CheckinClassOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.CheckinClassCode" Label="Check-in Class" Clearable="true" />
                     </MudItem>
                 }
                 <MudItem xs="12" md="6">
@@ -62,8 +47,8 @@
                                        OnDoubleClick="StampActualEndNowAndSaveAsync" />
                 </MudItem>
                 <MudItem xs="12" md="6">
-                    <MudAutocomplete T="string" @bind-Value="_model.PayerCompanyCode" Label="Payer" Clearable="true"
-                                     SearchFunc="SearchPayerCompaniesAsync" MinCharacters="0" CoerceText="false" />
+                    <CodeSelect @bind-Value="_model.PayerCompanyCode" Label="Payer" Clearable="true"
+                                SearchFunc="SearchPayerCompaniesAsync" />
                 </MudItem>
                 <MudItem xs="12" md="6">
                     <MudCheckBox T="bool" @bind-Value="_model.IsComplimentary" Label="Free of charge (complimentary)" />

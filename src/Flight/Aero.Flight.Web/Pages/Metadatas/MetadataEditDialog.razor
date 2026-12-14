@@ -41,23 +41,18 @@
                                         break;
 
                                     case RefFieldType.Select:
-                                        <MudSelect T="string" Value="@GetString(field.Name)" ValueChanged="@(v => _values[field.Name] = v)"
-                                                   Label="@field.Label" Required="@field.Required" RequiredError="@($"{field.Label} is required")"
-                                                   Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                            @foreach (var option in _options.GetValueOrDefault(field.Name, []))
-                                            {
-                                                <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
-                                            }
-                                        </MudSelect>
+                                        <CodeSelect Options="@(SelectOptions(field.Name))" Value="@GetString(field.Name)" ValueChanged="@(v => _values[field.Name] = v)"
+                                                    Label="@field.Label" Required="@field.Required" RequiredError="@($"{field.Label} is required")"
+                                                    Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                         break;
 
                                     case RefFieldType.Autocomplete:
-                                        <MudAutocomplete T="string" Value="@GetString(field.Name)" ValueChanged="@(v => _values[field.Name] = v)"
-                                                         SearchFunc="@((string search, CancellationToken _) => SearchOptionsAsync(field.Name, search))"
-                                                         ToStringFunc="@(code => OptionLabel(field.Name, code))"
-                                                         Label="@field.Label" Required="@field.Required" RequiredError="@($"{field.Label} is required")"
-                                                         Clearable="true" MinCharacters="0" CoerceText="false"
-                                                         Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                        <CodeSelect Value="@GetString(field.Name)" ValueChanged="@(v => _values[field.Name] = v)"
+                                                    SearchFunc="@((string search, CancellationToken _) => SearchOptionsAsync(field.Name, search))"
+                                                    ToStringFunc="@(code => OptionLabel(field.Name, code))"
+                                                    Label="@field.Label" Required="@field.Required" RequiredError="@($"{field.Label} is required")"
+                                                    Clearable="true"
+                                                    Variant="Variant.Outlined" Margin="Margin.Dense" />
                                         break;
 
                                     default:
@@ -225,12 +220,11 @@
     // would not.
     private Task<IEnumerable<string>> SearchOptionsAsync(string fieldName, string? search)
     {
-        var options = _options.GetValueOrDefault(fieldName, []);
-        IEnumerable<(string Code, string Label)> matches = options;
-        if (!string.IsNullOrWhiteSpace(search))
-            matches = matches.Where(o => o.Label.Contains(search, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(matches.Select(o => o.Code).Take(20));
+        return Task.FromResult(CodeSelectFilter.Apply(SelectOptions(fieldName), search).Select(o => o.Code).Take(20));
     }
+
+    private IEnumerable<CodeSelectOption> SelectOptions(string fieldName) =>
+        _options.GetValueOrDefault(fieldName, []).Select(o => new CodeSelectOption(o.Code, o.Label));
 
     private string OptionLabel(string fieldName, string? code)
     {

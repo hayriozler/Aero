@@ -12,13 +12,8 @@
     <MudText Typo="Typo.h5">Seasonal Flight Schedule — Manual Flight Entry</MudText>
 </div>
 
-<MudSelect T="string" @bind-Value="_selectedScheduleSeasonCode" Label="Season" Clearable="true" Class="mb-4"
-           @bind-Value:after="LoadAsync">
-    @foreach (var season in _seasons)
-    {
-        <MudSelectItem T="string" Value="@season.Code">@season.Code</MudSelectItem>
-    }
-</MudSelect>
+<CodeSelect Options="@(CodeSelectOption.FromCodes(_seasons.Select(s => s.Code)))" @bind-Value="_selectedScheduleSeasonCode" Label="Season" Clearable="true" Class="mb-4"
+            @bind-Value:after="LoadAsync" />
 
 @if (_loading)
 {

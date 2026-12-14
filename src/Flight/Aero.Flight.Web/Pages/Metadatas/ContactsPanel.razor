@@ -10,12 +10,7 @@ else
 {
     <MudGrid Spacing="2" Class="mb-3">
         <MudItem xs="12" sm="4">
-            <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense">
-                @foreach (var type in ContactTypeOptions.All)
-                {
-                    <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
-                }
-            </MudSelect>
+            <CodeSelect Options="@(CodeSelectOption.FromCodes(ContactTypeOptions.All))" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense" />
         </MudItem>
         <MudItem xs="12" sm="6">
             <MudTextField @bind-Value="_value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="100" />

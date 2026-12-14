@@ -1,26 +1,45 @@
-<MudSelect T="string" Value="@Value" ValueChanged="@(v => ValueChanged.InvokeAsync(v))"
-           ToStringFunc="@(code => code)"
-           RelativeWidth="DropdownWidth.Adaptive" PopoverClass="code-select-popover" MaxHeight="@MaxHeight"
-           Label="@Label" Clearable="@Clearable" Disabled="@Disabled" Required="@Required"
-           Margin="@Margin" Variant="@Variant" Style="@Style" InputClass="@InputClass">
-    @foreach (var option in Options)
-    {
-        <MudSelectItem T="string" Value="@option.Code">
-            @if (ColorFunc is not null)
-            {
-                <MudChip T="string" Size="Size.Small" Color="@ColorFunc(option.Code)">@option.Label</MudChip>
-            }
-            else
-            {
-                @option.Label
-            }
-        </MudSelectItem>
-    }
-</MudSelect>
+@* The one single-value picker of this app: typing narrows the list. Give it either Options (filtered
+   here by code and name) or a SearchFunc that returns matching codes. Arrows and Enter pick, Escape
+   and Tab leave the value as it was, and the box goes back to showing the current value. *@
+<MudAutocomplete @ref="_box" T="string" @key="HasOptions" Value="@Value" ValueChanged="PickAsync"
+                 SearchFunc="@(SearchFunc ?? SearchOptionsAsync)" ToStringFunc="@(ToStringFunc ?? LabelOf)"
+                 Strict="false" CoerceText="true" ResetValueOnEmptyText="@Clearable" MinCharacters="0" MaxItems="null"
+                 Label="@Label" Clearable="@Clearable" Disabled="@Disabled" Required="@Required" RequiredError="@RequiredError"
+                 HelperText="@HelperText" Margin="@Margin" Variant="@Variant" Dense="@Dense" Class="@Class" Style="@Style"
+                 InputClass="@InputClass" RelativeWidth="DropdownWidth.Adaptive" PopoverClass="code-select-popover"
+                 MaxHeight="@MaxHeight">
+    <ItemTemplate Context="code">
+        @if (ItemTemplate is not null)
+        {
+            @ItemTemplate(code)
+        }
+        else if (ColorFunc is not null)
+        {
+            <MudChip T="string" Size="Size.Small" Color="@ColorFunc(code)">@ListText(code)</MudChip>
+        }
+        else
+        {
+            @ListText(code)
+        }
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-2">No matches</MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
 
 @code {
-    [Parameter, EditorRequired]
-    public IEnumerable<CodeSelectOption> Options { get; set; } = [];
+    [Parameter]
+    public IEnumerable<CodeSelectOption>? Options { get; set; }
+
+    [Parameter]
+    public Func<string, CancellationToken, Task<IEnumerable<string>>>? SearchFunc { get; set; }
+
+    /// <summary>Text of the closed box. Defaults to the option's label.</summary>
+    [Parameter]
+    public Func<string?, string?>? ToStringFunc { get; set; }
+
+    [Parameter]
+    public RenderFragment<string>? ItemTemplate { get; set; }
 
     [Parameter]
     public string? Value { get; set; }
@@ -41,10 +60,22 @@
     public bool Required { get; set; }
 
     [Parameter]
-    public Margin Margin { get; set; } = Margin.Dense;
+    public string RequiredError { get; set; } = "Required";
+
+    [Parameter]
+    public string? HelperText { get; set; }
+
+    [Parameter]
+    public Margin Margin { get; set; } = Margin.None;
 
     [Parameter]
     public Variant Variant { get; set; } = Variant.Text;
+
+    [Parameter]
+    public bool Dense { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
 
     [Parameter]
     public string? Style { get; set; }
@@ -57,4 +88,36 @@
 
     [Parameter]
     public int MaxHeight { get; set; } = 400;
+
+    private MudAutocomplete<string> _box = null!;
+    private bool _picked;
+
+    // Options that arrive after the first render must redraw the text of the current value.
+    private bool HasOptions => Options is null || Options.Any();
+
+    private Task<IEnumerable<string>> SearchOptionsAsync(string? search, CancellationToken ct) =>
+        Task.FromResult(CodeSelectFilter.Apply(Options ?? [], search).Select(o => o.Code));
+
+    private string LabelOf(string? code) =>
+        string.IsNullOrEmpty(code) ? "" : Options?.FirstOrDefault(o => o.Code == code)?.Label ?? code;
+
+    private string? ListText(string code) =>
+        Options is not null ? LabelOf(code) : ToStringFunc?.Invoke(code) ?? code;
+
+    private async Task PickAsync(string? value)
+    {
+        _picked = true;
+        await ValueChanged.InvokeAsync(value);
+    }
+
+    // The box keeps the focus after a pick: select its text, so the next keys start a new search
+    // instead of being appended to the picked entry.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_picked)
+            return;
+
+        _picked = false;
+        await _box.SelectAsync();
+    }
 }

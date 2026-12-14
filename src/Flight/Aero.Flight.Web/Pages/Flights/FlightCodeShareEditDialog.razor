@@ -9,11 +9,10 @@
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="6">
-                    <MudAutocomplete T="string" @bind-Value="_model.AirlineCode" Label="Airline" Required="true"
-                                     RequiredError="Airline is required" SearchFunc="SearchAirlinesAsync"
-                                     MinCharacters="0" CoerceText="false" ToStringFunc="@(code => code)">
+                    <CodeSelect @bind-Value="_model.AirlineCode" Label="Airline" Required="true"
+                                RequiredError="Airline is required" SearchFunc="SearchAirlinesAsync" ToStringFunc="@(code => code)">
                         <ItemTemplate Context="code">@_airlineLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                    </MudAutocomplete>
+                    </CodeSelect>
                 </MudItem>
                 <MudItem xs="12" md="6">
                     <MudTextField @bind-Value="_model.FlightNumber" Label="Flight Number" Required="true"

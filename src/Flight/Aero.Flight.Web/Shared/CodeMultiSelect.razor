@@ -1,0 +1,84 @@
+@* Several values from one list, narrowed by typing. Picking an entry ticks or unticks it and keeps
+   the list open; the closed box names what is ticked. *@
+<MudAutocomplete @ref="_box" T="CodeSelectOption" Value="@Summary" ValueChanged="ToggleAsync" SearchFunc="SearchAsync"
+                 ToStringFunc="@(o => o?.Label)" Strict="false" CoerceText="true" MinCharacters="0" MaxItems="null"
+                 Label="@Label" Required="@Required" RequiredError="@RequiredError" Margin="@Margin" Variant="@Variant"
+                 Style="@Style" RelativeWidth="DropdownWidth.Adaptive" MaxHeight="400">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center" style="gap:8px">
+            <MudIcon Size="Size.Small"
+                     Icon="@(SelectedValues.Contains(option.Code) ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)" />
+            <span>@option.Label</span>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-2">No matches</MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    [Parameter, EditorRequired]
+    public IEnumerable<CodeSelectOption> Options { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyCollection<string> SelectedValues { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyCollection<string>> SelectedValuesChanged { get; set; }
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public string RequiredError { get; set; } = "Required";
+
+    [Parameter]
+    public Margin Margin { get; set; } = Margin.None;
+
+    [Parameter]
+    public Variant Variant { get; set; } = Variant.Text;
+
+    [Parameter]
+    public string? Style { get; set; }
+
+    // No option has an empty code, so this stands for "the ticked entries" in the closed box.
+    private const string _summaryCode = "";
+
+    private MudAutocomplete<CodeSelectOption> _box = null!;
+    private bool _reopen;
+
+    private CodeSelectOption? Summary => SelectedValues.Count == 0
+        ? null
+        : new CodeSelectOption(_summaryCode, string.Join(", ",
+            SelectedValues.Select(code => Options.FirstOrDefault(o => o.Code == code)?.Label ?? code)));
+
+    private Task<IEnumerable<CodeSelectOption>> SearchAsync(string? search, CancellationToken ct) =>
+        Task.FromResult(CodeSelectFilter.Apply(Options, search));
+
+    private async Task ToggleAsync(CodeSelectOption? picked)
+    {
+        if (picked is null || picked.Code == _summaryCode)
+            return;
+
+        List<string> values = SelectedValues.Contains(picked.Code)
+            ? [.. SelectedValues.Where(code => code != picked.Code)]
+            : [.. SelectedValues, picked.Code];
+
+        _reopen = true;
+        await SelectedValuesChanged.InvokeAsync(values);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_reopen)
+            return;
+
+        _reopen = false;
+        await _box.OpenMenuAsync();
+        // Selected, so the next keys start a new search instead of being appended to the summary.
+        await _box.SelectAsync();
+    }
+}

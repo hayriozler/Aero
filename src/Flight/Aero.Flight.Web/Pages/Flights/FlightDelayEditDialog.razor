@@ -8,9 +8,8 @@
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="4">
-                    <MudAutocomplete T="string" @bind-Value="_model.DelayCode" Label="Delay Code" Required="true"
-                                     RequiredError="Delay code is required" SearchFunc="SearchDelayReasonsAsync"
-                                     MinCharacters="0" CoerceText="false" />
+                    <CodeSelect @bind-Value="_model.DelayCode" Label="Delay Code" Required="true"
+                                RequiredError="Delay code is required" SearchFunc="SearchDelayReasonsAsync" />
                 </MudItem>
                 <MudItem xs="12" md="4">
                     <MudNumericField T="decimal?" @bind-Value="_model.DelayMinutes" Label="Minutes" Min="0" />
@@ -51,43 +50,8 @@
         }
     }
 
-    private async Task<IEnumerable<string>> SearchDelayReasonsAsync(string search, CancellationToken ct)
-    {
-        try
-        {
-            var rows = await MetadataData.GetAllAsync(MetadataCatalog.RouteOf("delayreasons"), ct);
-            IEnumerable<IReadOnlyDictionary<string, System.Text.Json.JsonElement>> matches = rows;
-
-            if (!string.IsNullOrWhiteSpace(search))
-                matches = matches.Where(row => RowMatches(row, search));
-
-            return matches
-                .Select(row => row.TryGetValue("code", out var code) && code.ValueKind == System.Text.Json.JsonValueKind.String ? code.GetString() : null)
-                .Where(code => !string.IsNullOrWhiteSpace(code))
-                .Cast<string>()
-                .Take(20);
-        }
-        catch (Exception)
-        {
-            return [];
-        }
-    }
-
-    // Matches on any string field in the row (code, alphabetic code, description) so typing part of
-    // the delay reason description finds it, not just typing the code.
-    private static bool RowMatches(IReadOnlyDictionary<string, System.Text.Json.JsonElement> row, string search)
-    {
-        foreach (var value in row.Values)
-        {
-            if (value.ValueKind == System.Text.Json.JsonValueKind.String)
-            {
-                var s = value.GetString();
-                if (!string.IsNullOrEmpty(s) && s.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-        }
-        return false;
-    }
+    private Task<IEnumerable<string>> SearchDelayReasonsAsync(string search, CancellationToken ct) =>
+        MetadataCodeSearch.SearchAsync(MetadataData, MetadataCatalog.RouteOf("delayreasons"), search, ct);
 
     private async Task SubmitAsync()
     {

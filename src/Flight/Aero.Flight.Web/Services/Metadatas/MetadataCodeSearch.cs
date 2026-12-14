@@ -19,7 +19,7 @@ internal static class MetadataCodeSearch
             IEnumerable<IReadOnlyDictionary<string, JsonElement>> matches = rows;
 
             if (!string.IsNullOrWhiteSpace(search))
-                matches = matches.Where(row => RowMatches(row, search));
+                matches = matches.Where(row => RowMatches(row, search)).OrderBy(row => CodeRank(row, search));
 
             return matches
                 .Select(row => row.TryGetValue("code", out var code) && code.ValueKind == JsonValueKind.String ? code.GetString() : null)
@@ -47,6 +47,15 @@ internal static class MetadataCodeSearch
         return false;
     }
 
+    // An exact or prefix code match must not be pushed out of the 20-row cap by rows that only match by name.
+    private static int CodeRank(IReadOnlyDictionary<string, JsonElement> row, string search)
+    {
+        var code = row.TryGetValue("code", out var element) && element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+        if (string.Equals(code, search, StringComparison.OrdinalIgnoreCase))
+            return 0;
+        return code?.StartsWith(search, StringComparison.OrdinalIgnoreCase) == true ? 1 : 2;
+    }
+
     // Same as SearchAsync, but also fills in a "Code — label" string per returned code (for a
     // MudAutocomplete ItemTemplate) so the dropdown can show more than the bare code. Populates
     // `labels` as a side effect rather than returning pairs, matching how ItemTemplate/ToStringFunc
@@ -63,7 +72,7 @@ internal static class MetadataCodeSearch
             IEnumerable<IReadOnlyDictionary<string, JsonElement>> matches = rows;
 
             if (!string.IsNullOrWhiteSpace(search))
-                matches = matches.Where(row => RowMatches(row, search));
+                matches = matches.Where(row => RowMatches(row, search)).OrderBy(row => CodeRank(row, search));
 
             var codes = new List<string>();
             foreach (var row in matches)

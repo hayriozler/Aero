@@ -9,13 +9,8 @@
 <div class="d-flex justify-space-between align-center mb-2">
     <MudText Typo="Typo.subtitle2">@Label allocations</MudText>
     <div class="d-flex align-center" style="gap:4px">
-        <MudSelect T="string" @bind-Value="_bulkStatusCode" Label="Bulk status" Clearable="true"
-                   Margin="Margin.Dense" Dense="true" Style="min-width:140px">
-            @foreach (var status in StatusOptions)
-            {
-                <MudSelectItem T="string" Value="@status.Code">@status.Label</MudSelectItem>
-            }
-        </MudSelect>
+        <CodeSelect Options="@(StatusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_bulkStatusCode" Label="Bulk status" Clearable="true"
+                    Margin="Margin.Dense" Dense="true" Style="min-width:140px" />
         <MudTooltip Text="@($"Set status for all {Label} allocations")">
             <MudIconButton Icon="@Icons.Material.Filled.PlaylistAddCheck" Size="Size.Small" OnClick="BulkUpdateStatusAsync"
                            Disabled="@(ReadOnly || string.IsNullOrWhiteSpace(_bulkStatusCode) || _items.Count == 0)" />
@@ -52,33 +47,18 @@
     </HeaderContent>
     <RowTemplate>
         <MudTd DataLabel="Code">
-            <MudSelect T="string" Value="@(context.Code ?? "")" ValueChanged="@(v => UpdateCodeAsync(context, v))"
-                       Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px">
-                @foreach (var option in CodeOptions)
-                {
-                    <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
-                }
-            </MudSelect>
+            <CodeSelect Options="@(CodeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.Code ?? "")" ValueChanged="@(v => UpdateCodeAsync(context, v))"
+                        Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px" />
         </MudTd>
         <MudTd DataLabel="Status">
-            <MudSelect T="string" Value="@(context.StatusCode ?? "")" ValueChanged="@(v => UpdateStatusAsync(context, v))"
-                       Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px">
-                @foreach (var status in StatusOptions)
-                {
-                    <MudSelectItem T="string" Value="@status.Code">@status.Label</MudSelectItem>
-                }
-            </MudSelect>
+            <CodeSelect Options="@(StatusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.StatusCode ?? "")" ValueChanged="@(v => UpdateStatusAsync(context, v))"
+                        Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px" />
         </MudTd>
         @if (HasCheckinClass)
         {
             <MudTd DataLabel="Check-in Class">
-                <MudSelect T="string" Value="@(context.CheckinClassCode ?? "")" ValueChanged="@(v => UpdateCheckinClassAsync(context, v))"
-                           Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:130px">
-                    @foreach (var option in CheckinClassOptions)
-                    {
-                        <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
-                    }
-                </MudSelect>
+                <CodeSelect Options="@(CheckinClassOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.CheckinClassCode ?? "")" ValueChanged="@(v => UpdateCheckinClassAsync(context, v))"
+                            Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:130px" />
             </MudTd>
         }
         <MudTd DataLabel="Plan Begin">

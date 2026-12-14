@@ -32,18 +32,8 @@
     <MudTextField T="string" @bind-Value="_search" Placeholder="Search name, value or description" Immediate="true" Clearable="true"
                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:300px" />
-    <MudSelect T="string" @bind-Value="_group" Label="Group" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px">
-        @foreach (var group in Groups)
-        {
-            <MudSelectItem T="string" Value="@group">@group</MudSelectItem>
-        }
-    </MudSelect>
-    <MudSelect T="string" @bind-Value="_typeFilter" Label="Type" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:140px">
-        @foreach (var type in Types)
-        {
-            <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
-        }
-    </MudSelect>
+    <CodeSelect Options="@(CodeSelectOption.FromCodes(Groups))" @bind-Value="_group" Label="Group" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px" />
+    <CodeSelect Options="@(CodeSelectOption.FromCodes(Types))" @bind-Value="_typeFilter" Label="Type" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:140px" />
     <MudText Typo="Typo.caption" Color="Color.Secondary">@Filtered.Count() of @_settings.Count</MudText>
 </div>
 

@@ -14,12 +14,7 @@
                       HelperText="For example Gantt.Resource.OpenColor. The part before the first dot groups the setting."
                       Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
 
-        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
-            @foreach (var type in _types)
-            {
-                <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
-            }
-        </MudSelect>
+        <CodeSelect Options="@(CodeSelectOption.FromCodes(_types))" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
 
         @if (_type == "bool")
         {

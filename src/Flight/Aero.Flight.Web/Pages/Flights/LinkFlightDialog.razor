@@ -10,7 +10,7 @@
         <MudAutocomplete T="FlightOption" @bind-Value="_selected"
                           SearchFunc="SearchAsync" ToStringFunc="@(o => o?.Label ?? "")"
                           Label="@($"Search {(IsArrival ? "Departure" : "Arrival")} Flights")"
-                          MinCharacters="0" CoerceText="false" Clearable="true" />
+                          MinCharacters="0" Strict="false" ResetValueOnEmptyText="true" Clearable="true" />
     </DialogContent>
     <DialogActions>
         <MudTooltip Text="Cancel">

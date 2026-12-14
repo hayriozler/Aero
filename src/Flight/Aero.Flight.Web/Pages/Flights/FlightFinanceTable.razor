@@ -24,9 +24,9 @@
         <MudTd DataLabel="Resource">@context.Kind</MudTd>
         <MudTd DataLabel="Code">@(context.Code ?? "—")</MudTd>
         <MudTd DataLabel="Payer">
-            <MudAutocomplete T="string" Value="@context.PayerCompanyCode" ValueChanged="@(v => OnPayerChangedAsync(context, v))"
-                              Clearable="true" SearchFunc="SearchPayerCompaniesAsync" MinCharacters="0" CoerceText="false"
-                              Dense="true" Margin="Margin.Dense" Disabled="@context.Saving" />
+            <CodeSelect Value="@context.PayerCompanyCode" ValueChanged="@(v => OnPayerChangedAsync(context, v))"
+                        Clearable="true" SearchFunc="SearchPayerCompaniesAsync"
+                        Dense="true" Margin="Margin.Dense" Disabled="@context.Saving" />
         </MudTd>
     </RowTemplate>
     <NoRecordsContent>
@@ -146,13 +146,8 @@
 
     private Task<IEnumerable<string>> SearchPayerCompaniesAsync(string search, CancellationToken ct)
     {
-        IEnumerable<string> codes = _companyNames.Keys;
-
-        if (!string.IsNullOrWhiteSpace(search))
-            codes = codes.Where(code => code.Contains(search, StringComparison.OrdinalIgnoreCase)
-                || (_companyNames.TryGetValue(code, out var name) && name.Contains(search, StringComparison.OrdinalIgnoreCase)));
-
-        return Task.FromResult(codes.Take(20));
+        var options = _companyNames.Select(c => new CodeSelectOption(c.Key, c.Value));
+        return Task.FromResult(CodeSelectFilter.Apply(options, search).Select(o => o.Code).Take(20));
     }
 
     private async Task OnPayerChangedAsync(FinanceRow row, string? value)

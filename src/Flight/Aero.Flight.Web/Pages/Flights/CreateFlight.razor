@@ -26,11 +26,8 @@
         <MudText Typo="Typo.h6" Class="mb-3">Core Identifiers</MudText>
         <MudGrid Spacing="3" Class="mb-6">
             <MudItem xs="12" md="4">
-                <MudSelect T="string" @bind-Value="_model.MovementType" Label="Movement Type" Required="true"
-                           RequiredError="Movement type is required">
-                    <MudSelectItem T="string" Value="@("Arrival")">Arrival</MudSelectItem>
-                    <MudSelectItem T="string" Value="@("Departure")">Departure</MudSelectItem>
-                </MudSelect>
+                <CodeSelect Options="@(CodeSelectOption.FromCodes(_movementTypes))" @bind-Value="_model.MovementType" Label="Movement Type" Required="true"
+                            RequiredError="Movement type is required" />
             </MudItem>
 
             <MudItem xs="12" md="4">
@@ -41,10 +38,9 @@
                               Placeholder="e.g., TK 2563" />
             </MudItem>
             <MudItem xs="12" md="4">
-                <MudAutocomplete T="string" @bind-Value="_model.AirlineCode" Label="Carrier" Required="true"
-                                 RequiredError="Carrier is required" SearchFunc="SearchAirlinesAsync"
-                                 ToStringFunc="@(code => LabelFor(_airlineLabels, code))"
-                                 MinCharacters="0" CoerceText="false" />
+                <CodeSelect @bind-Value="_model.AirlineCode" Label="Carrier" Required="true"
+                            RequiredError="Carrier is required" SearchFunc="SearchAirlinesAsync"
+                            ToStringFunc="@(code => LabelFor(_airlineLabels, code))" />
             </MudItem>
         </MudGrid>
 
@@ -57,50 +53,41 @@
                 <TimeMaskTextField @bind-Time="_model.ScheduledTime" Label="Scheduled Time (Local)" Required="true" />
             </MudItem>
             <MudItem xs="12" md="3">
-                <MudAutocomplete T="string" @bind-Value="_model.AircraftType" Label="Aircraft Type" Clearable="true"
-                                 SearchFunc="SearchAircraftTypesAsync"
-                                 ToStringFunc="@(code => LabelFor(_aircraftTypeLabels, code))"
-                                 MinCharacters="0" CoerceText="false" />
+                <CodeSelect @bind-Value="_model.AircraftType" Label="Aircraft Type" Clearable="true"
+                            SearchFunc="SearchAircraftTypesAsync"
+                            ToStringFunc="@(code => LabelFor(_aircraftTypeLabels, code))" />
             </MudItem>
             <MudItem xs="12" md="3">
-                <MudAutocomplete T="string" @bind-Value="_model.Registration" Label="Aircraft Registration" Clearable="true"
-                                 SearchFunc="SearchAircraftAsync"
-                                 ToStringFunc="@(code => LabelFor(_aircraftLabels, code))"
-                                 MinCharacters="0" CoerceText="false" />
+                <CodeSelect @bind-Value="_model.Registration" Label="Aircraft Registration" Clearable="true"
+                            SearchFunc="SearchAircraftAsync"
+                            ToStringFunc="@(code => LabelFor(_aircraftLabels, code))" />
             </MudItem>
             <MudItem xs="12" md="3">
-                <MudSelect T="string" @bind-Value="_model.FlightTypeCode" Label="Flight Type" Required="true"
-                           RequiredError="Flight type is required">
-                    @foreach (var flightType in _flightTypes)
-                    {
-                        <MudSelectItem T="string" Value="@flightType.Code">@flightType.Label</MudSelectItem>
-                    }
-                </MudSelect>
+                <CodeSelect Options="@(_flightTypes.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.FlightTypeCode" Label="Flight Type" Required="true"
+                            RequiredError="Flight type is required" />
             </MudItem>
         </MudGrid>
 
         <MudText Typo="Typo.h6" Class="mb-3">Routing</MudText>
         <MudGrid Spacing="3" Class="mb-4">
             <MudItem xs="12" md="5">
-                <MudAutocomplete T="string" @bind-Value="_model.Origin"
-                                 Label="@(_model.MovementType == "Departure" ? "Next (IATA)" : "Origin (IATA)")"
-                                 Required="true"
-                                 RequiredError="@(_model.MovementType == "Departure" ? "Next is required" : "Origin is required")"
-                                 SearchFunc="SearchAirportsAsync"
-                                 ToStringFunc="@(code => LabelFor(_airportLabels, code))"
-                                 MinCharacters="0" CoerceText="false" />
+                <CodeSelect @bind-Value="_model.Origin"
+                            Label="@(_model.MovementType == "Departure" ? "Next (IATA)" : "Origin (IATA)")"
+                            Required="true"
+                            RequiredError="@(_model.MovementType == "Departure" ? "Next is required" : "Origin is required")"
+                            SearchFunc="SearchAirportsAsync"
+                            ToStringFunc="@(code => LabelFor(_airportLabels, code))" />
             </MudItem>
             <MudItem xs="12" md="2" Class="d-flex justify-center align-center">
                 <MudIcon Icon="@Icons.Material.Filled.ArrowRightAlt" />
             </MudItem>
             <MudItem xs="12" md="5">
-                <MudAutocomplete T="string" @bind-Value="_model.Destination"
-                                 Label="@(_model.MovementType == "Departure" ? "Final Dest. (IATA)" : "Previous (IATA)")"
-                                 Required="true"
-                                 RequiredError="@(_model.MovementType == "Departure" ? "Final destination is required" : "Previous is required")"
-                                 SearchFunc="SearchAirportsAsync"
-                                 ToStringFunc="@(code => LabelFor(_airportLabels, code))"
-                                 MinCharacters="0" CoerceText="false" />
+                <CodeSelect @bind-Value="_model.Destination"
+                            Label="@(_model.MovementType == "Departure" ? "Final Dest. (IATA)" : "Previous (IATA)")"
+                            Required="true"
+                            RequiredError="@(_model.MovementType == "Departure" ? "Final destination is required" : "Previous is required")"
+                            SearchFunc="SearchAirportsAsync"
+                            ToStringFunc="@(code => LabelFor(_airportLabels, code))" />
             </MudItem>
         </MudGrid>
 
@@ -122,6 +109,7 @@
 
     private MudForm _form = null!;
     private readonly FlightFormModel _model = new();
+    private static readonly string[] _movementTypes = ["Arrival", "Departure"];
     private List<MetadataOption> _flightTypes = [];
     private Dictionary<string, string> _airlineLabels = [];
     private Dictionary<string, string> _airportLabels = [];

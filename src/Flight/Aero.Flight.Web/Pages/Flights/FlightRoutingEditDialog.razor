@@ -6,11 +6,11 @@
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="9">
-                    <MudAutocomplete T="string" @bind-Value="_model.AirportCode" Label="Airport" Required="true" RequiredError="Airport is required"
-                                     SearchFunc="SearchAirportsAsync" MinCharacters="0" CoerceText="false" ResetValueOnEmptyText="false"
-                                     ToStringFunc="@(code => code)">
+                    <CodeSelect @bind-Value="_model.AirportCode" Label="Airport" Required="true" RequiredError="Airport is required"
+                                SearchFunc="SearchAirportsAsync"
+                                ToStringFunc="@(code => code)">
                         <ItemTemplate Context="code">@AirportLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                    </MudAutocomplete>
+                    </CodeSelect>
                 </MudItem>
             </MudGrid>
         </MudForm>

@@ -26,34 +26,10 @@
     <MudTextField T="string" @bind-Value="_airlineCode" Label="Airline" Placeholder="e.g. TK"
                   Immediate="true" OnKeyDown="SearchOnEnterAsync"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:160px" />
-    <MudSelect T="string" SelectedValues="_selectedDirections" SelectedValuesChanged="@(values => _selectedDirections = NormalizeMultiSelection(_selectedDirections, values, _allOption))"
-               MultiSelection="true" Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px">
-        @foreach (var direction in _directionOptions)
-        {
-            <MudSelectItem T="string" Value="@direction.Code">@direction.Label</MudSelectItem>
-        }
-    </MudSelect>
-    <MudSelect T="string" SelectedValues="_selectedTerminals" SelectedValuesChanged="@(values => _selectedTerminals = NormalizeMultiSelection(_selectedTerminals, values, _allOption))"
-               MultiSelection="true" Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px">
-        @foreach (var terminal in _terminalOptions)
-        {
-            <MudSelectItem T="string" Value="@terminal.Code">@terminal.Label</MudSelectItem>
-        }
-    </MudSelect>
-    <MudSelect T="string" SelectedValues="_selectedCountryTypes" SelectedValuesChanged="@(values => _selectedCountryTypes = NormalizeMultiSelection(_selectedCountryTypes, values, _allOption))"
-               MultiSelection="true" Label="International/Domestic" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px">
-        @foreach (var countryType in _countryTypeOptions)
-        {
-            <MudSelectItem T="string" Value="@countryType.Code">@countryType.Label</MudSelectItem>
-        }
-    </MudSelect>
-    <MudSelect T="string" SelectedValues="_selectedStatuses" SelectedValuesChanged="@(values => _selectedStatuses = NormalizeMultiSelection(_selectedStatuses, values, _allOption))"
-               MultiSelection="true" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px">
-        @foreach (var status in _statusOptions)
-        {
-            <MudSelectItem T="string" Value="@status.Code">@status.Label</MudSelectItem>
-        }
-    </MudSelect>
+    <CodeMultiSelect Options="@(_directionOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedDirections" SelectedValuesChanged="@(values => _selectedDirections = NormalizeMultiSelection(_selectedDirections, values, _allOption))" Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
+    <CodeMultiSelect Options="@(_terminalOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedTerminals" SelectedValuesChanged="@(values => _selectedTerminals = NormalizeMultiSelection(_selectedTerminals, values, _allOption))" Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
+    <CodeMultiSelect Options="@(_countryTypeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedCountryTypes" SelectedValuesChanged="@(values => _selectedCountryTypes = NormalizeMultiSelection(_selectedCountryTypes, values, _allOption))" Label="International/Domestic" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />
+    <CodeMultiSelect Options="@(_statusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" SelectedValues="_selectedStatuses" SelectedValuesChanged="@(values => _selectedStatuses = NormalizeMultiSelection(_selectedStatuses, values, _allOption))" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />
 </div>
 
 <div class="d-flex align-center mb-3" style="gap:16px; flex-wrap:wrap">
@@ -101,7 +77,7 @@
                 @if (context.Item.ArrivalId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect Options="StatusSelectOptions" Value="@(context.Item.ArrivalStatus ?? "")"
+                        <CodeSelect Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: true, v ?? ""))"
                                     InputClass="@StatusColorClass(context.Item.ArrivalStatus)"
                                     ColorFunc="@StatusColor" Style="min-width:110px" />
@@ -120,7 +96,7 @@
                 @if (context.Item.ArrivalId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect Options="TerminalSelectOptions" Value="@(context.Item.ArrivalTerminalCode ?? "")"
+                        <CodeSelect Options="TerminalSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalTerminalCode ?? "")"
                                     ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: true, v ?? ""))"
                                     Clearable="true" Style="min-width:90px" />
                     </div>
@@ -144,7 +120,7 @@
                 @if (context.Item.DepartureId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect Options="StatusSelectOptions" Value="@(context.Item.DepartureStatus ?? "")"
+                        <CodeSelect Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: false, v ?? ""))"
                                     InputClass="@StatusColorClass(context.Item.DepartureStatus)"
                                     ColorFunc="@StatusColor" Style="min-width:110px" />
@@ -163,7 +139,7 @@
                 @if (context.Item.DepartureId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect Options="TerminalSelectOptions" Value="@(context.Item.DepartureTerminalCode ?? "")"
+                        <CodeSelect Options="TerminalSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureTerminalCode ?? "")"
                                     ValueChanged="@(v => UpdateTerminalAsync(context.Item, isArrival: false, v ?? ""))"
                                     Clearable="true" Style="min-width:90px" />
                     </div>

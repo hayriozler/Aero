@@ -11,13 +11,8 @@
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="6">
-                    <MudSelect T="string" @bind-Value="_model.Code" Label="Park Position Code" Clearable="true"
-                               HelperText="Optional — leave blank to add a placeholder and assign a code later">
-                        @foreach (var option in CodeOptions)
-                        {
-                            <MudSelectItem T="string" Value="@option.Code">@option.Label</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <CodeSelect Options="@(CodeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.Code" Label="Park Position Code" Clearable="true"
+                                HelperText="Optional — leave blank to add a placeholder and assign a code later" />
                 </MudItem>
                 <MudItem xs="12" md="6">
                     <MudDatePicker @bind-Date="_beginDate" Label="Begin Date" Required="true" DateFormat="@_dateFormat" />
@@ -46,8 +41,8 @@
                                        OnDoubleClick="StampActualEndNowAndSaveAsync" />
                 </MudItem>
                 <MudItem xs="12" md="6">
-                    <MudAutocomplete T="string" @bind-Value="_model.PayerCompanyCode" Label="Payer" Clearable="true"
-                                     SearchFunc="SearchPayerCompaniesAsync" MinCharacters="0" CoerceText="false" />
+                    <CodeSelect @bind-Value="_model.PayerCompanyCode" Label="Payer" Clearable="true"
+                                SearchFunc="SearchPayerCompaniesAsync" />
                 </MudItem>
             </MudGrid>
         </MudForm>

@@ -9,13 +9,12 @@
         <MudForm @ref="_form" Model="_model">
             <MudGrid Spacing="3">
                 <MudItem xs="12" md="6">
-                    <MudAutocomplete T="string" @bind-Value="_model.ServiceCode" Label="Service Code" Required="true"
-                                     RequiredError="Service code is required" SearchFunc="SearchHandlingServicesAsync"
-                                     MinCharacters="0" CoerceText="false" />
+                    <CodeSelect @bind-Value="_model.ServiceCode" Label="Service Code" Required="true"
+                                RequiredError="Service code is required" SearchFunc="SearchHandlingServicesAsync" />
                 </MudItem>
                 <MudItem xs="12" md="6">
-                    <MudAutocomplete T="string" @bind-Value="_model.HandlingAgentCode" Label="Handling Agent" Clearable="true"
-                                     SearchFunc="SearchHandlingAgentsAsync" MinCharacters="0" CoerceText="false" />
+                    <CodeSelect @bind-Value="_model.HandlingAgentCode" Label="Handling Agent" Clearable="true"
+                                SearchFunc="SearchHandlingAgentsAsync" />
                 </MudItem>
                 <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_beginActualDate" Label="Actual Begin Date" Clearable="true" DateFormat="@_dateFormat" /></MudItem>
                 <MudItem xs="12" md="3"><TimeMaskTextField Time="_beginActualTime" TimeChanged="OnBeginActualTimeChanged" Label="Actual Begin Time" Clearable="true" OnDoubleClick="StampActualBeginNowAndSaveAsync" /></MudItem>
@@ -28,8 +27,8 @@
                     <MudTextField @bind-Value="_model.Comment" Label="Comment" Lines="2" MaxLength="500" />
                 </MudItem>
                 <MudItem xs="12" md="6">
-                    <MudAutocomplete T="string" @bind-Value="_model.PayerCompanyCode" Label="Payer" Clearable="true"
-                                     SearchFunc="SearchPayerCompaniesAsync" MinCharacters="0" CoerceText="false" />
+                    <CodeSelect @bind-Value="_model.PayerCompanyCode" Label="Payer" Clearable="true"
+                                SearchFunc="SearchPayerCompaniesAsync" />
                 </MudItem>
             </MudGrid>
         </MudForm>

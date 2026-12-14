@@ -106,13 +106,8 @@ else
                                           Disabled="@IsLocked" />
                         </MudItem>
                         <MudItem xs="12" md="3">
-                            <MudSelect T="string" @bind-Value="_model.StatusCode" Label="Status" Required="true"
-                                       RequiredError="Status is required">
-                                @foreach (var status in _flightStatuses)
-                                {
-                                    <MudSelectItem T="string" Value="@status.Code">@status.Label</MudSelectItem>
-                                }
-                            </MudSelect>
+                            <CodeSelect Options="@(_flightStatuses.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.StatusCode" Label="Status" Required="true"
+                                        RequiredError="Status is required" />
                             <div class="mt-1">
                                 <MudChip T="string" Size="Size.Small" Color="@StatusColor(_model.StatusCode)">@_model.StatusCode</MudChip>
                             </div>
@@ -124,21 +119,11 @@ else
                             <MudTextField @bind-Value="_model.CallSign" Label="Call Sign" Disabled="@IsLocked" />
                         </MudItem>
                         <MudItem xs="12" md="3">
-                            <MudSelect T="string" @bind-Value="_model.FlightTypeCode" Label="Flight Type" Required="true"
-                                       RequiredError="Flight type is required" Disabled="@IsLocked">
-                                @foreach (var flightType in _flightTypes)
-                                {
-                                    <MudSelectItem T="string" Value="@flightType.Code">@flightType.Label</MudSelectItem>
-                                }
-                            </MudSelect>
+                            <CodeSelect Options="@(_flightTypes.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.FlightTypeCode" Label="Flight Type" Required="true"
+                                        RequiredError="Flight type is required" Disabled="@IsLocked" />
                         </MudItem>
                         <MudItem xs="12" md="3">
-                            <MudSelect T="string" @bind-Value="_model.TerminalCode" Label="Terminal" Clearable="true" Disabled="@IsLocked">
-                                @foreach (var terminal in _terminals)
-                                {
-                                    <MudSelectItem T="string" Value="@terminal.Code">@terminal.Label</MudSelectItem>
-                                }
-                            </MudSelect>
+                            <CodeSelect Options="@(_terminals.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.TerminalCode" Label="Terminal" Clearable="true" Disabled="@IsLocked" />
                         </MudItem>
                     </MudGrid>
 
@@ -165,12 +150,12 @@ else
                     <MudText Typo="Typo.subtitle2" Class="mb-3">Routing</MudText>
                     <MudGrid Spacing="3">
                         <MudItem xs="12" md="4">
-                            <MudAutocomplete T="string" @bind-Value="_model.AirportCode" Label="@(_isArrival ? "Origin (IATA)" : "Destination (IATA)")"
-                                             Required="true" RequiredError="@(_isArrival ? "Origin is required" : "Destination is required")"
-                                             SearchFunc="SearchAirportsAsync" MinCharacters="0" CoerceText="false" ResetValueOnEmptyText="false"
-                                             ToStringFunc="@(code => code)" Disabled="@IsLocked">
+                            <CodeSelect @bind-Value="_model.AirportCode" Label="@(_isArrival ? "Origin (IATA)" : "Destination (IATA)")"
+                                        Required="true" RequiredError="@(_isArrival ? "Origin is required" : "Destination is required")"
+                                        SearchFunc="SearchAirportsAsync"
+                                        ToStringFunc="@(code => code)" Disabled="@IsLocked">
                                 <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                            </MudAutocomplete>
+                            </CodeSelect>
                         </MudItem>
                         <MudItem xs="12" md="4">
                             <MudTextField Value="@(_model.RoutingSummary ?? "—")" Label="Routing (first / last leg)" ReadOnly="true" />
@@ -181,11 +166,11 @@ else
                         @if (_isArrival)
                         {
                             <MudItem xs="12" md="4">
-                                <MudAutocomplete T="string" @bind-Value="_model.DivertAirportCode" Label="Divert (IATA)" Clearable="true"
-                                                 SearchFunc="SearchAirportsAsync" MinCharacters="0" CoerceText="false" ResetValueOnEmptyText="false"
-                                                 ToStringFunc="@(code => code)" Disabled="@IsLocked">
+                                <CodeSelect @bind-Value="_model.DivertAirportCode" Label="Divert (IATA)" Clearable="true"
+                                            SearchFunc="SearchAirportsAsync"
+                                            ToStringFunc="@(code => code)" Disabled="@IsLocked">
                                     <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
-                                </MudAutocomplete>
+                                </CodeSelect>
                             </MudItem>
                         }
                     </MudGrid>
@@ -219,16 +204,16 @@ else
                 <MudTabPanel Text="Aircraft & Handling">
                     <MudGrid Spacing="3">
                         <MudItem xs="12" md="4">
-                            <MudAutocomplete T="string" @bind-Value="_model.AircraftCode" Label="Aircraft Registration" Clearable="true"
-                                             SearchFunc="SearchAircraftAsync" MinCharacters="0" CoerceText="false" Disabled="@IsLocked" />
+                            <CodeSelect @bind-Value="_model.AircraftCode" Label="Aircraft Registration" Clearable="true"
+                                        SearchFunc="SearchAircraftAsync" Disabled="@IsLocked" />
                         </MudItem>
                         <MudItem xs="12" md="4">
-                            <MudAutocomplete T="string" @bind-Value="_model.AircraftTypeCode" Label="Aircraft Type" Clearable="true"
-                                             SearchFunc="SearchAircraftTypesAsync" MinCharacters="0" CoerceText="false" Disabled="@IsLocked" />
+                            <CodeSelect @bind-Value="_model.AircraftTypeCode" Label="Aircraft Type" Clearable="true"
+                                        SearchFunc="SearchAircraftTypesAsync" Disabled="@IsLocked" />
                         </MudItem>
                         <MudItem xs="12" md="4">
-                            <MudAutocomplete T="string" @bind-Value="_model.OperatingAirlineCode" Label="Operating Airline" Clearable="true"
-                                             SearchFunc="SearchAirlinesAsync" MinCharacters="0" CoerceText="false" Disabled="@IsLocked" />
+                            <CodeSelect @bind-Value="_model.OperatingAirlineCode" Label="Operating Airline" Clearable="true"
+                                        SearchFunc="SearchAirlinesAsync" Disabled="@IsLocked" />
                         </MudItem>
                     </MudGrid>
                 </MudTabPanel>

@@ -40,8 +40,7 @@
     </RowTemplate>
     <RowEditingTemplate>
         <MudTd DataLabel="Code">
-            <MudAutocomplete T="string" @bind-Value="context.DelayCode" SearchFunc="SearchDelayReasonsAsync"
-                              MinCharacters="0" CoerceText="false" Dense="true" Margin="Margin.Dense" />
+            <CodeSelect @bind-Value="context.DelayCode" SearchFunc="SearchDelayReasonsAsync" Dense="true" Margin="Margin.Dense" />
         </MudTd>
         <MudTd DataLabel="Minutes">
             <MudNumericField T="decimal?" @bind-Value="context.DelayMinutes" Min="0" Margin="Margin.Dense" />
@@ -183,41 +182,8 @@
         }
     }
 
-    private async Task<IEnumerable<string>> SearchDelayReasonsAsync(string search, CancellationToken ct)
-    {
-        try
-        {
-            var rows = await Metadata.GetAllAsync(MetadataCatalog.RouteOf("delayreasons"), ct);
-            IEnumerable<IReadOnlyDictionary<string, JsonElement>> matches = rows;
-
-            if (!string.IsNullOrWhiteSpace(search))
-                matches = matches.Where(row => RowMatches(row, search));
-
-            return matches
-                .Select(row => row.TryGetValue("code", out var code) && code.ValueKind == JsonValueKind.String ? code.GetString() : null)
-                .Where(code => !string.IsNullOrWhiteSpace(code))
-                .Cast<string>()
-                .Take(20);
-        }
-        catch (Exception)
-        {
-            return [];
-        }
-    }
-
-    private static bool RowMatches(IReadOnlyDictionary<string, JsonElement> row, string search)
-    {
-        foreach (var value in row.Values)
-        {
-            if (value.ValueKind == JsonValueKind.String)
-            {
-                var s = value.GetString();
-                if (!string.IsNullOrEmpty(s) && s.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-        }
-        return false;
-    }
+    private Task<IEnumerable<string>> SearchDelayReasonsAsync(string search, CancellationToken ct) =>
+        MetadataCodeSearch.SearchAsync(Metadata, MetadataCatalog.RouteOf("delayreasons"), search, ct);
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
