@@ -22,7 +22,7 @@
     </div>
 </div>
 
-<MudDataGrid T="RoleDto" Items="_roles" Loading="_loading" SortMode="SortMode.Multiple" Filterable="false"
+<MudDataGrid RowsPerPage="@Aero.Shared.Contracts.GridDefaults.RowsPerPage" T="RoleDto" Items="_roles" Loading="_loading" SortMode="SortMode.Multiple" Filterable="false"
              Dense="true" Hover="true" Striped="true" Bordered="false" Elevation="1">
     <Columns>
         <PropertyColumn Property="x => x.Name" Title="Name" />

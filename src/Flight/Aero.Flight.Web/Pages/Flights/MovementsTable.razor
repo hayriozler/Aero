@@ -199,7 +199,7 @@
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
 
-    private const int PageSize = 25;
+    private const int PageSize = Aero.Shared.Contracts.GridDefaults.RowsPerPage;
 
     private FlightsPageResult _result = new([], 1, PageSize, 0, 1);
     private bool _loading;

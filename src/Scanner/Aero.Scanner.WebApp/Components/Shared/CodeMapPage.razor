@@ -56,7 +56,7 @@
             </section>
         }
 
-        <MudDataGrid T="TItem" RowsPerPage="450" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
+        <MudDataGrid T="TItem" RowsPerPage="@Aero.Shared.Contracts.GridDefaults.RowsPerPage" Items="@_items" SortMode="SortMode.Single" Dense="true" Hover="true"
                      Loading="@_loading" LoadingProgressColor="Color.Warning" Class="brs-grid">
             <Columns>
                 @Columns
@@ -88,7 +88,7 @@
                 </div>
             </NoRecordsContent>
             <PagerContent>
-                <MudDataGridPager T="TItem" PageSizeOptions="[15, 30, 50, 450]" />
+                <MudDataGridPager T="TItem" PageSizeOptions="[15, 30, 50, 100, 450]" />
             </PagerContent>
         </MudDataGrid>
     }

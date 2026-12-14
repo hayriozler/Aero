@@ -145,7 +145,7 @@
     </div>
 
     <!-- Main DataGrid -->
-    <MudDataGrid T="TFlight"
+    <MudDataGrid RowsPerPage="@Aero.Shared.Contracts.GridDefaults.RowsPerPage" T="TFlight"
                  Items="@FilteredFlights"
                  SortMode="SortMode.Multiple"
                  Filterable="true"
@@ -228,7 +228,7 @@
             </div>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="TFlight" PageSizeOptions="[15, 30, 50]" />
+            <MudDataGridPager T="TFlight" PageSizeOptions="[15, 30, 50, 100]" />
         </PagerContent>
     </MudDataGrid>
 </div>
