@@ -426,9 +426,10 @@ window.ganttTimeline = (function () {
             }
         };
 
-        dropTarget.addEventListener('dragover', onDragOver);
+        // Capture phase: vis-timeline's own drop handler on the rows stops propagation and ignores our payload.
+        dropTarget.addEventListener('dragover', onDragOver, true);
         dropTarget.addEventListener('dragleave', onDragLeave);
-        dropTarget.addEventListener('drop', onDrop);
+        dropTarget.addEventListener('drop', onDrop, true);
 
         instance.dropHandlers = { dropTarget, onDragOver, onDragLeave, onDrop };
     }
@@ -472,9 +473,9 @@ window.ganttTimeline = (function () {
 
         if (instance.dropHandlers) {
             const { dropTarget, onDragOver, onDragLeave, onDrop } = instance.dropHandlers;
-            dropTarget.removeEventListener('dragover', onDragOver);
+            dropTarget.removeEventListener('dragover', onDragOver, true);
             dropTarget.removeEventListener('dragleave', onDragLeave);
-            dropTarget.removeEventListener('drop', onDrop);
+            dropTarget.removeEventListener('drop', onDrop, true);
         }
 
         if (instance.contextMenuHandler) {
