@@ -7,7 +7,7 @@ namespace Aero.TextMessageParser.Migrations;
 
 internal static class TextMessageParserMigrationsConfiguration
 {
-    public const string HistorySchema = "messages";
+    public const string HistorySchema = "ops";
 
     public static IConfigurationBuilder AddMigrationSources(this IConfigurationBuilder builder, string[] args) =>
         builder.AddUserSecrets(typeof(TextMessageParserMigrationsConfiguration).Assembly, optional: true)
