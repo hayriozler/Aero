@@ -8,17 +8,25 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JsRuntime
 
-<div class="d-flex justify-end mb-3">
+<div id="resource-gantt" class="gantt-page">
+<div class="gantt-toolbar">
+    <CodeSelect Options="@(_resourceTypes.Select(o => new CodeSelectOption(o.ApiType, o.Label)))" Value="@_selectedType" ValueChanged="@(v => OnTypeChangedAsync(v!))" Label="Resource Type"
+                Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:220px; flex:0 0 auto" />
+    <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:180px; flex:0 0 auto" />
     <MudTooltip Text="Refresh">
         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => LoadAsync())" />
     </MudTooltip>
-</div>
-
-<div class="d-flex align-center mb-3" style="gap:16px; flex-wrap:wrap">
-    <CodeSelect Options="@(_resourceTypes.Select(o => new CodeSelectOption(o.ApiType, o.Label)))" Value="@_selectedType" ValueChanged="@(v => OnTypeChangedAsync(v!))" Label="Resource Type"
-                Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:200px" />
-    <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:180px" />
+    @if (_loading)
+    {
+        <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+    }
+    <MudSpacer />
+    <div class="gantt-legend">
+        <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Open"></span>Open</span>
+        <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Closed"></span>Closed</span>
+        <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Other"></span>Other (available, assigned, stands)</span>
+    </div>
 </div>
 
 @if (!FilterState.Current.IsEmpty)
@@ -28,17 +36,10 @@
         <MudButton Size="Size.Small" Variant="Variant.Text" Class="ml-2" OnClick="ClearFilterAsync">Clear filter</MudButton>
     </MudAlert>
 }
-<BlueprintCard Class="pa-3 mb-3">
-    <div class="d-flex align-center mb-1" style="gap:8px">
-        <MudIcon Icon="@Icons.Material.Filled.FlightTakeoff" Size="Size.Small" Color="Color.Secondary" />
+<BlueprintCard Class="gantt-pool-bar">
+    <MudTooltip Text="Drag a flight onto a row below to assign it">
         <span class="kicker">Unassigned flights</span>
-        <MudText Typo="Typo.caption" Color="Color.Secondary">— drag one onto a row below to assign it</MudText>
-    </div>
-
-    @if (_poolLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-1" />
-    }
+    </MudTooltip>
 
     <div class="gantt-pool" id="gantt-flight-pool">
         @if (!_poolLoading && _pool.Count == 0)
@@ -62,20 +63,10 @@
     </div>
 </BlueprintCard>
 
-@if (_loading)
-{
-    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-}
-
-<div class="gantt-legend">
-    <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Open"></span>Open</span>
-    <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Closed"></span>Closed</span>
-    <span class="gantt-legend__item"><span class="gantt-legend__swatch" style="background:@_colors.Other"></span>Other (available, assigned, stands)</span>
+<div class="gantt-chart-area">
+    <div id="@ContainerId" class="gantt-timeline-container"></div>
 </div>
-
-<BlueprintCard Class="pa-2">
-<div id="@ContainerId" class="gantt-timeline-container" style="height: 600px"></div>
-</BlueprintCard>
+</div>
 
 <FlightDetailDrawer Direction="@_detailDirection" Id="@_detailId"
                     SelectionChanged="@(sel => { _detailDirection = sel.Direction; _detailId = sel.Id; })"
@@ -147,6 +138,7 @@
             _dotNetRef = DotNetObjectReference.Create(this);
             await JsRuntime.InvokeVoidAsync("ganttTimeline.init", ContainerId, _groups, _items, BuildInitialWindowOptions());
             _initialized = true;
+            await JsRuntime.InvokeVoidAsync("ganttTimeline.fillWindow", ContainerId, "resource-gantt");
 
             // The first load can finish while init is still running; it then skipped the update, so push what it loaded.
             await JsRuntime.InvokeVoidAsync("ganttTimeline.updateGroups", ContainerId, _groups);

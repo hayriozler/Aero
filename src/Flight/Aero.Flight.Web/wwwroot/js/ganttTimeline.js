@@ -37,6 +37,7 @@ window.ganttTimeline = (function () {
             // panel was rendered at its full ~7800px content height and the outer container was the
             // only thing clipping it, with no scrollbar. verticalScroll makes this explicit rather
             // than relying on height alone to imply it.
+            // fillWindow replaces this with the height the window leaves.
             height: '600px',
             verticalScroll: true,
             snap: function (date) {
@@ -432,9 +433,42 @@ window.ganttTimeline = (function () {
         instance.dropHandlers = { dropTarget, onDragOver, onDragLeave, onDrop };
     }
 
+    // Gives the chart the height left below it in the window, and keeps doing so when the window or the content
+    // above it (filter notice, unassigned flights) changes. vis-timeline then scrolls the rows itself.
+    function fillWindow(elementId, pageElementId) {
+        const instance = instances[elementId];
+        const container = document.getElementById(elementId);
+        const page = document.getElementById(pageElementId);
+        if (!instance || !container || !page) return;
+
+        const minHeight = 320;
+        const bottomGap = 12;
+        let applied = 0;
+        const fit = () => {
+            const top = container.getBoundingClientRect().top + window.scrollY;
+            const height = Math.max(minHeight, Math.floor(window.innerHeight - top - bottomGap));
+            if (height === applied) return;
+            applied = height;
+            instance.timeline.setOptions({ height: height + 'px' });
+        };
+
+        const observer = new ResizeObserver(() => requestAnimationFrame(() => {
+            if (instances[elementId] === instance) fit();
+        }));
+        observer.observe(page);
+        window.addEventListener('resize', fit);
+        instance.stopFilling = () => {
+            observer.disconnect();
+            window.removeEventListener('resize', fit);
+        };
+        fit();
+    }
+
     function dispose(elementId) {
         const instance = instances[elementId];
         if (!instance) return;
+
+        instance.stopFilling?.();
 
         if (instance.dropHandlers) {
             const { dropTarget, onDragOver, onDragLeave, onDrop } = instance.dropHandlers;
@@ -455,6 +489,6 @@ window.ganttTimeline = (function () {
 
     return {
         init, updateItems, updateGroups, enablePoolDragSource, enableExternalDrop, enableItemMove,
-        enableContextMenu, dispose,
+        enableContextMenu, fillWindow, dispose,
     };
 })();

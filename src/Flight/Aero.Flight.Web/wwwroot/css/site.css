@@ -189,11 +189,44 @@ a, .btn-link {
     color: #ffffff !important;
 }
 
+/* Ops Desk heading; the Gantt tab trims it and the page padding so the chart gets the window. */
+.ops-desk__header { margin-bottom: 16px; }
+.ops-desk__header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; color: var(--color-text); }
+.ops-desk__header p { margin: 4px 0 0; font-size: 14px; color: var(--color-text-muted); }
+.ops-desk__panels { padding-top: 20px; }
+
+.mud-container:has(> .ops-desk--wide) { padding: 8px 12px 0 !important; }
+.ops-desk--wide .ops-desk__header { margin-bottom: 4px; }
+.ops-desk--wide .ops-desk__header h1 { font-size: 18px; }
+.ops-desk--wide .ops-desk__header p { display: none; }
+.ops-desk--wide .ops-desk__panels { padding-top: 8px; }
+
+.gantt-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.gantt-toolbar .mud-input-control { margin-top: 0; }
+
+.gantt-pool-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 4px 10px;
+    margin-bottom: 6px;
+}
+
+.gantt-pool-bar > .mud-tooltip-root,
+.gantt-pool-bar .kicker { white-space: nowrap; }
+
 .gantt-legend {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     align-items: center;
-    margin-bottom: 8px;
     font-size: 13px;
 }
 
@@ -230,18 +263,19 @@ a, .btn-link {
 
 .gantt-pool {
     display: flex;
-    gap: 10px;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
     overflow-x: auto;
-    padding: 10px 4px 14px;
+    padding: 4px 2px;
 }
 
 .gantt-pool-chip {
     flex: 0 0 auto;
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 108px;
-    padding: 8px 12px;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 10px;
     border-radius: 8px;
     border: 1px solid var(--color-divider);
     border-left: 4px solid transparent;
@@ -284,7 +318,7 @@ a, .btn-link {
 }
 
 .gantt-pool-empty {
-    padding: 10px 4px;
+    padding: 4px;
     font-size: .875rem;
     opacity: .7;
 }
