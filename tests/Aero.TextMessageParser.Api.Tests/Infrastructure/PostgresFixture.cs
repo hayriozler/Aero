@@ -58,7 +58,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         new(new DbContextOptionsBuilder<TextMessageParserDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql
                 .MigrationsAssembly("Aero.TextMessageParser.Migrations")
-                .MigrationsHistoryTable("MigrationHistory", "messages"))
+                .MigrationsHistoryTable("MigrationHistory", "ops"))
             .Options);
 
     public async Task<string> CreateMigratedDatabaseAsync()

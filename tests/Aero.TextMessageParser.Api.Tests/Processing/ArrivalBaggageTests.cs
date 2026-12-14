@@ -1,13 +1,12 @@
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
 namespace Aero.TextMessageParser.Api.Tests.Processing;
 
-/// <summary>The arrival (inbound-only) bag side: routing, state, order, history, the feed and the PostgreSQL guards.</summary>
+/// <summary>The arrival (inbound-only) bag side: routing, events and the feed.</summary>
 [Trait("Kind", "Postgres")]
 public class ArrivalBaggageTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
@@ -26,27 +25,19 @@ public class ArrivalBaggageTests(PostgresFixture postgres) : IClassFixture<Postg
         Check.True(BagMessageRouting.SideOf(hasOutbound: false, onwardCount: 0, inboundCount: 0) == BagSide.Departure, "Nothing named is departure.");
     }
 
-    [Fact(DisplayName = "A terminating BSM (.I, no .F) creates an arrival bag with the inbound flight inline, a passenger and an event; no departure row")]
-    public async Task Terminating_bsm_creates_an_arrival_bag()
+    [Fact(DisplayName = "A terminating BSM (.I, no .F) is an arrival event with the inbound flight and passenger; no departure event")]
+    public async Task Terminating_bsm_is_an_arrival_event()
     {
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, Term(_inbound, N1, P, _seat), T0);
 
-        var bag = await db.ParsedArrivalBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken);
-        Check.Equal("0220123456", bag.TagNumber, "Tag.");
-        Check.True(bag.AirlineCode == "LH" && bag.FlightNumber == "100" && bag.FlightDate == "11NOV", "Inbound flight from .I.");
-        Check.Equal("JFK", bag.OriginAirport, "Origin is the .I airport.");
-        Check.Equal('Y', bag.InboundClass, "Class of .I.");
-        Check.Equal("FRA", bag.ArrivalAirport, "Arrival airport is the .V airport.");
-        Check.Equal('X', bag.SourceIndicator, "Terminating.");
-        Check.Equal(BaggageStatus.Active, bag.Status, "Active.");
-        Check.Equal("JOHN DOE", bag.Passenger!.Name, "Passenger linked through ParsedPassengers.");
-        Check.Equal("12A", bag.Passenger.SeatNumber, "Seat.");
-        Check.Equal(0, await db.ParsedDepartureBaggages.CountAsync(TestContext.Current.CancellationToken), "Nothing on the departure side.");
-        Check.Equal(0, await db.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "No departure event.");
         var e = await db.ArrivalBaggageEvents.SingleAsync(TestContext.Current.CancellationToken);
-        Check.True(e.Applied && e.MessageType == "BSM" && e.TagNumber == bag.TagNumber && e.Origin == "JFK", "The event describes the message.");
+        Check.True(e.Applied && e.MessageType == "BSM" && e.TagNumber == "0220123456", "The event describes the message.");
+        Check.True(e.AirlineCode == "LH" && e.FlightNumber == "100" && e.FlightDate == "11NOV" && e.Origin == "JFK", "Inbound flight from .I.");
+        Check.True(e.SourceAirport == "FRA" && e.SourceIndicator == 'X', "Arrival airport is the .V airport, terminating.");
         Check.Equal("JFK", e.ReadData().Inbounds.Single().Origin, "Inbound info in the event data.");
+        Check.True(e.ReadData().Passenger is { Name: "JOHN DOE", SeatNumber: "12A" }, "Passenger in the event data.");
+        Check.Equal(0, await db.DepartureBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "No departure event.");
     }
 
     [Fact(DisplayName = "A BSM with .F (or .O) stays on the departure side and keeps its .I as inbound info in the event")]
@@ -55,72 +46,39 @@ public class ArrivalBaggageTests(PostgresFixture postgres) : IClassFixture<Postg
         using var db = TestDbContextFactory.Create();
         await SendAsync(db, BsmText(V, ".I/LH100/11NOV/JFK/Y", F, N1, P), T0);
 
-        Check.Equal(1, await db.ParsedDepartureBaggages.CountAsync(TestContext.Current.CancellationToken), "Departure bag.");
-        Check.Equal(0, await db.ParsedArrivalBaggages.CountAsync(TestContext.Current.CancellationToken), "No arrival bag.");
+        Check.Equal(0, await db.ArrivalBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "No arrival event.");
         var inbound = (await db.DepartureBaggageEvents.SingleAsync(TestContext.Current.CancellationToken)).ReadData().Inbounds!.Single();
         Check.True(inbound.AirlineCode == "LH" && inbound.FlightNumber == "100" && inbound.Origin == "JFK", "The .I is in the event data.");
     }
 
-    [Fact(DisplayName = "BSM CHG updates the arrival bag and passenger; BSM DEL marks it deleted; a newer BSM activates it again")]
-    public async Task Chg_del_and_bsm_again()
+    [Fact(DisplayName = "BSM CHG, BSM DEL and BPM of a terminating bag are arrival events, in the order processed")]
+    public async Task Chg_del_and_bpm_are_events()
     {
         using var db = TestDbContextFactory.Create();
-        await SendAsync(db, Term(_inbound, N1, P, _seat), T0);
         await SendAsync(db, ChgText(_term, ".I/LH100/11NOV/CDG/Y", N1, P, ".S/Y/14C/C/001"), T0.AddMinutes(5));
-        var bag = await db.ParsedArrivalBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken);
-        Check.Equal("CDG", bag.OriginAirport, "CHG changes the origin.");
-        Check.Equal("14C", bag.Passenger!.SeatNumber, "CHG changes the seat.");
-
         await SendAsync(db, DelText(_term, _inbound, N1), T0.AddMinutes(10));
-        bag = await db.ParsedArrivalBaggages.SingleAsync(TestContext.Current.CancellationToken);
-        Check.Equal(BaggageStatus.Deleted, bag.Status, "Deleted.");
-        Check.True(bag.StatusChangedAtUtc == T0.AddMinutes(10), "Status time is the message time.");
+        await SendAsync(db, Build("BPM", null, NativeNewLine, _term, ".J/R/50377/T4103/23JAN/183533L/T4C3", _inbound, N1), T0);   // older
 
-        await SendAsync(db, Term(_inbound, N1, P, ".S/Y/16F/C/001"), T0.AddMinutes(20));
-        Check.Equal(BaggageStatus.Active, (await db.ParsedArrivalBaggages.SingleAsync(TestContext.Current.CancellationToken)).Status, "Active again.");
-        Check.Equal(4, await db.ArrivalBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "All four messages are in the history.");
-    }
-
-    [Fact(DisplayName = "Order: an older BSM cannot overwrite a newer BSM DEL; it is history only and not in the feed")]
-    public async Task Older_bsm_after_newer_del_is_history_only()
-    {
-        using var db = TestDbContextFactory.Create();
-        await SendAsync(db, DelText(_term, _inbound, N1), T0.AddMinutes(10));
-        await SendAsync(db, Term(_inbound, N1, P, _seat), T0);
-
-        Check.Equal(BaggageStatus.Deleted, (await db.ParsedArrivalBaggages.SingleAsync(TestContext.Current.CancellationToken)).Status, "The newer DEL stays.");
         var events = await db.ArrivalBaggageEvents.OrderBy(e => e.Id).ToListAsync(TestContext.Current.CancellationToken);
-        Check.SequenceEqual([true, false], events.Select(e => e.Applied), "The older BSM is not applied.");
+        Check.SequenceEqual(["BSMCHG", "BSMDEL", "BPM"], events.Select(e => e.MessageType), "Message types.");
+        Check.True(events.All(e => e.Applied), "No order check: all are to be published.");
+        Check.Equal("CDG", events[0].Origin, "Origin of the CHG.");
+        Check.Equal("50377", events[2].ReadData().Processing!.Info!.AgentId, "Processing data of the BPM.");
     }
 
-    [Fact(DisplayName = "A BPM with .I and no .F/.O adds processing data to the arrival bag and changes no status")]
-    public async Task Bpm_adds_processing_data()
-    {
-        using var db = TestDbContextFactory.Create();
-        await SendAsync(db, Term(_inbound, N1, P), T0);
-        await SendAsync(db, DelText(_term, _inbound, N1), T0.AddMinutes(5));
-        await SendAsync(db, Build("BPM", null, NativeNewLine, _term, ".J/R/50377/T4103/23JAN/183533L/T4C3", _inbound, N1), T0.AddMinutes(10));
-
-        var bag = await db.ParsedArrivalBaggages.SingleAsync(TestContext.Current.CancellationToken);
-        Check.Equal(BaggageStatus.Deleted, bag.Status, "A BPM does not reactivate a deleted bag.");
-        Check.True(bag.ProcessingData!.Contains("50377"), "Processing data stored.");
-        Check.Equal("BPM", (await db.ArrivalBaggageEvents.OrderBy(e => e.Id).LastAsync(TestContext.Current.CancellationToken)).MessageType, "BPM event.");
-    }
-
-    [Fact(DisplayName = "Two tags in one message give two bags and two events; the same message processed again changes nothing (idempotent)")]
+    [Fact(DisplayName = "Two tags in one message give two events; the same text again adds nothing")]
     public async Task Several_tags_and_repeat()
     {
         using var db = TestDbContextFactory.Create();
         var stored = await SendAsync(db, Term(_inbound, ".N/0220123456002", P), T0);
-        Check.Equal(2, await db.ParsedArrivalBaggages.CountAsync(TestContext.Current.CancellationToken), "Two bags (consecutive tags).");
-        Check.Equal(1, await db.ParsedPassengers.CountAsync(TestContext.Current.CancellationToken), "One passenger.");
+        Check.Equal(2, await db.ArrivalBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Two bags (consecutive tags).");
 
         var duplicate = await SendAsync(db, Term(_inbound, ".N/0220123456002", P), T0.AddMinutes(1));
         Check.True(duplicate.IsDuplicate && duplicate.Id == stored.Id, "The repeated text is a duplicate and is not processed again.");
         Check.Equal(2, await db.ArrivalBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "No new events.");
     }
 
-    [Fact(DisplayName = "Postgres: the arrival tables and unique indexes work on the migrated schema, and the arrival events are published once, in id order")]
+    [Fact(DisplayName = "Postgres: the arrival events are published once, in id order")]
     public async Task Arrival_events_are_published()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
@@ -141,46 +99,5 @@ public class ArrivalBaggageTests(PostgresFixture postgres) : IClassFixture<Postg
         Check.True(first.ArrivalAirport == "FRA" && first.Passenger?.SeatNumber == "12A" && first.Inbounds.Count == 1, "Arrival airport, passenger, inbounds.");
         Check.Equal(1, published.Departures.Count, "Only the departure bag is a departure event.");
         Check.Equal(0, (await CapturingPublisher.PublishAllAsync(cs)).Messages.Count, "A confirmed event is not published again.");
-    }
-
-    [Fact(DisplayName = "Postgres: the unique index on arrival bags is the final guard; two messages for the same bag at the same time end in one row")]
-    public async Task Concurrent_processing_creates_one_arrival_bag()
-    {
-        var cs = await postgres.CreateMigratedDatabaseAsync();
-        long idA, idB;
-        await using (var db = PostgresFixture.CreateContext(cs))
-        {
-            idA = (await ReceiveAsync(db, Term(_inbound, N1, P, _seat), T0)).Id;
-            idB = (await ReceiveAsync(db, Term(_inbound, N1, P, ".S/Y/14C/C/001"), T0.AddMinutes(1))).Id;
-        }
-
-        async Task<Exception?> Process(long id)
-        {
-            try
-            {
-                await using var db = PostgresFixture.CreateContext(cs);
-                await ProcessAsync(db, id);
-                return null;
-            }
-            catch (Exception ex) { return ex; }
-        }
-        var failures = (await Task.WhenAll(Process(idA), Process(idB))).Where(e => e is not null).ToList();
-        Check.True(failures.All(e => FailureClassifier.IsTransient(e!)), "A lost race is a database failure the service retries, nothing else.");
-        foreach (var _ in failures)
-        {
-            await using var retry = PostgresFixture.CreateContext(cs);
-            foreach (var id in new[] { idA, idB })
-                if (!await retry.ArrivalBaggageEvents.AnyAsync(e => e.TextMessageId == id, TestContext.Current.CancellationToken))
-                    await ProcessAsync(retry, id);
-        }
-
-        await using var check = PostgresFixture.CreateContext(cs);
-        Check.Equal(1, await check.ParsedArrivalBaggages.CountAsync(TestContext.Current.CancellationToken), "One arrival bag row, whatever the interleaving.");
-        Check.Equal(2, await check.ArrivalBaggageEvents.CountAsync(TestContext.Current.CancellationToken), "Both messages are in the history.");
-        Check.Equal("14C", (await check.ParsedArrivalBaggages.Include(b => b.Passenger).SingleAsync(TestContext.Current.CancellationToken)).Passenger!.SeatNumber, "The newer message wins.");
-
-        await using var other = PostgresFixture.CreateContext(cs);
-        other.ParsedArrivalBaggages.Add(ParsedArrivalBaggage.Create("0220123456", "LH", "100", "11NOV", new DateOnly(2026, 11, 11), 99, T0, 0));
-        await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 }

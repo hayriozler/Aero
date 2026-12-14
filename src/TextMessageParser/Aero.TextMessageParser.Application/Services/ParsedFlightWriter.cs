@@ -6,14 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.TextMessageParser.Application.Services;
 
 /// <summary>
-/// Turns a parsed BCM into flight state: one <see cref="ParsedDepartureFlight"/> per airline + number + full date + airport (created or
-/// updated by FOM and FCM) and one <see cref="DepartureFlightEvent"/> per message as history. Nothing is saved here; the processor saves
-/// everything with the text message status in one transaction and the unique index on the flight is the final guard.
+/// Turns a parsed BCM (FOM, FCM or DBM) into one <see cref="DepartureFlightEvent"/>. Nothing is saved here; the processor saves
+/// everything with the text message status in one transaction.
 /// </summary>
 /// <remarks>
-/// Order and repeats work as for bags: the flight remembers the message time and .V part number of the last message applied, and
-/// an older FOM or FCM is only written to the history (Applied = false). A repeated FOM on an open flight leaves the state as it
-/// is. A DBM (delete baggage) changes no flight state; it is history only, linked to the flight when it is known.
+/// A flight can have several destinations (multi-sector or multi-leg) and a message names one at most. Each event therefore carries
+/// the destinations of the flight's last FOM or FCM (airline, number, date and airport), and a FOM or FCM adds its own. A DBM adds none.
 /// </remarks>
 public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
 {
@@ -27,41 +25,19 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
         var date = bcm.FlightIataDate;
         var day = FlightDateResolver.Resolve(date, at);
         var airport = bcm.SourceAirportCode;
-        var destination = bcm.Destination;
 
-        var state = type switch
-        {
-            Consts.FOM => FlightState.Open,
-            Consts.FCM => FlightState.Closed,
-            _ => null
-        };
+        var previous = await db.DepartureFlightEvents.AsNoTracking()
+            .Where(e => e.AirlineCode == airline && e.FlightNumber == number && e.FlightDay == day && e.FlightDate == date
+                && e.Airport == airport && (e.MessageType == Consts.FOM || e.MessageType == Consts.FCM))
+            .OrderByDescending(e => e.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var flight = await FindAsync(airline, number, date, day, airport, cancellationToken);
-        var applied = true;
-        if (state is not null)
-        {
-            if (flight is null)
-            {
-                flight = ParsedDepartureFlight.Create(airline, number, date, day, airport, message.Id, at, part);
-                flight.Apply(state, at, part, message.Id);
-                db.ParsedDepartureFlights.Add(flight);
-            }
-            else if (flight.IsNewerOrSame(at, part, message.Id))
-                flight.Apply(state, at, part, message.Id);
-            else
-                applied = false;
+        List<string> destinations = [.. previous?.Destinations ?? []];
+        var named = bcm.Destination?.Trim().ToUpperInvariant();
+        if (type is Consts.FOM or Consts.FCM && !string.IsNullOrEmpty(named) && !destinations.Contains(named))
+            destinations.Add(named);
 
-            // A destination is a fact of the message, not state: it is recorded even when the message is out of order, and
-            // a known destination is never added twice or moved.
-            flight.AddDestination(destination, message.Id);
-        }
-
-        db.DepartureFlightEvents.Add(DepartureFlightEvent.Create(message.Id, type, flight, at, part, applied, bcm.AckRequest, bcm.SourceIndicator,
-            airline, number, date, day, airport, destination));
+        db.DepartureFlightEvents.Add(DepartureFlightEvent.Create(message.Id, type, at, part, bcm.AckRequest, bcm.SourceIndicator,
+            airline, number, date, day, airport, bcm.Destination, destinations));
     }
-
-    private async Task<ParsedDepartureFlight?> FindAsync(string airline, string number, string date, DateOnly? day, string airport, CancellationToken cancellationToken) =>
-        db.ParsedDepartureFlights.Local.FirstOrDefault(f => f.AirlineCode == airline && f.FlightNumber == number && f.FlightDay == day && f.FlightDate == date && f.Airport == airport)
-        ?? await db.ParsedDepartureFlights.Include(f => f.Destinations).FirstOrDefaultAsync(
-            f => f.AirlineCode == airline && f.FlightNumber == number && f.FlightDay == day && f.FlightDate == date && f.Airport == airport, cancellationToken);
 }

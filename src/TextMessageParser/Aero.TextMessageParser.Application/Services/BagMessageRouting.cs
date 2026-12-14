@@ -6,9 +6,9 @@ namespace Aero.TextMessageParser.Application.Services;
 /// <summary>Which side of the baggage model a bag message belongs to.</summary>
 public enum BagSide
 {
-    /// <summary>Originating, transfer or onward baggage: <see cref="ParsedDepartureBaggage"/>.</summary>
+    /// <summary>Originating, transfer or onward baggage: <see cref="DepartureBaggageEvent"/>.</summary>
     Departure,
-    /// <summary>Inbound-only (terminating) baggage: <see cref="ParsedArrivalBaggage"/>.</summary>
+    /// <summary>Inbound-only (terminating) baggage: <see cref="ArrivalBaggageEvent"/>.</summary>
     Arrival
 }
 
@@ -18,10 +18,10 @@ public enum BagSide
 /// <remarks>
 /// A bag is either transfer/onward (the departure side) or inbound-only (the arrival side); there is no other category.
 /// <list type="bullet">
-/// <item>A message with an .F and/or an .O element is on the <b>departure</b> side (ParsedDepartureBaggages). Its .I elements, if any,
+/// <item>A message with an .F and/or an .O element is on the <b>departure</b> side (DepartureBaggageEvents). Its .I elements, if any,
 /// are kept as inbound information in the event data.</item>
 /// <item>A message with an .I element and neither .F nor .O (terminating baggage, RP1745 4.8) is on the <b>arrival</b> side
-/// (ParsedArrivalBaggages, ArrivalBaggageEvents).</item>
+/// (ArrivalBaggageEvents).</item>
 /// <item>Anything else (no .I, no .F, no .O, for example a BPM that names only .B) stays on the departure side, as before.</item>
 /// <item>A message that names no bag tag (a container move, .U only) is history and always stays on the departure side.</item>
 /// </list>

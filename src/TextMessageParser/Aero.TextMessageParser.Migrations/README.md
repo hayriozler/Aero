@@ -1,6 +1,6 @@
 # Aero.TextMessageParser.Migrations
 
-EF Core migrations for `TextMessageParserDbContext` (schema `ops`: `TextMessages`, `MessageErrors`, `ElementErrors`). The history table stays in schema `messages` (`messages.MigrationHistory`), so databases that already ran the older migrations keep their history.
+EF Core migrations for `TextMessageParserDbContext` (schema `ops`: `TextMessages`, the error tables and the three `*Event` tables). The history table is in the same schema (`ops.MigrationHistory`).
 
 The project is a console application so that it can both generate migrations (`dotnet ef`) and apply them.
 
@@ -25,12 +25,6 @@ dotnet run --project src/TextMessageParser/Aero.TextMessageParser.Migrations -- 
 
 The same value can be set as `ConnectionStrings__textmessageparser` or with `dotnet user-secrets set ConnectionStrings:textmessageparser "<value>"` in the project folder.
 
-## A database that already has the tables
+## A database created by an older version
 
-`InitialCreate` creates all three tables. If they were created by hand, either apply the migration to an empty database, or mark it as applied without running it:
-
-```
-INSERT INTO messages."MigrationHistory" ("MigrationId", "ProductVersion") VALUES ('20261127113015_InitialCreate', '11.0.0');
-```
-
-The history table must exist first (it is created when the tool connects to the database), and the existing columns must match the model: the owned header and footer are the columns `Header_Identifier`, `Header_SecondaryIdentifier`, `Header_ChangeOfStatus` and `Footer_EndIdentifier`.
+The older migrations were removed and the model starts from a new baseline. The baseline creates every table, so it does not upgrade an existing parser database: apply it to an empty one. Before replacing a database, let the parser publish all its events, or the unpublished ones are lost.

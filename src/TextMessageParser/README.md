@@ -1,8 +1,8 @@
 # TextMessageParser
 
 Parses incoming baggage text messages (BSM, BSM CHG, BSM DEL, BPM, BUM, BCM FOM, BCM FCM) and stores the result.
-A background service reads queued messages per tenant, parses them and applies them to the bag tables (see "Storage model").
-Nothing is stored per parsed message: a re-sent message is counted, not parsed again, and the bag rows hold the current state.
+A background service reads queued messages per tenant, parses them and writes them as events (see "Storage model").
+A re-sent message is counted, not parsed again.
 
 ## Projects
 
@@ -39,7 +39,7 @@ The processor is picked by the message routing key: `Identifier + SecondaryIdent
 4. **Cross-element rules** (`ValidateResults`). BSM, BSM CHG and BSM DEL require a destination on the `.F/` element
    (`FlightRules.RequireOutboundDestination`).
 5. **Map to a DTO** (`Handle`). BSM family: `BsmMapper` + `BsmFields.Read`. BCM: `BcmParserBase.Handle`.
-6. **Store.** `MessageProcessor` hands the result to `ParsedBaggageWriter` (bags, passengers, events); errors go to `MessageErrors` / `ElementErrors`.
+6. **Store.** `MessageProcessor` hands the result to `ParsedBaggageWriter` (events); errors go to `MessageErrors` / `ElementErrors`.
 
 The element tables and the DTO per message type:
 
@@ -165,28 +165,22 @@ advisory lock around the claim (see GitHub issue #1).
 
 ## Storage model
 
-Schema `ops`. The old row per parsed message (`ParsedMessages`, `ParsedBagTags`, `ParsedOnwardFlights`) is gone; the
-same message sent twice used to give two rows.
+Schema `ops`. The parser keeps the texts, their errors and one event per message and bag or flight. It keeps no bag, passenger or
+flight state: the receiver of the events holds that.
 
 | Table | One row per | Notes |
 |---|---|---|
 | `TextMessages` | distinct text per duplicate window | Append-only raw log. `SenderKey` (client of the token), `MessageType` (routing key), `TextHash` (SHA-256 of the normalised body), `DuplicateCount`, `LastReceivedAt`, `ProcessingStatus`, `ConsumedAt`, `DedupSequence`. Unique index `UX_TextMessages_Dedup` on (`SenderKey`, `MessageType`, `TextHash`, `DedupSequence`). |
-| `ParsedDepartureBaggages` | bag on a flight | Unique on `TagNumber` + `AirlineCode` + `FlightNumber` + `FlightDay` (+ `FlightDate`, see Flight date). `Status` ACTIVE / DELETED / UNLOADED, `LastTextMessageId`, order key (`LastMessageAtUtc`, `LastPartNumber`), BPM `ProcessingData` (jsonb, latest .J .U .B .Q). Children: `ParsedDepartureBaggageOnwards`. |
-| `ParsedPassengers` | passenger | Key (unique): PNR `.L` + name + flight when the message has a `.L`, else name + flight. The name stays in the PNR key because one PNR holds several passengers. Bags point to it (`PassengerId`): one passenger, many bags. |
-| `DepartureBaggageEvents` | message x bag | History: bag, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Also the outbox of the departure events. |
-| `ParsedDepartureFlights` | flight at an airport | Unique on `AirlineCode` + `FlightNumber` + `FlightDay` (+ `FlightDate`) + `Airport` (the `.V` station). `State` OPEN / CLOSED, `OpenedAtUtc`, `ClosedAtUtc`, `LastTextMessageId`, the same order key as bags. |
-| `DepartureFlightEvents` | BCM | History of FOM, FCM and DBM: text message id (unique, one event per message), event time, part number, `Applied`, `IsConsumed`. Also the outbox of the flight events. |
-| `ParsedArrivalBaggages` | inbound-only (terminating) bag | Unique on `TagNumber` + inbound `AirlineCode` + `FlightNumber` + `FlightDay` (+ `FlightDate`); the inbound flight, its origin (.I airport) and class are stored inline, `ArrivalAirport` is the `.V` airport. `Status` ACTIVE / DELETED, the same order key as departure bags, passenger link through `ParsedPassengers`. There are no arrival flight tables: FOM and FCM exist for departures only. |
-| `ArrivalBaggageEvents` | message x arrival bag | History of BSM, BSM CHG, BSM DEL and BPM of terminating bags, unique per text message and tag, `Applied`, `IsConsumed`. Also the outbox of the arrival events. |
+| `DepartureBaggageEvents` | message x bag | Tag, flight, message type, text message id, event time, part number, `Applied`, parsed detail (jsonb). Unique per text message, tag and flight. Also the outbox of the departure events. |
+| `DepartureFlightEvents` | BCM | FOM, FCM and DBM: text message id (unique, one event per message), event time, part number, `Destinations`, `Applied`, `IsConsumed`. Also the outbox of the flight events. |
+| `ArrivalBaggageEvents` | message x arrival bag | BSM, BSM CHG, BSM DEL and BPM of terminating (inbound-only) bags, with the inbound flight, unique per text message and tag, `Applied`, `IsConsumed`. Also the outbox of the arrival events. |
 
 **Flight date.** A message gives a date without a year (`12NOV`). It is kept as text in `FlightDate`, and `FlightDay` (`date`) holds the
 full date: of the year before, of and after the receipt, the one nearest to the receipt date in UTC (the later one on a tie), see
-`FlightDateResolver`. It is null when there is no date to read (no flight, or a `29FEB` with no leap year among the three). Bags,
-flights and passenger keys are told apart by `FlightDay`; the unique indexes also hold `FlightDate` and treat nulls as equal
-(`NULLS NOT DISTINCT`, PostgreSQL 15 or later), so rows without a full date stay unique too. The published events carry
+`FlightDateResolver`. It is null when there is no date to read (no flight, or a `29FEB` with no leap year among the three). The published events carry
 `flightDay` next to `flightDate`.
 
-**Departure or arrival?** `BagMessageRouting` is the one place that decides. A bag message with an `.F` and/or `.O` element is on the departure/transfer side (`ParsedDepartureBaggages`; its `.I` is kept as inbound info in the event data). A message with `.I` and neither `.F` nor `.O` (terminating baggage) goes to `ParsedArrivalBaggages`. A message without a bag tag stays departure-side history; a BUM always has `.F`; a BPM on the arrival side only adds processing data and changes no status.
+**Departure or arrival?** `BagMessageRouting` is the one place that decides. A bag message with an `.F` and/or `.O` element is on the departure/transfer side (`DepartureBaggageEvents`; its `.I` is kept as inbound info in the event data). A message with `.I` and neither `.F` nor `.O` (terminating baggage) goes to `ArrivalBaggageEvents`. A message without a bag tag stays departure-side history; a BUM always has `.F`; a BPM only adds processing data.
 
 **Duplicates.** `TextMessageIntake` (called by `POST /api/textmessages`) looks for the newest row with the same sender, message type and
 text hash. The text is a duplicate when that row was last received at most `DuplicateDetection:Window` ago (`d.hh:mm:ss`, default
@@ -201,19 +195,15 @@ message that is sent again is a duplicate too.
 
 **Applying a message** (`ParsedBaggageWriter`, inside the same `SaveChanges` transaction as the message status):
 
-| Message | Effect on the bag (per tag; a tag that is not known yet is created) |
+| Message | Events |
 |---|---|
-| BSM, BSM CHG | create or update flight, authorities, weight, onward flights, passenger; status ACTIVE. A value the message does not carry keeps its value. |
-| BSM DEL | status DELETED (the row stays, as a tombstone) |
-| BUM | status UNLOADED |
-| BPM | per bag and flight (see BPM groups): create or update like a BSM, keep the status and the authorities, replace `ProcessingData` with the .J and the bag's own .U/.B/.Q; `.B` tags count as bags |
-| BCM FOM, FCM | no bag; a DepartureBaggageEvent without tag as before, plus the flight state below |
+| BSM, BSM CHG, BSM DEL, BUM | one per bag tag, with what this message said; nothing is merged with earlier messages |
+| BPM | one per bag and flight (see BPM groups), with the .J and the bag's own .U/.B/.Q; `.B` tags count as bags |
+| BCM FOM, FCM, DBM | a DepartureBaggageEvent without tag, plus the flight event below |
 
-**Order.** Each bag remembers the key (message time = `TextMessage.ReceivedAtUtc`, `.V` part number, text message id) of the last
-message applied. A message with a smaller key is stored in `DepartureBaggageEvents` with `Applied = false` and does not change the bag, so
-an older BSM cannot overwrite a newer BSM CHG or bring back a deleted bag. The unique indexes on bag and passenger are the final
-guard: two writers creating the same bag at once leave one row, the loser fails with a `DbUpdateException` that
-`FailureClassifier` treats as transient, and the message is retried (it then finds the row).
+**Order.** There is no order check. Messages are processed in the order they were received (one instance, see above) and every
+one is published, so a message that arrives late (an old BSM after a BSM CHG or DEL) reaches the receiver after the newer one.
+`Applied` is always true on new events; events stored by earlier versions as `Applied = false` are still not published, except a BPM.
 
 **BPM groups.** One BPM can speak about several flights and load units, so `BpmGroups` reads its elements in message order: `.F`
 opens a flight, `.U` sets the load unit, `.N`/`.B` name the bags of a group, and what follows them (`.Q`, `.X`, `.S`, `.P`, ...)
@@ -222,18 +212,11 @@ belongs to that group until the next `.N`/`.B`. `.J` holds for the whole message
 `RawMessageParser` parses a text the same way without storing anything.
 
 **Event contract.** The bag events carry `eventTimeUtc`, `applied` and, for a BPM, `processing`: the .J values as sent and
-`tag` (load unit, compartment, load sequence, status code, screening). A BPM is published also when it was not applied
-(`applied: false`); no other out-of-order event is. `id` is the id of the event and `bagTags` holds its one tag (empty for
-a BCM). Events stored before this version have no `processing.tag`. The types are in `Aero.TextMessageParser.Contracts`.
+`tag` (load unit, compartment, load sequence, status code, screening). `applied` is false only on a BPM stored by an earlier
+version. `id` is the id of the event and `bagTags` holds its one tag (empty for a BCM). Events stored before this version have no `processing.tag`. The types are in `Aero.TextMessageParser.Contracts`.
 
-**Migrations.** `ParsedBaggageModel` adds the columns and tables and converts the old rows (the old tables stay);
-`DropLegacyParsedMessages` checks that every old row has an event and every old bag tag a bag, then drops the old tables.
-Legacy copies of the same text keep a `#<id>` suffix on `TextHash`; the first copy counts them in `DuplicateCount`.
-`ParsedFlightDay` adds `FlightDay`, fills it for the existing rows from the text date and `CreatedAtUtc` with the same rule,
-rewrites the passenger keys and rebuilds the three unique indexes. Stop the parser while it runs: rows the previous version
-writes afterwards have no `FlightDay` and are not found by the new one.
-`BpmFeed` widens the unique index of both bag event tables by the flight and puts unapplied BPM events into the two "unconsumed"
-indexes. Unapplied BPM events that were stored before it and never consumed are published once.
+**Migrations.** The older migrations were removed, the model starts from a new baseline; see the Migrations `README.md`.
+A new baseline does not upgrade a parser database that an older version created.
 
 ## Publishing (outbox)
 
@@ -247,22 +230,20 @@ dead letters and their recovery are described in the root `README.md`.
 
 `TextMessages.ProcessingStatus` is RECEIVED (stored), PARSED (processed without errors) or FAILED (errors, or processing
 failed); it is set by the intake and by the processing service. DUPLICATE is what `POST /api/textmessages` answers for a resend
-(`processingStatus`) and what legacy folded copies were backfilled with; a resend never changes the status of the stored first
+(`processingStatus`); a resend never changes the status of the stored first
 copy. `ConsumedAt` is set once, when the broker has confirmed every event the message produced (departure bag, departure
 flight, arrival bag events). It is written only while null, so later runs and resends never move or reset it. A message that
 produced no events keeps it null.
 
 ## Flight state (BCM FOM, FCM, DBM)
 
-`ParsedFlightWriter` runs inside the same `SaveChanges` as the bag writer. FOM sets the flight `OPEN`, FCM sets it `CLOSED`; the
-row is created by the first of them. The order rule is the one of the bags: a FOM or FCM older than the last one applied is only
-written to `DepartureFlightEvents` (`Applied = false`), so a late FOM cannot reopen a flight a newer FCM closed. A FOM on an open flight
-(another text, same flight) adds an event and leaves the state, and its time, as they are. The same text sent twice within
-the duplicate window never gets here (text de-duplication), and the unique index on the flight is the final guard against two writers creating it at once.
-DBM (delete baggage) changes no flight state: it is history only, and creates no flight.
+`ParsedFlightWriter` runs inside the same `SaveChanges` as the bag writer and writes one `DepartureFlightEvent` per BCM. A flight can
+have several destinations (multi-sector) and a message names one at most, so each event carries the destinations of the
+flight's last FOM or FCM (airline, number, date and `.V` airport), and a FOM or FCM adds its own. The published
+`nextDestination` is the first of them and `finalDestination` the last. A DBM (delete baggage) adds none. The same text sent twice
+within the duplicate window never gets here (text de-duplication).
 
-The BCM is also a departure bag event without a tag. Migration `ParsedFlightModel` only adds the two tables; BCMs received
-before it are not converted.
+The BCM is also a departure bag event without a tag.
 
 ## API and consumer
 

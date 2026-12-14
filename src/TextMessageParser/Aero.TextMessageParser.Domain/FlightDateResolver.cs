@@ -3,7 +3,6 @@ namespace Aero.TextMessageParser.Domain;
 /// <summary>
 /// Gives the IATA date of a message (ddMMM, for example 12NOV), which has no year, the year it belongs to: of the valid dates in
 /// the year before, of and after the receipt, the one nearest to the receipt date (UTC); the later one when two are equally near.
-/// The SQL backfill of the ParsedFlightDay migration applies the same rule; a change here does not change rows already stored.
 /// </summary>
 public static class FlightDateResolver
 {

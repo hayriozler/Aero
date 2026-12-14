@@ -116,11 +116,11 @@ public class BpmPerBagTests
         await SendAsync(db, Bpm(".V/1LLHR", ".F/BA111/23JAN/SIN", ".U/AKE11111BA", ".N/0125000001001", ".Q/001", ".P/1ONE/A",
             ".F/BA222/23JAN/HKG", ".N/0125000002001", ".P/1TWO/B"), T0);
 
-        var bags = await db.ParsedDepartureBaggages.Include(b => b.Passenger).OrderBy(b => b.TagNumber).ToListAsync(Ct);
-        Check.SequenceEqual(["111", "222"], bags.Select(b => b.FlightNumber), "Each bag on its own flight.");
-        Check.True(bags[0].Passenger!.Name.Contains("ONE") && bags[1].Passenger!.Name.Contains("TWO"), "Each its own passenger.");
-        Check.True(bags[0].ProcessingData!.Contains("AKE11111BA"), "Unit of the first flight.");
-        Check.True(bags[1].ProcessingData is null, "A unit does not carry over to the next flight.");
+        var events = await db.DepartureBaggageEvents.OrderBy(e => e.TagNumber).ToListAsync(Ct);
+        Check.SequenceEqual(["111", "222"], events.Select(e => e.FlightNumber), "Each bag on its own flight.");
+        Check.True(events[0].ReadData().Passenger!.Name!.Contains("ONE") && events[1].ReadData().Passenger!.Name!.Contains("TWO"), "Each its own passenger.");
+        Check.Equal("AKE11111BA", events[0].ReadData().Tag!.LoadUnit, "Unit of the first flight.");
+        Check.True(events[1].ReadData().Tag!.LoadUnit is null, "A unit does not carry over to the next flight.");
     }
 
     [Fact(DisplayName = "Consecutive .N lines are one group: they share the unit and the sequence that follows")]
@@ -155,20 +155,6 @@ public class BpmPerBagTests
         Check.Equal(0, await db.DepartureBaggageEvents.CountAsync(Ct), "Nothing on the departure side.");
     }
 
-    [Fact(DisplayName = "A BPM records data only: status and authorities of the bag stay as the BSM stated them")]
-    public async Task Bpm_changes_no_status()
-    {
-        await using var db = TestDbContextFactory.Create();
-        await SendAsync(db, BsmText(".V/1LLHR", ".F/BA111/23JAN/SIN", ".N/0125000001001", ".S/Y/12A/C/001///Y"), T0);
-        await SendAsync(db, Bpm(".V/1LLHR", ".F/BA111/23JAN/SIN", ".B/OFF/0125000001001"), T0.AddMinutes(1));
-
-        var bag = await db.ParsedDepartureBaggages.SingleAsync(Ct);
-        Check.True(bag.Status == BaggageStatus.Active && bag.AuthorityToLoad == true && bag.AuthorityToTransport == true,
-            $"{bag.Status} {bag.AuthorityToLoad} {bag.AuthorityToTransport}");
-        var events = await db.DepartureBaggageEvents.OrderBy(e => e.Id).ToListAsync(Ct);
-        Check.True(events[0].ReadData() is { Tag: null, Processing: null }, "A BSM event is as before.");
-    }
-
     [Fact(DisplayName = "A raw message can be parsed without writing anything, good or bad")]
     public async Task Raw_parse_has_no_side_effects()
     {
@@ -200,7 +186,7 @@ public class BpmFeedPostgresTests(PostgresFixture postgres) : IClassFixture<Post
 
     private static string Bpm(params string[] body) => Build("BPM", null, NativeNewLine, body);
 
-    [Fact(DisplayName = "Postgres: one BPM can name a bag on two flights: two bags, two events")]
+    [Fact(DisplayName = "Postgres: one BPM can name a bag on two flights: two events")]
     public async Task Same_tag_on_two_flights()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
@@ -209,9 +195,7 @@ public class BpmFeedPostgresTests(PostgresFixture postgres) : IClassFixture<Post
         await SendAsync(db, Bpm(".V/1XFRA", ".I/LH100/11NOV/JFK", ".N/0125000002001", ".P/1ONE/A", ".I/LH200/12NOV/BOS", ".N/0125000002001"),
             T0.AddMinutes(1));
 
-        Check.Equal(2, await db.ParsedDepartureBaggages.CountAsync(Ct), "Departure bags.");
         Check.Equal(2, await db.DepartureBaggageEvents.CountAsync(Ct), "Departure events.");
-        Check.Equal(2, await db.ParsedArrivalBaggages.CountAsync(Ct), "Arrival bags.");
         Check.Equal(2, await db.ArrivalBaggageEvents.CountAsync(Ct), "Arrival events.");
     }
 
@@ -240,40 +224,5 @@ public class BpmFeedPostgresTests(PostgresFixture postgres) : IClassFixture<Post
 
         var inbound = Assert.Single(published.Arrivals);
         Check.True(inbound.Applied && inbound.Processing?.Tag?.Screening is [{ Result: "UCL" }], "Arrival screening.");
-    }
-
-    [Fact(DisplayName = "Postgres: a late BPM is delivered with Applied = false and counts for ConsumedAt; a late BSM does not")]
-    public async Task Late_bpm_is_delivered()
-    {
-        var cs = await postgres.CreateMigratedDatabaseAsync();
-        long bpm, arrivalBpm, lateBsm;
-        await using (var db = PostgresFixture.CreateContext(cs))
-        {
-            await SendAsync(db, BsmText(".V/1LLHR", ".F/BA111/23JAN/SIN", ".N/0125000001001"), T0.AddHours(1));
-            await SendAsync(db, BsmText(".V/1XFRA", ".I/LH100/11NOV/JFK", ".N/0125000002001"), T0.AddHours(1));
-            bpm = (await ReceiveAsync(db, Bpm(".V/1LLHR", ".F/BA111/23JAN/SIN", ".B/NAL/0125000001001"), T0)).Id;
-            arrivalBpm = (await ReceiveAsync(db, Bpm(".V/1XFRA", ".I/LH100/11NOV/JFK", ".N/0125000002001"), T0)).Id;
-            lateBsm = (await ReceiveAsync(db, BsmText(".V/1LLHR", ".F/BA111/23JAN/SIN", ".N/0125000001001", ".P/1OLD/A"), T0)).Id;
-            foreach (var id in new[] { bpm, arrivalBpm, lateBsm })
-            {
-                var message = await db.TextMessages.SingleAsync(m => m.Id == id, Ct);
-                await db.TextMessages.Where(m => m.Id == id).ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, TextMessageStatus.Processing), Ct);
-                await db.Entry(message).ReloadAsync(Ct);
-                Check.True(await ProcessAsync(db, id), "Processed.");
-                message.MarkProcessed(T0.AddHours(2));
-                await db.SaveChangesAsync(Ct);
-            }
-        }
-        await using var check = PostgresFixture.CreateContext(cs);
-        Task<DateTime?> ConsumedAt(long id) => check.TextMessages.AsNoTracking().Where(m => m.Id == id).Select(m => m.ConsumedAt).SingleAsync(Ct);
-        Check.True(await ConsumedAt(bpm) is null && await ConsumedAt(arrivalBpm) is null, "Not yet published.");
-
-        var published = await CapturingPublisher.PublishAllAsync(cs);
-        var feed = published.Departures;
-        Check.True(Assert.Single(feed, e => e.TextMessageId == bpm) is { Applied: false, Processing.Tag.StatusCode: "NAL" }, "The late BPM.");
-        Check.True(feed.All(e => e.TextMessageId != lateBsm), "A late BSM is not published.");
-        Check.True(Assert.Single(published.Arrivals, e => e.TextMessageId == arrivalBpm) is { Applied: false }, "The late arrival BPM.");
-
-        Check.True(await ConsumedAt(bpm) is not null && await ConsumedAt(arrivalBpm) is not null, "Both completed.");
     }
 }

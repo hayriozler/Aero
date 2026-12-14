@@ -9,8 +9,8 @@ namespace Aero.TextMessageParser.Application.Publishing;
 
 /// <summary>
 /// Publishes the events of one tenant that the broker has not confirmed yet. The event tables are the outbox: an event is
-/// written in the same transaction as the parsed data, and <c>IsConsumed</c> is set once the broker has it. An event that was
-/// out of order (older than one already applied) is not published, except a BPM, which records what happened to a bag.
+/// written in the same transaction as the text message status, and <c>IsConsumed</c> is set once the broker has it. An old event
+/// with <c>Applied</c> = false is not published, except a BPM, which records what happened to a bag.
 /// </summary>
 /// <remarks>
 /// Each stream is published in id order, one message at a time. The first failure of the broker ends the run, so a later event
@@ -117,7 +117,6 @@ public sealed class ParsedEventOutbox(ITextMessageParserDbContext db, IParsedEve
     private async Task<List<Pending>> FlightsAsync(string tenantId, long afterId, int take, CancellationToken ct)
     {
         var rows = await db.DepartureFlightEvents.AsNoTracking()
-            .Include(e => e.Flight).ThenInclude(f => f!.Destinations)
             .Where(e => !e.IsConsumed && e.Applied && e.Id > afterId)
             .OrderBy(e => e.Id).Take(take).ToListAsync(ct);
         return [.. rows.Select(e => new Pending(e.Id, e.TextMessageId, Key(e.AirlineCode, e.FlightNumber, e.FlightDate), () => ParsedEventMessages.For(tenantId, e)))];

@@ -5,9 +5,6 @@ using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.Extensions.DependencyInjection;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.MessagePipeline;
 using static Aero.TextMessageParser.Api.Tests.Infrastructure.SampleMessages;
 
@@ -152,43 +149,5 @@ public class ProcessingStatusTests(PostgresFixture postgres) : IClassFixture<Pos
         await using var check = PostgresFixture.CreateContext(cs);
         var row = await check.TextMessages.SingleAsync(m => m.Id == departureMessage, Ct);
         Check.True(row.ConsumedAt == consumedAt && row.ProcessingStatus == "PARSED" && row.DuplicateCount == 1, "A resend leaves ConsumedAt and the status as they were.");
-    }
-
-    [Fact(DisplayName = "Postgres: the migration backfills ProcessingStatus (PARSED, FAILED, DUPLICATE, RECEIVED) and ConsumedAt from the consumed events of existing rows")]
-    public async Task Migration_backfills_existing_rows()
-    {
-        var cs = await postgres.CreateDatabaseAsync();
-        await using var db = PostgresFixture.CreateContext(cs);
-        var migrations = db.GetService<IMigrationsAssembly>().Migrations.Keys.Order().ToList();
-        var target = migrations[migrations.FindIndex(m => m.EndsWith("_TextMessageProcessingStatus", StringComparison.Ordinal)) - 1];
-        await db.GetService<IMigrator>().MigrateAsync(target, Ct);
-
-        var consumedTime = new DateTime(2026, 12, 10, 9, 30, 0, DateTimeKind.Utc);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO ops."TextMessages" ("Id", "Header_Identifier", "Footer_EndIdentifier", "Message", "Status", "ReceivedAtUtc", "AttemptCount", "MessageType", "SenderKey", "TextHash", "LastReceivedAt", "DuplicateCount") OVERRIDING SYSTEM VALUE VALUES
-              (1, 'BSM', 'END', 'x', 'PROCESSED', {T0}, 1, 'BSM', 's', 'h1', {T0}, 0),
-              (2, 'BSM', 'END', 'x', 'PROCESSED', {T0}, 1, 'BSM', 's', 'h2', {T0}, 0),
-              (3, 'BSM', 'END', 'x', 'ERROR',     {T0}, 1, 'BSM', 's', 'h3', {T0}, 0),
-              (4, 'BSM', 'END', 'x', 'NOT_PROCESSED', {T0}, 0, 'BSM', 's', 'h4', {T0}, 0),
-              (5, 'BSM', 'END', 'x', 'PROCESSED', {T0}, 1, 'BSM', 's', 'h1#5', {T0}, 0),
-              (6, 'BSM', 'END', 'x', 'PROCESSED', {T0}, 1, 'BSM', 's', 'h6', {T0}, 0),
-              (7, 'BSM', 'END', 'x', 'ERROR',     {T0}, 1, 'BSM', 's', 'h7', {T0}, 0);
-            INSERT INTO ops."MessageErrors" ("MessageId", "ErrorCode", "CreatedAtUtc") VALUES (3, 'E', {T0});
-            INSERT INTO ops."ParsedDepartureBaggages" ("TagNumber", "AirlineCode", "FlightNumber", "FlightDate", "Status", "StatusChangedAtUtc", "LastTextMessageId", "LastMessageAtUtc", "LastPartNumber", "CreatedAtUtc", "UpdatedAtUtc")
-              VALUES ('0220123456', 'LH', '400', '12NOV', 'ACTIVE', {T0}, 1, {T0}, 0, {T0}, {T0});
-            INSERT INTO ops."DepartureBaggageEvents" ("ParsedDepartureBaggageId", "TagNumber", "MessageType", "TextMessageId", "EventTimeUtc", "PartNumber", "Applied", "SourceAirport", "AirlineCode", "FlightNumber", "FlightDate", "Data", "CreatedAtUtc", "IsConsumed", "ConsumedAt")
-              SELECT b."Id", '022012345' || n, 'BSM', m, {T0}, 0, true, 'FRA', 'LH', '400', '12NOV', jsonb_build_object(), {T0}, c, CASE WHEN c THEN {consumedTime} END
-              FROM ops."ParsedDepartureBaggages" b, (VALUES (1, true, 1), (2, false, 2), (6, true, 3), (6, false, 4), (7, true, 5)) AS v(m, c, n);
-            """, Ct);
-
-        await db.Database.MigrateAsync(Ct);
-
-        var rows = await db.TextMessages.AsNoTracking().OrderBy(m => m.Id).ToListAsync(Ct);
-        Check.SequenceEqual(["PARSED", "PARSED", "FAILED", "RECEIVED", "DUPLICATE", "PARSED", "PARSED"], rows.Select(m => m.ProcessingStatus),
-            "Finished without errors or with events: PARSED; errors and no events: FAILED; not finished: RECEIVED; folded copy: DUPLICATE.");
-        Check.True(rows[0].ConsumedAt == consumedTime, "Message 1: its only event was consumed.");
-        Check.True(rows[1].ConsumedAt is null, "Message 2: an event is outstanding.");
-        Check.True(rows[5].ConsumedAt is null, "Message 6: one of two events is outstanding.");
-        Check.True(rows[6].ConsumedAt == consumedTime && rows.Count(m => m.ConsumedAt is not null) == 2, "Message 7: parsed (events) and consumed; messages without events stay null.");
     }
 }

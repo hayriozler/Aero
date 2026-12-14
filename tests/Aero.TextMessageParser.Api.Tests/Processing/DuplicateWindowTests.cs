@@ -1,6 +1,5 @@
 using Aero.TextMessageParser.Api.Tests.Infrastructure;
 using Aero.TextMessageParser.Application.Services;
-using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -11,7 +10,7 @@ namespace Aero.TextMessageParser.Api.Tests.Processing;
 
 public class DuplicateWindowTests
 {
-    [Fact(DisplayName = "Duplicate window: the FOM and FCM of a daily flight, identical a year later, open and close the flight again")]
+    [Fact(DisplayName = "Duplicate window: the FOM and FCM of a daily flight, identical a year later, are events again")]
     public async Task Fom_and_fcm_a_year_later_are_new_messages()
     {
         using var db = TestDbContextFactory.Create();
@@ -22,13 +21,11 @@ public class DuplicateWindowTests
 
         var nextFom = await SendAsync(db, fom, T0.AddYears(1));
         Check.True(!nextFom.IsDuplicate, "A year later the same FOM text is a new message.");
-        // With a full flight date this is a second flight row, without one the same row again.
-        var flight = await db.ParsedDepartureFlights.SingleAsync(f => f.LastTextMessageId == nextFom.Id, TestContext.Current.CancellationToken);
-        Check.Equal(FlightState.Open, flight.State, "Opened again.");
-
         var nextFcm = await SendAsync(db, fcm, T0.AddYears(1).AddHours(1));
         Check.True(!nextFcm.IsDuplicate, "A year later the same FCM text is a new message.");
-        Check.Equal(FlightState.Closed, flight.State, "Closed again.");
+        var ids = await db.DepartureFlightEvents.OrderBy(e => e.Id).Select(e => e.TextMessageId).ToListAsync(TestContext.Current.CancellationToken);
+        Check.Equal(4, ids.Count, "One event each.");
+        Check.SequenceEqual([nextFom.Id, nextFcm.Id], ids.Skip(2), "The new ones.");
     }
 
     private static readonly TimeSpan _window = new DuplicateDetectionOptions().Window;
@@ -63,7 +60,7 @@ public class DuplicateWindowTests
         Check.SequenceEqual([first.Id, after.Id], applied, "Each row was applied once.");
     }
 
-    [Fact(DisplayName = "Duplicate window: a retransmitted FOM after the FCM does not reopen the flight")]
+    [Fact(DisplayName = "Duplicate window: a retransmitted FOM after the FCM gives no new event")]
     public async Task Retransmission_is_not_applied_twice()
     {
         using var db = TestDbContextFactory.Create();
@@ -73,8 +70,6 @@ public class DuplicateWindowTests
         var again = await SendAsync(db, BcmText("FOM", V, F), T0 + _window);
 
         Check.True(again.IsDuplicate, "Retransmission.");
-        var flight = await db.ParsedDepartureFlights.SingleAsync(TestContext.Current.CancellationToken);
-        Check.Equal(FlightState.Closed, flight.State, "Still closed.");
         Check.Equal(2, await db.DepartureFlightEvents.CountAsync(TestContext.Current.CancellationToken), "No third event.");
     }
 
