@@ -1,8 +1,7 @@
 @using Aero.Flight.Web.Services.Metadatas
 @inject IMetadataClient Metadata
 
-@* The one airline picker of this app: lists and shows "CODE — Name", searches by code or name, and
-   the value stays the airline code. *@
+@* The one airline picker: shows "CODE — Name", the value stays the code. *@
 @if (ReadOnly)
 {
     <MudTextField T="string" Value="@LabelOf(Value)" Label="@Label" ReadOnly="true" />

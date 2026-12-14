@@ -2,7 +2,6 @@ using System.Text.Json;
 
 namespace Aero.Flight.Web.Shared;
 
-/// <summary>An airline as the picker shows it: "CODE — Name", or just the code when it has no name.</summary>
 public sealed record AirlineOption(string Code, string Label, string? IataCode, string? IcaoCode);
 
 public static class AirlineOptions
@@ -24,10 +23,7 @@ public static class AirlineOptions
         return options;
     }
 
-    /// <summary>
-    /// The codes matching the search text by code or name, ignoring case, in CodeSelectFilter's order;
-    /// airlines found only by their IATA or ICAO code follow.
-    /// </summary>
+    // Code or name matches first, then airlines found only by IATA or ICAO code.
     public static IEnumerable<string> Search(IReadOnlyList<AirlineOption> airlines, string? search, int limit)
     {
         var term = search?.Trim();
