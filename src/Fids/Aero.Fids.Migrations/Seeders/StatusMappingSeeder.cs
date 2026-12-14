@@ -45,6 +45,7 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
 
         // arrivalbelt_statuses.csv — Assigned is the open value; Last Bag (L) is left for the tenant to decide.
         (StatusMappingDimensions.Belt, "Arrival", "S", InternalResourceStatuses.Open),
+        (StatusMappingDimensions.Belt, "Arrival", "F", InternalResourceStatuses.Open), // First Bag on Belt: the belt is delivering
         (StatusMappingDimensions.Belt, "Arrival", "C", InternalResourceStatuses.Closed),
         (StatusMappingDimensions.Belt, "Arrival", "A", InternalResourceStatuses.Closed),
         (StatusMappingDimensions.Belt, "Arrival", "X", InternalResourceStatuses.Closed),
