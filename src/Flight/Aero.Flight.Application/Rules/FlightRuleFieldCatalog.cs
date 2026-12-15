@@ -139,7 +139,7 @@ public sealed class FlightRuleFieldCatalog
         Action("CallSign", "Call Sign", _both, f => f.CallSign, (f, v, _, _) => f.UpdateCallSign(v)),
         Action("Comment", "Comment", _both, f => f.Comment, (f, v, _, _) => f.UpdateComment(v)),
         Action("DivertAirportCode", "Divert Airport Code", _arrivalOnly, f => (f as ArrivalFlight)?.DivertAirportCode,
-            (f, v, _, _) => { if (f is ArrivalFlight a) a.UpdateOrigin(a.OriginAirportCode, v); }),
+            (f, v, _, _) => { if (f is ArrivalFlight a) a.UpdateOrigin(a.OriginAirportCode, v, a.PreviousAirportCode); }),
 
         // ── Resource-count actions — top up to N placeholder resources (e.g. "4" counters for a
         // B737), each stamped with the tenant's configured default plan window: opens

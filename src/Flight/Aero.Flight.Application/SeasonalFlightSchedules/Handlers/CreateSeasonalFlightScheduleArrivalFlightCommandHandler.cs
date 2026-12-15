@@ -2,6 +2,7 @@
 using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
 using Aero.Flight.Contracts.SeasonalFlightSchedules;
+using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.SeasonalFlightSchedules;
 using Aero.Shared.Application;
 
@@ -24,8 +25,11 @@ public sealed class CreateSeasonalFlightScheduleArrivalFlightCommandHandler(IFli
     }
 
     // The same calculation as for flights, from the route as it is now.
-    internal static Task<string> CountryTypeOfAsync(IFlightCountryTypeResolver resolver, SeasonalFlightScheduleArrivalFlightRequest r, CancellationToken ct) =>
-        resolver.ResolveAsync([r.OriginAirportCode, r.PreviousAirportCode], ct);
+    internal static Task<string> CountryTypeOfAsync(IFlightCountryTypeResolver resolver, SeasonalFlightScheduleArrivalFlightRequest r, CancellationToken ct)
+    {
+        var (first, second) = RouteAirports.Fill(r.OriginAirportCode, r.PreviousAirportCode, "origin", "previous airport");
+        return resolver.ResolveAsync([first, second], ct);
+    }
 
     internal static SeasonalFlightScheduleArrivalFlight Build(SeasonalFlightScheduleArrivalFlight flight, SeasonalFlightScheduleArrivalFlightRequest r, string countryType)
     {

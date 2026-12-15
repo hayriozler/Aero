@@ -1,3 +1,4 @@
+using Aero.Flight.Domain.Ops;
 namespace Aero.Flight.Domain.SeasonalFlightSchedules;
 
 public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightScheduleFlight
@@ -15,18 +16,17 @@ public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightSchedu
     private SeasonalFlightScheduleDepartureFlight() { }
 
     private SeasonalFlightScheduleDepartureFlight(string scheduleSeasonCode, string airlineCode, string flightNumber,
-        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string destinationAirportCode, string countryType)
+        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string? destinationAirportCode, string countryType)
         : base(scheduleSeasonCode, airlineCode, flightNumber, countryType)
     {
         Std = std;
         PeriodBegin = periodBegin;
         PeriodEnd = periodEnd;
-        DestinationAirportCode = destinationAirportCode;
-        NextAirportCode = destinationAirportCode;
+        (DestinationAirportCode, NextAirportCode) = RouteAirports.Fill(destinationAirportCode, null, "final destination", "next airport");
     }
 
     public static SeasonalFlightScheduleDepartureFlight Create(string scheduleSeasonCode, string airlineCode, string flightNumber,
-        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string destinationAirportCode, string countryType)
+        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string? destinationAirportCode, string countryType)
         => new(scheduleSeasonCode, airlineCode, flightNumber, std, periodBegin, periodEnd, destinationAirportCode, countryType);
 
     public void UpdateStd(DateTimeOffset std, DateTimeOffset? ptd = null)
@@ -41,11 +41,8 @@ public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightSchedu
         PeriodEnd = periodEnd;
     }
 
-    public void UpdateDestination(string destinationAirportCode, string? nextAirportCode = null)
-    {
-        DestinationAirportCode = destinationAirportCode;
-        NextAirportCode = string.IsNullOrWhiteSpace(nextAirportCode) ? destinationAirportCode : nextAirportCode;
-    }
+    public void UpdateDestination(string? destinationAirportCode, string? nextAirportCode = null)
+        => (DestinationAirportCode, NextAirportCode) = RouteAirports.Fill(destinationAirportCode, nextAirportCode, "final destination", "next airport");
 
     public void LinkArrivalFlight(int arrivalFlightId) => LinkedArrivalFlightId = arrivalFlightId;
 }

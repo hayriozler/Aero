@@ -11,7 +11,8 @@ public sealed class ArrivalCreateRequestValidator : AbstractValidator<ArrivalCre
         RuleFor(x => x.FlightNumber).NotEmpty().MaximumLength(FlightNumberFormat.MaxLength)
             .Must(FlightNumberFormat.IsValid)
             .WithMessage("Flight number must be a code (max 3 chars) followed by a number (max 5 digits), e.g. \"TK 2563\" or \"SXS45862\".");
-        RuleFor(x => x.OriginAirportCode).NotEmpty().MaximumLength(4);
+        RuleFor(x => x.OriginAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.PreviousAirportCode))
+            .WithMessage("Give the origin or the previous airport.").MaximumLength(4);
         RuleFor(x => x.PreviousAirportCode).MaximumLength(4);
         RuleFor(x => x.FlightTypeCode).MaximumLength(10);
         RuleFor(x => x.CallSign).MaximumLength(20);

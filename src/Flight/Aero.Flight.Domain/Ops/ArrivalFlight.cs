@@ -47,16 +47,15 @@ public sealed class ArrivalFlight : OpsFlight
     public IReadOnlyCollection<OpsFlightParkPosition> ParkPositions => _parkPositions;
     private ArrivalFlight() { }
 
-    private ArrivalFlight(string airlineCode, string flightNumber, DateTimeOffset sta, string originAirportCode, string countryType, string? previousAirportCode)
+    private ArrivalFlight(string airlineCode, string flightNumber, DateTimeOffset sta, string? originAirportCode, string countryType, string? previousAirportCode)
         : base(airlineCode, flightNumber, countryType)
     {
         Sta = sta;
         UpdateFlightDate(sta);
-        OriginAirportCode = originAirportCode;
-        PreviousAirportCode = string.IsNullOrWhiteSpace(previousAirportCode) ? originAirportCode : previousAirportCode;
+        (OriginAirportCode, PreviousAirportCode) = RouteAirports.Fill(originAirportCode, previousAirportCode, "origin", "previous airport");
     }
 
-    public static ArrivalFlight Create(string airlineCode, string flightNumber, DateTimeOffset sta, string originAirportCode,
+    public static ArrivalFlight Create(string airlineCode, string flightNumber, DateTimeOffset sta, string? originAirportCode,
         string countryType, string? previousAirportCode = null)
         => new(airlineCode, flightNumber, sta, originAirportCode, countryType, previousAirportCode);
 
@@ -97,14 +96,10 @@ public sealed class ArrivalFlight : OpsFlight
         if (DepartureFlightId is null) return;
         DepartureFlightId = null;
     }
-    // Without a previous airport the stop stays as it is; that of a direct flight follows the origin.
-    public void UpdateOrigin(string originAirportCode, string? divertAirportCode = null, string? previousAirportCode = null)
+    // A missing airport takes the other one; with both missing the change is refused.
+    public void UpdateOrigin(string? originAirportCode, string? divertAirportCode = null, string? previousAirportCode = null)
     {
-        if (!string.IsNullOrWhiteSpace(previousAirportCode))
-            PreviousAirportCode = previousAirportCode;
-        else if (PreviousAirportCode == OriginAirportCode)
-            PreviousAirportCode = originAirportCode;
-        OriginAirportCode = originAirportCode;
+        (OriginAirportCode, PreviousAirportCode) = RouteAirports.Fill(originAirportCode, previousAirportCode, "origin", "previous airport");
 
         if (DivertAirportCode != divertAirportCode)
             DivertAirportCode = divertAirportCode;

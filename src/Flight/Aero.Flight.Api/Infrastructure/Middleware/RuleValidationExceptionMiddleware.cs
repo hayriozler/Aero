@@ -16,6 +16,10 @@ public sealed class RuleValidationExceptionMiddleware(RequestDelegate next)
         {
             await ApiResult.BadRequest(ctx, "RULE_VALIDATION_FAILED", ex.Message).ExecuteAsync(ctx);
         }
+        catch (MissingRouteAirportException ex)
+        {
+            await ApiResult.BadRequest(ctx, "ROUTE_AIRPORT_MISSING", ex.Message).ExecuteAsync(ctx);
+        }
         catch (BilledFlightException ex)
         {
             await ApiResult.Conflict(ctx, "FLIGHT_BILLED", ex.Message).ExecuteAsync(ctx);

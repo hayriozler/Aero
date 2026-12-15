@@ -7,7 +7,8 @@ public sealed class UpdateDepartureFlightRequestValidator : AbstractValidator<Up
 {
     public UpdateDepartureFlightRequestValidator()
     {
-        RuleFor(x => x.DestinationAirportCode).NotEmpty().MaximumLength(4);
+        RuleFor(x => x.DestinationAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.NextAirportCode))
+            .WithMessage("Give the final destination or the next airport.").MaximumLength(4);
         RuleFor(x => x.NextAirportCode).MaximumLength(4);
         RuleFor(x => x.FlightTypeCode).NotEmpty().MaximumLength(10);
         RuleFor(x => x.FlightNumber).NotEmpty().MaximumLength(FlightNumberFormat.MaxLength)

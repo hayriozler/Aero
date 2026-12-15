@@ -44,8 +44,8 @@ internal sealed class FlightCreatorJob(
 
         var countryType = await sp.GetRequiredService<IFlightCountryTypeResolver>().ResolveAsync([airport.Id], ct);
         OpsFlight flight = random.Next(2) == 0
-            ? ArrivalFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType)
-            : DepartureFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType);
+            ? ArrivalFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType, airport.Id)
+            : DepartureFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType, airport.Id);
 
         db.Add(flight);
         await db.SaveChangesAsync(ct);

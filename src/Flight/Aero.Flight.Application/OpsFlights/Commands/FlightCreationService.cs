@@ -48,8 +48,9 @@ public sealed class FlightCreationService(
         if (duplicate)
             return (CreateFlightOutcome.DuplicateFlight, null);
 
-        var countryType = await countryTypeResolver.ResolveAsync([input.OriginAirportCode, input.PreviousAirportCode], ct);
-        var flight = ArrivalFlight.Create(input.AirlineCode, flightNumber, input.Sta, input.OriginAirportCode, countryType, input.PreviousAirportCode);
+        var (origin, previous) = RouteAirports.Fill(input.OriginAirportCode, input.PreviousAirportCode, "origin", "previous airport");
+        var countryType = await countryTypeResolver.ResolveAsync([origin, previous], ct);
+        var flight = ArrivalFlight.Create(input.AirlineCode, flightNumber, input.Sta, origin, countryType, previous);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);
@@ -86,8 +87,9 @@ public sealed class FlightCreationService(
         if (duplicate)
             return (CreateFlightOutcome.DuplicateFlight, null);
 
-        var countryType = await countryTypeResolver.ResolveAsync([input.DestinationAirportCode, input.NextAirportCode], ct);
-        var flight = DepartureFlight.Create(input.AirlineCode, flightNumber, input.Std, input.DestinationAirportCode, countryType, input.NextAirportCode);
+        var (destination, next) = RouteAirports.Fill(input.DestinationAirportCode, input.NextAirportCode, "final destination", "next airport");
+        var countryType = await countryTypeResolver.ResolveAsync([destination, next], ct);
+        var flight = DepartureFlight.Create(input.AirlineCode, flightNumber, input.Std, destination, countryType, next);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);

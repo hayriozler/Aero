@@ -57,16 +57,15 @@ public sealed class DepartureFlight : OpsFlight
     public IReadOnlyCollection<OpsFlightParkPosition> ParkPositions => _parkPositions;
     private DepartureFlight() { }
 
-    private DepartureFlight(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode, string countryType, string? nextAirportCode)
+    private DepartureFlight(string airlineCode, string flightNumber, DateTimeOffset std, string? destinationAirportCode, string countryType, string? nextAirportCode)
         : base(airlineCode, flightNumber, countryType)
     {
         Std = std;
         UpdateFlightDate(std.Date);
-        DestinationAirportCode = destinationAirportCode;
-        NextAirportCode = string.IsNullOrWhiteSpace(nextAirportCode) ? destinationAirportCode : nextAirportCode;
+        (DestinationAirportCode, NextAirportCode) = RouteAirports.Fill(destinationAirportCode, nextAirportCode, "final destination", "next airport");
     }
 
-    public static DepartureFlight Create(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode,
+    public static DepartureFlight Create(string airlineCode, string flightNumber, DateTimeOffset std, string? destinationAirportCode,
         string countryType, string? nextAirportCode = null)
         => new(airlineCode, flightNumber, std, destinationAirportCode, countryType, nextAirportCode);
 
@@ -112,15 +111,9 @@ public sealed class DepartureFlight : OpsFlight
         ArrivalFlightId = null;
     }
 
-    // Without a next airport the stop stays as it is; that of a direct flight follows the destination.
-    public void UpdateDestination(string destinationAirportCode, string? nextAirportCode = null)
-    {
-        if (!string.IsNullOrWhiteSpace(nextAirportCode))
-            NextAirportCode = nextAirportCode;
-        else if (NextAirportCode == DestinationAirportCode)
-            NextAirportCode = destinationAirportCode;
-        DestinationAirportCode = destinationAirportCode;
-    }
+    // A missing airport takes the other one; with both missing the change is refused.
+    public void UpdateDestination(string? destinationAirportCode, string? nextAirportCode = null)
+        => (DestinationAirportCode, NextAirportCode) = RouteAirports.Fill(destinationAirportCode, nextAirportCode, "final destination", "next airport");
 
     public void AddCodeShare(string airlineCode, string flightNumber)
         => _codeShares.Add(OpsDepartureCodeShare.Create(Id, airlineCode, flightNumber));
