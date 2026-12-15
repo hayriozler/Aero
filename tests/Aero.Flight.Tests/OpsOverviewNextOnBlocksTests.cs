@@ -35,4 +35,24 @@ public class OpsOverviewNextOnBlocksTests
         Assert.Equal("CDG", lateRow.OriginAirportCode);
         Assert.Equal(_noon.AddMinutes(40), lateRow.Eta);
     }
+    [Fact]
+    public async Task The_overview_carries_the_previous_and_next_airport_and_repeats_the_end_for_a_direct_flight()
+    {
+        var options = new DbContextOptionsBuilder<AeroFlightDbContext>()
+            .UseInMemoryDatabase(nameof(The_overview_carries_the_previous_and_next_airport_and_repeats_the_end_for_a_direct_flight))
+            .Options;
+        await using var context = new AeroFlightDbContext(options);
+        var viaStop = ArrivalFlight.Create("TK", "TK200", _noon, "JFK", "D", "LHR");
+        var direct = ArrivalFlight.Create("TK", "TK201", _noon.AddMinutes(5), "AMS", "D");
+        var departureViaStop = DepartureFlight.Create("TK", "TK300", _noon, "JFK", "D", "LHR");
+        var directDeparture = DepartureFlight.Create("TK", "TK301", _noon.AddMinutes(5), "AMS", "D");
+        context.AddRange(viaStop, direct, departureViaStop, directDeparture);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var overview = await new GetOpsOverviewQueryHandler(context)
+            .HandleAsync(new GetOpsOverviewQuery(DateOnly.FromDateTime(_noon.UtcDateTime)), CancellationToken.None);
+
+        Assert.Equal([("JFK", "LHR"), ("AMS", "AMS")], overview.NextOnBlocks.Select(a => (a.OriginAirportCode, a.PreviousAirportCode)));
+        Assert.Equal([("JFK", "LHR"), ("AMS", "AMS")], overview.NextOffBlocks.Select(d => (d.DestinationAirportCode, d.NextAirportCode)));
+    }
 }

@@ -115,7 +115,7 @@
         </div>
         @foreach (var n in _overview.NextOffBlocks)
         {
-            @UpcomingRow(Icons.Material.Outlined.FlightTakeoff, n.FlightCode, "STD", n.Std, n.Etd, $"→ {n.DestinationAirportCode}", n.Gate, n.Status)
+            @UpcomingRow(Icons.Material.Outlined.FlightTakeoff, n.FlightCode, "STD", n.Std, n.Etd, $"→ {n.NextAirportCode} › {n.DestinationAirportCode}", n.Gate, n.Status)
         }
         @if (_overview.NextOffBlocks.Count == 0)
         {
@@ -132,7 +132,7 @@
         </div>
         @foreach (var a in _overview.NextOnBlocks)
         {
-            @UpcomingRow(Icons.Material.Outlined.FlightLand, a.FlightCode, "STA", a.Sta, a.Eta, $"{a.OriginAirportCode} →", a.Gate, a.Status)
+            @UpcomingRow(Icons.Material.Outlined.FlightLand, a.FlightCode, "STA", a.Sta, a.Eta, $"{a.OriginAirportCode} › {a.PreviousAirportCode} →", a.Gate, a.Status)
         }
         @if (_overview.NextOnBlocks.Count == 0)
         {
