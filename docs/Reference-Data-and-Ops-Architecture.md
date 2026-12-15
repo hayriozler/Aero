@@ -178,8 +178,8 @@ Every reference-data read goes through `IMemoryCache`, wrapped one layer above t
 ```csharp
 internal static class ReferenceCacheDuration
 {
-    public static readonly TimeSpan Lookup = TimeSpan.FromHours(12); // pure lookups never change
-    public static readonly TimeSpan Crud = TimeSpan.FromSeconds(30); // CRUD entities — short window
+    public static readonly TimeSpan Lookup = TimeSpan.FromSeconds(5); // lookups are at most 5 seconds old
+    public static readonly TimeSpan Crud = TimeSpan.FromSeconds(5); // CRUD entities — short window
 }
 
 internal static class ReferenceCacheKeys
@@ -191,8 +191,8 @@ internal static class ReferenceCacheKeys
 
 | Class | Wraps | Cache key | Duration |
 |---|---|---|---|
-| `CachedReferenceListQueryHandler<TEntity, TResponse>` | Reads DB directly (`AsNoTracking`) — for **Lookup** entities only | `List<TEntity>` | `Lookup` (12h) |
-| `CachedCrudListQueryHandler<TEntity, TResponse>` | `ReferenceListQueryHandler<TEntity, TResponse>` — for **CRUD** entities | `List<TEntity>` | `Crud` (30s) |
+| `CachedReferenceListQueryHandler<TEntity, TResponse>` | Reads DB directly (`AsNoTracking`) — for **Lookup** entities only | `List<TEntity>` | `Lookup` (5s) |
+| `CachedCrudListQueryHandler<TEntity, TResponse>` | `ReferenceListQueryHandler<TEntity, TResponse>` — for **CRUD** entities | `List<TEntity>` | `Crud` (5s) |
 | `CachedReferenceGetQueryHandler<TEntity, TResponse>` | `ReferenceGetQueryHandler<TEntity, TResponse>` — shared by both flavors, only the `duration` ctor param differs | `Get<TEntity>(id)` | `Lookup` or `Crud` |
 
 Cache keys are **tenant-scoped** (`ITenantContext.TenantId` is part of the key) — each tenant's Postgres database has its own cache entries even though they share the in-process `IMemoryCache`.
@@ -218,7 +218,7 @@ internal sealed class CachedReferenceUpdateCommandHandler<TEntity, TRequest, TRe
 }
 ```
 
-`Create` only evicts the list key (nothing was cached under the new entity's id yet); `Update`/`Delete` evict both. This means an edit is visible on the very next request — the 30s `Crud` duration in §2.4 now only bounds how long an entry that was *never* written to lingers in memory, not how stale a live edit can look.
+`Create` only evicts the list key (nothing was cached under the new entity's id yet); `Update`/`Delete` evict both. This means an edit is visible on the very next request — the 5s `Crud` duration in §2.4 now only bounds how long an entry that was *never* written to lingers in memory, not how stale a live edit can look.
 
 ### 2.6 DI registration — the two entry points
 

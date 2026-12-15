@@ -1,0 +1,261 @@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+@* The picker for long lists (airports, airlines, aircraft: tens of thousands of rows). Typing narrows the list and
+   every match is listed, but only the rows in view exist on the page (Virtualize), so opening it stays quick.
+   Same keys as CodeSelect: arrows move, Enter picks, Escape and Tab leave the value as it was. *@
+<div class="vcs-host" @onclick="OpenAsync" @onfocusout="BlurredAsync">
+    <MudTextField T="string" Text="@_text" TextChanged="TypedAsync" Immediate="true"
+                  OnKeyDown="KeyDownAsync" Disabled="@Disabled"
+                  Label="@Label" Required="@Required" RequiredError="@RequiredError" HelperText="@HelperText"
+                  Margin="@(Dense && Margin == Margin.None ? Margin.Dense : Margin)" Variant="@Variant" Class="@Class" Style="@Style"
+                  Adornment="Adornment.End" AdornmentIcon="@AdornmentIcon" OnAdornmentClick="AdornmentAsync"
+                  AdornmentAriaLabel="@(CanClear ? "Clear" : "Open the list")" />
+    <MudPopover Open="@_open" Fixed="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft"
+                RelativeWidth="DropdownWidth.Adaptive" Class="code-select-popover" Style="overflow:hidden">
+        <div id="@_listId" class="vcs-list" style="@ListStyle" @onmousedown:preventDefault>
+            @if (_results.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-2">No matches</MudText>
+            }
+            else
+            {
+                <Virtualize Items="_results" ItemSize="RowHeight" OverscanCount="8" Context="code">
+                    <div class="vcs-row @(IsActive(code) ? "vcs-row-active" : "")" style="height:@(RowHeight)px"
+                         @onmousedown="() => PickAsync(code)" @onmousedown:preventDefault>
+                        @if (ItemTemplate is not null)
+                        {
+                            @ItemTemplate(code)
+                        }
+                        else if (ColorFunc is not null)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@ColorFunc(code)">@ListText(code)</MudChip>
+                        }
+                        else
+                        {
+                            @ListText(code)
+                        }
+                    </div>
+                </Virtualize>
+            }
+        </div>
+    </MudPopover>
+</div>
+
+@code {
+    /// <summary>Height in pixels of one row; every row has the same height so the list can compute which rows are in view.</summary>
+    public const int RowHeight = 36;
+
+    [Parameter, EditorRequired]
+    public Func<string, CancellationToken, Task<IEnumerable<string>>> SearchFunc { get; set; } = null!;
+
+    /// <summary>Text of the closed box and of a row. Defaults to the code.</summary>
+    [Parameter]
+    public Func<string?, string?>? ToStringFunc { get; set; }
+
+    [Parameter]
+    public RenderFragment<string>? ItemTemplate { get; set; }
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    [Parameter]
+    public bool Clearable { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public string RequiredError { get; set; } = "Required";
+
+    [Parameter]
+    public string? HelperText { get; set; }
+
+    [Parameter]
+    public Margin Margin { get; set; } = Margin.None;
+
+    [Parameter]
+    public Variant Variant { get; set; } = Variant.Text;
+
+    [Parameter]
+    public bool Dense { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? Style { get; set; }
+
+    [Parameter]
+    public Func<string, Color>? ColorFunc { get; set; }
+
+    [Parameter]
+    public int MaxHeight { get; set; } = 400;
+
+    private readonly string _listId = "vcs-" + Guid.NewGuid().ToString("N");
+    private List<string> _results = [];
+    private CancellationTokenSource? _search;
+    private string _text = "";
+    private bool _open;
+    private bool _editing;
+    private bool _scrollPending;
+    private int _active;
+
+    private bool CanClear => Clearable && !string.IsNullOrEmpty(Value) && !Disabled;
+
+    private string AdornmentIcon => CanClear ? Icons.Material.Filled.Clear : _open ? Icons.Material.Filled.ArrowDropUp : Icons.Material.Filled.ArrowDropDown;
+
+    private string ListStyle => $"height:{VirtualCodeListMath.ListHeight(_results.Count, RowHeight, MaxHeight)}px; overflow-y:auto";
+
+    private bool IsActive(string code) => _active >= 0 && _active < _results.Count && _results[_active] == code;
+
+    private string? ListText(string code) => ToStringFunc?.Invoke(code) ?? code;
+
+    protected override void OnParametersSet()
+    {
+        // Show the current value unless the user is in the middle of typing a search.
+        if (!_editing)
+            _text = ToStringFunc?.Invoke(Value) ?? Value ?? "";
+    }
+
+    private Task OpenAsync() => _open || Disabled ? Task.CompletedTask : SearchAsync(_text);
+
+    private async Task AdornmentAsync()
+    {
+        if (CanClear)
+        {
+            _editing = false;
+            _open = false;
+            await ValueChanged.InvokeAsync(null);
+        }
+    }
+
+    private async Task TypedAsync(string? text)
+    {
+        _text = text ?? "";
+        _editing = true;
+        if (Clearable && _text.Length == 0 && !string.IsNullOrEmpty(Value))
+            await ValueChanged.InvokeAsync(null);
+
+        await SearchAsync(_text);
+    }
+
+    // The box shows the text of the current value when opened; that is not a search, so the whole list shows.
+    private async Task SearchAsync(string? typed)
+    {
+        _search?.Cancel();
+        _search?.Dispose();
+        var source = _search = new CancellationTokenSource();
+
+        var text = CodeSelectFilter.SearchOf(typed, ToStringFunc?.Invoke(Value));
+        IEnumerable<string> found;
+        try
+        {
+            found = await SearchFunc(text ?? "", source.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (source.IsCancellationRequested)
+            return;
+
+        _results = found as List<string> ?? [.. found];
+        _active = VirtualCodeListMath.StartIndex(_results, Value, string.IsNullOrWhiteSpace(text));
+        _open = true;
+        _scrollPending = true;
+    }
+
+    private async Task KeyDownAsync(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" or "ArrowUp" or "PageDown" or "PageUp" when !_open:
+                await SearchAsync(_text);
+                break;
+            case "ArrowDown":
+                MoveTo(_active + 1);
+                break;
+            case "ArrowUp":
+                MoveTo(_active - 1);
+                break;
+            case "PageDown":
+                MoveTo(_active + 10);
+                break;
+            case "PageUp":
+                MoveTo(_active - 10);
+                break;
+            case "Enter" when _open && _active >= 0 && _active < _results.Count:
+                await PickAsync(_results[_active]);
+                break;
+            case "Escape" or "Tab":
+                Close();
+                break;
+        }
+    }
+
+    private void MoveTo(int index)
+    {
+        if (_results.Count == 0)
+            return;
+
+        _active = Math.Clamp(index, 0, _results.Count - 1);
+        _scrollPending = true;
+    }
+
+    private async Task PickAsync(string code)
+    {
+        _editing = false;
+        _open = false;
+        _text = ToStringFunc?.Invoke(code) ?? code;
+        await ValueChanged.InvokeAsync(code);
+    }
+
+    private Task BlurredAsync()
+    {
+        Close();
+        return Task.CompletedTask;
+    }
+
+    // Leaving the box (Escape, Tab, a click elsewhere) keeps the value as it was and shows it again.
+    private void Close()
+    {
+        _search?.Cancel();
+        _open = false;
+        _editing = false;
+        _text = ToStringFunc?.Invoke(Value) ?? Value ?? "";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_scrollPending || !_open)
+            return;
+
+        _scrollPending = false;
+        try
+        {
+            await Js.InvokeVoidAsync("aeroVirtualList.scrollTo", _listId, _active, RowHeight);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // The page is gone; nothing to scroll.
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _search?.Cancel();
+        _search?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

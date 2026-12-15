@@ -211,7 +211,7 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
 
     private sealed record ResourceDefaultsResponse(int DurationMinutes);
 
-    // No client-side caching — the API already caches this for 30s per tenant.
+    // No client-side caching — the API already caches this per tenant.
     public async Task<IReadOnlyDictionary<string, string>> GetFlightStatusColorsAsync(CancellationToken ct = default)
         => await GetAsync("/api/flights/status-colors", new Dictionary<string, string>(), ct);
 

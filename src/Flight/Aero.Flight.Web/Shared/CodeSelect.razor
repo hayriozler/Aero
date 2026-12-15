@@ -1,6 +1,16 @@
 @* The one single-value picker of this app: typing narrows the list. Give it either Options (filtered
    here by code and name) or a SearchFunc that returns matching codes. Arrows and Enter pick, Escape
    and Tab leave the value as it was, and the box goes back to showing the current value. *@
+@if (SearchFunc is not null)
+{
+    @* A search over a long list (airports, airlines, aircraft): every match is listed, only the rows in view are drawn. *@
+    <VirtualCodeSelect Value="@Value" ValueChanged="PickAsync" SearchFunc="SearchFunc" ToStringFunc="ToStringFunc"
+                       ItemTemplate="ItemTemplate" ColorFunc="ColorFunc" Label="@Label" Clearable="@Clearable" Disabled="@Disabled"
+                       Required="@Required" RequiredError="@RequiredError" HelperText="@HelperText" Margin="@Margin" Variant="@Variant"
+                       Dense="@Dense" Class="@Class" Style="@Style" MaxHeight="@MaxHeight" />
+}
+else
+{
 <MudAutocomplete @ref="_box" T="string" @key="HasOptions" Value="@Value" ValueChanged="PickAsync"
                  SearchFunc="SearchAsync" ToStringFunc="@(ToStringFunc ?? LabelOf)"
                  Strict="false" CoerceText="true" ResetValueOnEmptyText="@Clearable" MinCharacters="0" MaxItems="null"
@@ -26,6 +36,7 @@
         <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-2">No matches</MudText>
     </NoItemsTemplate>
 </MudAutocomplete>
+}
 
 @code {
     [Parameter]
@@ -89,7 +100,7 @@
     [Parameter]
     public int MaxHeight { get; set; } = 400;
 
-    private MudAutocomplete<string> _box = null!;
+    private MudAutocomplete<string>? _box;
     private bool _picked;
 
     // Options that arrive after the first render must redraw the text of the current value.
@@ -123,6 +134,7 @@
             return;
 
         _picked = false;
-        await _box.SelectAsync();
+        if (_box is not null)
+            await _box.SelectAsync();
     }
 }

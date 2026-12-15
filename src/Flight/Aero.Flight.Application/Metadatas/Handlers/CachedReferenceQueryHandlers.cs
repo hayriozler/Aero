@@ -7,9 +7,10 @@ namespace Aero.Flight.Application.Metadatas.Handlers;
 
 internal static class MetadataCacheDuration
 {
-    public static readonly TimeSpan Lookup = TimeSpan.FromHours(12);
+    // The owner wants lookup lists at most 5 seconds old, so neither kind is cached for longer.
+    public static readonly TimeSpan Lookup = TimeSpan.FromSeconds(5);
 
-    public static readonly TimeSpan Crud = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan Crud = TimeSpan.FromSeconds(5);
 }
 
 internal static class MetadataCacheKeys

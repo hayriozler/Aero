@@ -2,22 +2,8 @@ using System.Text.Json;
 
 namespace Aero.Flight.Web.Services.Metadatas;
 
-public sealed record MetadataPage(IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Items, int TotalCount);
-
-public sealed record AuditEntryDto(long Id, string Action, string ChangedBy, DateTime Timestamp, string Snapshot);
-
-public interface IMetadataClient
-{
-    Task<IReadOnlyList<IReadOnlyDictionary<string, JsonElement>>> GetAllAsync(string route, CancellationToken ct = default);
-    Task<MetadataPage> GetPageAsync(string route, int page, int pageSize, string? search, CancellationToken ct = default);
-    Task CreateAsync(string route, IReadOnlyDictionary<string, object?> body, CancellationToken ct = default);
-    Task UpdateAsync(string route, string id, IReadOnlyDictionary<string, object?> body, CancellationToken ct = default);
-    Task<bool> DeleteAsync(string route, string id, CancellationToken ct = default);
-    Task<IReadOnlyList<AuditEntryDto>> GetAuditAsync(string route, string id, CancellationToken ct = default);
-}
-
-// No client-side caching here — the API caches Metadata-data List/Get itself (long-lived for pure
-// lookups, briefly for CRUD entities), so every consumer of the API benefits, not just this app.
+// This client does not cache. CachingMetadataClient (per user session, at most 5 seconds) sits in front of it, and the API caches
+// Metadata lists itself for the same 5 seconds.
 public sealed class MetadataDataClient(HttpClient httpClient, IHttpContextAccessor httpContextAccessor)
     : ApiClientBase(httpClient, httpContextAccessor), IMetadataClient
 {

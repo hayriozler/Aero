@@ -144,10 +144,8 @@
         }
     }
 
-    // Aircraft (~28k rows), Airports and AircraftTypes are far too large for
-    // a fully-enumerated dropdown — rendering every option freezes the page. These search the
-    // cached full list (one fetch per tenant, see MetadataDataClient.GetAllAsync) as the
-    // user types instead.
+    // Aircraft (~28k rows), Airports and AircraftTypes: these search the full list (kept for at most
+    // 5 seconds, see CachingMetadataClient); the dropdown draws only the rows in view.
     private Task<IEnumerable<string>> SearchAircraftAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("aircraft"), search, ct);
     private Task<IEnumerable<string>> SearchAircraftTypesAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("aircrafttypes"), search, ct);
     private Task<IEnumerable<string>> SearchAirportsAsync(string search, CancellationToken ct) => SearchCodesAsync(MetadataCatalog.RouteOf("airports"), search, ct);
@@ -159,16 +157,7 @@
 
         try
         {
-            var rows = await MetadataData.GetAllAsync(route, ct);
-            IEnumerable<IReadOnlyDictionary<string, JsonElement>> matches = rows;
-
-            if (!string.IsNullOrWhiteSpace(search))
-                matches = matches.Where(row => RowMatches(row, search)).OrderBy(row => MatchRank(row, search));
-
-            return matches
-                .Select(row => row.TryGetValue("code", out var code) && code.ValueKind == JsonValueKind.String ? code.GetString() : null)
-                .Where(code => !string.IsNullOrWhiteSpace(code))
-                .Take(20)!;
+            return CodeSearch.Find(await MetadataData.GetAllAsync(route, ct), search);
         }
         catch (OperationCanceledException)
         {
@@ -178,34 +167,6 @@
         {
             return [];
         }
-    }
-
-    // An exact/prefix code match must never be pushed out of the Take(20) cap by a pile of
-    // looser name/description matches sorted ahead of it alphabetically (e.g. "SAW" the code
-    // losing to "Warsaw"/"Massawa" in the name field) — rank code matches first.
-    private static int MatchRank(IReadOnlyDictionary<string, JsonElement> row, string search)
-    {
-        var code = row.TryGetValue("code", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
-        if (code is null) return 3;
-        if (string.Equals(code, search, StringComparison.OrdinalIgnoreCase)) return 0;
-        if (code.StartsWith(search, StringComparison.OrdinalIgnoreCase)) return 1;
-        return 2;
-    }
-
-    // Matches on any string field in the row (code, name, displayName, etc.) so typing part of
-    // an airline/airport/aircraft NAME finds it, not just typing the code.
-    private static bool RowMatches(IReadOnlyDictionary<string, JsonElement> row, string search)
-    {
-        foreach (var value in row.Values)
-        {
-            if (value.ValueKind == JsonValueKind.String)
-            {
-                var s = value.GetString();
-                if (!string.IsNullOrEmpty(s) && s.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-        }
-        return false;
     }
 
     private async Task<List<MetadataOption>> LoadMetadataOptionsAsync(string route)

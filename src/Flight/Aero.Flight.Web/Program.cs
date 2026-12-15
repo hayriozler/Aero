@@ -56,10 +56,14 @@ builder.Services.AddHttpClient<IApiClient, ApiClient>(client =>
     client.BaseAddress = new Uri(remoteApi);
 });
 
-builder.Services.AddHttpClient<IMetadataClient, MetadataDataClient>(client =>
+builder.Services.AddHttpClient<MetadataDataClient>(client =>
 {
     client.BaseAddress = new Uri(remoteApi);
 });
+// One per user session: lookup lists are kept for at most 5 seconds (see CachingMetadataClient).
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IMetadataClient>(sp =>
+    new CachingMetadataClient(sp.GetRequiredService<MetadataDataClient>(), sp.GetRequiredService<TimeProvider>()));
 
 builder.Services.AddHttpClient<IAirlineExtrasClient, AirlineExtrasClient>(client =>
 {

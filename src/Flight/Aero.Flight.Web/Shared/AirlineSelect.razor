@@ -48,9 +48,6 @@ else
     [Parameter]
     public string? Style { get; set; }
 
-    // There are thousands of airlines: rendering them all freezes the page, typing narrows the list.
-    private const int _listLimit = 50;
-
     private IReadOnlyList<AirlineOption> _airlines = [];
     private Dictionary<string, string> _labels = [];
     private Task _load = Task.CompletedTask;
@@ -73,7 +70,7 @@ else
     private async Task<IEnumerable<string>> SearchAsync(string search, CancellationToken ct)
     {
         await _load;
-        return AirlineOptions.Search(_airlines, search, _listLimit);
+        return AirlineOptions.Search(_airlines, search);
     }
 
     private string LabelOf(string? code) =>

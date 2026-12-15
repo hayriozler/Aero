@@ -232,7 +232,7 @@
     // would not.
     private Task<IEnumerable<string>> SearchOptionsAsync(string fieldName, string? search)
     {
-        return Task.FromResult(CodeSelectFilter.Apply(SelectOptions(fieldName), search).Select(o => o.Code).Take(20));
+        return Task.FromResult(CodeSelectFilter.Apply(SelectOptions(fieldName), search).Select(o => o.Code));
     }
 
     private IEnumerable<CodeSelectOption> SelectOptions(string fieldName) =>

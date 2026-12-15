@@ -142,6 +142,20 @@
     min-width: 300px;
 }
 
+.vcs-row {
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+
+.vcs-row:hover,
+.vcs-row-active {
+    background-color: var(--mud-palette-action-default-hover);
+}
+
 .code-select-popover .mud-chip {
     max-width: none;
 }

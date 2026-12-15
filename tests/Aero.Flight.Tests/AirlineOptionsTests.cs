@@ -27,12 +27,12 @@ public sealed class AirlineOptionsTests
     [InlineData("thy", "TK")]
     public void Search_matches_code_name_and_icao_code_ignoring_case(string search, string expected)
     {
-        Assert.Equal([expected], AirlineOptions.Search(_airlines, search, 50));
+        Assert.Equal([expected], AirlineOptions.Search(_airlines, search));
     }
 
     [Fact]
-    public void Search_without_text_is_capped()
+    public void Search_without_text_lists_every_airline()
     {
-        Assert.Equal(["AAL", "AAI"], AirlineOptions.Search(_airlines, "", 2));
+        Assert.Equal(["AAL", "AAI", "TK"], AirlineOptions.Search(_airlines, ""));
     }
 }

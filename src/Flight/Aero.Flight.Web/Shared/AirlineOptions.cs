@@ -24,7 +24,7 @@ public static class AirlineOptions
     }
 
     // Code or name matches first, then airlines found only by IATA or ICAO code.
-    public static IEnumerable<string> Search(IReadOnlyList<AirlineOption> airlines, string? search, int limit)
+    public static IEnumerable<string> Search(IReadOnlyList<AirlineOption> airlines, string? search)
     {
         var term = search?.Trim();
         var matches = CodeSelectFilter
@@ -39,7 +39,7 @@ public static class AirlineOptions
                 .Select(a => a.Code));
         }
 
-        return matches.Take(limit);
+        return matches;
     }
 
     private static string? Text(IReadOnlyDictionary<string, JsonElement> row, string field) =>
