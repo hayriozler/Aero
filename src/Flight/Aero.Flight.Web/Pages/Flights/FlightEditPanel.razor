@@ -188,7 +188,7 @@ else
                             </CodeSelect>
                         </MudItem>
                         <MudItem xs="12" md="4">
-                            <CodeSelect @bind-Value="_model.StopAirportCode" Label="@(_isArrival ? "Previous (IATA)" : "Next (IATA)")" Clearable="true"
+                            <CodeSelect @bind-Value="_model.StopAirportCode" Label="@(_isArrival ? "Previous (IATA)" : "Next (IATA)")"
                                         SearchFunc="SearchAirportsAsync"
                                         ToStringFunc="@(code => code)" Disabled="@IsLocked">
                                 <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>

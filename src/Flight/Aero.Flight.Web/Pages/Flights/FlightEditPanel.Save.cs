@@ -86,7 +86,7 @@ public partial class FlightEditPanel
         _model.ScheduledDate = local.Date;
         _model.ScheduledTime = local.TimeOfDay;
         _model.AirportCode = d.OriginAirportCode;
-        _model.StopAirportCode = d.PreviousAirportCode == d.OriginAirportCode ? "" : d.PreviousAirportCode;
+        _model.StopAirportCode = d.PreviousAirportCode;
         _model.CallSign = d.CallSign ?? "";
         _model.OperatingAirlineCode = d.OperatingAirlineCode ?? "";
         _model.FlightTypeCode = d.FlightTypeCode ?? "";
@@ -137,7 +137,7 @@ public partial class FlightEditPanel
         _model.ScheduledDate = local.Date;
         _model.ScheduledTime = local.TimeOfDay;
         _model.AirportCode = d.DestinationAirportCode;
-        _model.StopAirportCode = d.NextAirportCode == d.DestinationAirportCode ? "" : d.NextAirportCode;
+        _model.StopAirportCode = d.NextAirportCode;
         _model.CallSign = d.CallSign ?? "";
         _model.OperatingAirlineCode = d.OperatingAirlineCode ?? "";
         _model.FlightTypeCode = d.FlightTypeCode ?? "";

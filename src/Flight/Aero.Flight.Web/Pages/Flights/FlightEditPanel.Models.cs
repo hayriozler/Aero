@@ -21,7 +21,7 @@ public partial class FlightEditPanel
         public int? CodeshareNumber { get; set; }
         public string CountryType { get; set; } = "";
         public string ParkPositionCode { get; set; } = "";
-        // The previous (arrival) or next (departure) airport; empty for a direct flight.
+        // The previous (arrival) or next (departure) airport; always set (a direct flight shows its origin or destination).
         public string StopAirportCode { get; set; } = "";
 
         public string DivertAirportCode { get; set; } = "";

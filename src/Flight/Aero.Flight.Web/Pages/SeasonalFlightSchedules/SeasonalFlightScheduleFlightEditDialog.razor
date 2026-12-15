@@ -40,7 +40,7 @@
                         </CodeSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <CodeSelect @bind-Value="_model.PreviousAirportCode" Label="Previous Airport" Clearable="true"
+                        <CodeSelect @bind-Value="_model.PreviousAirportCode" Label="Previous Airport"
                                     SearchFunc="SearchAirportsAsync"
                                     ToStringFunc="@(code => code)">
                             <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
@@ -57,7 +57,7 @@
                         </CodeSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <CodeSelect @bind-Value="_model.NextAirportCode" Label="Next Airport" Clearable="true"
+                        <CodeSelect @bind-Value="_model.NextAirportCode" Label="Next Airport"
                                     SearchFunc="SearchAirportsAsync"
                                     ToStringFunc="@(code => code)">
                             <ItemTemplate Context="code">@_airportLabels.GetValueOrDefault(code, code)</ItemTemplate>
@@ -172,7 +172,7 @@
             _model.AirlineCode = a.AirlineCode;
             _model.FlightNumber = a.FlightNumber;
             _model.OriginAirportCode = a.OriginAirportCode;
-            _model.PreviousAirportCode = a.PreviousAirportCode == a.OriginAirportCode ? "" : a.PreviousAirportCode;
+            _model.PreviousAirportCode = a.PreviousAirportCode;
             _model.Time = a.Sta.TimeOfDay;
             _model.PeriodBegin = a.PeriodBegin.Date;
             _model.PeriodEnd = a.PeriodEnd.Date;
@@ -189,7 +189,7 @@
             _model.AirlineCode = d.AirlineCode;
             _model.FlightNumber = d.FlightNumber;
             _model.DestinationAirportCode = d.DestinationAirportCode;
-            _model.NextAirportCode = d.NextAirportCode == d.DestinationAirportCode ? "" : d.NextAirportCode;
+            _model.NextAirportCode = d.NextAirportCode;
             _model.Time = d.Std.TimeOfDay;
             _model.PeriodBegin = d.PeriodBegin.Date;
             _model.PeriodEnd = d.PeriodEnd.Date;
