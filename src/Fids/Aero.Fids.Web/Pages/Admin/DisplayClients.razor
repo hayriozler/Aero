@@ -9,6 +9,8 @@
 @inject ITenantContext Tenant
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <PageTitle>Display Clients — Aero.Fids</PageTitle>
 
@@ -38,6 +40,24 @@
         <PropertyColumn Property="x => x.Location" Title="Location" />
         <TemplateColumn Title="Screens" Sortable="false">
             <CellTemplate>@(context.Item.ScreenCount > 1 ? $"Bank of {context.Item.ScreenCount}" : "Single")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Screen URL" Sortable="false">
+            <CellTemplate>
+                @if (context.Item.ScreenCount <= 1)
+                {
+                    var url = AbsoluteScreenUrl(context.Item, 1);
+                    <div class="d-flex align-center" style="gap:4px">
+                        <MudLink Href="@url" Target="_blank" Typo="Typo.body2" Style="word-break:break-all">@url</MudLink>
+                        <MudTooltip Text="Copy URL">
+                            <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => CopyAsync(url))" />
+                        </MudTooltip>
+                    </div>
+                }
+                else
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">One per screen — expand the row</MudText>
+                }
+            </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="Online" Sortable="false">
             <CellTemplate>
@@ -71,7 +91,7 @@
             <tbody>
                 @for (var position = 1; position <= context.Item.ScreenCount; position++)
                 {
-                    var url = ScreenUrl(context.Item, position);
+                    var url = AbsoluteScreenUrl(context.Item, position);
                     <tr>
                         <td>Client @position</td>
                         <td>Part @position of the list</td>
@@ -80,7 +100,12 @@
                                 @(online.Contains(position) ? "Online" : "Offline")
                             </MudChip>
                         </td>
-                        <td><MudLink Href="@url" Target="_blank">@url</MudLink></td>
+                        <td>
+                            <MudLink Href="@url" Target="_blank">@url</MudLink>
+                            <MudTooltip Text="Copy URL">
+                                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => CopyAsync(url))" />
+                            </MudTooltip>
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -154,6 +179,24 @@
     private string ScreenUrl(DisplayClientResponse client, int position) =>
         $"/screen/?tenant={Uri.EscapeDataString(Tenant.TenantId)}&name={Uri.EscapeDataString(client.Name)}" +
         (client.ScreenCount > 1 ? $"&screen={position}" : "");
+
+    // Absolute form (origin + path) so it can be pasted straight into a kiosk browser.
+    private string AbsoluteScreenUrl(DisplayClientResponse client, int position) =>
+        Navigation.ToAbsoluteUri(ScreenUrl(client, position)).ToString();
+
+    private async Task CopyAsync(string url)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", url);
+            Snackbar.Add("Screen URL copied.", Severity.Success);
+        }
+        catch (Exception)
+        {
+            // The clipboard needs a secure context (HTTPS or localhost).
+            Snackbar.Add("Could not copy — select the URL and copy it manually.", Severity.Warning);
+        }
+    }
 
     private async Task OpenCreateAsync()
     {
