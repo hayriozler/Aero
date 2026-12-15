@@ -1,3 +1,4 @@
+using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
@@ -39,6 +40,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
     private static readonly string[] _terminals = ["D", "T1", "T2"];
 
     private readonly Random _rng = new();
+    private readonly FlightCountryTypeResolver _countryTypes = new(db);
 
     public async Task SeedAsync(CancellationToken ct)
     {
@@ -86,15 +88,13 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             var (registration, aircraftType) = PickAircraft(narrowBodyAircraft, wideBodyAircraft);
 
             var arrivalAirline = Pick(airlines);
-            var arrival = ArrivalFlight.Create(arrivalAirline, NextNumber(arrivalNumbers, arrivalAirline), sta, Pick(airports));
+            var arrival = await NewArrivalAsync(arrivalAirline, NextNumber(arrivalNumbers, arrivalAirline), sta, airports, ct);
             ConfigureCommon(arrival, aircraftType, registration);
-            AddStop(arrival, airports);
             await AddArrivalResourcesAsync(arrival, aircraftType, sta, gates, arrivalBelts, ct);
 
             var departureAirline = Pick(airlines);
-            var departure = DepartureFlight.Create(departureAirline, NextNumber(departureNumbers, departureAirline), std, Pick(airports));
+            var departure = await NewDepartureAsync(departureAirline, NextNumber(departureNumbers, departureAirline), std, airports, ct);
             ConfigureCommon(departure, aircraftType, registration);
-            AddStop(departure, airports);
             await AddDepartureResourcesAsync(departure, aircraftType, std, gates, counters, departureBelts, ct);
 
             pairs.Add((arrival, departure));
@@ -111,9 +111,8 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             var (registration, aircraftType) = PickAircraft(narrowBodyAircraft, wideBodyAircraft);
 
             var airline = Pick(airlines);
-            var arrival = ArrivalFlight.Create(airline, NextNumber(arrivalNumbers, airline), sta, Pick(airports));
+            var arrival = await NewArrivalAsync(airline, NextNumber(arrivalNumbers, airline), sta, airports, ct);
             ConfigureCommon(arrival, aircraftType, registration);
-            AddStop(arrival, airports);
             await AddArrivalResourcesAsync(arrival, aircraftType, sta, gates, arrivalBelts, ct);
 
             allFlights.Add(arrival);
@@ -127,9 +126,8 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             var (registration, aircraftType) = PickAircraft(narrowBodyAircraft, wideBodyAircraft);
 
             var airline = Pick(airlines);
-            var departure = DepartureFlight.Create(airline, NextNumber(departureNumbers, airline), std, Pick(airports));
+            var departure = await NewDepartureAsync(airline, NextNumber(departureNumbers, airline), std, airports, ct);
             ConfigureCommon(departure, aircraftType, registration);
-            AddStop(departure, airports);
             await AddDepartureResourcesAsync(departure, aircraftType, std, gates, counters, departureBelts, ct);
 
             allFlights.Add(departure);
@@ -159,16 +157,18 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
     }
 
     // A direct flight by default; this gives some seeded flights a previous / next stop, so the UI has real data to show.
-    private void AddStop(ArrivalFlight arrival, List<string> airports)
+    private async Task<ArrivalFlight> NewArrivalAsync(string airline, string number, DateTimeOffset sta, List<string> airports, CancellationToken ct)
     {
-        if (_rng.NextDouble() < _stopFraction)
-            arrival.UpdateOrigin(arrival.OriginAirportCode, previousAirportCode: PickDistinctFrom(airports));
+        var origin = Pick(airports);
+        var previous = _rng.NextDouble() < _stopFraction ? PickDistinctFrom(airports) : null;
+        return ArrivalFlight.Create(airline, number, sta, origin, await _countryTypes.ResolveAsync([origin, previous], ct), previous);
     }
 
-    private void AddStop(DepartureFlight departure, List<string> airports)
+    private async Task<DepartureFlight> NewDepartureAsync(string airline, string number, DateTimeOffset std, List<string> airports, CancellationToken ct)
     {
-        if (_rng.NextDouble() < _stopFraction)
-            departure.UpdateDestination(departure.DestinationAirportCode, PickDistinctFrom(airports));
+        var destination = Pick(airports);
+        var next = _rng.NextDouble() < _stopFraction ? PickDistinctFrom(airports) : null;
+        return DepartureFlight.Create(airline, number, std, destination, await _countryTypes.ResolveAsync([destination, next], ct), next);
     }
 
     private void ConfigureCommon(OpsFlight flight, string aircraftType, string registration)

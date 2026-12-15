@@ -52,13 +52,11 @@ internal static class UpdateFlightSteps
         }
     }
 
-    public static async Task ApplyCommonFieldsAsync(OpsFlight flight, IFlightCountryTypeResolver countryTypeResolver,
-        IEnumerable<string?> routingCodes, CommonFlightUpdateFields f, CancellationToken ct)
+    public static void ApplyCommonFields(OpsFlight flight, CommonFlightUpdateFields f)
     {
         flight.UpdateCallSign(f.CallSign);
         flight.UpdateCodeshareNumber(f.CodeshareNumber);
         flight.UpdateFlightTypeCode(f.FlightTypeCode);
-        flight.UpdateCountryType(await countryTypeResolver.ResolveAsync(routingCodes, ct));
         flight.UpdateAircraft(f.AircraftCode, f.AircraftTypeCode, f.OperatingAirlineCode, null);
         flight.UpdateTerminal(f.TerminalCode);
         flight.UpdateParkPosition(f.ParkPositionCode);

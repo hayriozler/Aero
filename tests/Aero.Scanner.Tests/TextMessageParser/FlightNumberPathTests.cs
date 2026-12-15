@@ -117,7 +117,7 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
         await using var aodb = new AeroFlightDbContext(options);
         aodb.Add(Airline.Create(airlineCode, iataCode));
         await aodb.SaveChangesAsync(Ct);
-        aodb.Add(Aero.Flight.Domain.Ops.DepartureFlight.Create(airlineCode, aodbNumber, _now.AddHours(2), "DOH"));
+        aodb.Add(Aero.Flight.Domain.Ops.DepartureFlight.Create(airlineCode, aodbNumber, _now.AddHours(2), "DOH", "I"));
         await aodb.SaveChangesAsync(Ct);
         using var payload = JsonDocument.Parse((await aodb.OutboxMessageSet.SingleAsync(Ct)).Payload);
 

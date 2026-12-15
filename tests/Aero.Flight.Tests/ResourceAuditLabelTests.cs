@@ -47,7 +47,7 @@ public class ResourceAuditLabelTests
     public async Task Added_modified_and_deleted_counter_audits_name_the_counter_code_and_id(string? code, string shown)
     {
         await using var context = CreateContext($"{nameof(ResourceAuditLabelTests)}-{code}");
-        var flight = DepartureFlight.Create("TK", "TK500", _time, "LHR");
+        var flight = DepartureFlight.Create("TK", "TK500", _time, "LHR", "D");
         var counter = flight.AddCounter(code);
         context.Add(flight);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -77,7 +77,7 @@ public class ResourceAuditLabelTests
     public async Task A_code_change_keeps_old_and_new_code_in_the_audit()
     {
         await using var context = CreateContext(nameof(A_code_change_keeps_old_and_new_code_in_the_audit));
-        var flight = DepartureFlight.Create("TK", "TK501", _time, "LHR");
+        var flight = DepartureFlight.Create("TK", "TK501", _time, "LHR", "D");
         var counter = flight.AddCounter("101");
         context.Add(flight);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);

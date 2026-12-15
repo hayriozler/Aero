@@ -15,7 +15,7 @@ public class GanttAllFilterTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // Unassigned: 100 T1/I, 101 T1/D, 102 T2/I, 103 none (as the flight creator job makes them). Assigned the same way: 200-203.
+    // Unassigned: 100 T1/I, 101 T1/D, 102 T2/I, 103 no terminal, country type D. Assigned the same way: 200-203.
     private static async Task<AeroFlightDbContext> ContextAsync(string name)
     {
         var context = new AeroFlightDbContext(new DbContextOptionsBuilder<AeroFlightDbContext>().UseInMemoryDatabase(name).Options);
@@ -25,7 +25,7 @@ public class GanttAllFilterTests
             ("200", "T1", "I"), ("201", "T1", "D"), ("202", "T2", "I"), ("203", null, null),
         }.Select(f =>
         {
-            var flight = ArrivalFlight.Create("TK", f.Number, _noon, "LHR");
+            var flight = ArrivalFlight.Create("TK", f.Number, _noon, "LHR", "D");
             if (f.Terminal is not null) flight.UpdateTerminal(f.Terminal);
             if (f.CountryType is not null) flight.UpdateCountryType(f.CountryType);
             return flight;
@@ -114,7 +114,7 @@ public class GanttAllFilterTests
         Assert.Equal(["100", "101", "102", "103"], (await ShownAsync(context, Current())).Pool);
 
         country = AllSelection.Normalize(country, [AllSelection.All, "D"]);
-        Assert.Equal(["101"], (await ShownAsync(context, Current())).Pool);
+        Assert.Equal(["101", "103"], (await ShownAsync(context, Current())).Pool);
 
         Assert.Null(Picked(["D"], []));
     }

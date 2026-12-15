@@ -37,11 +37,11 @@ public class GanttPostgresTests
         await using var context = new AeroFlightDbContext(new DbContextOptionsBuilder<AeroFlightDbContext>().UseNpgsql(connection).Options);
         await context.Database.EnsureCreatedAsync(Ct);
 
-        // 1 arrival and 1 departure on T1/I, 1 of each on T2/D, 1 of each with neither (as the flight creator job makes them).
+        // 1 arrival and 1 departure on T1/I, 1 of each on T2/D, 1 of each with no terminal.
         foreach (var (terminal, countryType, number) in new (string?, string?, string)[] { ("T1", "I", "1"), ("T2", "D", "2"), (null, null, "3") })
         {
-            var arrival = ArrivalFlight.Create("TK", "10" + number, _noon, "LHR");
-            var departure = DepartureFlight.Create("TK", "20" + number, _noon.AddHours(2), "LHR");
+            var arrival = ArrivalFlight.Create("TK", "10" + number, _noon, "LHR", "D");
+            var departure = DepartureFlight.Create("TK", "20" + number, _noon.AddHours(2), "LHR", "D");
             foreach (OpsFlight flight in new OpsFlight[] { arrival, departure })
             {
                 if (terminal is not null) flight.UpdateTerminal(terminal);
@@ -76,6 +76,7 @@ public class GanttPostgresTests
             Assert.Equal(all / 3, await BarsAsync(type, new FlightFilter(CountryTypes: ["I"])));
             Assert.Equal(all / 3, await BarsAsync(type, new FlightFilter(TerminalCodes: ["T1"], CountryTypes: ["I"])));
             Assert.Equal(0, await BarsAsync(type, new FlightFilter(TerminalCodes: ["T1"], CountryTypes: ["D"])));
+            Assert.Equal(all / 3 * 2, await BarsAsync(type, new FlightFilter(CountryTypes: ["D"])));
         }
     }
 }

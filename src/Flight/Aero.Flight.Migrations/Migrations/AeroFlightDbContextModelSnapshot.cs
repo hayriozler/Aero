@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214133218_ReplaceRoutingLegsWithNextAndFinal";
+    public override string LastMigrationId => "20261215111126_RequireFlightCountryType";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2628,6 +2628,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(250)");
 
                 b.Property<string>("CountryType")
+                    .IsRequired()
                     .HasMaxLength(1)
                     .HasColumnType("citext");
 
@@ -3324,6 +3325,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)");
 
                 b.Property<string>("CountryType")
+                    .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
@@ -4280,7 +4282,9 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasOne("Aero.Flight.Domain.Metadatas.CountryType", null)
                     .WithMany()
-                    .HasForeignKey("CountryType");
+                    .HasForeignKey("CountryType")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
                 b.HasOne("Aero.Flight.Domain.Metadatas.ParkPosition", null)
                     .WithMany()

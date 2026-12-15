@@ -57,8 +57,8 @@ public sealed class DepartureFlight : OpsFlight
     public IReadOnlyCollection<OpsFlightParkPosition> ParkPositions => _parkPositions;
     private DepartureFlight() { }
 
-    private DepartureFlight(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode, string? nextAirportCode)
-        : base(airlineCode, flightNumber)
+    private DepartureFlight(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode, string countryType, string? nextAirportCode)
+        : base(airlineCode, flightNumber, countryType)
     {
         Std = std;
         UpdateFlightDate(std.Date);
@@ -67,8 +67,8 @@ public sealed class DepartureFlight : OpsFlight
     }
 
     public static DepartureFlight Create(string airlineCode, string flightNumber, DateTimeOffset std, string destinationAirportCode,
-        string? nextAirportCode = null)
-        => new(airlineCode, flightNumber, std, destinationAirportCode, nextAirportCode);
+        string countryType, string? nextAirportCode = null)
+        => new(airlineCode, flightNumber, std, destinationAirportCode, countryType, nextAirportCode);
 
     public void UpdateStd(DateTimeOffset std)
     {

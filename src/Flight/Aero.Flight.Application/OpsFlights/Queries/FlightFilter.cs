@@ -57,7 +57,7 @@ public sealed record FlightFilter(
         if (NarrowsCountryTypes)
         {
             var countryTypes = CountryTypes!.Select(c => c.ToUpperInvariant()).ToList();
-            source = source.Where(f => f.CountryType != null && countryTypes.Contains(f.CountryType.ToUpper()));
+            source = source.Where(f => countryTypes.Contains(f.CountryType.ToUpper()));
         }
 
         if (Statuses is { Count: > 0 })

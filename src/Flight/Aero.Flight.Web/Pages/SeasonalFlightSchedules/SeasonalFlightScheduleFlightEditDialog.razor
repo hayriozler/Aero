@@ -231,7 +231,7 @@
             var sta = ToUtcMidnight(_model.PeriodBegin.Value.Date + (_model.Time ?? TimeSpan.Zero));
             var request = new SeasonalFlightScheduleArrivalFlightRequest(
                 _model.ScheduleSeasonCode, _model.AirlineCode, _model.FlightNumber,
-                CallSign: null, ScheduleFlightStatusCode: null, CountryType: null,
+                CallSign: null, ScheduleFlightStatusCode: null,
                 _model.AircraftTypeCode, opsDays, Frequency: 0, _model.IsOverMidnight,
                 DirectionCode: null, IsTransit: false, Blank(_model.Comment),
                 sta, ToUtcMidnight(_model.PeriodBegin.Value), ToUtcMidnight(_model.PeriodEnd.Value), _model.OriginAirportCode,
@@ -243,7 +243,7 @@
             var std = ToUtcMidnight(_model.PeriodBegin.Value.Date + (_model.Time ?? TimeSpan.Zero));
             var request = new SeasonalFlightScheduleDepartureFlightRequest(
                 _model.ScheduleSeasonCode, _model.AirlineCode, _model.FlightNumber,
-                CallSign: null, ScheduleFlightStatusCode: null, CountryType: null,
+                CallSign: null, ScheduleFlightStatusCode: null,
                 _model.AircraftTypeCode, opsDays, Frequency: 0, _model.IsOverMidnight,
                 DirectionCode: null, IsTransit: false, Blank(_model.Comment),
                 std, Ptd: null, ToUtcMidnight(_model.PeriodBegin.Value), ToUtcMidnight(_model.PeriodEnd.Value), _model.DestinationAirportCode,

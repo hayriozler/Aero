@@ -9,8 +9,8 @@ public class RouteAirportTests
     [Fact]
     public void A_direct_flight_has_the_same_code_as_stop_and_end()
     {
-        var arrival = ArrivalFlight.Create("TK", "100", _time, "LHR");
-        var departure = DepartureFlight.Create("TK", "101", _time, "JFK", " ");
+        var arrival = ArrivalFlight.Create("TK", "100", _time, "LHR", "D");
+        var departure = DepartureFlight.Create("TK", "101", _time, "JFK", "D", " ");
 
         Assert.Equal("LHR", arrival.PreviousAirportCode);
         Assert.Equal("JFK", departure.NextAirportCode);
@@ -19,8 +19,8 @@ public class RouteAirportTests
     [Fact]
     public void The_stop_of_a_direct_flight_follows_a_new_origin_or_destination()
     {
-        var arrival = ArrivalFlight.Create("TK", "100", _time, "LHR");
-        var departure = DepartureFlight.Create("TK", "101", _time, "JFK");
+        var arrival = ArrivalFlight.Create("TK", "100", _time, "LHR", "D");
+        var departure = DepartureFlight.Create("TK", "101", _time, "JFK", "D");
 
         arrival.UpdateOrigin("CDG");
         departure.UpdateDestination("EWR");
@@ -32,8 +32,8 @@ public class RouteAirportTests
     [Fact]
     public void A_stop_is_kept_when_only_the_origin_or_destination_changes()
     {
-        var arrival = ArrivalFlight.Create("TK", "100", _time, "JFK", "LHR");
-        var departure = DepartureFlight.Create("TK", "101", _time, "JFK", "LHR");
+        var arrival = ArrivalFlight.Create("TK", "100", _time, "JFK", "D", "LHR");
+        var departure = DepartureFlight.Create("TK", "101", _time, "JFK", "D", "LHR");
 
         arrival.UpdateOrigin("EWR");
         departure.UpdateDestination("EWR");
@@ -45,7 +45,7 @@ public class RouteAirportTests
     [Fact]
     public void Naming_the_end_as_the_stop_makes_the_flight_direct()
     {
-        var departure = DepartureFlight.Create("TK", "101", _time, "JFK", "LHR");
+        var departure = DepartureFlight.Create("TK", "101", _time, "JFK", "D", "LHR");
 
         departure.UpdateDestination("JFK", "JFK");
 

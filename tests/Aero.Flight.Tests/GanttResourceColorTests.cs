@@ -24,7 +24,7 @@ public class GanttResourceColorTests
         AddStatus(context, "O", isOpen: true, isClose: false);
         AddStatus(context, "C", isOpen: false, isClose: true);
 
-        var flight = DepartureFlight.Create("TK", "TK200", _noon, "LHR");
+        var flight = DepartureFlight.Create("TK", "TK200", _noon, "LHR", "D");
         context.Add(flight);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         foreach (var (code, status) in new[] { ("101", "O"), ("102", "C"), ("103", "A") })
@@ -54,9 +54,9 @@ public class GanttResourceColorTests
             .Options;
         await using var context = new AeroFlightDbContext(options);
 
-        var today = DepartureFlight.Create("TK", "TK300", _noon, "LHR");
-        var otherAirline = DepartureFlight.Create("KL", "KL301", _noon, "AMS");
-        var nextWeek = DepartureFlight.Create("TK", "TK302", _noon.AddDays(7), "LHR");
+        var today = DepartureFlight.Create("TK", "TK300", _noon, "LHR", "D");
+        var otherAirline = DepartureFlight.Create("KL", "KL301", _noon, "AMS", "D");
+        var nextWeek = DepartureFlight.Create("TK", "TK302", _noon.AddDays(7), "LHR", "D");
         context.AddRange(today, otherAirline, nextWeek);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         foreach (var (flight, gateCode) in new[] { (today, "G1"), (otherAirline, "G2"), (nextWeek, "G3") })

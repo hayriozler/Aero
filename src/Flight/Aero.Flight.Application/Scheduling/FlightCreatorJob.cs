@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Domain.Ops;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Tenancy;
@@ -41,9 +42,10 @@ internal sealed class FlightCreatorJob(
         var flightNumber = $"{airline.IataCode}{random.Next(100, 9999)}";
         var scheduled = clock.GetUtcNow().AddHours(random.Next(6, 18));
 
+        var countryType = await sp.GetRequiredService<IFlightCountryTypeResolver>().ResolveAsync([airport.Id], ct);
         OpsFlight flight = random.Next(2) == 0
-            ? ArrivalFlight.Create(airline.Id, flightNumber, scheduled, airport.Id)
-            : DepartureFlight.Create(airline.Id, flightNumber, scheduled, airport.Id);
+            ? ArrivalFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType)
+            : DepartureFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType);
 
         db.Add(flight);
         await db.SaveChangesAsync(ct);

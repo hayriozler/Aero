@@ -25,7 +25,7 @@ public class GanttFilterTests
         var flights = new[] { ("100", "T1", "I"), ("101", "T1", "D"), ("102", "T2", "I"), ("200", "T1", "I"), ("201", "T2", "D") }
             .Select(f =>
             {
-                var flight = ArrivalFlight.Create("TK", f.Item1, _noon, "LHR");
+                var flight = ArrivalFlight.Create("TK", f.Item1, _noon, "LHR", "D");
                 flight.UpdateTerminal(f.Item2);
                 flight.UpdateCountryType(f.Item3);
                 return flight;

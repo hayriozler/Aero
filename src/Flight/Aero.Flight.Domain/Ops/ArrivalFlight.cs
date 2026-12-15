@@ -47,8 +47,8 @@ public sealed class ArrivalFlight : OpsFlight
     public IReadOnlyCollection<OpsFlightParkPosition> ParkPositions => _parkPositions;
     private ArrivalFlight() { }
 
-    private ArrivalFlight(string airlineCode, string flightNumber, DateTimeOffset sta, string originAirportCode, string? previousAirportCode)
-        : base(airlineCode, flightNumber)
+    private ArrivalFlight(string airlineCode, string flightNumber, DateTimeOffset sta, string originAirportCode, string countryType, string? previousAirportCode)
+        : base(airlineCode, flightNumber, countryType)
     {
         Sta = sta;
         UpdateFlightDate(sta);
@@ -57,8 +57,8 @@ public sealed class ArrivalFlight : OpsFlight
     }
 
     public static ArrivalFlight Create(string airlineCode, string flightNumber, DateTimeOffset sta, string originAirportCode,
-        string? previousAirportCode = null)
-        => new(airlineCode, flightNumber, sta, originAirportCode, previousAirportCode);
+        string countryType, string? previousAirportCode = null)
+        => new(airlineCode, flightNumber, sta, originAirportCode, countryType, previousAirportCode);
 
     public void UpdateSta(DateTimeOffset sta)
     {

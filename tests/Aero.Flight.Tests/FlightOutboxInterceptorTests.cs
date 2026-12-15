@@ -49,7 +49,7 @@ public class FlightOutboxInterceptorTests
     public async Task A_created_arrival_event_carries_the_assigned_flight_and_resource_ids()
     {
         await using var context = CreateContext(nameof(A_created_arrival_event_carries_the_assigned_flight_and_resource_ids));
-        var flight = ArrivalFlight.Create("TK", "TK100", _time, "JFK", "LHR");
+        var flight = ArrivalFlight.Create("TK", "TK100", _time, "JFK", "D", "LHR");
         flight.AddGate("A1");
         context.Add(flight);
 
@@ -75,8 +75,8 @@ public class FlightOutboxInterceptorTests
     public async Task Several_new_flights_of_one_type_in_one_save_each_get_their_own_event()
     {
         await using var context = CreateContext(nameof(Several_new_flights_of_one_type_in_one_save_each_get_their_own_event));
-        var first = DepartureFlight.Create("TK", "TK200", _time, "LHR");
-        var second = DepartureFlight.Create("TK", "TK201", _time, "LHR");
+        var first = DepartureFlight.Create("TK", "TK200", _time, "LHR", "D");
+        var second = DepartureFlight.Create("TK", "TK201", _time, "LHR", "D");
         context.AddRange(first, second);
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -96,7 +96,7 @@ public class FlightOutboxInterceptorTests
         long id;
         await using (var seed = CreateContext(database))
         {
-            var flight = ArrivalFlight.Create("TK", "TK300", _time, "LHR");
+            var flight = ArrivalFlight.Create("TK", "TK300", _time, "LHR", "D");
             seed.Add(flight);
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
             id = flight.Id;
@@ -118,7 +118,7 @@ public class FlightOutboxInterceptorTests
         long id;
         await using (var seed = CreateContext(database))
         {
-            var flight = ArrivalFlight.Create("TK", "TK400", _time, "LHR");
+            var flight = ArrivalFlight.Create("TK", "TK400", _time, "LHR", "D");
             flight.AddGate("A1");
             seed.Add(flight);
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -147,7 +147,7 @@ public class FlightOutboxInterceptorTests
         long id;
         await using (var seed = CreateContext(database))
         {
-            var flight = DepartureFlight.Create("TK", "TK500", _time, "LHR");
+            var flight = DepartureFlight.Create("TK", "TK500", _time, "LHR", "D");
             seed.Add(flight);
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
             id = flight.Id;
@@ -173,7 +173,7 @@ public class FlightOutboxInterceptorTests
         long flightId;
         await using (var seed = CreateContext(database))
         {
-            var flight = DepartureFlight.Create("TK", "TK400", _time, "LHR");
+            var flight = DepartureFlight.Create("TK", "TK400", _time, "LHR", "D");
             flight.AddCounter("C10").SetPlan(begin, begin.AddHours(2));
             seed.Add(flight);
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -221,10 +221,10 @@ public class FlightOutboxInterceptorTests
         long firstId, secondId;
         await using (var seed = CreateContext(database))
         {
-            var first = ArrivalFlight.Create("TK", "TK500", _time, "LHR");
+            var first = ArrivalFlight.Create("TK", "TK500", _time, "LHR", "D");
             first.AddGate("A1");
             first.AddGate("A2");
-            var second = ArrivalFlight.Create("TK", "TK501", _time, "LHR");
+            var second = ArrivalFlight.Create("TK", "TK501", _time, "LHR", "D");
             second.AddGate("B1");
             seed.AddRange(first, second);
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);

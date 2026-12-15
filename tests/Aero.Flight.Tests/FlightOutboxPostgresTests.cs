@@ -45,9 +45,9 @@ public class FlightOutboxPostgresTests
         await context.Database.EnsureCreatedAsync();
         try
         {
-            var first = ArrivalFlight.Create("TK", "TK100", _time, "LHR");
+            var first = ArrivalFlight.Create("TK", "TK100", _time, "LHR", "D");
             first.AddGate("A1");
-            var second = ArrivalFlight.Create("TK", "TK101", _time, "LHR");
+            var second = ArrivalFlight.Create("TK", "TK101", _time, "LHR", "D");
             context.AddRange(first, second);
             await context.SaveChangesAsync();
 

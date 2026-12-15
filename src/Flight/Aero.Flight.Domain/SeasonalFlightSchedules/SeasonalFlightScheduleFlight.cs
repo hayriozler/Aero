@@ -8,7 +8,7 @@ public abstract class SeasonalFlightScheduleFlight : AuditBase<int>
     public string FlightNumber { get; private set; } = string.Empty;
     public string? CallSign { get; private set; }
     public string? ScheduleFlightStatusCode { get; private set; }
-    public string? CountryType { get; private set; }
+    public string CountryType { get; private set; } = string.Empty;
     public string? AircraftTypeCode { get; private set; }
     public string? OpsDays { get; private set; }
     public int Frequency { get; private set; }
@@ -21,8 +21,10 @@ public abstract class SeasonalFlightScheduleFlight : AuditBase<int>
 
     protected SeasonalFlightScheduleFlight() { }
 
-    protected SeasonalFlightScheduleFlight(string scheduleSeasonCode, string airlineCode, string flightNumber)
+    protected SeasonalFlightScheduleFlight(string scheduleSeasonCode, string airlineCode, string flightNumber, string countryType)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(countryType);
+        CountryType = countryType;
         ScheduleSeasonCode = scheduleSeasonCode;
         AirlineCode = airlineCode;
         FlightNumber = flightNumber;
@@ -37,7 +39,11 @@ public abstract class SeasonalFlightScheduleFlight : AuditBase<int>
 
     public void UpdateStatus(string? statusCode) => ScheduleFlightStatusCode = statusCode;
     public void UpdateCallSign(string? callSign) => CallSign = callSign;
-    public void UpdateCountryType(string? countryType) => CountryType = countryType;
+    public void UpdateCountryType(string countryType)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(countryType);
+        CountryType = countryType;
+    }
     public void UpdateDirection(string? directionCode, bool isTransit)
     {
         DirectionCode = directionCode;

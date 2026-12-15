@@ -21,8 +21,8 @@ public class BulkResourcePayerTests
         long flightId, otherFlightId;
         await using (var seed = new AeroFlightDbContext(options))
         {
-            var flight = DepartureFlight.Create("TK", "TK300", _noon, "LHR");
-            var other = DepartureFlight.Create("TK", "TK301", _noon, "LHR");
+            var flight = DepartureFlight.Create("TK", "TK300", _noon, "LHR", "D");
+            var other = DepartureFlight.Create("TK", "TK301", _noon, "LHR", "D");
             seed.AddRange(flight, other);
             await seed.SaveChangesAsync(ct);
 

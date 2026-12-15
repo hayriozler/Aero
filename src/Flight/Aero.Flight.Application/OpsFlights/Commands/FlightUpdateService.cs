@@ -45,12 +45,11 @@ public sealed class FlightUpdateService(
         flight.UpdateOrigin(r.OriginAirportCode, r.DivertAirportCode, r.PreviousAirportCode);
 
         var previousAircraftCode = flight.AircraftCode;
-        await UpdateFlightSteps.ApplyCommonFieldsAsync(flight, countryTypeResolver, [flight.OriginAirportCode, flight.PreviousAirportCode],
+        UpdateFlightSteps.ApplyCommonFields(flight,
             new CommonFlightUpdateFields(r.CallSign, r.CodeshareNumber, r.FlightTypeCode, r.AircraftCode, r.AircraftTypeCode,
                 r.OperatingAirlineCode, r.TerminalCode, r.ParkPositionCode, r.HandlingAgentCode, r.Comment,
                 r.PaxTotal, r.PaxTransit, r.PaxAssistanceRequired, r.Pax1, r.Pax2, r.Pax3, r.CrewNumber, r.CrewCockpit,
-                r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage),
-            ct);
+                r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage));
         flight.UpdateEta(r.Eta);
         if (r.TouchDown is { } touchDown) flight.RecordTouchDown(touchDown);
         if (r.Ata is { } ata) flight.RecordAta(ata);
@@ -81,12 +80,11 @@ public sealed class FlightUpdateService(
         flight.UpdateDestination(r.DestinationAirportCode, r.NextAirportCode);
 
         var previousAircraftCode = flight.AircraftCode;
-        await UpdateFlightSteps.ApplyCommonFieldsAsync(flight, countryTypeResolver, [flight.DestinationAirportCode, flight.NextAirportCode],
+        UpdateFlightSteps.ApplyCommonFields(flight,
             new CommonFlightUpdateFields(r.CallSign, r.CodeshareNumber, r.FlightTypeCode, r.AircraftCode, r.AircraftTypeCode,
                 r.OperatingAirlineCode, r.TerminalCode, r.ParkPositionCode, r.HandlingAgentCode, r.Comment,
                 r.PaxTotal, r.PaxTransit, r.PaxAssistanceRequired, r.Pax1, r.Pax2, r.Pax3, r.CrewNumber, r.CrewCockpit,
-                r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage),
-            ct);
+                r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage));
         flight.UpdateEtd(r.Etd);
         if (r.Atd is { } atd) flight.RecordAtd(atd);
         if (r.OffBlock is { } offBlock) flight.RecordOffBlock(offBlock);
@@ -111,8 +109,10 @@ public sealed class FlightUpdateService(
         await FinalizeDepartureAsync(flight, previousAircraftCode, ct);
     }
 
+    // Replace and patch both end here, so the country type follows the route however it changed.
     private async Task FinalizeArrivalAsync(ArrivalFlight flight, string? previousAircraftCode, CancellationToken ct)
     {
+        flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([flight.OriginAirportCode, flight.PreviousAirportCode], ct));
         await ruleEngine.EvaluateAsync(RuleTrigger.ArrivalUpdated, flight, ct);
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightUpdated, flight, ct);
         await resourceAutoClose.CloseAllIfCompletedAsync(flight, ct);
@@ -122,6 +122,7 @@ public sealed class FlightUpdateService(
 
     private async Task FinalizeDepartureAsync(DepartureFlight flight, string? previousAircraftCode, CancellationToken ct)
     {
+        flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([flight.DestinationAirportCode, flight.NextAirportCode], ct));
         await ruleEngine.EvaluateAsync(RuleTrigger.DepartureUpdated, flight, ct);
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightUpdated, flight, ct);
         await resourceAutoClose.CloseAllIfCompletedAsync(flight, ct);

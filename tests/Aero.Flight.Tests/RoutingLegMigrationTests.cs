@@ -27,8 +27,10 @@ public class RoutingLegMigrationTests
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(_before, Ct);
 
+        await ExecuteAsync(db, "INSERT INTO metadata.\"CountryType\" (\"Code\", \"Description\", \"Severity\") VALUES ('D', 'Domestic', 1)");
+
         // Rows as the version before the migration stored them.
-        const string flights = "'AirlineCode', 'TK', 'FlightDate', '2026-12-02', 'Id'";
+        const string flights = "'AirlineCode', 'TK', 'FlightDate', '2026-12-02', 'CountryType', 'D', 'Id'";
         foreach (var (table, id) in new[] { ("ArrivalFlight", 1), ("DepartureFlight", 2), ("DepartureFlight", 3),
                      ("SeasonalFlightScheduleArrivalFlight", 4), ("SeasonalFlightScheduleDepartureFlight", 5) })
             await InsertAsync(db, table, $"{flights}, {id}, 'FlightNumber', '{id}'");

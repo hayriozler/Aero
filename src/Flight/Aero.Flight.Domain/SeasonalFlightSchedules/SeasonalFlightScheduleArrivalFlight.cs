@@ -13,8 +13,8 @@ public sealed class SeasonalFlightScheduleArrivalFlight : SeasonalFlightSchedule
     private SeasonalFlightScheduleArrivalFlight() { }
 
     private SeasonalFlightScheduleArrivalFlight(string scheduleSeasonCode, string airlineCode, string flightNumber,
-        DateTimeOffset sta, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string originAirportCode)
-        : base(scheduleSeasonCode, airlineCode, flightNumber)
+        DateTimeOffset sta, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string originAirportCode, string countryType)
+        : base(scheduleSeasonCode, airlineCode, flightNumber, countryType)
     {
         Sta = sta;
         PeriodBegin = periodBegin;
@@ -24,8 +24,8 @@ public sealed class SeasonalFlightScheduleArrivalFlight : SeasonalFlightSchedule
     }
 
     public static SeasonalFlightScheduleArrivalFlight Create(string scheduleSeasonCode, string airlineCode, string flightNumber,
-        DateTimeOffset sta, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string originAirportCode)
-        => new(scheduleSeasonCode, airlineCode, flightNumber, sta, periodBegin, periodEnd, originAirportCode);
+        DateTimeOffset sta, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string originAirportCode, string countryType)
+        => new(scheduleSeasonCode, airlineCode, flightNumber, sta, periodBegin, periodEnd, originAirportCode, countryType);
 
     public void UpdateSta(DateTimeOffset sta) => Sta = sta;
 

@@ -17,13 +17,13 @@ public class OpsOverviewNextOnBlocksTests
             .Options;
         await using var context = new AeroFlightDbContext(options);
 
-        var landed = ArrivalFlight.Create("TK", "TK100", _noon, "LHR");
+        var landed = ArrivalFlight.Create("TK", "TK100", _noon, "LHR", "D");
         landed.RecordOnBlock(_noon);
-        var cancelled = ArrivalFlight.Create("TK", "TK101", _noon, "FRA");
+        var cancelled = ArrivalFlight.Create("TK", "TK101", _noon, "FRA", "D");
         cancelled.Cancel(_noon);
-        var late = ArrivalFlight.Create("TK", "TK102", _noon.AddMinutes(10), "CDG");
+        var late = ArrivalFlight.Create("TK", "TK102", _noon.AddMinutes(10), "CDG", "D");
         late.UpdateEta(_noon.AddMinutes(40));
-        var next = ArrivalFlight.Create("TK", "TK103", _noon.AddMinutes(20), "AMS");
+        var next = ArrivalFlight.Create("TK", "TK103", _noon.AddMinutes(20), "AMS", "D");
         context.AddRange(landed, cancelled, late, next);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 

@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.SeasonalFlightSchedules.Commands;
 using Aero.Flight.Contracts.SeasonalFlightSchedules;
 using Aero.Flight.Domain.SeasonalFlightSchedules;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.SeasonalFlightSchedules.Handlers;
 
-public sealed class UpdateSeasonalFlightScheduleDepartureFlightCommandHandler(IFlightDbContext db)
+public sealed class UpdateSeasonalFlightScheduleDepartureFlightCommandHandler(IFlightDbContext db, IFlightCountryTypeResolver countryTypeResolver)
     : ICommandHandler<UpdateSeasonalFlightScheduleDepartureFlightCommand, SeasonalFlightScheduleDepartureFlightResponse?>
 {
     public async Task<SeasonalFlightScheduleDepartureFlightResponse?> HandleAsync(UpdateSeasonalFlightScheduleDepartureFlightCommand command, CancellationToken ct)
@@ -20,7 +21,8 @@ public sealed class UpdateSeasonalFlightScheduleDepartureFlightCommandHandler(IF
         var r = command.Request;
         flight.UpdateStd(r.Std, r.Ptd);
         flight.UpdatePeriod(r.PeriodBegin, r.PeriodEnd);
-        CreateSeasonalFlightScheduleDepartureFlightCommandHandler.Build(flight, r);
+        CreateSeasonalFlightScheduleDepartureFlightCommandHandler.Build(flight, r,
+            await CreateSeasonalFlightScheduleDepartureFlightCommandHandler.CountryTypeOfAsync(countryTypeResolver, r, ct));
 
         await db.SaveChangesAsync(ct);
         return SeasonalFlightScheduleDepartureFlightQueryHandlers.ToResponse(flight);

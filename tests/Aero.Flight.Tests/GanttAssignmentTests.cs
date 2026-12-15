@@ -16,7 +16,7 @@ public class GanttAssignmentTests
             .UseInMemoryDatabase(nameof(A_flight_with_only_a_placeholder_counter_is_unassigned_and_moves_to_the_chart_once_it_has_a_code))
             .Options;
         await using var context = new AeroFlightDbContext(options);
-        var flight = DepartureFlight.Create("TK", "TK300", _noon, "LHR");
+        var flight = DepartureFlight.Create("TK", "TK300", _noon, "LHR", "D");
         context.Add(flight);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         var placeholder = flight.AddCounter();

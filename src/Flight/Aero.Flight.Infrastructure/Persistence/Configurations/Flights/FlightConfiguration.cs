@@ -21,7 +21,7 @@ internal sealed class FlightConfiguration : IEntityTypeConfiguration<OpsFlight>
         builder.Property(f => f.Status)
             .HasColumnName("StatusCode")
             .HasMaxLength(5);
-        builder.Property(f => f.CountryType).HasMaxLength(1);
+        builder.Property(f => f.CountryType).IsRequired().HasMaxLength(1);
         builder.Property(f => f.AircraftCode).HasMaxLength(10);
         builder.Property(f => f.AircraftTypeCode).HasMaxLength(5);
         builder.Property(f => f.OperatingAirlineCode).HasMaxLength(3);
@@ -39,7 +39,7 @@ internal sealed class FlightConfiguration : IEntityTypeConfiguration<OpsFlight>
         builder.HasOne<Airline>().WithMany().HasForeignKey(f => f.AirlineCode).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Airline>().WithMany().HasForeignKey(f => f.OperatingAirlineCode);
         builder.HasOne<FlightType>().WithMany().HasForeignKey(f => f.FlightTypeCode).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<CountryType>().WithMany().HasForeignKey(f => f.CountryType);
+        builder.HasOne<CountryType>().WithMany().HasForeignKey(f => f.CountryType).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Aircraft>().WithMany().HasForeignKey(f => f.AircraftCode);
         builder.HasOne<AircraftType>().WithMany().HasForeignKey(f => f.AircraftTypeCode);
         builder.HasOne<ParkPosition>().WithMany().HasForeignKey(f => f.ParkPositionCode);

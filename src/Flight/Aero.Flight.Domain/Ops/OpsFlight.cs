@@ -13,7 +13,8 @@ public abstract class OpsFlight : AuditBase<long>
     // Never empty: the column is a foreign key to FlightType.
     public string FlightTypeCode { get; private set; } = FlightTypeCodes.ScheduledPassenger;
     public string Status { get; private set; } = FlightStatusCodes.Scheduled;
-    public string? CountryType { get; private set; }
+    // Never empty: set when the flight is created and again whenever its route changes.
+    public string CountryType { get; private set; } = string.Empty;
     public string? AircraftCode { get; private set; }
     public string? AircraftTypeCode { get; private set; }
     public string? OperatingAirlineCode { get; private set; }
@@ -33,8 +34,10 @@ public abstract class OpsFlight : AuditBase<long>
 
     protected OpsFlight() { }
 
-    protected OpsFlight(string airlineCode, string flightNumber)
+    protected OpsFlight(string airlineCode, string flightNumber, string countryType)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(countryType);
+        CountryType = countryType;
         AirlineCode = airlineCode;
         FlightNumber = flightNumber;
     }
@@ -78,6 +81,7 @@ public abstract class OpsFlight : AuditBase<long>
 
     public void UpdateCountryType(string countryType)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(countryType);
         if (CountryType == countryType) return;
         CountryType = countryType;
     }

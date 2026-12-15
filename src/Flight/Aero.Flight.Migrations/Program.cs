@@ -86,6 +86,7 @@ foreach (var tenant in tenants)
     }
 
     logger.LogInformation("Migrating and seeding tenant {TenantId}...", tenant.Id);
+    await CountryTypeBackfill.RunBeforeAsync(db, logger, ct);
     await db.Database.MigrateAsync(ct);
 
     await services.GetRequiredService<IdentitySeeder>().SeedAsync(ct);

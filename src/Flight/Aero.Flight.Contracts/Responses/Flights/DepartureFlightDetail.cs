@@ -34,5 +34,5 @@ public sealed record DepartureFlightDetail(
     string? CounterStatusCode,
     DateTimeOffset? GateBegin,
     DateTimeOffset? GateEnd,
-    string? CountryType,
+    string CountryType,
     FlightLoadInfoResponse LoadInfo);

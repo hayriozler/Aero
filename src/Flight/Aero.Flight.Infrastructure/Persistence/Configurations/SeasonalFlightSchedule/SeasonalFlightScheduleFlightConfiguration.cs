@@ -19,7 +19,7 @@ internal sealed class SeasonalFlightScheduleFlightConfiguration : IEntityTypeCon
         builder.Property(f => f.FlightNumber).IsRequired().HasMaxLength(10);
         builder.Property(f => f.CallSign).HasMaxLength(20);
         builder.Property(f => f.ScheduleFlightStatusCode).HasMaxLength(10);
-        builder.Property(f => f.CountryType).HasMaxLength(10);
+        builder.Property(f => f.CountryType).IsRequired().HasMaxLength(10);
         builder.Property(f => f.AircraftTypeCode).HasMaxLength(10);
         builder.Property(f => f.OpsDays).HasMaxLength(20);
         builder.Property(f => f.DirectionCode).HasMaxLength(3);

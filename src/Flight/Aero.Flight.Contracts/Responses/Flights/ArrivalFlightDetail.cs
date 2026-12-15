@@ -36,7 +36,7 @@ public sealed record ArrivalFlightDetail(
     string? DeboardingStatusCode,
     DateTimeOffset? DeboardingBegin,
     DateTimeOffset? DeboardingEnd,
-    string? CountryType,
+    string CountryType,
     FlightLoadInfoResponse LoadInfo);
 
 

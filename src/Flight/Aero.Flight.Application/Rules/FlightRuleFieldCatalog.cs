@@ -100,7 +100,7 @@ public sealed class FlightRuleFieldCatalog
         new FlightRuleField("TerminalCode", "Terminal Code", RuleFieldDataType.String, _both, true, true,
             f => f.TerminalCode, (f, v, _, _) => f.UpdateTerminal(v), _setOrAppend),
         new FlightRuleField("CountryType", "Country Type", RuleFieldDataType.String, _both, true, true,
-            f => f.CountryType, (f, v, _, _) => f.UpdateCountryType(v ?? string.Empty), _setOrAppend),
+            f => f.CountryType, (f, v, _, _) => { if (!string.IsNullOrWhiteSpace(v)) f.UpdateCountryType(v); }, _setOrAppend),
         // Raw status assignment — bypasses Cancel()'s CancellationDateTime side effect, so a rule
         // that sets Status to "XLD" won't stamp a cancellation time the way the Cancel flow does.
         new FlightRuleField("Status", "Status", RuleFieldDataType.String, _both, true, true,

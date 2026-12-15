@@ -15,8 +15,8 @@ public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightSchedu
     private SeasonalFlightScheduleDepartureFlight() { }
 
     private SeasonalFlightScheduleDepartureFlight(string scheduleSeasonCode, string airlineCode, string flightNumber,
-        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string destinationAirportCode)
-        : base(scheduleSeasonCode, airlineCode, flightNumber)
+        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string destinationAirportCode, string countryType)
+        : base(scheduleSeasonCode, airlineCode, flightNumber, countryType)
     {
         Std = std;
         PeriodBegin = periodBegin;
@@ -26,8 +26,8 @@ public sealed class SeasonalFlightScheduleDepartureFlight : SeasonalFlightSchedu
     }
 
     public static SeasonalFlightScheduleDepartureFlight Create(string scheduleSeasonCode, string airlineCode, string flightNumber,
-        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string destinationAirportCode)
-        => new(scheduleSeasonCode, airlineCode, flightNumber, std, periodBegin, periodEnd, destinationAirportCode);
+        DateTimeOffset std, DateTimeOffset periodBegin, DateTimeOffset periodEnd, string destinationAirportCode, string countryType)
+        => new(scheduleSeasonCode, airlineCode, flightNumber, std, periodBegin, periodEnd, destinationAirportCode, countryType);
 
     public void UpdateStd(DateTimeOffset std, DateTimeOffset? ptd = null)
     {
