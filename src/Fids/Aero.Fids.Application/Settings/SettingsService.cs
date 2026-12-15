@@ -91,6 +91,18 @@ public sealed class SettingsService(
         await SaveValueAsync(FidsSettingKeys.DefaultLanguage, code, ct);
     }
 
+    public async Task<int> GetRouteRotationSecondsAsync(CancellationToken ct) =>
+        RouteRotation.Parse(await ValueAsync(FidsSettingKeys.RouteRotationSeconds, ct));
+
+    public async Task SetRouteRotationSecondsAsync(int seconds, CancellationToken ct)
+    {
+        if (!RouteRotation.IsValid(seconds))
+            throw new FidsValidationException(
+                $"An airport stays between {RouteRotation.MinSeconds} and {RouteRotation.MaxSeconds} seconds.");
+
+        await SaveValueAsync(FidsSettingKeys.RouteRotationSeconds, seconds.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+    }
+
     public async Task<LanguageRotation> GetLanguageRotationAsync(CancellationToken ct) =>
         LanguageRotationJson.Read(await ValueAsync(FidsSettingKeys.LanguageRotation, ct));
 

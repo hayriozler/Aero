@@ -19,4 +19,5 @@ public sealed record DisplayInfo(
     IReadOnlyDictionary<string, string>? RemarkColors = null,
     IReadOnlyDictionary<string, string>? Texts = null,
     string? Language = null,
-    bool RightToLeft = false);
+    bool RightToLeft = false,
+    int RouteRotationSeconds = Settings.RouteRotation.DefaultSeconds);

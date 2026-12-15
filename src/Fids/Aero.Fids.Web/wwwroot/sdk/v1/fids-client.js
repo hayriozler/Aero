@@ -522,5 +522,40 @@ window.FidsClient = (function () {
         return { items: list.slice(start, start + rowsPerScreen), slot: slot, position: position, size: size, label: label };
     }
 
-    return { version: '1', connect: connect, params: params, clock: clock, locale: locale, bankSlice: bankSlice };
+    // The airports of a flight's route in the order the flight passes them (an arrival: origin, then the airport before it;
+    // a departure: the airport after it, then the final destination), as [{ code, name, countryName }]. A flight with a
+    // single route airport, or an item without routeAirports (older data), gives one airport made from routeAirportCode,
+    // routeAirportName and routeCountryName, so a design can use this for every flight.
+    function routeAirports(item) {
+        if (item && item.routeAirports && item.routeAirports.length > 1) return item.routeAirports;
+        return [{ code: item && item.routeAirportCode || '', name: item && item.routeAirportName, countryName: item && item.routeCountryName }];
+    }
+
+    // The airport to show at a rotation step (0, 1, 2 ...): step 0 is the first airport, and it wraps around.
+    // Every flight of a screen uses the same step, so they change together.
+    function routeAirportAt(item, step) {
+        var list = routeAirports(item);
+        var n = Math.floor(step) || 0;
+        return list[((n % list.length) + list.length) % list.length];
+    }
+
+    // The seconds each route airport stays: info.routeRotationSeconds from the server, 3 when the data has none, never
+    // under 2 so that the text can be read.
+    function routeRotationMs(info) {
+        var seconds = Number(info && info.routeRotationSeconds);
+        return Math.max(2, seconds > 0 ? seconds : 3) * 1000;
+    }
+
+    // Calls onStep(step) with 1, 2, 3 ... every routeRotationSeconds (step 0 is what the screen starts on). Call it again
+    // after a new displayInfo; stop it by calling what it returns. The timer is on the screen, nothing is sent by the server.
+    function routeRotation(info, onStep) {
+        var step = 0;
+        var timer = setInterval(function () { step += 1; onStep(step); }, routeRotationMs(info));
+        return function () { clearInterval(timer); };
+    }
+
+    return {
+        version: '1', connect: connect, params: params, clock: clock, locale: locale, bankSlice: bankSlice,
+        routeAirports: routeAirports, routeAirportAt: routeAirportAt, routeRotation: routeRotation
+    };
 })();

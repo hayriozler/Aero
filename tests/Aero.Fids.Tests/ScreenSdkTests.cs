@@ -3,14 +3,15 @@ using System.Diagnostics;
 
 namespace Aero.Fids.Tests;
 
-// The screen SDK is JavaScript: its tests are Sdk/fids-client.test.js, run here so that dotnet test covers them.
+// The screen SDK is JavaScript: its tests are Sdk/*.test.js (language handling, route airport rotation), run here so that dotnet test covers them.
 public class ScreenSdkTests
 {
     [Fact]
     public async Task The_sdk_keeps_the_texts_of_every_language_and_follows_the_server()
     {
-        var script = Path.Combine(RepositoryRoot.Path, "tests/Aero.Fids.Tests/Sdk/fids-client.test.js");
-        var start = new ProcessStartInfo("node", ["--test", "--test-reporter=spec", script])
+        var sdk = Path.Combine(RepositoryRoot.Path, "tests/Aero.Fids.Tests/Sdk");
+        var scripts = new[] { "fids-client.test.js", "route-rotation.test.js" }.Select(f => Path.Combine(sdk, f));
+        var start = new ProcessStartInfo("node", ["--test", "--test-reporter=spec", .. scripts])
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,

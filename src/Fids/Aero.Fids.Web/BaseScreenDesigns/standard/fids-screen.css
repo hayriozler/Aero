@@ -356,3 +356,21 @@ html, body {
 [dir="rtl"] .screen-head__title { letter-spacing: 0; }
 [dir="rtl"] .screen-sub { font-style: normal; }
 [dir="rtl"] .desk__logo { object-position: right center; }
+
+/* An airport that changes by itself (a flight with more than one route airport, data-route in fids-screen.js) keeps its
+   line: the text is cut with an ellipsis instead of wrapping, so the screen does not move when the next airport comes. */
+.desk__service[data-route], .desk__country[data-route] {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 1.2em;
+}
+
+.desk__next span[data-route] {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.desk__flight span[data-route] { white-space: nowrap; }

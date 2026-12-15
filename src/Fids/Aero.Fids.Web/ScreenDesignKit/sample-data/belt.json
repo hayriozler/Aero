@@ -9,7 +9,8 @@
       "status": "LANDED", "scheduledTime": "2026-12-05T07:05:00+00:00", "scheduledTimeLocal": "08:05",
       "estimatedTime": "2026-12-05T06:58:00+00:00", "estimatedTimeLocal": "07:58",
       "beltCode": "12", "beltStatus": "OPEN",
-      "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom", "airlineName": "KLM"
+      "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
+      "routeAirports": [ { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" }, { "code": "CDG", "name": "Paris Charles de Gaulle", "countryName": "France" } ], "airlineName": "KLM"
     }
   ]
 }

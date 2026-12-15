@@ -117,6 +117,25 @@ ends. Returns `{ items, slot, position, size, label }`: the items for this scree
 "Screen 2 of 3", in the screen's language. When a screen of the bank is off, the next one takes over its part, so the first flights stay
 visible. A single screen gets the first `rowsPerScreen` items.
 
+### `FidsClient.routeAirports(item)`, `routeAirportAt(item, step)`, `routeRotation(info, onStep)`
+
+A flight can have more than one route airport: the origin and the airport before it (arrival), or the airport after it and the
+final destination (departure). The screen shows them one after another instead of only one.
+
+```js
+FidsClient.routeAirports(flight);          // [{ code, name, countryName }, ...] in the order the flight passes them; always at least one
+FidsClient.routeAirportAt(flight, step);   // the airport of a step (0, 1, 2 ...), wrapping around; a one-airport flight always gives its airport
+var stop = FidsClient.routeRotation(info, function (step) {
+    // every info.routeRotationSeconds (3 by default, never under 2): put routeAirportAt(flight, step) on the screen
+});
+```
+
+`routeRotation` is a timer on the screen; the server sends nothing for it. Start it again after a new `displayInfo` and call
+the function it returned to stop the old one. Every flight uses the same step, so they all change together. Change the text
+where it stands and give the place a fixed height and `white-space: nowrap`, so that the row does not move when a longer name
+comes. A design that ignores all this keeps working: `routeAirportCode`, `routeAirportName` and `routeCountryName` are still
+there and tell the final destination of a departure and the origin of an arrival, as before.
+
 ## Messages
 
 | Callback | When | Data |
@@ -138,6 +157,7 @@ visible. A single screen gets the first `rowsPerScreen` items.
 | `terminalCode`, `terminalName` | The terminal of the screen's resource, when known. |
 | `remarkColors` | `{ ok, info, warn, alert, muted }`: the colour (`#rrggbb`) the airport chose for each remark tone in Settings. Apply them to the page, as the standard design does with CSS variables. |
 | `texts` | Every word of the standard design, by key (`CANCELLED`, `DELAYED`, `TITLE_DEPARTURES`, `COL_FLIGHT`, `GATE_SIDE_1`, ...), in the language of the screen. A design may use these keys or bring its own wording. See Languages below. |
+| `routeRotationSeconds` | How many seconds each airport of a flight with more than one route airport stays on the screen (Settings, Route airports; 3 by default, 2 to 60). A sample without it uses 3. |
 | `language`, `rightToLeft` | The code of that language (`en`, `tr`, `ar`, or one the airport added) and whether it is written right to left. |
 
 Fields without a value are left out of every message.
@@ -194,6 +214,7 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 | `estimatedTime`, `estimatedTimeLocal` | Estimated time, when there is one. |
 | `terminalCode` | Terminal. |
 | `routeAirportCode`, `routeAirportName`, `routeCountryName` | Destination of a departure, origin of an arrival. |
+| `routeAirports` | Only for a flight with more than one route airport: `[{ code, name, countryName }]` in the order the flight passes them (arrival: origin, then the airport before it; departure: the airport after it, then the final destination). Missing for a flight with one. Use `FidsClient.routeAirports(item)`, which gives the one airport too. |
 | `airlineName` | Operating airline. |
 | `resources` | `[{ kind, code, status }]`, `kind` one of `Counter`, `Gate`, `Belt`, `Spot`. |
 | `remark` | What to say about the flight: `{ code, tone, time }`, or missing when there is nothing to say. See Remarks below. |
@@ -201,7 +222,7 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 ### One resource: `Counter`, `Gate`, `ArrivalBelt`, `DepartureBelt`, `Spot` with a `resourceCode`
 
 One item per flight at that resource (`sample-data/counter.json`, `gate.json`, `belt.json`). The flight fields as
-above, without `terminalCode` and `resources`, plus the resource:
+above (including `routeAirports`), without `terminalCode` and `resources`, plus the resource:
 
 | Screen type | Resource fields |
 |---|---|

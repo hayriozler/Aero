@@ -9,6 +9,7 @@
       "status": "LANDED", "scheduledTime": "2026-12-05T07:05:00+00:00", "scheduledTimeLocal": "08:05",
       "estimatedTime": "2026-12-05T06:58:00+00:00", "estimatedTimeLocal": "07:58",
       "terminalCode": "T1", "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
+      "routeAirports": [ { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" }, { "code": "CDG", "name": "Paris Charles de Gaulle", "countryName": "France" } ],
       "airlineName": "KLM", "resources": [ { "kind": "Belt", "code": "12", "status": "OPEN" }, { "kind": "Gate", "code": "D5" } ]
     },
     {
@@ -22,6 +23,7 @@
       "flightId": 2003, "flightType": "Arrival", "designators": [ { "airlineCode": "IB", "flightNumber": "3712" } ],
       "status": "DIVERTED", "scheduledTime": "2026-12-05T08:30:00+00:00", "scheduledTimeLocal": "09:30",
       "terminalCode": "T2", "routeAirportCode": "MAD", "routeAirportName": "Madrid", "routeCountryName": "Spain",
+      "routeAirports": [ { "code": "MAD", "name": "Madrid", "countryName": "Spain" }, { "code": "LIS", "name": "Lisbon", "countryName": "Portugal" } ],
       "airlineName": "Iberia", "resources": []
     }
   ]
