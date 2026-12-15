@@ -136,7 +136,7 @@
         try
         {
             _terminalOptions = [_terminalOptions[0], .. CodeSelectOption.FromRows(await Metadata.GetAllAsync(MetadataCatalog.RouteOf("terminals")))];
-            _countryTypeOptions = [_countryTypeOptions[0], .. CodeSelectOption.FromRows(await Metadata.GetAllAsync(MetadataCatalog.RouteOf("country-types")))];
+            _countryTypeOptions = [_countryTypeOptions[0], .. AllSelection.WithoutAllCountryType(CodeSelectOption.FromRows(await Metadata.GetAllAsync(MetadataCatalog.RouteOf("country-types"))), o => o.Code)];
         }
         catch (Exception)
         {

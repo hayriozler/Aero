@@ -48,7 +48,7 @@
             var direction = IsArrival ? "Departure" : "Arrival";
             var result = await Flights.GetFlightsAsync(
                 directions: [direction],
-                search: string.IsNullOrWhiteSpace(search) ? null : search,
+                search: CodeSelectFilter.SearchOf(search, _selected?.Label) is { Length: > 0 } text ? text : null,
                 page: 1, pageSize: 20, ct: ct);
 
             return result.Items

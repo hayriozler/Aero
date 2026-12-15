@@ -309,7 +309,7 @@
             _terminals = await LoadMetadataOptionsAsync(MetadataCatalog.RouteOf("terminals"));
             _countryTypes = await LoadMetadataOptionsAsync(MetadataCatalog.RouteOf("country-types"));
             _terminalOptions = [new(_allOption, _allOption), .. _terminals];
-            _countryTypeOptions = [new(_allOption, _allOption), .. _countryTypes];
+            _countryTypeOptions = [new(_allOption, _allOption), .. AllSelection.WithoutAllCountryType(_countryTypes, o => o.Code)];
 
             var statuses = await LoadMetadataOptionsAsync(MetadataCatalog.RouteOf("flightstatuses"));
             _statusOptions = [new(_allOption, _allOption), .. statuses];

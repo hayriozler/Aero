@@ -5,6 +5,10 @@ public static class AllSelection
 {
     public const string All = "All";
 
+    // The country type "A" (All) is a reference data row of the same meaning; the filters offer only their own All.
+    public static List<T> WithoutAllCountryType<T>(IEnumerable<T> options, Func<T, string> code) =>
+        [.. options.Where(o => !string.Equals(code(o), "A", StringComparison.OrdinalIgnoreCase))];
+
     public static List<string> From(IReadOnlyList<string>? values) => values is { Count: > 0 } ? [.. values] : [All];
 
     public static List<string>? ToFilter(IReadOnlyCollection<string> selected) => selected.Contains(All) ? null : [.. selected];

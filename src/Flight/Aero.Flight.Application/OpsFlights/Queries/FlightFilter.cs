@@ -14,12 +14,17 @@ public sealed record FlightFilter(
 {
     public static readonly FlightFilter None = new();
 
+    // The country type "A" means all of them, so asking for it asks for no country type filter.
+    public const string AllCountryTypes = "A";
+
+    private bool NarrowsCountryTypes => CountryTypes is { Count: > 0 } && !CountryTypes.Contains(AllCountryTypes, StringComparer.OrdinalIgnoreCase);
+
     public bool IncludesArrivals => Directions is not { Count: > 0 } || Directions.Contains("Arrival", StringComparer.OrdinalIgnoreCase);
     public bool IncludesDepartures => Directions is not { Count: > 0 } || Directions.Contains("Departure", StringComparer.OrdinalIgnoreCase);
 
     public bool IsEmpty =>
         Directions is not { Count: > 0 } && string.IsNullOrWhiteSpace(AirlineCode) && string.IsNullOrWhiteSpace(Search)
-        && TerminalCodes is not { Count: > 0 } && CountryTypes is not { Count: > 0 } && Statuses is not { Count: > 0 }
+        && TerminalCodes is not { Count: > 0 } && !NarrowsCountryTypes && Statuses is not { Count: > 0 }
         && FlightTypeCodes is not { Count: > 0 };
 
     // With Directions, the side that is not wanted matches nothing.
@@ -49,9 +54,9 @@ public sealed record FlightFilter(
             source = source.Where(f => f.TerminalCode != null && terminals.Contains(f.TerminalCode.ToUpper()));
         }
 
-        if (CountryTypes is { Count: > 0 })
+        if (NarrowsCountryTypes)
         {
-            var countryTypes = CountryTypes.Select(c => c.ToUpperInvariant()).ToList();
+            var countryTypes = CountryTypes!.Select(c => c.ToUpperInvariant()).ToList();
             source = source.Where(f => f.CountryType != null && countryTypes.Contains(f.CountryType.ToUpper()));
         }
 

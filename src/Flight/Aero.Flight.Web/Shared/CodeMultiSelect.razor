@@ -56,7 +56,7 @@
             SelectedValues.Select(code => Options.FirstOrDefault(o => o.Code == code)?.Label ?? code)));
 
     private Task<IEnumerable<CodeSelectOption>> SearchAsync(string? search, CancellationToken ct) =>
-        Task.FromResult(CodeSelectFilter.Apply(Options, search));
+        Task.FromResult(CodeSelectFilter.Apply(Options, CodeSelectFilter.SearchOf(search, Summary?.Label)));
 
     private async Task ToggleAsync(CodeSelectOption? picked)
     {
