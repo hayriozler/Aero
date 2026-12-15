@@ -8,7 +8,8 @@
       "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001" } ],
       "status": "BOARDING", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
       "gateCode": "D5", "gateStatus": "OPEN",
-      "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom", "airlineName": "KLM"
+      "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
+      "routeAirports": [ { "code": "DUB", "name": "Dublin", "countryName": "Ireland" }, { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" } ], "airlineName": "KLM"
     },
     {
       "flightId": 1006, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1365" } ],

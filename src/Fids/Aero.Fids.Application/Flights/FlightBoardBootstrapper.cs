@@ -159,7 +159,8 @@ public sealed class FlightBoardBootstrapper(
                     .. Split(isArrival ? row.ArrivalBaggageBelts : null).Select(code => new FidsResource(ResourceKinds.Belt, code, null, null)),
                     .. Split(!isArrival ? row.DepartureCounters : null).Select(code => new FidsResource(ResourceKinds.Counter, code, null, null)),
                     .. Split(isArrival ? row.ArrivalParkPositions : row.DepartureParkPositions).Select(code => new FidsResource(ResourceKinds.Spot, code, null, null)),
-            ]);
+            ],
+            RouteViaAirportCode: isArrival ? row.PreviousAirportCode : row.NextAirportCode);
     }
 
     private static string QueryString(string key, IReadOnlyList<string> values) =>

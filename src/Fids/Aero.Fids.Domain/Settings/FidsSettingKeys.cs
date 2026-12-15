@@ -14,6 +14,9 @@ public static class FidsSettingKeys
     // JSON of LanguageRotation: whether the screens change language by themselves. Off when not set.
     public const string LanguageRotation = "Display.LanguageRotation";
 
+    // Seconds each airport of a multi-airport route stays on a screen (RouteRotation). 3 when not set.
+    public const string RouteRotationSeconds = "Display.RouteRotationSeconds";
+
     // JSON array of the built-in languages and texts ("tr", "tr/COL_TIME") already seeded, so a seeding run never brings
     // back what an admin removed.
     public const string SeededTexts = "Display.SeededTexts";

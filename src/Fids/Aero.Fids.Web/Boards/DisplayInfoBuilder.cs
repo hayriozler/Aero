@@ -21,6 +21,7 @@ internal static class DisplayInfoBuilder
             display.Name, display.Type, display.ResourceCode, display.Location, display.IsBank ? display.Name : null, screen, display.ScreenCount,
             TenantLocalTime.IanaId(zone), TenantLocalTime.UtcOffsetMinutes(clock.GetUtcNow(), zone),
             terminalCode, reference.FindTerminal(terminalCode)?.Description,
-            designUrl, await remarkColors.GetAsync(tenantId, ct), language.Texts, language.Language, language.RightToLeft);
+            designUrl, await remarkColors.GetAsync(tenantId, ct), language.Texts, language.Language, language.RightToLeft,
+            await remarkColors.GetRouteRotationSecondsAsync(tenantId, ct));
     }
 }

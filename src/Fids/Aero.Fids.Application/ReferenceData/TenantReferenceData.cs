@@ -56,7 +56,22 @@ public sealed class TenantReferenceData(
             RouteAirportName = NameOf(airport?.DisplayName, airport?.Name),
             RouteCountryName = FindCountry(airport?.CountryCode)?.Name,
             AirlineName = NameOf(airline?.DisplayName, airline?.Name),
+            RouteAirports = RouteAirportsOf(flight),
         };
+    }
+
+    // The list the flight already has when nothing in it changed: a flight is compared by its list reference, and a
+    // refresh counts only the flights that really changed.
+    private IReadOnlyList<FidsRouteAirport> RouteAirportsOf(FidsFlight flight)
+    {
+        var airports = flight.RouteCodes().Select(RouteAirportOf).ToList();
+        return flight.RouteAirports is { } current && current.SequenceEqual(airports) ? current : airports;
+    }
+
+    private FidsRouteAirport RouteAirportOf(string code)
+    {
+        var airport = FindAirport(code);
+        return new FidsRouteAirport(code, NameOf(airport?.DisplayName, airport?.Name), FindCountry(airport?.CountryCode)?.Name);
     }
 
     /// <summary>A new snapshot with one created, updated or deleted record applied. Unknown entities change nothing.</summary>

@@ -19,7 +19,8 @@ internal sealed record ScreenFlight(
     string? RouteCountryName,
     string? AirlineName,
     IReadOnlyList<ScreenResource> Resources,
-    FlightRemark? Remark);
+    FlightRemark? Remark,
+    IReadOnlyList<FidsRouteAirport>? RouteAirports = null);
 
 internal sealed record ScreenResource(string Kind, string Code, string? Status);
 
@@ -29,7 +30,11 @@ internal static class ScreenFlights
         f.FlightId, f.FlightType, f.Designators, f.Status, f.ScheduledTime, f.ScheduledTimeLocal, f.EstimatedTime, f.EstimatedTimeLocal,
         f.TerminalCode, f.RouteAirportCode, f.RouteAirportName, f.RouteCountryName, f.AirlineName,
         [.. f.Resources.Select(r => new ScreenResource(r.Kind, r.Code, r.Status))],
-        FlightRemarks.ForList(f));
+        FlightRemarks.ForList(f), ScreenFlights.RotatingAirports(f));
+
+    // Only a route with more than one airport is sent: a direct flight is the same message as before.
+    public static IReadOnlyList<FidsRouteAirport>? RotatingAirports(FidsFlight f) =>
+        f.RouteAirports is { Count: > 1 } airports ? airports : null;
 
     public static IReadOnlyList<ScreenFlight> From(IReadOnlyList<FidsFlight> flights) => [.. flights.Select(From)];
 }

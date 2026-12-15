@@ -8,6 +8,7 @@
       "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001" }, { "airlineCode": "DL", "flightNumber": "9431" } ],
       "status": "BOARDING", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
       "terminalCode": "T1", "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
+      "routeAirports": [ { "code": "DUB", "name": "Dublin", "countryName": "Ireland" }, { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" } ],
       "airlineName": "KLM", "resources": [ { "kind": "Counter", "code": "11", "status": "OPEN" }, { "kind": "Counter", "code": "12", "status": "OPEN" }, { "kind": "Gate", "code": "D5", "status": "OPEN" } ]
     },
     {
@@ -27,6 +28,7 @@
       "flightId": 1004, "flightType": "Departure", "designators": [ { "airlineCode": "HV", "flightNumber": "5131" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T09:00:00+00:00", "scheduledTimeLocal": "10:00",
       "terminalCode": "T2", "routeAirportCode": "BCN", "routeAirportName": "Barcelona", "routeCountryName": "Spain",
+      "routeAirports": [ { "code": "LYS", "name": "Lyon", "countryName": "France" }, { "code": "BCN", "name": "Barcelona", "countryName": "Spain" } ],
       "airlineName": "Transavia", "resources": [ { "kind": "Counter", "code": "21" }, { "kind": "Counter", "code": "22" }, { "kind": "Counter", "code": "23" } ]
     }
   ]

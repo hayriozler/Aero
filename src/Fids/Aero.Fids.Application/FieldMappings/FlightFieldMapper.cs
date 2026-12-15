@@ -86,7 +86,8 @@ public sealed class FlightFieldMapper
             TenantLocalTime.FormatOrNull(estimatedTime, tenantTimeZone),
             GetString(root, FidsFlightFields.TerminalCode, flightType),
             GetString(root, FidsFlightFields.RouteAirportCode, flightType) ?? "",
-            BuildResources(root, flightType, statusMapper));
+            BuildResources(root, flightType, statusMapper),
+            RouteViaAirportCode: GetString(root, FidsFlightFields.RouteViaAirportCode, flightType));
     }
 
     /// <summary>The tenant time zone carried by a message, or null when the mapping has none.</summary>

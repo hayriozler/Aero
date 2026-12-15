@@ -11,10 +11,24 @@ public interface IRemarkStyleReader
 {
     /// <summary>The colour of every remark tone for the tenant: its saved colours over the defaults.</summary>
     Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct);
+
+    /// <summary>The seconds a screen shows each airport of a multi-airport route, for the tenant.</summary>
+    Task<int> GetRouteRotationSecondsAsync(string tenantId, CancellationToken ct);
 }
 
 public sealed class RemarkStyleReader(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IRemarkStyleReader
 {
+    public async Task<int> GetRouteRotationSecondsAsync(string tenantId, CancellationToken ct)
+    {
+        var connectionString = await tenantStore.GetRequiredSettingValueAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct);
+        await using var db = dbFactory.Create(connectionString);
+        var value = await db.FidsSettingSet.AsNoTracking()
+            .Where(s => s.Key == FidsSettingKeys.RouteRotationSeconds)
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync(ct);
+        return RouteRotation.Parse(value);
+    }
+
     public Task<IReadOnlyDictionary<string, string>> GetAsync(string tenantId, CancellationToken ct) =>
         ReadAsync(tenantId, FidsSettingKeys.RemarkColors, Merge, ct);
 

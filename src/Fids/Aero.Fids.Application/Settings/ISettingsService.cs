@@ -20,6 +20,12 @@ public interface ISettingsService
 
     Task SetDefaultLanguageAsync(string language, CancellationToken ct);
 
+    /// <summary>Seconds a screen shows each airport of a flight with more than one route airport.</summary>
+    Task<int> GetRouteRotationSecondsAsync(CancellationToken ct);
+
+    /// <summary>Saves the interval; it must be between <see cref="RouteRotation.MinSeconds"/> and <see cref="RouteRotation.MaxSeconds"/>.</summary>
+    Task SetRouteRotationSecondsAsync(int seconds, CancellationToken ct);
+
     Task<LanguageRotation> GetLanguageRotationAsync(CancellationToken ct);
 
     /// <summary>
