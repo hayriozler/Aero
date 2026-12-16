@@ -45,6 +45,8 @@ public static class RuleEvaluator
     {
         var field = catalog.Find(condition.Field);
         if (field is null) return false;
+        // Otherwise Not Equals and Is Empty would match every arrival under the "any direction" triggers.
+        if (field.DeparturesOnly && flight is not DepartureFlight) return false;
 
         var actual = ToStringValue(field.Getter(flight));
         var expected = condition.Value;

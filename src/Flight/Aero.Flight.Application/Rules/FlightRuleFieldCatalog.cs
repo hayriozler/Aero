@@ -37,7 +37,8 @@ public sealed record FlightRuleField(
     Action<OpsFlight, string?, string?, ResourceDefaults>? Setter,
     IReadOnlyList<RuleActionType>? SupportedActionTypes = null,
     bool SupportsMatchValue = false,
-    string? MatchValueLabel = null);
+    string? MatchValueLabel = null,
+    bool DeparturesOnly = false);
 
 public sealed class FlightRuleFieldCatalog
 {
@@ -48,6 +49,9 @@ public sealed class FlightRuleFieldCatalog
          RuleTrigger.DepartureCreated, RuleTrigger.DepartureDeleted, RuleTrigger.DepartureUpdated,
          RuleTrigger.ArrivalCreated, RuleTrigger.ArrivalUpdated, RuleTrigger.ArrivalDeleted];
     private static readonly RuleTrigger[] _departureOnly = [RuleTrigger.DepartureCreated, RuleTrigger.DepartureDeleted, RuleTrigger.DepartureUpdated];
+    private static readonly RuleTrigger[] _includesDepartures =
+        [RuleTrigger.FlightCreated, RuleTrigger.FlightUpdated, RuleTrigger.FlightDeleted,
+         RuleTrigger.DepartureCreated, RuleTrigger.DepartureDeleted, RuleTrigger.DepartureUpdated];
     private static readonly RuleTrigger[] _arrivalOnly = [RuleTrigger.ArrivalCreated, RuleTrigger.ArrivalUpdated, RuleTrigger.ArrivalDeleted];
 
     // Resource-count actions are idempotent (RequireCount tops up to the target count instead of
@@ -129,8 +133,8 @@ public sealed class FlightRuleFieldCatalog
         // create resources, or the Resources tab / Resource endpoints for the real thing.
         Condition("Gates", "Gates", RuleFieldDataType.String, _both,
             f => f switch { ArrivalFlight a => a.Gates, DepartureFlight d => d.Gates, _ => null }),
-        Condition("Counters", "Check-in Counters", RuleFieldDataType.String, _departureOnly,
-            f => (f as DepartureFlight)?.Counters),
+        Condition("Counters", "Check-in Counters", RuleFieldDataType.String, _includesDepartures,
+            f => (f as DepartureFlight)?.Counters) with { DeparturesOnly = true },
         Condition("Belts", "Baggage Belts", RuleFieldDataType.String, _both,
             f => f switch { ArrivalFlight a => a.Belts, DepartureFlight d => d.Belts, _ => null }),
         // ParkPositionCode/HandlingAgentCode are still on the shared Flight base — no cast needed, and
