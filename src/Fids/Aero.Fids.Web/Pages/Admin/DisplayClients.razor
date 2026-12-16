@@ -3,11 +3,13 @@
 @attribute [Authorize(Roles = "Admin")]
 @implements IDisposable
 @using Aero.Fids.Application.Clients
+@using Aero.Fids.Application.Flights
 @using Aero.Fids.Web.Boards
 @using Aero.Shared.Application.Tenancy
 @inject IDisplayClientService DisplayClientService
 @inject IConnectedClientsRegistry ConnectedClients
 @inject ScreenRestarter Restarter
+@inject BoardReloader Reloader
 @inject ITenantContext Tenant
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -25,6 +27,11 @@
         <MudTooltip Text="Refresh list">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
         </MudTooltip>
+        <MudTooltip Text="Reads flights and reference data from Aero Flight again and sends them to the screens.">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CloudSync" OnClick="ReloadDataAsync" Disabled="_reloading">
+                @(_reloading ? "Reloading…" : "Reload flight data")
+            </MudButton>
+        </MudTooltip>
         <MudTooltip Text="Loads the page of every connected screen again. It does not restart the devices.">
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="RestartAllAsync">
                 Restart all screens
@@ -35,6 +42,27 @@
         </MudButton>
     </div>
 </div>
+
+@if (_reload is { Error: { } error })
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _reload = null)">
+        The flight data was not reloaded, so the screens keep what they had. @error
+    </MudAlert>
+}
+else if (_reload is { Arrivals: { } arrivals, Departures: { } departures } reload)
+{
+    <MudAlert Severity="@(reload.ReferenceRefreshed ? Severity.Success : Severity.Warning)" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _reload = null)">
+        <div>
+            Reloaded scheduled passenger flights (type J) dated @reload.From.ToString("d MMM") and @reload.To.ToString("d MMM").
+            @if (!reload.ReferenceRefreshed)
+            {
+                <span>The reference data (names) could not be refreshed.</span>
+            }
+        </div>
+        <div>Arrivals: @Describe(arrivals)</div>
+        <div>Departures: @Describe(departures)</div>
+    </MudAlert>
+}
 
 <MudDataGrid T="DisplayClientResponse" Items="_clients" Loading="_loading" SortMode="SortMode.Multiple" Filterable="false"
              Dense="true" Hover="true" Striped="true" Bordered="false" Elevation="1" RowsPerPage="@Aero.Shared.Contracts.GridDefaults.RowsPerPage">
@@ -143,6 +171,8 @@
 
     private List<DisplayClientResponse> _clients = [];
     private bool _loading;
+    private bool _reloading;
+    private BoardReloadResult? _reload;
 
     private readonly CancellationTokenSource _cts = new();
 
@@ -212,6 +242,41 @@
             // The clipboard needs a secure context (HTTPS or localhost).
             Snackbar.Add("Could not copy — select the URL and copy it manually.", Severity.Warning);
         }
+    }
+
+    private async Task ReloadDataAsync()
+    {
+        _reloading = true;
+        _reload = null;
+        try
+        {
+            _reload = await Reloader.ReloadAsync(Tenant.TenantId, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; the reload itself goes on.
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to reload the flight data: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _reloading = false;
+        }
+    }
+
+    private static string Describe(BoardReloadCounts counts)
+    {
+        List<string> hidden = [];
+        if (counts.Settled > 0)
+            hidden.Add($"{counts.Settled} landed or departed too long ago");
+        if (counts.OutsideWindow > 0)
+            hidden.Add($"{counts.OutsideWindow} not for today or tomorrow");
+        if (counts.Incomplete > 0)
+            hidden.Add($"{counts.Incomplete} without airline code or flight number");
+        return $"{counts.RowsReceived} received, {counts.OnBoard} on the board now" +
+            (hidden.Count > 0 ? $" (not shown: {string.Join(", ", hidden)})." : ".");
     }
 
     private async Task RestartAllAsync()

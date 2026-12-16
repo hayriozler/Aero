@@ -1,5 +1,6 @@
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
+using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
@@ -27,6 +28,15 @@ public sealed class FlightBoardBootstrapper(
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ConcurrentDictionary<(string TenantId, string FlightType), Lazy<Task<bool>>> _bootstraps = new();
     private readonly ConcurrentDictionary<(string TenantId, string FlightType), DateTimeOffset> _failedAt = new();
+
+    private readonly ConcurrentDictionary<string, Lazy<Task<BoardReloadResult>>> _reloads = new(StringComparer.OrdinalIgnoreCase);
+
+    // Clicks while a reload of the tenant is running share it.
+    public async Task<BoardReloadResult> ReloadAsync(string tenantId, CancellationToken ct)
+    {
+        var lazy = _reloads.GetOrAdd(tenantId, static (id, self) => new Lazy<Task<BoardReloadResult>>(() => self.ReloadBoardsAsync(id)), this);
+        return await lazy.Value.WaitAsync(ct);
+    }
 
     public async Task EnsureBootstrappedAsync(string tenantId, string flightType, CancellationToken ct)
     {
@@ -68,47 +78,9 @@ public sealed class FlightBoardBootstrapper(
             var reference = referenceData.Get(tenantId);
             var today = TenantLocalTime.DateOf(clock.GetUtcNow(), session.TimeZone);
             var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
-            var http = httpFactory.Create();
-            var count = 0;
-            var page = 1;
-
-            while (true)
-            {
-                // The window matches FlightBoardStore.IsOnBoard (today and tomorrow in the tenant time zone). No status filter:
-                // the live path takes every status, and a restart must not lose boarding or delayed flights.
-                var url = $"/{tenantId}/api/flights?fromDate={today:yyyy-MM-dd}&toDate={today.AddDays(1):yyyy-MM-dd}" +
-                    $"&direction={flightType}&{QueryString("flightType", _wantedFlightTypeCodes)}" +
-                    $"&page={page}&pageSize={_pageSize}";
-
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
-                using var response = await http.SendAsync(request, ct);
-                if (!response.IsSuccessStatusCode)
-                {
-                    var body = await response.Content.ReadAsStringAsync(ct);
-                    logger.LogError(
-                        "GET {Url} returned {StatusCode}. WWW-Authenticate: {WwwAuthenticate}. Body: {Body}",
-                        url, (int)response.StatusCode, response.Headers.WwwAuthenticate, body);
-                    if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                        sessions.Invalidate(tenantId);
-                    response.EnsureSuccessStatusCode();
-                }
-
-                var envelope = await response.Content.ReadFromJsonAsync<FlightApiEnvelope<List<MergedFlightRow>>>(cancellationToken: ct);
-                var rows = envelope?.Data ?? [];
-                foreach (var row in rows)
-                {
-                    var flight = ToFidsFlight(row, flightType, session.TimeZone, statusMapper);
-                    if (flight is not null)
-                        store.ApplyIfAbsent(tenantId, reference.Enrich(flight));
-                }
-                count += rows.Count;
-
-                var pagination = envelope?.Pagination;
-                if (pagination is null || page * pagination.PageSize >= pagination.TotalCount || rows.Count == 0)
-                    break;
-                page++;
-            }
+            var (count, _) = await FetchAsync(
+                tenantId, flightType, session, today, reference, statusMapper,
+                flight => store.ApplyIfAbsent(tenantId, flight), ct);
 
             logger.LogInformation("Bootstrapped {Count} {FlightType} flights for tenant {TenantId}.", count, flightType, tenantId);
             return true;
@@ -124,7 +96,125 @@ public sealed class FlightBoardBootstrapper(
         }
     }
 
-    private static FidsFlight? ToFidsFlight(MergedFlightRow row, string flightType, string tenantTimeZone, StatusMapper statusMapper)
+    // Reads every page of one direction. Rows counts the flights of that direction, Incomplete those no board can show.
+    private async Task<(int Rows, int Incomplete)> FetchAsync(
+        string tenantId, string flightType, FlightApiSession session, DateOnly today, TenantReferenceData reference,
+        StatusMapper statusMapper, Action<FidsFlight> onFlight, CancellationToken ct)
+    {
+        var http = httpFactory.Create();
+        var count = 0;
+        var incomplete = 0;
+        var page = 1;
+
+        while (true)
+        {
+            // The window matches FlightBoardStore.IsOnBoard (today and tomorrow in the tenant time zone). No status filter:
+            // the live path takes every status, and a restart must not lose boarding or delayed flights.
+            var url = $"/{tenantId}/api/flights?fromDate={today:yyyy-MM-dd}&toDate={today.AddDays(1):yyyy-MM-dd}" +
+                $"&direction={flightType}&{QueryString("flightType", _wantedFlightTypeCodes)}" +
+                $"&page={page}&pageSize={_pageSize}";
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+            using var response = await http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(ct);
+                logger.LogError(
+                    "GET {Url} returned {StatusCode}. WWW-Authenticate: {WwwAuthenticate}. Body: {Body}",
+                    url, (int)response.StatusCode, response.Headers.WwwAuthenticate, body);
+                if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                    sessions.Invalidate(tenantId);
+                response.EnsureSuccessStatusCode();
+            }
+
+            var envelope = await response.Content.ReadFromJsonAsync<FlightApiEnvelope<List<MergedFlightRow>>>(cancellationToken: ct);
+            var rows = envelope?.Data ?? [];
+            foreach (var row in rows)
+            {
+                if ((flightType == FlightTypes.Arrival ? row.ArrivalId : row.DepartureId) is null)
+                    continue;
+
+                count++;
+                if (ToFidsFlight(row, flightType, session.TimeZone, statusMapper, reference) is { } flight)
+                    onFlight(reference.Enrich(flight));
+                else
+                    incomplete++;
+            }
+
+            var pagination = envelope?.Pagination;
+            if (pagination is null || page * pagination.PageSize >= pagination.TotalCount || rows.Count == 0)
+                return (count, incomplete);
+            page++;
+        }
+    }
+
+    private async Task<BoardReloadResult> ReloadBoardsAsync(string tenantId)
+    {
+        using var tenantScope = logger.BeginTenantScope(tenantId);
+        var referenceRefreshed = false;
+        try
+        {
+            var ct = _lifetime.Token;
+            string[] flightTypes = [FlightTypes.Arrival, FlightTypes.Departure];
+
+            // A first load that is still running would add what it read earlier on top of the reload.
+            foreach (var flightType in flightTypes)
+            {
+                if (_bootstraps.TryGetValue((tenantId, flightType), out var running))
+                    await running.Value;
+            }
+
+            var session = await sessions.GetAsync(tenantId);
+            if (session is null)
+                return new(false, "Could not log in to the Flight API. See the FIDS log.");
+
+            referenceRefreshed = await referenceData.ReloadAsync(tenantId, ct);
+            var reference = referenceData.Get(tenantId);
+            var today = TenantLocalTime.DateOf(clock.GetUtcNow(), session.TimeZone);
+            var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
+
+            using var changes = store.TrackLiveChanges(tenantId);
+            var flights = new List<FidsFlight>();
+            var arrivals = await FetchAsync(tenantId, FlightTypes.Arrival, session, today, reference, statusMapper, flights.Add, ct);
+            var departures = await FetchAsync(tenantId, FlightTypes.Departure, session, today, reference, statusMapper, flights.Add, ct);
+
+            var merge = store.Merge(changes, flights, today, today.AddDays(1));
+            // Flights that stayed as a live update left them get the new reference names too.
+            store.Refresh(tenantId, reference.Enrich);
+            foreach (var flightType in flightTypes)
+            {
+                _bootstraps[(tenantId, flightType)] = new Lazy<Task<bool>>(Task.FromResult(true));
+                _failedAt.TryRemove((tenantId, flightType), out _);
+            }
+
+            BoardReloadCounts Counts(string flightType, (int Rows, int Incomplete) fetched) => new(
+                fetched.Rows, store.GetBoard(tenantId, flightType).Count,
+                merge.Settled.Count(f => f.FlightType == flightType), merge.OutsideWindow.Count(f => f.FlightType == flightType),
+                fetched.Incomplete);
+
+            var result = new BoardReloadResult(
+                referenceRefreshed, null, today, today.AddDays(1),
+                Counts(FlightTypes.Arrival, arrivals), Counts(FlightTypes.Departure, departures), merge.Previous);
+            logger.LogInformation(
+                "Reloaded the boards of tenant {TenantId}: arrivals {Arrivals}, departures {Departures}.",
+                tenantId, result.Arrivals, result.Departures);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to reload the boards of tenant {TenantId}; they stay as they were.", tenantId);
+            return new(referenceRefreshed, ex.Message);
+        }
+        finally
+        {
+            // Here, not in the caller: a caller that stops waiting must not leave a finished reload to be handed out again.
+            _reloads.TryRemove(tenantId, out _);
+        }
+    }
+
+    private static FidsFlight? ToFidsFlight(
+        MergedFlightRow row, string flightType, string tenantTimeZone, StatusMapper statusMapper, TenantReferenceData reference)
     {
         var isArrival = flightType == FlightTypes.Arrival;
         var id = isArrival ? row.ArrivalId : row.DepartureId;
@@ -141,6 +231,9 @@ public sealed class FlightBoardBootstrapper(
         var estimatedTime = isArrival ? row.Eta : row.Etd;
         var terminalCode = isArrival ? row.ArrivalTerminalCode : row.DepartureTerminalCode;
         var routeAirportCode = isArrival ? row.OriginAirportCode : row.DestinationAirportCode;
+
+        IEnumerable<FidsResource> Resources(string kind, string displayType, string? codes) =>
+            ResourceCodeList.Parse(codes, reference.ResourcesOf(displayType)).Select(code => new FidsResource(kind, code, null, null));
 
         return new FidsFlight(
             id.Value,
@@ -159,17 +252,15 @@ public sealed class FlightBoardBootstrapper(
             terminalCode,
             routeAirportCode ?? "",
             [
-                .. Split(isArrival ? row.ArrivalGates : row.DepartureGates).Select(code => new FidsResource(ResourceKinds.Gate, code, null, null)),
-                    .. Split(isArrival ? row.ArrivalBaggageBelts : null).Select(code => new FidsResource(ResourceKinds.Belt, code, null, null)),
-                    .. Split(!isArrival ? row.DepartureCounters : null).Select(code => new FidsResource(ResourceKinds.Counter, code, null, null)),
-                    .. Split(isArrival ? row.ArrivalParkPositions : row.DepartureParkPositions).Select(code => new FidsResource(ResourceKinds.Spot, code, null, null)),
+                .. Resources(ResourceKinds.Gate, DisplayClientTypes.Gate, isArrival ? row.ArrivalGates : row.DepartureGates),
+                .. Resources(ResourceKinds.Belt, isArrival ? DisplayClientTypes.ArrivalBelt : DisplayClientTypes.DepartureBelt,
+                    isArrival ? row.ArrivalBaggageBelts : row.DepartureBaggageBelts),
+                .. Resources(ResourceKinds.Counter, DisplayClientTypes.Counter, isArrival ? null : row.DepartureCounters),
+                .. Resources(ResourceKinds.Spot, DisplayClientTypes.Spot, isArrival ? row.ArrivalParkPositions : row.DepartureParkPositions),
             ],
             RouteViaAirportCode: isArrival ? row.PreviousAirportCode : row.NextAirportCode);
     }
 
     private static string QueryString(string key, IReadOnlyList<string> values) =>
         string.Join('&', values.Select(v => $"{key}={Uri.EscapeDataString(v)}"));
-
-    private static string[] Split(string? value) => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
 }

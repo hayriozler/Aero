@@ -101,9 +101,7 @@ public class FlightBoardBootstrapperTests
     [Fact]
     public async Task Loaded_flights_carry_their_code_shares_after_the_operating_designator()
     {
-        var f = new Fixture();
-
-        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
+        var f = await Loaded(Arrival(100) with { ArrivalCodeShares = [new MergedCodeShare("LH", "900")] });
 
         Assert.Equal(
             [new FidsFlightDesignator("TK", "100", "Turkish Airlines"), new FidsFlightDesignator("LH", "900")],
@@ -198,6 +196,120 @@ public class FlightBoardBootstrapperTests
         Assert.Single(f.Store.GetAll(_tenantId));
     }
 
+    private static MergedFlightRow Arrival(long id, string? gates = "A1", string? number = "100") => new(
+        id, null, $"TK{number}", "TK", number, null, null, new DateOnly(2026, 12, 2), "SKD", null,
+        _now, null, null, null, null, "ESB", null, gates, null, null, null, null, null, null, null, null, null);
+
+    private static async Task<Fixture> Loaded(params MergedFlightRow[] arrivals)
+    {
+        var f = new Fixture();
+        f.Api.Rows = type => type == FlightTypes.Arrival ? arrivals : [];
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
+        return f;
+    }
+
+    private static Task<BoardReloadResult> Reload(Fixture f) => f.Bootstrapper.ReloadAsync(_tenantId, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task A_reload_adds_updates_and_removes_flights_and_counts_them()
+    {
+        var f = await Loaded(Arrival(100), Arrival(101));
+        f.Api.Rows = type => type == FlightTypes.Arrival
+            ? [Arrival(100, gates: "B2"), Arrival(102), Arrival(103, number: null)]
+            : [];
+
+        var result = await Reload(f);
+
+        Assert.Null(result.Error);
+        Assert.Equal([100L, 102L], f.Store.GetAll(_tenantId).Select(x => x.FlightId).Order());
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 100, out var updated));
+        Assert.Equal("B2", updated!.Resources.Single().Code);
+        Assert.Equal(new BoardReloadCounts(3, 2, 0, 0, 1), result.Arrivals);
+        Assert.Equal(new BoardReloadCounts(0, 0, 0, 0, 0), result.Departures);
+        Assert.Equal([100L, 101L], result.Previous!.Select(x => x.FlightId).Order());
+        Assert.Equal(18, f.Api.MetadataRequests); // the reference data was read again
+    }
+
+    [Fact]
+    public async Task A_reload_keeps_live_updates_that_arrive_while_it_loads()
+    {
+        var f = await Loaded(Arrival(100), Arrival(101));
+        f.Api.WhileLoading = () =>
+        {
+            f.Api.WhileLoading = null;
+            f.Store.Apply(_tenantId, Flights.Make(100, resources: [new FidsResource(ResourceKinds.Gate, "C3", null, null)]));
+            f.Store.Apply(_tenantId, Flights.Make(200));
+            f.Store.Remove(_tenantId, FlightTypes.Arrival, 101, out _);
+        };
+
+        await Reload(f);
+
+        Assert.Equal([100L, 200L], f.Store.GetAll(_tenantId).Select(x => x.FlightId).Order());
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 100, out var live));
+        Assert.Equal("C3", live!.Resources.Single().Code);
+    }
+
+    [Fact]
+    public async Task A_reload_keeps_the_resource_statuses_the_rows_do_not_have()
+    {
+        var f = await Loaded(Arrival(100));
+        f.Store.Apply(_tenantId, Flights.Make(100, resources: [new FidsResource(ResourceKinds.Gate, "A1", InternalResourceStatuses.Open, "OPN")]));
+
+        await Reload(f);
+
+        var flight = Assert.Single(f.Store.GetAll(_tenantId));
+        Assert.Equal("OPN", flight.Resources.Single().ExternalStatus);
+    }
+
+    [Fact]
+    public async Task A_reload_takes_the_code_shares_from_the_rows_and_drops_the_ones_they_no_longer_have()
+    {
+        var f = await Loaded(Arrival(100) with { ArrivalCodeShares = [new("LH", "900"), new("OS", "800")] });
+        f.Api.Rows = type => type == FlightTypes.Arrival ? [Arrival(100) with { ArrivalCodeShares = [new("LH", "900")] }] : [];
+
+        await Reload(f);
+
+        Assert.Equal(["TK100", "LH900"], Codes());
+
+        f.Api.Rows = type => type == FlightTypes.Arrival ? [Arrival(100)] : [];
+
+        await Reload(f);
+
+        Assert.Equal(["TK100"], Codes());
+
+        IEnumerable<string> Codes() =>
+            Assert.Single(f.Store.GetAll(_tenantId)).Designators.Select(d => d.AirlineCode + d.FlightNumber);
+    }
+
+    [Fact]
+    public async Task A_reload_keeps_a_flight_of_a_day_it_does_not_ask_for()
+    {
+        var f = await Loaded();
+        f.Store.Apply(_tenantId, Flights.Make(300, flightDate: new DateOnly(2026, 12, 1), estimated: _now.AddHours(1)));
+
+        await Reload(f);
+
+        Assert.Single(f.Store.GetAll(_tenantId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_failed_reload_keeps_the_board_and_says_why(bool loginFails)
+    {
+        var f = await Loaded(Arrival(100));
+        f.Api.FailFlights = !loginFails;
+        f.Api.FailLogins = loginFails;
+        if (loginFails)
+            f.Clock.Advance(TimeSpan.FromHours(23.99)); // the session is about to expire, so the reload has to log in
+
+        var result = await Reload(f);
+
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Arrivals);
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 100, out _));
+    }
+
     private sealed class FakeFlightApi : HttpMessageHandler
     {
         private int _logins;
@@ -208,6 +320,9 @@ public class FlightBoardBootstrapperTests
         public bool FailLogins { get; set; }
         public bool FailFlights { get; set; }
         public bool FailMetadata { get; set; }
+        // What the flight list answers for each direction; one flight (100, at gate A1) unless a test sets its own.
+        public Func<string, IReadOnlyList<MergedFlightRow>>? Rows { get; set; }
+        public Action? WhileLoading { get; set; }
         public string TimeZone { get; set; } = "UTC";
         public TaskCompletionSource? Gate { get; set; }
         public int Logins => _logins;
@@ -251,11 +366,10 @@ public class FlightBoardBootstrapperTests
             if (FailFlights)
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError);
 
-            var row = new MergedFlightRow(
-                100, null, "TK100", "TK", "100", null, null, new DateOnly(2026, 12, 2), "SKD", null,
-                _now, null, null, null, null, "ESB", null, "A1", null, null, null, null, null, null, null, null, null,
-                ArrivalCodeShares: [new MergedCodeShare("LH", "900")]);
-            return Json(new { Data = new[] { row }, Pagination = new { Page = 1, PageSize = 1000, TotalCount = 1, TotalPages = 1 } });
+            WhileLoading?.Invoke();
+            var direction = path.Contains("direction=Arrival", StringComparison.Ordinal) ? FlightTypes.Arrival : FlightTypes.Departure;
+            var rows = Rows?.Invoke(direction) ?? [Arrival(100)];
+            return Json(new { Data = rows, Pagination = new { Page = 1, PageSize = 1000, TotalCount = rows.Count, TotalPages = 1 } });
         }
 
         private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
