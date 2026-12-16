@@ -52,7 +52,7 @@ public sealed class MetadataOutboxInterceptor(IEnumerable<IMetadataOutboxMapper>
 
             var message = new MetadataDataChanged(mapper.EntityName, operation, code, data, now);
             messages.Add(OutboxMessage.Create(
-                ExchangeNames.Metadata,
+                ExchangeNames.MetadataEvents,
                 RoutingKeys.MetadataData.For(mapper.EntityName, operation),
                 nameof(MetadataDataChanged),
                 JsonSerializer.Serialize(message),

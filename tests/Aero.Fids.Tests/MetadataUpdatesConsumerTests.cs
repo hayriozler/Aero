@@ -50,7 +50,7 @@ public class MetadataUpdatesConsumerTests
             // As MetadataOutboxInterceptor writes it and OutboxDispatchJob publishes it: "{tenant}.{entity}.{operation}".
             var change = new MetadataDataChanged(entity, RoutingKeys.MetadataData.Updated, "X1", null, DateTimeOffset.UtcNow);
             var properties = new BasicProperties { Headers = new Dictionary<string, object?> { [MessageHeaders.Tenant] = _tenant } };
-            await channel.BasicPublishAsync(ExchangeNames.Metadata,
+            await channel.BasicPublishAsync(ExchangeNames.MetadataEvents,
                 $"{_tenant}.{RoutingKeys.MetadataData.For(entity, RoutingKeys.MetadataData.Updated)}",
                 mandatory: false, properties, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(change)), Ct);
         }

@@ -1,7 +1,7 @@
 # Flight Outbound Event — Payload Examples
 
 Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.arrival.updated` /
-`flight.departure.updated` on `aeroflight.flights`
+`flight.departure.updated` on `aeroflight.events`
 (`AeroFlight.Infrastructure/Persistence/Interceptors/FlightOutboxInterceptor.cs`).
 
 ## Shape

@@ -85,13 +85,43 @@ The RabbitMQ flight updates of Aero Flight go through the same inbox (`Source` `
 is stored, and one that fails is tried again before any later one of that tenant, until it is marked Dead. The order is kept with one
 instance of the data exchange. The REST load at startup and `/api/flight-interface` apply flights directly.
 
-The RabbitMQ consumers of Flight (inbound messages), FIDS (flight and metadata changes) and the Scanner (flight updates) share one
+The RabbitMQ consumers of Flight (commands), FIDS (flight and metadata changes) and the Scanner (flight updates) share one
 base (`RabbitMqConsumer`). A tenant's messages are handled in order and tenants do not wait for each other. A failing message is
 tried again after 1, 5 and 30 seconds and then moved to the queue `{queue}.dead`, as is one without a tenant or of an unknown one.
 After 3 such messages of a tenant in a row, its further ones go there untried, with one trial every 30 seconds. Headers of a dead
 message: `tenant`, `x-original-routing-key`, `x-error` (exception type only), `x-attempts`. To deliver one again, move it back to
 its queue (for example with the shovel plugin of the management UI); nothing does that by itself, and the dead-letter queues are
 not purged. The queues themselves are declared as before, so an existing broker needs no change.
+
+Flight uses three topic exchanges (`Aero.Flight.Contracts/Topology`): `aeroflight.commands` for messages sent to Flight
+(consumed from the queue `aeroflight.command-queue`), `aeroflight.events` for flight changes and
+`aeroflight.metadata-events` for metadata changes. Debug builds also bind the sinks `debug.events` and
+`debug.metadata-events`.
+
+They were called `aeroflight.inbound`, `aeroflight.flights` and `aeroflight.metadata`. An external system must publish to
+`aeroflight.commands` instead of `aeroflight.inbound`, and one that subscribes must bind to the new event exchanges. Routing
+keys, headers and payloads are unchanged. To upgrade an existing broker:
+
+1. Stop the external publishers and the old Flight API. An old instance that keeps running writes outbox rows with the old
+   names.
+2. Run `Aero.Flight.Migrations`. It moves the outbox rows that are not published yet to the new names.
+3. Start FIDS, the Scanner data exchange and any external subscriber **before** the new Flight API: a topic exchange drops
+   what no queue is bound to.
+4. Start the Flight API, move the commands left in the old queue (below), then point the publishers to the new exchange.
+
+Nothing deletes the old objects. `aeroflight.inbound-messages` stays bound to `aeroflight.inbound`, so a publisher that was
+not changed is still confirmed by the broker while its commands pile up there unread. That queue, its `.dead` queue and
+`debug.flights` / `debug.metadata` can hold messages. The FIDS and Scanner queues keep their names and their old bindings.
+To move commands, use a dynamic shovel to the new **exchange**; "Move messages" in the management UI replaces the routing
+key with the queue name, and the command then fails.
+
+```
+rabbitmq-plugins enable rabbitmq_shovel rabbitmq_shovel_management
+rabbitmqctl set_parameter shovel drain-commands '{"src-protocol":"amqp091","src-uri":"amqp://","src-queue":"aeroflight.inbound-messages","dest-protocol":"amqp091","dest-uri":"amqp://","dest-exchange":"aeroflight.commands","src-delete-after":"queue-length"}'
+```
+
+The messages of `aeroflight.inbound-messages.dead` carry their routing key in a header, so they can be moved as they are to
+`aeroflight.command-queue.dead`. Delete the old exchanges and queues by hand once they are empty.
 
 Inbox operations (`scanner-api`, administrators, the inbox of the own tenant): `GET /api/inbox/summary` (count and oldest age
 per status), `GET /api/inbox/messages?status=Dead` (also `source`, `type`, `afterId`, `limit`), and

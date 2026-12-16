@@ -154,7 +154,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 : new DepartureFlightChanged(Guid.NewGuid(), routingKey, now, changedBy, tenantTimeZone, flightJson, changes,
                     group.GatesResources, group.BeltsResources, group.ParkPositionsResources, group.CountersResources, group.PassengersResources);
 
-            context.Add(OutboxMessage.Create(ExchangeNames.Flights, routingKey, payload.GetType().Name,
+            context.Add(OutboxMessage.Create(ExchangeNames.Events, routingKey, payload.GetType().Name,
                 JsonSerializer.Serialize(payload, payload.GetType(), _jsonOptions), now));
         }
     }

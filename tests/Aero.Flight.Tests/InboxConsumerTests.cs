@@ -55,7 +55,7 @@ public class InboxConsumerTests(FlightInboxPostgresFixture postgres) : IClassFix
         foreach (var (tenant, body) in new[] { ("XXX", "{\"n\":0}"), ("AYT", "{\"n\":1}"), ("AYT", "{\"n\":2}") })
         {
             var properties = new BasicProperties { Headers = new Dictionary<string, object?> { [MessageHeaders.Tenant] = tenant } };
-            await channel.BasicPublishAsync(ExchangeNames.Inbound, RoutingKeys.Inbound.MvtReceived,
+            await channel.BasicPublishAsync(ExchangeNames.Commands, RoutingKeys.Inbound.MvtReceived,
                 mandatory: false, properties, Encoding.UTF8.GetBytes(body), Ct);
         }
 

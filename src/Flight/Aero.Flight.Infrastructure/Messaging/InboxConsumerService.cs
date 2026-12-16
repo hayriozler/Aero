@@ -13,7 +13,7 @@ namespace Aero.Flight.Infrastructure.Messaging;
 internal sealed class InboxConsumerService(
     IServiceScopeFactory scopeFactory, IConnection connection, ITenantStore tenantStore,
     ILogger<InboxConsumerService> logger)
-    : RabbitMqConsumer(new QueueBinding(QueueNames.AeroFlightInboundMessages, ExchangeNames.Inbound, "#"), logger)
+    : RabbitMqConsumer(new QueueBinding(QueueNames.AeroFlightCommandQueue, ExchangeNames.Commands, "#"), logger)
 {
     protected override Task<IConnection?> ConnectAsync(CancellationToken ct) => Task.FromResult<IConnection?>(connection);
 
@@ -22,7 +22,7 @@ internal sealed class InboxConsumerService(
         var tenant = await tenantStore.FindAsync(message.TenantId, ct);
         if (tenant is null || !tenant.IsActive)
         {
-            logger.LogWarning("Dead-lettering an inbound message for unknown tenant {TenantId}.", message.TenantId);
+            logger.LogWarning("Dead-lettering a command message for unknown tenant {TenantId}.", message.TenantId);
             return false;
         }
 

@@ -15,7 +15,7 @@ internal sealed class MetadataUpdatesConsumer(
     : RabbitMqConsumer(Binding(), logger)
 {
     // Aero Flight publishes "{tenant}.{entity}.{operation}".
-    private static QueueBinding Binding() => new(QueueNames.AeroFidsMetadataUpdates, ExchangeNames.Metadata,
+    private static QueueBinding Binding() => new(QueueNames.AeroFidsMetadataUpdates, ExchangeNames.MetadataEvents,
         [.. ReferenceEntities.All.Select(entity => $"*.{entity.ToLowerInvariant()}.*")]);
 
     protected override Task<IConnection?> ConnectAsync(CancellationToken ct) => Task.FromResult<IConnection?>(connection);

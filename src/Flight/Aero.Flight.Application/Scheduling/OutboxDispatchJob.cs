@@ -27,8 +27,8 @@ internal sealed class OutboxDispatchJob(
         var tenantId = context.MergedJobDataMap.GetString("tenantId")!;
 
         await using var publisher = await messageBus.CreatePublisherAsync(ct);
-        await publisher.DeclareExchangeAsync(ExchangeNames.Metadata, ct);
-        await publisher.DeclareExchangeAsync(ExchangeNames.Flights, ct);
+        await publisher.DeclareExchangeAsync(ExchangeNames.MetadataEvents, ct);
+        await publisher.DeclareExchangeAsync(ExchangeNames.Events, ct);
 
         await TenantQuartzRunner.RunForTenantAsync(
             scopeFactory, tenantStore, logger, "Outbox dispatch (Quartz)", tenantId,

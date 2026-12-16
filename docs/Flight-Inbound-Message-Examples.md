@@ -1,8 +1,8 @@
 # Flight Inbound Message — Payload Examples
 
-Manual test payloads for the inbound flight messages consumed on `aeroflight.inbound`
+Manual test payloads for the inbound flight messages consumed on `aeroflight.commands`
 (processed by `AeroFlight.Application/Flights/InboundProcessors/`). To publish one manually via the
-RabbitMQ management UI: **Exchanges → aeroflight.inbound → Publish message**, set the routing key
+RabbitMQ management UI: **Exchanges → aeroflight.commands → Publish message**, set the routing key
 shown under each example, add a `tenant` header (**required** — `InboxConsumerService` drops any
 message without one), and paste the JSON body.
 
