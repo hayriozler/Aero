@@ -110,6 +110,9 @@
     private bool _scrollPending;
     private int _active;
 
+    // The text of a code in the box. A picker without ToStringFunc (aircraft, aircraft type) shows the code itself.
+    private string DisplayOf(string? code) => VirtualCodeListMath.DisplayOf(code, ToStringFunc);
+
     private bool CanClear => Clearable && !string.IsNullOrEmpty(Value) && !Disabled;
 
     private string AdornmentIcon => CanClear ? Icons.Material.Filled.Clear : _open ? Icons.Material.Filled.ArrowDropUp : Icons.Material.Filled.ArrowDropDown;
@@ -118,13 +121,13 @@
 
     private bool IsActive(string code) => _active >= 0 && _active < _results.Count && _results[_active] == code;
 
-    private string? ListText(string code) => ToStringFunc?.Invoke(code) ?? code;
+    private string ListText(string code) => DisplayOf(code);
 
     protected override void OnParametersSet()
     {
         // Show the current value unless the user is in the middle of typing a search.
         if (!_editing)
-            _text = ToStringFunc?.Invoke(Value) ?? Value ?? "";
+            _text = DisplayOf(Value);
     }
 
     private Task OpenAsync() => _open || Disabled ? Task.CompletedTask : SearchAsync(_text);
@@ -156,7 +159,7 @@
         _search?.Dispose();
         var source = _search = new CancellationTokenSource();
 
-        var text = CodeSelectFilter.SearchOf(typed, ToStringFunc?.Invoke(Value));
+        var text = CodeSelectFilter.SearchOf(typed, DisplayOf(Value));
         IEnumerable<string> found;
         try
         {
@@ -217,7 +220,7 @@
     {
         _editing = false;
         _open = false;
-        _text = ToStringFunc?.Invoke(code) ?? code;
+        _text = DisplayOf(code);
         await ValueChanged.InvokeAsync(code);
     }
 
@@ -233,7 +236,7 @@
         _search?.Cancel();
         _open = false;
         _editing = false;
-        _text = ToStringFunc?.Invoke(Value) ?? Value ?? "";
+        _text = DisplayOf(Value);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

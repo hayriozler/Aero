@@ -105,6 +105,17 @@ public class LongLookupListTests
     }
 
     [Fact]
+    public void Opening_a_picker_that_already_has_a_value_is_not_a_search_for_it()
+    {
+        // The bug: without its own text function, the box text (the code) was searched, so only that aircraft was listed.
+        var shown = VirtualCodeListMath.DisplayOf("TC00100", null);
+
+        Assert.Equal("TC00100", shown);
+        Assert.Null(CodeSelectFilter.SearchOf(shown, VirtualCodeListMath.DisplayOf("TC00100", null)));
+        Assert.Equal(28_000, CodeSearch.Find(Aircraft(28_000), CodeSelectFilter.SearchOf(shown, shown)).Count);
+    }
+
+    [Fact]
     public async Task A_list_is_kept_for_at_most_five_seconds_and_a_change_drops_it()
     {
         var clock = new ManualClock();
