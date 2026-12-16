@@ -3,9 +3,11 @@
 @attribute [Authorize(Roles = "Admin")]
 @implements IDisposable
 @using Aero.Fids.Application.Clients
+@using Aero.Fids.Web.Boards
 @using Aero.Shared.Application.Tenancy
 @inject IDisplayClientService DisplayClientService
 @inject IConnectedClientsRegistry ConnectedClients
+@inject ScreenRestarter Restarter
 @inject ITenantContext Tenant
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -20,8 +22,13 @@
         <MudText Typo="Typo.body2" Color="Color.Secondary">The physical screens an airport runs — each one declares its own dataset when it connects.</MudText>
     </div>
     <div class="d-flex align-center" style="gap:8px">
-        <MudTooltip Text="Refresh">
+        <MudTooltip Text="Refresh list">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
+        </MudTooltip>
+        <MudTooltip Text="Loads the page of every connected screen again. It does not restart the devices.">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="RestartAllAsync">
+                Restart all screens
+            </MudButton>
         </MudTooltip>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateAsync">
             New Display Client
@@ -77,6 +84,9 @@
         </TemplateColumn>
         <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
             <CellTemplate>
+                <MudTooltip Text="@(context.Item.ScreenCount > 1 ? "Restart the whole bank (reloads the page)" : "Restart screen (reloads the page)")">
+                    <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => RestartAsync(context.Item.Name, null))" />
+                </MudTooltip>
                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
             </CellTemplate>
@@ -86,11 +96,12 @@
         @{ var online = OnlineScreens(context.Item); }
         <MudSimpleTable Dense="true" Elevation="0" Class="ml-12 mb-2" Style="max-width:900px">
             <thead>
-                <tr><th>Screen</th><th>Shows</th><th>Status</th><th>Screen URL</th></tr>
+                <tr><th>Screen</th><th>Shows</th><th>Status</th><th>Screen URL</th><th></th></tr>
             </thead>
             <tbody>
                 @for (var position = 1; position <= context.Item.ScreenCount; position++)
                 {
+                    var screen = position;
                     var url = AbsoluteScreenUrl(context.Item, position);
                     <tr>
                         <td>Client @position</td>
@@ -104,6 +115,11 @@
                             <MudLink Href="@url" Target="_blank">@url</MudLink>
                             <MudTooltip Text="Copy URL">
                                 <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => CopyAsync(url))" />
+                            </MudTooltip>
+                        </td>
+                        <td>
+                            <MudTooltip Text="Restart this screen (reloads the page)">
+                                <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => RestartAsync(context.Item.Name, screen))" />
                             </MudTooltip>
                         </td>
                     </tr>
@@ -195,6 +211,30 @@
         {
             // The clipboard needs a secure context (HTTPS or localhost).
             Snackbar.Add("Could not copy — select the URL and copy it manually.", Severity.Warning);
+        }
+    }
+
+    private async Task RestartAllAsync()
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Restart all screens", "Load the page of every connected screen again? The devices are not restarted.",
+            yesText: "Restart all", cancelText: "Cancel");
+        if (confirmed == true)
+            await RestartAsync(null, null);
+    }
+
+    private async Task RestartAsync(string? name, int? screen)
+    {
+        try
+        {
+            var told = await Restarter.RestartAsync(Tenant.TenantId, name, screen, CancellationToken.None);
+            Snackbar.Add(
+                told == 0 ? "No connected screen to restart." : $"{told} connected screen{(told == 1 ? "" : "s")} told to reload.",
+                told == 0 ? Severity.Warning : Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to restart: {ex.Message}", Severity.Error);
         }
     }
 

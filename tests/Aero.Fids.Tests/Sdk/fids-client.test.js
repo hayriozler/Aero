@@ -15,7 +15,7 @@ const items = [{ flightId: 1, designators: [], scheduledTime: '2026-12-13T10:00:
 
 // A screen on a fake hub. `send` is what the server pushes; `drawn` is every displayInfo the page was given.
 function screen(options = {}) {
-    const screen = { drawn: [], slots: [], updates: [], errors: [], invoked: [], answer: null };
+    const screen = { reloads: 0, drawn: [], slots: [], updates: [], errors: [], invoked: [], answer: null };
     const connection = {
         handlers: {}, events: {},
         on(name, handler) { this.handlers[name] = handler; },
@@ -36,7 +36,7 @@ function screen(options = {}) {
         build() { return connection; },
     };
     const context = {
-        window: { location: { pathname: '/board.html', search: options.search || '', replace() {} } },
+        window: { location: { pathname: '/board.html', search: options.search || '', replace() {}, reload() { screen.reloads++; } } },
         signalR: { HubConnectionBuilder: function () { return builder; }, LogLevel: {} },
         console: { log() {}, error() {} },
         URLSearchParams, Intl,
@@ -188,4 +188,13 @@ test('a code the server has no texts for either leaves the screen as it is until
     later.languages.xx = wording('X');
     s.send('languageTexts', later);
     assert.strictEqual(s.shown().language, 'xx');
+});
+
+test('a restart from the admin page reloads the page', () => {
+    const s = screen();
+    s.connect('en');
+
+    s.send('reloadScreen');
+
+    assert.strictEqual(s.reloads, 1);
 });

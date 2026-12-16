@@ -371,6 +371,8 @@ window.FidsClient = (function () {
                     .then(function (design) { if (design && design.url) followDesign(design.url); })
                     .catch(function (err) { logError('could not look up the screen design', err); });
             });
+            // An admin restarted this screen: the page is loaded again (the device is not restarted).
+            on('reloadScreen', function () { window.location.reload(); });
             // The server words the message, and the title to put over it, in the screen's language.
             on('boardError', function (message, title) {
                 logError('server rejected this board connection', message);

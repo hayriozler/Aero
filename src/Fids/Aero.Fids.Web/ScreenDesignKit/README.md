@@ -94,6 +94,7 @@ FidsClient.connect({
 
 `onUpdate` always gets the whole data set, sorted by `scheduledTime`, so a page can simply redraw everything.
 When an admin publishes another version or changes the screen's design, the SDK reloads the page with the new one.
+It also reloads the page when an admin restarts the screen from the Display Clients page.
 
 ### `FidsClient.clock(info)`
 
