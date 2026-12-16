@@ -74,7 +74,7 @@ public partial class FlightEditPanel
     private void PopulateFromArrival(ArrivalFlightDetail d)
     {
         _title = $"{d.AirlineCode}/{d.FlightNumber}";
-        _airlineCode = d.AirlineCode;
+        _model.AirlineCode = d.AirlineCode;
         _flightDate = d.FlightDate;
         _linkedFlightId = d.DepartureFlightId;
 
@@ -125,7 +125,7 @@ public partial class FlightEditPanel
     private void PopulateFromDeparture(DepartureFlightDetail d)
     {
         _title = $"{d.AirlineCode}/{d.FlightNumber}";
-        _airlineCode = d.AirlineCode;
+        _model.AirlineCode = d.AirlineCode;
         _flightDate = d.FlightDate;
         _linkedFlightId = d.ArrivalFlightId;
 
@@ -233,7 +233,8 @@ public partial class FlightEditPanel
                     _model.EquipmentWeight,
                     _model.CabinLuggage,
                     Blank(_model.ParkPositionCode),
-                    Blank(_model.StopAirportCode) ?? _model.AirportCode);
+                    Blank(_model.StopAirportCode) ?? _model.AirportCode,
+                    Blank(_model.AirlineCode));
                 response = await Flights.UpdateArrivalAsync(Id.Value, request);
             }
             else
@@ -272,7 +273,8 @@ public partial class FlightEditPanel
                     _model.EquipmentWeight,
                     _model.CabinLuggage,
                     Blank(_model.ParkPositionCode),
-                    Blank(_model.StopAirportCode) ?? _model.AirportCode);
+                    Blank(_model.StopAirportCode) ?? _model.AirportCode,
+                    Blank(_model.AirlineCode));
                 response = await Flights.UpdateDepartureAsync(Id.Value, request);
             }
 

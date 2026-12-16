@@ -141,6 +141,7 @@ public static class FlightEndpoints
             return result.Outcome switch
             {
                 UpdateFlightOutcome.NotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Arrival flight {id} not found."),
+                UpdateFlightOutcome.UnknownAirline => ApiResult.BadRequest(ctx, "UNKNOWN_AIRLINE", "The airline is not in the airline list."),
                 UpdateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
                     DuplicateMessage("An arrival")),
                 _ => ApiResult.Ok(ctx, result.Flight!),
@@ -163,6 +164,7 @@ public static class FlightEndpoints
             return result.Outcome switch
             {
                 UpdateFlightOutcome.NotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Departure flight {id} not found."),
+                UpdateFlightOutcome.UnknownAirline => ApiResult.BadRequest(ctx, "UNKNOWN_AIRLINE", "The airline is not in the airline list."),
                 UpdateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
                     DuplicateMessage("A departure")),
                 _ => ApiResult.Ok(ctx, result.Flight!),

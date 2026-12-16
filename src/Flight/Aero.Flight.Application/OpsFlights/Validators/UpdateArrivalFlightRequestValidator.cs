@@ -17,6 +17,7 @@ public sealed class UpdateArrivalFlightRequestValidator : AbstractValidator<Upda
         RuleFor(x => x.StatusCode).NotEmpty().MaximumLength(10);
         RuleFor(x => x.CallSign).MaximumLength(20);
         RuleFor(x => x.OperatingAirlineCode).MaximumLength(3);
+        RuleFor(x => x.AirlineCode).NotEmpty().MaximumLength(3).When(x => x.AirlineCode is not null);
         RuleFor(x => x.AircraftCode).MaximumLength(20);
         RuleFor(x => x.AircraftTypeCode).MaximumLength(10);
         RuleFor(x => x.TerminalCode).MaximumLength(10);

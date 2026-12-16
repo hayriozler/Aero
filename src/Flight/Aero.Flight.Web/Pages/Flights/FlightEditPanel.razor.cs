@@ -85,7 +85,6 @@ public partial class FlightEditPanel : IAsyncDisposable
     private DepartureFlightDetail? _departure;
 
     private string? _title;
-    private string _airlineCode = "";
     private DateOnly _flightDate;
     private long? _linkedFlightId;
     private string _storedStatus = "";

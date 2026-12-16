@@ -10,6 +10,7 @@ public partial class FlightEditPanel
         public TimeSpan? ScheduledTime { get; set; }
         public string AirportCode { get; set; } = "";
         public string CallSign { get; set; } = "";
+        public string AirlineCode { get; set; } = "";
         public string OperatingAirlineCode { get; set; } = "";
         public string FlightTypeCode { get; set; } = "";
         public string AircraftCode { get; set; } = "";

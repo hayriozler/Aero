@@ -35,4 +35,6 @@ public sealed record UpdateArrivalFlightRequest(
     decimal? EquipmentWeight = null,
     decimal? CabinLuggage = null,
     string? ParkPositionCode = null,
-    string? PreviousAirportCode = null);
+    string? PreviousAirportCode = null,
+    // The operator of the flight; null leaves it unchanged.
+    string? AirlineCode = null);

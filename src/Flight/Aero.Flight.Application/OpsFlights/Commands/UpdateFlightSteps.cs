@@ -1,5 +1,7 @@
+using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.OpsFlights.Commands;
 
@@ -33,6 +35,19 @@ internal sealed record CommonFlightUpdateFields(
 
 internal static class UpdateFlightSteps
 {
+    // The airline is a foreign key: an unknown code is refused here rather than by the database. The flight number, the
+    // linked flight and the number-per-day rule do not depend on it.
+    public static async Task<bool> TryApplyAirlineAsync(IFlightDbContext db, OpsFlight flight, string airlineCode, CancellationToken ct)
+    {
+        if (string.Equals(flight.AirlineCode, airlineCode, StringComparison.Ordinal))
+            return true;
+        if (!await db.Query<Airline>().AnyAsync(a => a.Id == airlineCode, ct))
+            return false;
+
+        flight.UpdateAirline(airlineCode);
+        return true;
+    }
+
     public static void ApplyFlightNumber(OpsFlight flight, string normalizedFlightNumber)
     {
         if (!string.Equals(flight.FlightNumber, normalizedFlightNumber, StringComparison.OrdinalIgnoreCase))

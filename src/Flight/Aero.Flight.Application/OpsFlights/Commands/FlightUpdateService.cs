@@ -40,6 +40,9 @@ public sealed class FlightUpdateService(
         if (identityChanged && await IsTaken())
             return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
 
+        if (r.AirlineCode is { } airline && !await UpdateFlightSteps.TryApplyAirlineAsync(db, flight, airline, ct))
+            return new UpdateFlightResult(UpdateFlightOutcome.UnknownAirline, null);
+
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
         UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);
         if (rescheduled)
@@ -80,6 +83,9 @@ public sealed class FlightUpdateService(
         Task<bool> IsTaken() => FlightDay.IsTakenAsync<DepartureFlight>(db, r.FlightNumber, flightDate, id, ct);
         if (identityChanged && await IsTaken())
             return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
+
+        if (r.AirlineCode is { } airline && !await UpdateFlightSteps.TryApplyAirlineAsync(db, flight, airline, ct))
+            return new UpdateFlightResult(UpdateFlightOutcome.UnknownAirline, null);
 
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
         UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);

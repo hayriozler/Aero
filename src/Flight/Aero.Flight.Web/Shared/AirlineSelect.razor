@@ -70,6 +70,8 @@ else
     private async Task<IEnumerable<string>> SearchAsync(string search, CancellationToken ct)
     {
         await _load;
+        // The client keeps the list for at most 5 seconds; ask again so a change shows up.
+        await LoadAsync();
         return AirlineOptions.Search(_airlines, search);
     }
 
