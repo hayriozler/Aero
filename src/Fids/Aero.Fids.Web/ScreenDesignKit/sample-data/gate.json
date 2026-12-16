@@ -5,14 +5,14 @@
   },
   "items": [
     {
-      "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001" } ],
+      "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9431", "airlineName": "Delta Air Lines" }, { "airlineCode": "VS", "flightNumber": "6001", "airlineName": "Virgin Atlantic" } ],
       "status": "BOARDING", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
       "gateCode": "D5", "gateStatus": "OPEN",
       "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
       "routeAirports": [ { "code": "DUB", "name": "Dublin", "countryName": "Ireland" }, { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" } ], "airlineName": "KLM"
     },
     {
-      "flightId": 1006, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1365" } ],
+      "flightId": 1006, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1365", "airlineName": "KLM" }, { "airlineCode": "AF", "flightNumber": "8265", "airlineName": "Air France" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T08:45:00+00:00", "scheduledTimeLocal": "09:45",
       "estimatedTime": "2026-12-05T09:00:00+00:00", "estimatedTimeLocal": "10:00",
       "gateCode": "D5",

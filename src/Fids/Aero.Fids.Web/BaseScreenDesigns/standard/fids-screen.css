@@ -374,3 +374,16 @@ html, body {
 }
 
 .desk__flight span[data-route] { white-space: nowrap; }
+
+/* A flight with code shares changes its number, airline name and logo (data-share in fids-screen.js): each keeps its
+   line and its room, so nothing beside it moves. */
+.desk__logo-box { flex: 0 0 auto; height: calc(var(--u) * 9); }
+
+.desk__airline[data-share] {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 1.2em;
+}
+
+.desk__flight span[data-share], .desk__next span[data-share] { min-width: 5.5em; white-space: nowrap; }

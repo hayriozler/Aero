@@ -1,6 +1,7 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
+using Aero.Flight.Domain.Ops.Resources;
 using Aero.Shared.Application;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
@@ -84,15 +85,28 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
             .Take(pageSize)
             .ToList();
         var iataCodes = await IataCodesAsync(pageRows, ct);
+        var arrivalShares = await CodeSharesAsync<OpsArrivalCodeShare>(pageRows.Select(p => p.Arrival?.Id), ct);
+        var departureShares = await CodeSharesAsync<OpsDepartureCodeShare>(pageRows.Select(p => p.Departure?.Id), ct);
         var items = pageRows
             .Select(p => Combine(p.Arrival, p.Departure, homeAirportCode) with
             {
+                ArrivalCodeShares = p.Arrival is { } arrival ? [.. arrivalShares[arrival.Id]] : null,
+                DepartureCodeShares = p.Departure is { } departure ? [.. departureShares[departure.Id]] : null,
                 ArrivalAirlineIataCode = p.Arrival is { } a ? iataCodes.GetValueOrDefault(a.AirlineCode) : null,
                 DepartureAirlineIataCode = p.Departure is { } d ? iataCodes.GetValueOrDefault(d.AirlineCode) : null,
             })
             .ToList();
 
         return new PagedResult<MergedFlightRow>(items, page, pageSize, totalCount);
+    }
+
+    private async Task<ILookup<long, FlightCodeShare>> CodeSharesAsync<TCodeShare>(IEnumerable<long?> flightIds, CancellationToken ct)
+        where TCodeShare : OpsCodeShare
+    {
+        var ids = flightIds.OfType<long>().ToList();
+        var rows = await db.Query<TCodeShare>().Where(c => ids.Contains(c.FlightId)).OrderBy(c => c.Id)
+            .Select(c => new { c.FlightId, c.AirlineCode, c.FlightNumber }).ToListAsync(ct);
+        return rows.ToLookup(c => c.FlightId, c => new FlightCodeShare(c.AirlineCode, c.FlightNumber));
     }
 
     private async Task<Dictionary<string, string>> IataCodesAsync(List<PairedRow> rows, CancellationToken ct)

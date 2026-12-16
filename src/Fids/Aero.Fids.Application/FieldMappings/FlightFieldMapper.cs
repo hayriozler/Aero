@@ -94,10 +94,23 @@ public sealed class FlightFieldMapper
     public string? ReadTenantTimeZone(JsonElement root) =>
         GetString(root, FidsFlightFields.TenantTimeZone, GetString(root, FidsFlightFields.FlightType, null));
 
+    // The operating designator first, then the code shares.
     private List<FidsFlightDesignator> BuildDesignators(JsonElement root, string? flightType)
     {
-        var airlineCodes = GetMultiValue(root, FidsFlightFields.DesignatorAirlineCodes, flightType);
-        var flightNumbers = GetMultiValue(root, FidsFlightFields.DesignatorFlightNumbers, flightType);
+        var designators = Designators(root, flightType, FidsFlightFields.DesignatorAirlineCodes, FidsFlightFields.DesignatorFlightNumbers);
+        if (designators.Count > 0)
+        {
+            var codeShares = Designators(root, flightType, FidsFlightFields.CodeShareAirlineCodes, FidsFlightFields.CodeShareFlightNumbers);
+            designators.AddRange(codeShares.Except(designators).ToList());
+        }
+
+        return designators;
+    }
+
+    private List<FidsFlightDesignator> Designators(JsonElement root, string? flightType, string airlineField, string numberField)
+    {
+        var airlineCodes = GetMultiValue(root, airlineField, flightType);
+        var flightNumbers = GetMultiValue(root, numberField, flightType);
 
         // Index i of both lists is the same array element. A null placeholder drops that designator
         // instead of shifting the later ones onto the wrong flight number.

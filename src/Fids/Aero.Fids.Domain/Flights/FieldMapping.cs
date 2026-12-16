@@ -7,6 +7,8 @@ public static class FidsFlightFields
 
     public const string DesignatorAirlineCodes = "DesignatorAirlineCodes";
     public const string DesignatorFlightNumbers = "DesignatorFlightNumbers";
+    public const string CodeShareAirlineCodes = "CodeShareAirlineCodes";
+    public const string CodeShareFlightNumbers = "CodeShareFlightNumbers";
 
     public const string FlightDate = "FlightDate";
     public const string Status = "Status";
@@ -32,7 +34,8 @@ public static class FidsFlightFields
 
     public static readonly IReadOnlyList<string> All =
     [
-        FlightId, FlightType, DesignatorAirlineCodes, DesignatorFlightNumbers, FlightDate, Status,
+        FlightId, FlightType, DesignatorAirlineCodes, DesignatorFlightNumbers, CodeShareAirlineCodes, CodeShareFlightNumbers,
+        FlightDate, Status,
         ScheduledTime, EstimatedTime, TerminalCode, RouteAirportCode, RouteViaAirportCode, TenantTimeZone,
         Gates, GateStatuses, Belts, BeltStatuses, Counters, CounterStatuses, CounterDisplayCodes, Spots, SpotStatuses,
     ];

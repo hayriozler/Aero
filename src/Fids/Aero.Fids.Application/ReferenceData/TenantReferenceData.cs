@@ -46,18 +46,30 @@ public sealed class TenantReferenceData(
     public ResourceInfo? FindResource(string displayType, string? code) =>
         code is null ? null : ResourcesOf(displayType).FirstOrDefault(r => string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The flight with the names screens show: route airport, its country, and the operating airline.</summary>
+    /// <summary>The flight with the names screens show: route airport, its country, and the airline of each designator.</summary>
     public FidsFlight Enrich(FidsFlight flight)
     {
         var airport = FindAirport(flight.RouteAirportCode);
-        var airline = FindAirline(flight.Designators.Count > 0 ? flight.Designators[0].AirlineCode : null);
+        var designators = DesignatorsOf(flight);
         return flight with
         {
             RouteAirportName = NameOf(airport?.DisplayName, airport?.Name),
             RouteCountryName = FindCountry(airport?.CountryCode)?.Name,
-            AirlineName = NameOf(airline?.DisplayName, airline?.Name),
+            AirlineName = designators.Count > 0 ? designators[0].AirlineName : null,
+            Designators = designators,
             RouteAirports = RouteAirportsOf(flight),
         };
+    }
+
+    // Like RouteAirportsOf: the same list when no name changed.
+    private IReadOnlyList<FidsFlightDesignator> DesignatorsOf(FidsFlight flight)
+    {
+        var designators = flight.Designators.Select(d =>
+        {
+            var airline = FindAirline(d.AirlineCode);
+            return d with { AirlineName = NameOf(airline?.DisplayName, airline?.Name) };
+        }).ToList();
+        return flight.Designators.SequenceEqual(designators) ? flight.Designators : designators;
     }
 
     // The list the flight already has when nothing in it changed: a flight is compared by its list reference, and a

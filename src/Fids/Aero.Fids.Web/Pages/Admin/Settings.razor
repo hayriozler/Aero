@@ -117,10 +117,11 @@
 </MudPaper>
 
 <MudPaper Class="pa-4 mb-4" Style="max-width:720px">
-    <MudText Typo="Typo.h6" Class="mb-1">Route airports</MudText>
+    <MudText Typo="Typo.h6" Class="mb-1">Rotation on screens</MudText>
     <MudText Typo="Typo.body2" Class="mb-3">
         A flight with more than one route airport (the origin and the airport before it, or the airport after it and the final
-        destination) shows them one after another. Screens pick up a new interval when they next connect.
+        destination) shows them one after another, and a flight with code shares shows its flight numbers with their airlines
+        the same way. Screens pick up a new interval when they next connect.
     </MudText>
 
     @if (_routeError is not null)
@@ -128,7 +129,7 @@
         <MudAlert Severity="Severity.Error" Class="mb-3">@_routeError</MudAlert>
     }
 
-    <MudNumericField T="int" @bind-Value="_routeSeconds" Label="Seconds per airport"
+    <MudNumericField T="int" @bind-Value="_routeSeconds" Label="Seconds per step"
                      Min="RouteRotation.MinSeconds" Max="RouteRotation.MaxSeconds"
                      HelperText="@($"{RouteRotation.MinSeconds} to {RouteRotation.MaxSeconds}")"
                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" Style="max-width:220px" />
@@ -216,7 +217,7 @@
         try
         {
             await SettingsService.SetRouteRotationSecondsAsync(_routeSeconds, CancellationToken.None);
-            Snackbar.Add("Route airport interval saved.", Severity.Success);
+            Snackbar.Add("Rotation interval saved.", Severity.Success);
         }
         catch (FidsValidationException ex)
         {

@@ -5,7 +5,7 @@
   },
   "items": [
     {
-      "flightId": 2001, "flightType": "Arrival", "designators": [ { "airlineCode": "KL", "flightNumber": "1002" } ],
+      "flightId": 2001, "flightType": "Arrival", "designators": [ { "airlineCode": "KL", "flightNumber": "1002", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9432", "airlineName": "Delta Air Lines" }, { "airlineCode": "KQ", "flightNumber": "1002", "airlineName": "Kenya Airways" } ],
       "status": "LANDED", "scheduledTime": "2026-12-05T07:05:00+00:00", "scheduledTimeLocal": "08:05",
       "estimatedTime": "2026-12-05T06:58:00+00:00", "estimatedTimeLocal": "07:58",
       "beltCode": "12", "beltStatus": "OPEN",
