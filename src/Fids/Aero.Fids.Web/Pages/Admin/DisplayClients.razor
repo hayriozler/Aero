@@ -53,7 +53,7 @@ else if (_reload is { Arrivals: { } arrivals, Departures: { } departures } reloa
 {
     <MudAlert Severity="@(reload.ReferenceRefreshed ? Severity.Success : Severity.Warning)" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _reload = null)">
         <div>
-            Reloaded scheduled passenger flights (type J) dated @reload.From.ToString("d MMM") and @reload.To.ToString("d MMM").
+            Reloaded scheduled passenger flights (type J) dated @reload.From.ToString("d MMM") to @reload.To.ToString("d MMM").
             @if (!reload.ReferenceRefreshed)
             {
                 <span>The reference data (names) could not be refreshed.</span>

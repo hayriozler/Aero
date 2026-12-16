@@ -170,7 +170,7 @@ public class FlightBoardBootstrapperTests
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
 
         var url = Assert.Single(f.Api.FlightUrls);
-        Assert.Contains("fromDate=2026-12-03", url);
+        Assert.Contains("fromDate=2026-12-02&toDate=2026-12-04", url);
         Assert.DoesNotContain("statuses=", url);
         Assert.Equal("Europe/Istanbul", f.Zones.Get(_tenantId));
     }
@@ -282,10 +282,34 @@ public class FlightBoardBootstrapperTests
     }
 
     [Fact]
+    public async Task Flights_dated_yesterday_are_loaded_and_the_board_rule_keeps_those_timed_today()
+    {
+        var yesterday = new DateOnly(2026, 12, 1);
+        var timedToday = Arrival(100) with { FlightDate = yesterday };
+        var timedYesterday = Arrival(101) with { FlightDate = yesterday, Sta = _now.AddDays(-1) };
+
+        var f = await Loaded(timedToday, timedYesterday);
+
+        Assert.Contains("fromDate=2026-12-01", Assert.Single(f.Api.FlightUrls));
+        Assert.Equal(100, Assert.Single(f.Store.GetAll(_tenantId)).FlightId);
+
+        var result = await Reload(f);
+
+        Assert.Equal(yesterday, result.From);
+        Assert.Equal(new BoardReloadCounts(2, 1, 0, 1, 0), result.Arrivals);
+        Assert.Equal(100, Assert.Single(f.Store.GetAll(_tenantId)).FlightId);
+
+        f.Api.Rows = _ => [];
+        await Reload(f);
+
+        Assert.Empty(f.Store.GetAll(_tenantId)); // yesterday was asked for, so a flight missing from the answer is gone
+    }
+
+    [Fact]
     public async Task A_reload_keeps_a_flight_of_a_day_it_does_not_ask_for()
     {
         var f = await Loaded();
-        f.Store.Apply(_tenantId, Flights.Make(300, flightDate: new DateOnly(2026, 12, 1), estimated: _now.AddHours(1)));
+        f.Store.Apply(_tenantId, Flights.Make(300, flightDate: new DateOnly(2026, 11, 30), estimated: _now.AddHours(1)));
 
         await Reload(f);
 

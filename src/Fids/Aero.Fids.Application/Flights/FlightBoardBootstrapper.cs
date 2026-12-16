@@ -108,9 +108,9 @@ public sealed class FlightBoardBootstrapper(
 
         while (true)
         {
-            // The window matches FlightBoardStore.IsOnBoard (today and tomorrow in the tenant time zone). No status filter:
+            // Yesterday too: a flight dated then can be timed today, and FlightBoardStore.IsOnBoard decides. No status filter:
             // the live path takes every status, and a restart must not lose boarding or delayed flights.
-            var url = $"/{tenantId}/api/flights?fromDate={today:yyyy-MM-dd}&toDate={today.AddDays(1):yyyy-MM-dd}" +
+            var url = $"/{tenantId}/api/flights?fromDate={today.AddDays(-1):yyyy-MM-dd}&toDate={today.AddDays(1):yyyy-MM-dd}" +
                 $"&direction={flightType}&{QueryString("flightType", _wantedFlightTypeCodes)}" +
                 $"&page={page}&pageSize={_pageSize}";
 
@@ -179,7 +179,7 @@ public sealed class FlightBoardBootstrapper(
             var arrivals = await FetchAsync(tenantId, FlightTypes.Arrival, session, today, reference, statusMapper, flights.Add, ct);
             var departures = await FetchAsync(tenantId, FlightTypes.Departure, session, today, reference, statusMapper, flights.Add, ct);
 
-            var merge = store.Merge(changes, flights, today, today.AddDays(1));
+            var merge = store.Merge(changes, flights, today.AddDays(-1), today.AddDays(1));
             // Flights that stayed as a live update left them get the new reference names too.
             store.Refresh(tenantId, reference.Enrich);
             foreach (var flightType in flightTypes)
@@ -194,7 +194,7 @@ public sealed class FlightBoardBootstrapper(
                 fetched.Incomplete);
 
             var result = new BoardReloadResult(
-                referenceRefreshed, null, today, today.AddDays(1),
+                referenceRefreshed, null, today.AddDays(-1), today.AddDays(1),
                 Counts(FlightTypes.Arrival, arrivals), Counts(FlightTypes.Departure, departures), merge.Previous);
             logger.LogInformation(
                 "Reloaded the boards of tenant {TenantId}: arrivals {Arrivals}, departures {Departures}.",
