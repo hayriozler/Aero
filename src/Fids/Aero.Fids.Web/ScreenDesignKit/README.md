@@ -136,6 +136,21 @@ where it stands and give the place a fixed height and `white-space: nowrap`, so 
 comes. A design that ignores all this keeps working: `routeAirportCode`, `routeAirportName` and `routeCountryName` are still
 there and tell the final destination of a departure and the origin of an arrival, as before.
 
+### `FidsClient.designators(item)`, `designatorAt(item, step)`
+
+A flight with code shares is sold under several flight numbers: the operating one and the code shares. The screen shows them one
+after another, with the airline name and logo of the number on the screen.
+
+```js
+FidsClient.designators(flight);          // [{ airlineCode, flightNumber, airlineName }, ...], the operating one first; always at least one
+FidsClient.designatorAt(flight, step);   // the designator of a step, wrapping around
+```
+
+Use the step of `routeRotation`, the same for every flight and for route airports and flight numbers, so that everything changes
+together. `airlineName` is missing when the airline is not in the reference data; show the code then. Take the logo from
+`airlineCode` of the same designator, keep a fixed space for it (an airline may have none) and give the number and name one line.
+A design that ignores this keeps working: `designators` and `airlineName` mean what they did.
+
 ## Messages
 
 | Callback | When | Data |
@@ -157,7 +172,7 @@ there and tell the final destination of a departure and the origin of an arrival
 | `terminalCode`, `terminalName` | The terminal of the screen's resource, when known. |
 | `remarkColors` | `{ ok, info, warn, alert, muted }`: the colour (`#rrggbb`) the airport chose for each remark tone in Settings. Apply them to the page, as the standard design does with CSS variables. |
 | `texts` | Every word of the standard design, by key (`CANCELLED`, `DELAYED`, `TITLE_DEPARTURES`, `COL_FLIGHT`, `GATE_SIDE_1`, ...), in the language of the screen. A design may use these keys or bring its own wording. See Languages below. |
-| `routeRotationSeconds` | How many seconds each airport of a flight with more than one route airport stays on the screen (Settings, Route airports; 3 by default, 2 to 60). A sample without it uses 3. |
+| `routeRotationSeconds` | How many seconds each airport of a flight with more than one route airport, and each flight number of a flight with code shares, stays on the screen (Settings, Rotation on screens; 3 by default, 2 to 60). A sample without it uses 3. |
 | `language`, `rightToLeft` | The code of that language (`en`, `tr`, `ar`, or one the airport added) and whether it is written right to left. |
 
 Fields without a value are left out of every message.
@@ -192,7 +207,8 @@ For your design to handle any language:
 
 Times are sent twice: `scheduledTime` / `estimatedTime` as ISO 8601 in UTC, and `scheduledTimeLocal` /
 `estimatedTimeLocal` as `HH:mm` in the airport's time. Show the local ones.
-`designators` holds the flight number first and its code-shares after it: `[{ "airlineCode": "KL", "flightNumber": "1001" }, ...]`.
+`designators` holds the operating flight number first and its code shares after it:
+`[{ "airlineCode": "KL", "flightNumber": "1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9431", "airlineName": "Delta Air Lines" }]`.
 
 Flight `status`: `SCHEDULED`, `BOARDING`, `DEPARTED`, `LANDED`, `CANCELLED`, `DIVERTED`, `UNKNOWN`.
 Resource status (gate, counter, belt): `OPEN`, `CLOSED`, `UNKNOWN`, or missing when not known.
@@ -208,7 +224,7 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 |---|---|
 | `flightId` | Unique per flight. |
 | `flightType` | `Departure` or `Arrival`. |
-| `designators` | Flight number and code-shares. |
+| `designators` | Operating flight number and code shares, each with its `airlineName`. Use `FidsClient.designatorAt(item, step)`. |
 | `status` | Flight status. |
 | `scheduledTime`, `scheduledTimeLocal` | Scheduled time. |
 | `estimatedTime`, `estimatedTimeLocal` | Estimated time, when there is one. |

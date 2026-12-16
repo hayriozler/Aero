@@ -22,8 +22,8 @@
     var items = [];
     var rowsPerScreen = params.rows || DEFAULT_ROWS;
     var rowsLaidOut = false;
-    // A flight with more than one route airport shows them one after another. The step is the same for every flight, the
-    // timer is started by displayInfo (its routeRotationSeconds is set in Settings), and nothing comes from the server.
+    // A flight with more than one route airport, or with code shares, shows them one after another. The step is the same
+    // for every flight and for both, so they change together; the timer is started by displayInfo (its routeRotationSeconds is set in Settings), and nothing comes from the server.
     var routeStep = 0;
     var stopRouteRotation = null;
 
@@ -69,9 +69,49 @@
         el('date').textContent = airportDate.date(now);
     }
 
-    function designators(list) {
-        if (!list || list.length === 0) return '';
-        return list.map(function (d) { return d.airlineCode + ' ' + d.flightNumber; }).join(' / ');
+    // The designator of the current rotation step: the operating flight, then its code shares. The airline name and
+    // logo shown with it are those of the same step.
+    function designatorOf(f) {
+        return FidsClient.designatorAt(f, routeStep);
+    }
+
+    function flightNumberOf(f) {
+        var d = designatorOf(f);
+        return (d.airlineCode + ' ' + d.flightNumber).trim();
+    }
+
+    function airlineOf(f) {
+        var d = designatorOf(f);
+        return d.airlineName || d.airlineCode;
+    }
+
+    function hasShares(f) {
+        return !!f.designators && f.designators.length > 1;
+    }
+
+    function shareMark(f, part) {
+        return hasShares(f) ? ' data-share="' + part + '" data-flight="' + esc(f.flightId) + '"' : '';
+    }
+
+    // What an element of each part shows of the current designator.
+    var SHARE_PARTS = {
+        number: function (f) { return ltr(flightNumberOf(f)); },
+        airline: function (f) { return bdi(airlineOf(f)); },
+        // Gate and belt screens: the flight number with the airline's name beside it.
+        title: function (f) {
+            var name = designatorOf(f).airlineName;
+            return ltr(flightNumberOf(f)) + (name ? ' <span class="desk__airline-name">' + bdi(name) + '</span>' : '');
+        },
+        logo: function (f) { return logoImg(designatorOf(f).airlineCode); }
+    };
+
+    function shareHtml(f, part, tag, cls) {
+        return '<' + tag + (cls ? ' class="' + cls + '"' : '') + shareMark(f, part) + '>' + SHARE_PARTS[part](f) + '</' + tag + '>';
+    }
+
+    // The logo of a flight with code shares sits in a box of the logo's height, so an airline without a logo moves nothing.
+    function logoHtml(f) {
+        return hasShares(f) ? shareHtml(f, 'logo', 'div', 'desk__logo-box') : SHARE_PARTS.logo(f);
     }
 
     // City or airport name from the Flight reference data; the code when it is not known. For a flight with more than one
@@ -85,19 +125,23 @@
         return FidsClient.routeAirportAt(f, routeStep).countryName || '';
     }
 
-    function hasRotation(f) {
+    function hasRoute(f) {
         return !!f.routeAirports && f.routeAirports.length > 1;
+    }
+
+    function hasRotation(f) {
+        return hasRoute(f) || hasShares(f);
     }
 
     // The place of a flight as markup. A flight with several airports is marked so that the rotation can change its text
     // where it stands: the row, its height and its neighbours are not drawn again.
     function placeHtml(f, tag, cls) {
-        var mark = hasRotation(f) ? ' data-route="place" data-flight="' + esc(f.flightId) + '"' : '';
+        var mark = hasRoute(f) ? ' data-route="place" data-flight="' + esc(f.flightId) + '"' : '';
         return '<' + tag + (cls ? ' class="' + cls + '"' : '') + mark + '>' + bdi(placeOf(f)) + '</' + tag + '>';
     }
 
-    // Writes the place and country of the current step into the marked elements.
-    function refreshRoutes() {
+    // Writes the place, country and designator of the current step into the marked elements.
+    function refreshRotations() {
         var byId = {};
         items.forEach(function (f) { byId[f.flightId] = f; });
         Array.prototype.forEach.call(document.querySelectorAll('[data-route]'), function (node) {
@@ -109,6 +153,10 @@
                 case 'counterNext': node.textContent = counterNextText(f); break;
             }
         });
+        Array.prototype.forEach.call(document.querySelectorAll('[data-share]'), function (node) {
+            var f = byId[node.getAttribute('data-flight')];
+            if (f) node.innerHTML = SHARE_PARTS[node.getAttribute('data-share')](f);
+        });
     }
 
     function startRouteRotation() {
@@ -116,27 +164,19 @@
         routeStep = 0;
         stopRouteRotation = FidsClient.routeRotation(info, function (step) {
             routeStep = step;
-            if (items.some(hasRotation)) refreshRoutes();
+            if (items.some(hasRotation)) refreshRotations();
         });
     }
 
     function countryHtml(f) {
         var any = FidsClient.routeAirports(f).some(function (a) { return a.countryName; });
         if (!any) return '';
-        var mark = hasRotation(f) ? ' data-route="country" data-flight="' + esc(f.flightId) + '"' : '';
+        var mark = hasRoute(f) ? ' data-route="country" data-flight="' + esc(f.flightId) + '"' : '';
         return '<div class="desk__country"' + mark + '>' + bdi(countryOf(f)) + '</div>';
     }
 
     function counterNextText(f) {
-        return T('COUNTER_NEXT_FLIGHT', { flight: isolate(designators(f.designators), true), place: isolate(placeOf(f)), time: f.scheduledTimeLocal });
-    }
-
-    function airlineOf(f) {
-        return f.airlineName || mainAirline(f.designators);
-    }
-
-    function mainAirline(list) {
-        return list && list.length > 0 ? list[0].airlineCode : '';
+        return T('COUNTER_NEXT_FLIGHT', { flight: isolate(flightNumberOf(f), true), place: isolate(placeOf(f)), time: f.scheduledTimeLocal });
     }
 
     function isLate(item) {
@@ -229,7 +269,7 @@
         return '<tr' + cancelled + '>' +
             '<td class="c-time">' + ltr(f.scheduledTimeLocal) + '</td>' +
             placeHtml(f, 'td', 'c-place') +
-            '<td class="c-flight">' + ltr(designators(f.designators)) + '</td>' +
+            shareHtml(f, 'number', 'td', 'c-flight') +
             '<td class="c-res">' + (res ? '<span class="chip">' + ltr(res) + '</span>' : '') + '</td>' +
             (dep ? '<td class="c-gate">' + ltr(gate) + '</td>' : '') +
             '<td class="c-remark remark--' + remark.tone + '">' + esc(remark.text) + '</td>' +
@@ -295,8 +335,8 @@
         if (flights.length === 0) return '';
         return '<div class="desk__next"><h3>' + esc(title) + '</h3>' +
             flights.slice(0, 4).map(function (f) {
-                return '<div><span>' + ltr(f.scheduledTimeLocal) + '</span><span>' + ltr(designators(f.designators)) +
-                    '</span>' + placeHtml(f, 'span') + '</div>';
+                return '<div><span>' + ltr(f.scheduledTimeLocal) + '</span>' + shareHtml(f, 'number', 'span') +
+                    placeHtml(f, 'span') + '</div>';
             }).join('') + '</div>';
     }
 
@@ -309,10 +349,10 @@
         var main;
         if (current) {
             main = '<div class="desk__main desk__main--open">' +
-                logoImg(mainAirline(current.designators)) +
-                '<div class="desk__airline">' + bdi(airlineOf(current)) + '</div>' +
+                logoHtml(current) +
+                shareHtml(current, 'airline', 'div', 'desk__airline') +
                 '<div class="desk__service">' + esc(current.counterDisplayCode || T('TITLE_CHECKIN')) + '</div>' +
-                '<div class="desk__flight"><span>' + ltr(designators(current.designators)) + '</span>' + placeHtml(current, 'span') +
+                '<div class="desk__flight">' + shareHtml(current, 'number', 'span') + placeHtml(current, 'span') +
                 '<span class="muted">' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
                 (isLate(current) ? '<span class="remark--alert">' + esc(T('DELAYED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
                 '</div>';
@@ -344,9 +384,8 @@
         if (current) {
             var status = remarkOf(current.remark);
             main = '<div class="desk__main desk__main--open">' +
-                logoImg(mainAirline(current.designators)) +
-                '<div class="desk__airline">' + ltr(designators(current.designators)) +
-                (current.airlineName ? ' <span class="desk__airline-name">' + bdi(current.airlineName) + '</span>' : '') + '</div>' +
+                logoHtml(current) +
+                shareHtml(current, 'title', 'div', 'desk__airline') +
                 placeHtml(current, 'div', 'desk__service') +
                 countryHtml(current) +
                 '<div class="desk__flight"><span>' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
@@ -377,9 +416,8 @@
         if (current) {
             var status = remarkOf(current.remark);
             main = '<div class="desk__main desk__main--open">' +
-                logoImg(mainAirline(current.designators)) +
-                '<div class="desk__airline">' + ltr(designators(current.designators)) +
-                (current.airlineName ? ' <span class="desk__airline-name">' + bdi(current.airlineName) + '</span>' : '') + '</div>' +
+                logoHtml(current) +
+                shareHtml(current, 'title', 'div', 'desk__airline') +
                 placeHtml(current, 'div', 'desk__service') +
                 countryHtml(current) +
                 '<div class="desk__flight"><span>' + esc(T(arrival ? 'LABEL_ARRIVAL' : 'LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +

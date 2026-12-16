@@ -99,6 +99,18 @@ public class FlightBoardBootstrapperTests
     }
 
     [Fact]
+    public async Task Loaded_flights_carry_their_code_shares_after_the_operating_designator()
+    {
+        var f = new Fixture();
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [new FidsFlightDesignator("TK", "100", "Turkish Airlines"), new FidsFlightDesignator("LH", "900")],
+            Assert.Single(f.Store.GetAll(_tenantId)).Designators);
+    }
+
+    [Fact]
     public async Task A_board_still_loads_with_codes_when_the_reference_data_cannot_be_read()
     {
         var f = new Fixture();
@@ -241,7 +253,8 @@ public class FlightBoardBootstrapperTests
 
             var row = new MergedFlightRow(
                 100, null, "TK100", "TK", "100", null, null, new DateOnly(2026, 12, 2), "SKD", null,
-                _now, null, null, null, null, "ESB", null, "A1", null, null, null, null, null, null, null, null, null);
+                _now, null, null, null, null, "ESB", null, "A1", null, null, null, null, null, null, null, null, null,
+                ArrivalCodeShares: [new MergedCodeShare("LH", "900")]);
             return Json(new { Data = new[] { row }, Pagination = new { Page = 1, PageSize = 1000, TotalCount = 1, TotalPages = 1 } });
         }
 

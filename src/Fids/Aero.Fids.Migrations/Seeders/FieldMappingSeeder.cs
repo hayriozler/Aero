@@ -13,6 +13,8 @@ internal sealed partial class FieldMappingSeeder(FidsDbContext db, ILogger<Field
         (FidsFlightFields.FlightType, null, "flightType"),
         (FidsFlightFields.DesignatorAirlineCodes, null, "flight.airlineCode"),
         (FidsFlightFields.DesignatorFlightNumbers, null, "flight.flightNumber"),
+        (FidsFlightFields.CodeShareAirlineCodes, null, "flight.codeShares[].airlineCode"),
+        (FidsFlightFields.CodeShareFlightNumbers, null, "flight.codeShares[].flightNumber"),
         (FidsFlightFields.FlightDate, null, "flight.flightDate"),
         (FidsFlightFields.Status, null, "flight.status"),
         (FidsFlightFields.ScheduledTime, "Arrival", "flight.sta"),

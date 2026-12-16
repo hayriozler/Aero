@@ -554,8 +554,28 @@ window.FidsClient = (function () {
         return function () { clearInterval(timer); };
     }
 
+    // The designators a flight is shown under, the operating one first and then its code shares, as
+    // [{ airlineCode, flightNumber, airlineName }]. Always at least one, so a design can use this for every item.
+    function designators(item) {
+        var list = item && item.designators && item.designators.length > 0 ? item.designators : [{ airlineCode: '', flightNumber: '' }];
+        return list.map(function (d, i) {
+            return {
+                airlineCode: d.airlineCode, flightNumber: d.flightNumber,
+                airlineName: d.airlineName || (i === 0 && item ? item.airlineName : undefined)
+            };
+        });
+    }
+
+    // The designator to show at a rotation step (the step of routeRotation): step 0 is the operating one, and it wraps around.
+    function designatorAt(item, step) {
+        var list = designators(item);
+        var n = Math.floor(step) || 0;
+        return list[((n % list.length) + list.length) % list.length];
+    }
+
     return {
         version: '1', connect: connect, params: params, clock: clock, locale: locale, bankSlice: bankSlice,
-        routeAirports: routeAirports, routeAirportAt: routeAirportAt, routeRotation: routeRotation
+        routeAirports: routeAirports, routeAirportAt: routeAirportAt, routeRotation: routeRotation,
+        designators: designators, designatorAt: designatorAt
     };
 })();

@@ -37,4 +37,9 @@ public sealed record MergedFlightRow(
     string? DepartureAirlineIataCode = null,
     // The last stop before this airport and the next one after it; the origin / destination itself for a direct flight.
     string? PreviousAirportCode = null,
-    string? NextAirportCode = null);
+    string? NextAirportCode = null,
+    // The other designators the movement is sold under, in the order they were added.
+    IReadOnlyList<FlightCodeShare>? ArrivalCodeShares = null,
+    IReadOnlyList<FlightCodeShare>? DepartureCodeShares = null);
+
+public sealed record FlightCodeShare(string AirlineCode, string FlightNumber);

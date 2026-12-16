@@ -203,6 +203,28 @@ public class RouteAirportsTests
         Assert.All(airports.SelectMany(a => a.EnumerateArray()), a => Assert.False(string.IsNullOrEmpty(a.GetProperty("name").GetString())));
     }
 
+    [Theory]
+    [InlineData(DisplayClientTypes.DepartureFlightList, "departures.json")]
+    [InlineData(DisplayClientTypes.ArrivalFlightList, "arrivals.json")]
+    [InlineData(DisplayClientTypes.Counter, "counter.json")]
+    [InlineData(DisplayClientTypes.Gate, "gate.json")]
+    [InlineData(DisplayClientTypes.ArrivalBelt, "belt.json")]
+    public void The_download_rotates_code_shares_and_its_sample_data_has_them(string screenType, string sample)
+    {
+        var files = Download(screenType);
+
+        Assert.Contains("data-share", Text(files, "fids-screen.js"));
+        Assert.Contains("FidsClient.designatorAt", Text(files, "fids-screen.js"));
+        Assert.Contains("[data-share]", Text(files, "fids-screen.css"));
+        Assert.Contains("designatorAt", Text(files, "sdk/v1/fids-client.js"));
+        Assert.Contains("FidsClient.designatorAt", Text(files, "README.md"));
+
+        using var data = JsonDocument.Parse(files["sample-data/" + sample]);
+        var designators = data.RootElement.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("designators")).ToList();
+        Assert.Contains(designators, list => list.GetArrayLength() > 1);
+        Assert.All(designators.SelectMany(l => l.EnumerateArray()), d => Assert.False(string.IsNullOrEmpty(d.GetProperty("airlineName").GetString())));
+    }
+
     [Fact]
     public void The_download_documents_the_airports_the_helpers_and_the_setting()
     {

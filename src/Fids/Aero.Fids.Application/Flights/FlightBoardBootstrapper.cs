@@ -145,7 +145,11 @@ public sealed class FlightBoardBootstrapper(
         return new FidsFlight(
             id.Value,
             flightType,
-            [new FidsFlightDesignator(airlineCode, flightNumber)],
+            [
+                new FidsFlightDesignator(airlineCode, flightNumber),
+                .. ((isArrival ? row.ArrivalCodeShares : row.DepartureCodeShares) ?? [])
+                    .Select(c => new FidsFlightDesignator(c.AirlineCode, c.FlightNumber)),
+            ],
             row.FlightDate,
             statusMapper.MapFlightStatus(status, flightType),
             scheduledTime ?? DateTimeOffset.UtcNow,

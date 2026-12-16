@@ -99,16 +99,16 @@ function screen(type, items, extra = {}) {
         getElementById: element,
         documentElement: { style: { setProperty() {} } },
         title: '',
-        querySelectorAll() {
+        querySelectorAll(selector) {
+            const attribute = selector.slice(1, -1);
             const found = [];
-            const re = /<(\w+)([^>]*data-route="(\w+)"[^>]*data-flight="(\d+)"[^>]*)>(.*?)<\/\1>/g;
+            const re = new RegExp('<(\\w+)([^>]*' + attribute + '="(\\w+)"[^>]*data-flight="(\\d+)"[^>]*)>', 'g');
             for (let m; (m = re.exec(body.innerHTML));) {
-                const whole = m[0], kind = m[3], flight = m[4], opening = whole.slice(0, whole.indexOf('>') + 1), closing = '</' + m[1] + '>';
-                const write = inner => { body.innerHTML = body.innerHTML.replace(whole, opening + inner + closing); };
+                const tag = m[1], kind = m[3], flight = m[4], index = found.length;
                 found.push({
-                    getAttribute: name => ({ 'data-route': kind, 'data-flight': flight })[name],
-                    set innerHTML(value) { write(value); },
-                    set textContent(value) { write(value.replace(/&/g, '&amp;').replace(/</g, '&lt;')); },
+                    getAttribute: name => ({ [attribute]: kind, 'data-flight': flight })[name],
+                    set innerHTML(value) { write(attribute, index, tag, value); },
+                    set textContent(value) { write(attribute, index, tag, value.replace(/&/g, '&amp;').replace(/</g, '&lt;')); },
                 });
             }
             return found;
@@ -117,6 +117,21 @@ function screen(type, items, extra = {}) {
     };
     page.addEventListener = () => {};
     page.getComputedStyle = () => ({});
+    // Replaces what is inside the nth marked element, up to its own closing tag (a marked element may hold others).
+    function write(attribute, index, tag, inner) {
+        const re = new RegExp('<' + tag + '[^>]*' + attribute + '="[^>]*>', 'g');
+        const all = [...body.innerHTML.matchAll(new RegExp('<\\w+[^>]*' + attribute + '="[^>]*>', 'g'))];
+        const from = all[index].index + all[index][0].length;
+        const tags = new RegExp('<(/?)' + tag + '\\b[^>]*>', 'g');
+        tags.lastIndex = from;
+        let depth = 0, m;
+        while ((m = tags.exec(body.innerHTML))) {
+            if (!m[1]) depth += 1;
+            else if (depth === 0) break;
+            else depth -= 1;
+        }
+        body.innerHTML = body.innerHTML.slice(0, from) + inner + body.innerHTML.slice(m.index);
+    }
     let hooks;
     page.FidsClient.connect = options => { hooks = options; };
     vm.runInContext(design, page);
@@ -192,4 +207,65 @@ test('a new displayInfo starts the rotation again from the first airport with th
     assert.strictEqual(s.page.live().length, 1, 'the old timer is stopped');
     assert.strictEqual(s.page.live()[0].ms, 4000);
     assert.match(s.body.innerHTML, /<bdi>Lyon<\/bdi>/);
+});
+
+const shared = (extra = {}) => Object.assign({
+    designators: [
+        { airlineCode: 'KL', flightNumber: '1001', airlineName: 'KLM' },
+        { airlineCode: 'DL', flightNumber: '9431', airlineName: 'Delta Air Lines' },
+    ], airlineName: 'KLM', routeAirports: viaFlight.routeAirports,
+}, extra);
+
+test('designatorAt goes through the operating flight and its code shares and wraps around', () => {
+    const { FidsClient } = load();
+
+    assert.deepStrictEqual([0, 1, 2, -1].map(step => FidsClient.designatorAt(shared(), step).flightNumber), ['1001', '9431', '1001', '9431']);
+    assert.strictEqual(FidsClient.designatorAt({ designators: [{ airlineCode: 'TK', flightNumber: '1' }], airlineName: 'Turkish' }, 5).airlineName, 'Turkish');
+    assert.strictEqual(FidsClient.designatorAt({ designators: [] }, 1).flightNumber, '');
+});
+
+test('a flight list shows one flight number at a time and changes it together with the airport', () => {
+    const s = screen('DepartureFlightList', [rowOf('BCN', 'Barcelona', 2, shared()), rowOf('IST', 'Istanbul', 1)]);
+
+    assert.match(s.body.innerHTML, /data-share="number" data-flight="2"><bdi dir="ltr">KL 1001<\/bdi>/);
+    assert.doesNotMatch(s.body.innerHTML, /DL 9431/);
+    assert.match(s.body.innerHTML, /<bdi>Lyon<\/bdi>/);
+
+    s.step(1);
+    assert.match(s.body.innerHTML, /<bdi dir="ltr">DL 9431<\/bdi>/);
+    assert.doesNotMatch(s.body.innerHTML, /KL 1001/);
+    assert.match(s.body.innerHTML, /<bdi>Barcelona<\/bdi>/);
+    assert.match(s.body.innerHTML, /<bdi dir="ltr">KL 1<\/bdi>/);
+
+    s.step(1);
+    assert.match(s.body.innerHTML, /<bdi dir="ltr">KL 1001<\/bdi>/);
+});
+
+for (const [type, extra, name] of [
+    ['Counter', { counterStatus: 'OPEN' }, 'data-share="airline" data-flight="2"><bdi>Delta Air Lines</bdi>'],
+    ['Gate', { gateCode: 'D5' }, 'data-share="title" data-flight="2"><bdi dir="ltr">DL 9431</bdi> <span class="desk__airline-name"><bdi>Delta Air Lines</bdi>'],
+    ['ArrivalBelt', { flightType: 'Arrival', beltStatus: 'OPEN' }, 'data-share="title" data-flight="2"><bdi dir="ltr">DL 9431</bdi>'],
+]) {
+    test(type + ' screen changes the number, the airline name and the logo together', () => {
+        const s = screen(type, [rowOf('BCN', 'Barcelona', 2, shared(extra))]);
+        assert.match(s.body.innerHTML, /data-share="logo" data-flight="2"><img [^>]*\/airlines\/KL\/lg/);
+
+        s.step(1);
+
+        assert.ok(s.body.innerHTML.includes(name), s.body.innerHTML);
+        assert.match(s.body.innerHTML, /\/airlines\/DL\/lg/);
+        assert.doesNotMatch(s.body.innerHTML, /\/airlines\/KL\/lg|KL 1001/);
+    });
+}
+
+test('the lists of later flights and a closed counter show code shares too', () => {
+    const open = rowOf('IST', 'Istanbul', 1, { gateCode: 'D5' });
+    const later = rowOf('BCN', 'Barcelona', 2, shared({ gateCode: 'D5', scheduledTime: '2026-12-05T09:10:00+00:00' }));
+    const gate = screen('Gate', [open, later]);
+    gate.step(1);
+    assert.match(gate.body.innerHTML, /desk__next.*data-share="number" data-flight="2"><bdi dir="ltr">DL 9431/);
+
+    const counter = screen('Counter', [rowOf('BCN', 'Barcelona', 2, shared({ routeAirports: undefined, counterStatus: 'CLOSED' }))]);
+    counter.step(1);
+    assert.match(counter.body.innerHTML, /Next .*DL 9431.* to .*Barcelona/);
 });

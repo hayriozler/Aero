@@ -92,6 +92,13 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 if (parkPosition.DepartureFlightId is { } departureFlightId)
                     GroupFor(typeof(DepartureFlight), departureFlightId).TrackParkPosition(entry, parkPosition);
             }
+            else if (entry.Entity is OpsCodeShare codeShare && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            {
+                // A new flight's code shares have no flight id yet; they are read from the flight itself.
+                if (codeShare.FlightId > 0)
+                    GroupFor(codeShare is OpsArrivalCodeShare ? typeof(ArrivalFlight) : typeof(DepartureFlight), codeShare.FlightId)
+                        .CodeShares.Add((entry.State, codeShare));
+            }
             else if (entry.Entity is OpsPassenger passenger && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             {
                 var flightType = passenger is OpsArrivalPassenger ? typeof(ArrivalFlight) : typeof(DepartureFlight);
@@ -131,6 +138,9 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 (false, true, _) => RoutingKeys.Outbound.FlightDepartureCreated,
                 (false, false, _) => RoutingKeys.Outbound.FlightDepartureUpdated,
             };
+
+            if (!group.IsNew && !group.IsDeleted)
+                group.Snapshot["codeShares"] = CodeSharesOf(CurrentCodeShares(stored, flightId, isArrival, group));
 
             if (allowDbFallback && !group.IsDeleted)
                 PopulateCurrentResources(stored, flightType, flightId, isArrival, group);
@@ -191,6 +201,15 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         var parkPositions = stored.ParkPositions(flightType == typeof(ArrivalFlight), flightId);
         group.ParkPositionsResources = group.ToResourceChanged(MergeEntities(parkPositions, group.ParkPositions, r => r.Id));
     }
+
+    // Every event carries all code shares: a receiver replaces what it knows about the flight with the event.
+    private static IEnumerable<OpsCodeShare> CurrentCodeShares(StoredRows stored, long flightId, bool isArrival, FlightEventGroup group) =>
+        isArrival
+            ? BuildCurrentEntities<OpsArrivalCodeShare>(stored, flightId, group.CodeShares).After.Select(r => r.Entity)
+            : BuildCurrentEntities<OpsDepartureCodeShare>(stored, flightId, group.CodeShares).After.Select(r => r.Entity);
+
+    private static List<object> CodeSharesOf(IEnumerable<OpsCodeShare> codeShares) =>
+        [.. codeShares.Select(c => new { c.AirlineCode, c.FlightNumber })];
 
     // The flight-level rollups (e.g. counterBegin) change when only a resource row changes, so report them as flight changes too.
     private static void ApplyRollup<TResource>(
@@ -303,6 +322,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
 
         if (flight is ArrivalFlight arrival)
         {
+            snapshot["codeShares"] = CodeSharesOf(arrival.CodeShares);
             snapshot["gates"] = arrival.Gates;
             snapshot["gateStatusCode"] = arrival.GateStatusCode;
             snapshot["deboardingBegin"] = arrival.DeboardingBegin;
@@ -314,6 +334,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         }
         else if (flight is DepartureFlight departure)
         {
+            snapshot["codeShares"] = CodeSharesOf(departure.CodeShares);
             snapshot["gates"] = departure.Gates;
             snapshot["gateStatusCode"] = departure.GateStatusCode;
             snapshot["gateBegin"] = departure.GateBegin;
@@ -424,6 +445,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 await stored.LoadAsync<OpsArrivalGate>(context, arrivalIds, ct);
                 await stored.LoadAsync<OpsArrivalBelt>(context, arrivalIds, ct);
                 await stored.LoadAsync<OpsArrivalPassenger>(context, arrivalIds, ct);
+                await stored.LoadAsync<OpsArrivalCodeShare>(context, arrivalIds, ct);
                 stored._arrivalPositions = (await context.Set<OpsFlightParkPosition>().AsNoTracking()
                     .Where(p => p.ArrivalFlightId != null && arrivalIds.Contains(p.ArrivalFlightId.Value)).ToListAsync(ct))
                     .ToLookup(p => p.ArrivalFlightId ?? 0);
@@ -436,6 +458,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
                 await stored.LoadAsync<OpsDepartureBelt>(context, departureIds, ct);
                 await stored.LoadAsync<OpsCounter>(context, departureIds, ct);
                 await stored.LoadAsync<OpsDeparturePassenger>(context, departureIds, ct);
+                await stored.LoadAsync<OpsDepartureCodeShare>(context, departureIds, ct);
                 stored._departurePositions = (await context.Set<OpsFlightParkPosition>().AsNoTracking()
                     .Where(p => p.DepartureFlightId != null && departureIds.Contains(p.DepartureFlightId.Value)).ToListAsync(ct))
                     .ToLookup(p => p.DepartureFlightId ?? 0);
@@ -468,6 +491,7 @@ public sealed class FlightOutboxInterceptor(IHttpContextAccessor httpContextAcce
         public List<(EntityState State, FlightResourceBase Entity)> Counters { get; } = [];
         public List<(EntityState State, FlightResourceBase Entity)> Passengers { get; } = [];
         public List<(EntityState State, OpsFlightParkPosition Entity)> ParkPositions { get; } = [];
+        public List<(EntityState State, FlightResourceBase Entity)> CodeShares { get; } = [];
 
         private readonly Dictionary<object, Dictionary<string, ChangedField>> _rowChanges = [with(ReferenceEqualityComparer.Instance)];
 
