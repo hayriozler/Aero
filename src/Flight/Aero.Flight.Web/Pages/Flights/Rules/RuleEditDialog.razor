@@ -88,7 +88,7 @@
                                                 Label="Field" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                 </MudItem>
                                 <MudItem xs="12" sm="3">
-                                    <CodeSelect Options="@(_metadata.Operators.Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.Operator" ValueChanged="@(v => row.Operator = v)"
+                                    <CodeSelect Options="@(_metadata.Operators.Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.Operator" ValueChanged="@(v => OnConditionOperatorChanged(row, v))"
                                                 Label="Operator" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                 </MudItem>
                                 <MudItem xs="12" sm="4">
@@ -99,6 +99,11 @@
                                     @if (arity == "none")
                                     {
                                         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3">No value required</MudText>
+                                    }
+                                    else if (enumValues is not null && arity == "list")
+                                    {
+                                        <CodeMultiSelect Options="@(enumValues.Select(o => new CodeSelectOption(o.Value, o.Label)))" SelectedValues="@ListValues(row.Value)"
+                                                         SelectedValuesChanged="@(v => row.Value = string.Join(",", v))" Label="Values" Variant="Variant.Outlined" Margin="Margin.Dense" />
                                     }
                                     else if (enumValues is not null)
                                     {
@@ -292,6 +297,17 @@
         row.Field = value;
         row.Value = null;
     }
+
+    // Several picked codes do not fit the single-value box.
+    private void OnConditionOperatorChanged(ConditionRow row, string value)
+    {
+        if (EnumValuesFor(row.Field) is not null && OperatorArity(row.Operator) != OperatorArity(value))
+            row.Value = null;
+        row.Operator = value;
+    }
+
+    private static string[] ListValues(string? value) =>
+        value?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
     private void OnActionTypeChanged(ActionRow row, string value)
     {

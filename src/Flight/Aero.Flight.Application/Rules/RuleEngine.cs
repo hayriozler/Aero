@@ -2,6 +2,7 @@ using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
+using Aero.Flight.Domain.Ops.Services;
 using Aero.Flight.Domain.Rules;
 using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
@@ -38,7 +39,33 @@ public sealed class RuleEngine(
         };
         var resourceDefaults = new ResourceDefaults(await aeroConfig.GetByPrefixAsync("Resources.", ct), defaultStatusCodes);
 
+        await LoadResourcesAsync(flight, ct);
+
         RuleEvaluator.Apply(rules, flight, catalog, resourceDefaults);
+    }
+
+    // Updates load the flight alone; without its stored rows, count actions would add the same resources on every save.
+    private async Task LoadResourcesAsync(OpsFlight flight, CancellationToken ct)
+    {
+        var id = flight.Id;
+        if (id == 0)
+            return;
+
+        if (flight is ArrivalFlight)
+        {
+            await db.Query<OpsArrivalGate>().Where(r => r.FlightId == id).LoadAsync(ct);
+            await db.Query<OpsArrivalBelt>().Where(r => r.FlightId == id).LoadAsync(ct);
+            await db.Query<OpsArrivalService>().Where(s => s.FlightId == id).LoadAsync(ct);
+            await db.Query<OpsFlightParkPosition>().Where(p => p.ArrivalFlightId == id).LoadAsync(ct);
+        }
+        else
+        {
+            await db.Query<OpsDepartureGate>().Where(r => r.FlightId == id).LoadAsync(ct);
+            await db.Query<OpsDepartureBelt>().Where(r => r.FlightId == id).LoadAsync(ct);
+            await db.Query<OpsCounter>().Where(r => r.FlightId == id).LoadAsync(ct);
+            await db.Query<OpsDepartureService>().Where(s => s.FlightId == id).LoadAsync(ct);
+            await db.Query<OpsFlightParkPosition>().Where(p => p.DepartureFlightId == id).LoadAsync(ct);
+        }
     }
 
     // Rules change rarely, so every enabled rule (every trigger) is cached as one entry per tenant

@@ -41,6 +41,8 @@ public sealed record FlightRuleField(
 
 public sealed class FlightRuleFieldCatalog
 {
+    public const string StatusKey = "Status";
+
     private static readonly RuleTrigger[] _both =
         [RuleTrigger.FlightCreated, RuleTrigger.FlightUpdated, RuleTrigger.FlightDeleted,
          RuleTrigger.DepartureCreated, RuleTrigger.DepartureDeleted, RuleTrigger.DepartureUpdated,
@@ -103,7 +105,7 @@ public sealed class FlightRuleFieldCatalog
             f => f.CountryType, (f, v, _, _) => { if (!string.IsNullOrWhiteSpace(v)) f.UpdateCountryType(v); }, _setOrAppend),
         // Raw status assignment — bypasses Cancel()'s CancellationDateTime side effect, so a rule
         // that sets Status to "XLD" won't stamp a cancellation time the way the Cancel flow does.
-        new FlightRuleField("Status", "Status", RuleFieldDataType.String, _both, true, true,
+        new FlightRuleField(StatusKey, "Flight Status", RuleFieldDataType.String, _both, true, true,
             f => f.Status, (f, v, _, _) => f.FlightUpdateStatus(v ?? f.Status), _setOrAppend),
         new FlightRuleField("IsGeneralAviation", "Is General Aviation", RuleFieldDataType.Bool, _both, true, true,
             f => f.IsGeneralAviation, (f, v, _, _) => f.UpdateGeneralAviation(RuleEvaluator.NormalizeBool(v) == "true"),

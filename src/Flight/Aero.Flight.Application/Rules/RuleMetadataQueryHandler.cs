@@ -45,6 +45,11 @@ public sealed class RuleMetadataQueryHandler(IFlightDbContext db)
         var triggerRows = await db.Query<RuleFieldTriggerMetadata>().ToListAsync(ct);
         var actionTypeRows = await db.Query<RuleFieldActionTypeMetadata>().ToListAsync(ct);
 
+        var flightStatuses = await db.Query<FlightStatus>()
+            .OrderBy(s => s.Code)
+            .Select(s => new RuleEnumValueResponse(s.Code, s.Description == null ? s.Code : s.Code + " — " + s.Description))
+            .ToListAsync(ct);
+
         var triggersByField = triggerRows
             .GroupBy(t => t.RuleFieldKey)
             .ToDictionary(g => g.Key, g => g.Select(t => t.Trigger).ToList());
@@ -61,7 +66,7 @@ public sealed class RuleMetadataQueryHandler(IFlightDbContext db)
                 triggersByField.GetValueOrDefault(f.Key, []),
                 f.UsableInCondition,
                 f.UsableInAction,
-                null,
+                f.Key == FlightRuleFieldCatalog.StatusKey ? flightStatuses : null,
                 actionTypesByField.GetValueOrDefault(f.Key),
                 f.SupportsMatchValue,
                 f.MatchValueLabel))
