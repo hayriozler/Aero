@@ -8,6 +8,9 @@ public interface IConnectedClientsRegistry
     ConnectedClientInfo? Unregister(string connectionId);
     IReadOnlyList<ConnectedClientInfo> GetConnected(string tenantId);
 
+    /// <summary>The tenant's connected screens with their connection ids.</summary>
+    IReadOnlyList<(string ConnectionId, ConnectedClientInfo Info)> GetConnections(string tenantId);
+
     /// <summary>The tenants with a connected screen.</summary>
     IReadOnlyList<string> GetConnectedTenants();
 

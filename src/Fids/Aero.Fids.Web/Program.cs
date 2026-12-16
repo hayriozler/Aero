@@ -147,6 +147,8 @@ builder.Services.AddSingleton<IReferenceDataStore, ReferenceDataStore>();
 builder.Services.AddSingleton<IFlightBoardBootstrapper, FlightBoardBootstrapper>();
 builder.Services.AddHostedService<EagerBoardBootstrapper>();
 builder.Services.AddSingleton<BoardPublisher>();
+builder.Services.AddSingleton<ScreenRestarter>();
+builder.Services.AddSingleton<BoardReloader>();
 builder.Services.AddHostedService<FlightBoardEvictionService>();
 builder.Services.AddHostedService<MetadataUpdatesConsumer>();
 builder.Services.AddHostedService<ReferenceDataRefreshService>();

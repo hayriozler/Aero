@@ -14,6 +14,11 @@ public sealed class ConnectedClientsRegistry : IConnectedClientsRegistry
     public IReadOnlyList<ConnectedClientInfo> GetConnected(string tenantId) =>
         [.. _byConnectionId.Values.Where(c => string.Equals(c.TenantId, tenantId, StringComparison.OrdinalIgnoreCase))];
 
+    public IReadOnlyList<(string ConnectionId, ConnectedClientInfo Info)> GetConnections(string tenantId) =>
+        [.. _byConnectionId
+            .Where(e => string.Equals(e.Value.TenantId, tenantId, StringComparison.OrdinalIgnoreCase))
+            .Select(e => (e.Key, e.Value))];
+
     public IReadOnlyList<string> GetConnectedTenants() =>
         [.. _byConnectionId.Values.Select(c => c.TenantId).Distinct(StringComparer.OrdinalIgnoreCase)];
 

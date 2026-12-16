@@ -31,8 +31,11 @@ internal sealed class BoardPublisher(
         await PublishAllAsync(tenantId, ct);
     }
 
-    /// <summary>Sends every list, resource and resource overview screen of the tenant a fresh snapshot.</summary>
-    public async Task PublishAllAsync(string tenantId, CancellationToken ct)
+    /// <summary>
+    /// Sends every list, resource and resource overview screen of the tenant a fresh snapshot. With
+    /// <paramref name="previous"/>, what the boards held before, a resource screen whose flights are gone gets an empty one.
+    /// </summary>
+    public async Task PublishAllAsync(string tenantId, CancellationToken ct, IReadOnlyList<FidsFlight>? previous = null)
     {
         var arrivals = store.GetBoard(tenantId, FlightTypes.Arrival);
         var departures = store.GetBoard(tenantId, FlightTypes.Departure);
@@ -43,19 +46,22 @@ internal sealed class BoardPublisher(
         await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(all), ct);
 
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
-        (string DisplayType, string Kind, IReadOnlyList<FidsFlight> Flights)[] boards =
+        var before = previous ?? [];
+        IReadOnlyList<FidsFlight> beforeArrivals = [.. before.Where(f => f.FlightType == FlightTypes.Arrival)];
+        IReadOnlyList<FidsFlight> beforeDepartures = [.. before.Where(f => f.FlightType == FlightTypes.Departure)];
+        (string DisplayType, string Kind, IReadOnlyList<FidsFlight> Flights, IReadOnlyList<FidsFlight> Before)[] boards =
         [
-            (DisplayClientTypes.Gate, ResourceKinds.Gate, all),
-            (DisplayClientTypes.Spot, ResourceKinds.Spot, all),
-            (DisplayClientTypes.Counter, ResourceKinds.Counter, departures),
-            (DisplayClientTypes.ArrivalBelt, ResourceKinds.Belt, arrivals),
-            (DisplayClientTypes.DepartureBelt, ResourceKinds.Belt, departures),
+            (DisplayClientTypes.Gate, ResourceKinds.Gate, all, before),
+            (DisplayClientTypes.Spot, ResourceKinds.Spot, all, before),
+            (DisplayClientTypes.Counter, ResourceKinds.Counter, departures, beforeDepartures),
+            (DisplayClientTypes.ArrivalBelt, ResourceKinds.Belt, arrivals, beforeArrivals),
+            (DisplayClientTypes.DepartureBelt, ResourceKinds.Belt, departures, beforeDepartures),
         ];
 
-        foreach (var (displayType, kind, flights) in boards)
+        foreach (var (displayType, kind, flights, held) in boards)
         {
             bool isShown(string type, string? status) => mapper.IsResourceShown(kind, type, status);
-            var codes = flights.SelectMany(f => f.Resources)
+            var codes = flights.Concat(held).SelectMany(f => f.Resources)
                 .Where(r => string.Equals(r.Kind, kind, StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.Code)
                 .Distinct(StringComparer.OrdinalIgnoreCase);
