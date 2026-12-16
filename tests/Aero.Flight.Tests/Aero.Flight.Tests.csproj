@@ -22,6 +22,8 @@
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Domain\Aero.Flight.Domain.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Infrastructure\Aero.Flight.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Flight\Aero.Flight.Migrations\Aero.Flight.Migrations.csproj" />
+    <!-- Aliased: some Web sources are also compiled into this assembly below. -->
+    <ProjectReference Include="..\..\src\Flight\Aero.Flight.Web\Aero.Flight.Web.csproj" Aliases="web" />
   </ItemGroup>
 
   <!-- Linked rather than referenced: the web host has its own Program class, which the Api tests also use. -->

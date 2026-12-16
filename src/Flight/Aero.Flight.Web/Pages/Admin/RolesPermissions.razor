@@ -101,7 +101,7 @@
     {
         var parameters = new DialogParameters<AuditHistoryDialog>
         {
-            { x => x.Loader, () => Api.GetRoleAuditAsync(role.Id) },
+            { x => x.Loader, () => Api.GetRoleAuditAsync(role.Name) },
         };
         await DialogService.ShowAsync<AuditHistoryDialog>($"History — {role.Name}", parameters, _dialogOptions);
     }
@@ -115,7 +115,7 @@
 
         try
         {
-            var deleted = await Api.DeleteRoleAsync(role.Id);
+            var deleted = await Api.DeleteRoleAsync(role.Name);
             Snackbar.Add(deleted ? $"'{role.Name}' deleted." : "Role not found.", deleted ? Severity.Success : Severity.Warning);
             await LoadRolesAsync();
         }

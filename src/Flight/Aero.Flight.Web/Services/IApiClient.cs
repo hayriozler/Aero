@@ -18,12 +18,12 @@ public interface IApiClient
     Task<UserDto> CreateUserAsync(string username, string password, string? realName, CancellationToken ct = default);
     Task<RoleDto> CreateRoleAsync(string name, string? description, CancellationToken ct = default);
     Task<IReadOnlyList<PermissionDto>> GetPermissionsAsync(CancellationToken ct = default);
-    Task<IReadOnlyList<string>> GetRolePermissionsAsync(int roleId, CancellationToken ct = default);
-    Task SetRolePermissionsAsync(int roleId, IReadOnlyList<string> permissionCodes, CancellationToken ct = default);
-    Task AssignUserRoleAsync(int userId, int roleId, CancellationToken ct = default);
-    Task RemoveUserRoleAsync(int userId, int roleId, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> GetRolePermissionsAsync(string roleName, CancellationToken ct = default);
+    Task SetRolePermissionsAsync(string roleName, IReadOnlyList<string> permissionCodes, CancellationToken ct = default);
+    Task AssignUserRoleAsync(int userId, string roleName, CancellationToken ct = default);
+    Task RemoveUserRoleAsync(int userId, string roleName, CancellationToken ct = default);
     Task<bool> DeleteUserAsync(int userId, CancellationToken ct = default);
-    Task<bool> DeleteRoleAsync(int roleId, CancellationToken ct = default);
+    Task<bool> DeleteRoleAsync(string roleName, CancellationToken ct = default);
     Task<IReadOnlyList<AuditEntryDto>> GetUserAuditAsync(int userId, CancellationToken ct = default);
-    Task<IReadOnlyList<AuditEntryDto>> GetRoleAuditAsync(int roleId, CancellationToken ct = default);
+    Task<IReadOnlyList<AuditEntryDto>> GetRoleAuditAsync(string roleName, CancellationToken ct = default);
 }

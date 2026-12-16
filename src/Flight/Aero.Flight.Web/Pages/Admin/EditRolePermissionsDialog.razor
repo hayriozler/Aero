@@ -24,7 +24,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" Disabled="_saving">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving">
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(_saving || !_loaded)">
             @if (_saving)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
@@ -43,6 +43,7 @@
 
     private IReadOnlyList<PermissionDto>? _permissions;
     private readonly HashSet<string> _granted = new(StringComparer.OrdinalIgnoreCase);
+    private bool _loaded;
     private bool _saving;
 
     protected override async Task OnInitializedAsync()
@@ -50,8 +51,9 @@
         try
         {
             _permissions = await Api.GetPermissionsAsync();
-            foreach (var code in await Api.GetRolePermissionsAsync(Role.Id))
+            foreach (var code in await Api.GetRolePermissionsAsync(Role.Name))
                 _granted.Add(code);
+            _loaded = true;
         }
         catch (Exception ex)
         {
@@ -70,8 +72,16 @@
         _saving = true;
         try
         {
-            await Api.SetRolePermissionsAsync(Role.Id, _granted.ToList());
-            Snackbar.Add($"Permissions saved for {Role.Name}.", Severity.Success);
+            if (_granted.SetEquals(await Api.GetRolePermissionsAsync(Role.Name)))
+            {
+                Snackbar.Add($"No permission changes for {Role.Name}.", Severity.Info);
+            }
+            else
+            {
+                await Api.SetRolePermissionsAsync(Role.Name, _granted.ToList());
+                Snackbar.Add($"Permissions saved for {Role.Name}.", Severity.Success);
+            }
+
             MudDialog.Close(DialogResult.Ok(true));
         }
         catch (Exception ex)

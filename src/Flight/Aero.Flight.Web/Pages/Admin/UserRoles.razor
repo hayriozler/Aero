@@ -100,9 +100,9 @@
     {
         var parameters = new DialogParameters<EditUserRolesDialog> { { x => x.User, user } };
         var dialog = await DialogService.ShowAsync<EditUserRolesDialog>($"Roles for {user.Username}", parameters, _dialogOptions);
-        var result = await dialog.Result;
-        if (result is { Canceled: false })
-            await LoadUsersAsync();
+        // Roles change as they are ticked, so reload however the dialog was closed.
+        await dialog.Result;
+        await LoadUsersAsync();
     }
 
     private static bool IsProtected(UserDto user) => string.Equals(user.Username, "admin", StringComparison.OrdinalIgnoreCase);

@@ -46,27 +46,29 @@ public sealed class ApiClient(HttpClient httpClient, IHttpContextAccessor httpCo
     public Task<IReadOnlyList<PermissionDto>> GetPermissionsAsync(CancellationToken ct = default)
         => GetListAsync<PermissionDto>("/api/permissions", ct);
 
-    public Task<IReadOnlyList<string>> GetRolePermissionsAsync(int roleId, CancellationToken ct = default)
-        => GetListAsync<string>($"/api/roles/{roleId}/permissions", ct);
+    public Task<IReadOnlyList<string>> GetRolePermissionsAsync(string roleName, CancellationToken ct = default)
+        => GetListAsync<string>($"{RoleUri(roleName)}/permissions", ct);
 
-    public Task SetRolePermissionsAsync(int roleId, IReadOnlyList<string> permissionCodes, CancellationToken ct = default)
-        => SendAsync(HttpMethod.Put, $"/api/roles/{roleId}/permissions", new { permissionCodes }, ct);
+    public Task SetRolePermissionsAsync(string roleName, IReadOnlyList<string> permissionCodes, CancellationToken ct = default)
+        => SendAsync(HttpMethod.Put, $"{RoleUri(roleName)}/permissions", new { permissionCodes }, ct);
 
-    public Task AssignUserRoleAsync(int userId, int roleId, CancellationToken ct = default)
-        => SendAsync(HttpMethod.Post, $"/api/users/{userId}/roles", new { roleId }, ct);
+    public Task AssignUserRoleAsync(int userId, string roleName, CancellationToken ct = default)
+        => SendAsync(HttpMethod.Post, $"/api/users/{userId}/roles", new { roleName }, ct);
 
-    public Task RemoveUserRoleAsync(int userId, int roleId, CancellationToken ct = default)
-        => SendAsync(HttpMethod.Delete, $"/api/users/{userId}/roles/{roleId}", null, ct);
+    public Task RemoveUserRoleAsync(int userId, string roleName, CancellationToken ct = default)
+        => SendAsync(HttpMethod.Delete, $"/api/users/{userId}/roles/{Uri.EscapeDataString(roleName)}", null, ct);
 
     public Task<bool> DeleteUserAsync(int userId, CancellationToken ct = default)
         => DeleteAsync($"/api/users/{userId}", ct);
 
-    public Task<bool> DeleteRoleAsync(int roleId, CancellationToken ct = default)
-        => DeleteAsync($"/api/roles/{roleId}", ct);
+    public Task<bool> DeleteRoleAsync(string roleName, CancellationToken ct = default)
+        => DeleteAsync(RoleUri(roleName), ct);
 
     public Task<IReadOnlyList<AuditEntryDto>> GetUserAuditAsync(int userId, CancellationToken ct = default)
         => GetListAsync<AuditEntryDto>($"/api/users/{userId}/audit", ct);
 
-    public Task<IReadOnlyList<AuditEntryDto>> GetRoleAuditAsync(int roleId, CancellationToken ct = default)
-        => GetListAsync<AuditEntryDto>($"/api/roles/{roleId}/audit", ct);
+    public Task<IReadOnlyList<AuditEntryDto>> GetRoleAuditAsync(string roleName, CancellationToken ct = default)
+        => GetListAsync<AuditEntryDto>($"{RoleUri(roleName)}/audit", ct);
+
+    private static string RoleUri(string roleName) => $"/api/roles/{Uri.EscapeDataString(roleName)}";
 }
