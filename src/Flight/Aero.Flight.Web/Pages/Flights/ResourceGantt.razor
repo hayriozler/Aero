@@ -13,8 +13,11 @@
 <div class="gantt-toolbar">
     <CodeSelect Options="@(_resourceTypes.Select(o => new CodeSelectOption(o.ApiType, o.Label)))" Value="@_selectedType" ValueChanged="@(v => OnTypeChangedAsync(v!))" Label="Resource Type"
                 Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:220px; flex:0 0 auto" />
-    <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:180px; flex:0 0 auto" />
+    @* MudBlazor gives a picker's Style to its calendar popup too, so the field's width goes on a wrapper. *@
+    <div style="width:180px; flex:0 0 auto">
+        <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" />
+    </div>
     <CodeMultiSelect Options="_terminalOptions" SelectedValues="AllSelection.From(FilterState.Current.TerminalCodes)" SelectedValuesChanged="OnTerminalsChangedAsync"
                      Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:220px; flex:0 0 auto" />
     <CodeMultiSelect Options="_countryTypeOptions" SelectedValues="AllSelection.From(FilterState.Current.CountryTypes)" SelectedValuesChanged="OnCountryTypesChangedAsync"

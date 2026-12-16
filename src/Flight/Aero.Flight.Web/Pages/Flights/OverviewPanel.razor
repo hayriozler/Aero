@@ -6,8 +6,11 @@
 
 <div class="d-flex align-center mb-5" style="gap:12px; flex-wrap:wrap">
     <p style="margin:0; flex:1 1 auto; font-size:14px; color:var(--color-text-muted)">@DayLabel</p>
-    <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:180px; background:#fff" />
+    @* MudBlazor gives a picker's Style to its calendar popup too, so the field's width goes on a wrapper. *@
+    <div style="max-width:180px">
+        <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Style="background:#fff" />
+    </div>
     <MudTooltip Text="Refresh">
         <MudIconButton Icon="@Icons.Material.Filled.Refresh" Variant="Variant.Outlined" aria-label="Refresh"
                        OnClick="@(() => LoadAsync())" />
