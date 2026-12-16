@@ -3,7 +3,6 @@ using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
-using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.OpsFlights.Commands;
 
@@ -41,16 +40,16 @@ public sealed class FlightCreationService(
     public async Task<(CreateFlightOutcome Outcome, ArrivalFlight? Flight)> CreateArrivalAsync(ArrivalFlightCreationInput input, CancellationToken ct)
     {
         var flightNumber = FlightNumberFormat.Normalize(input.FlightNumber);
-        var flightDate = DateOnly.FromDateTime(input.Sta.Date);
-
-        var duplicate = await db.Query<ArrivalFlight>()
-            .AnyAsync(f => f.AirlineCode == input.AirlineCode && f.FlightNumber == flightNumber && f.FlightDate == flightDate, ct);
-        if (duplicate)
+        var day = await FlightDay.LoadAsync(db, ct);
+        var flightDate = day.Of(input.Sta);
+        Task<bool> IsTaken() => FlightDay.IsTakenAsync<ArrivalFlight>(db, flightNumber, flightDate, 0, ct);
+        if (await IsTaken())
             return (CreateFlightOutcome.DuplicateFlight, null);
 
         var (origin, previous) = RouteAirports.Fill(input.OriginAirportCode, input.PreviousAirportCode, "origin", "previous airport");
         var countryType = await countryTypeResolver.ResolveAsync([origin, previous], ct);
         var flight = ArrivalFlight.Create(input.AirlineCode, flightNumber, input.Sta, origin, countryType, previous);
+        flight.SetFlightDate(flightDate);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);
@@ -70,7 +69,8 @@ public sealed class FlightCreationService(
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightCreated, flight, ct);
 
         db.Add(flight);
-        await db.SaveChangesAsync(ct);
+        if (!await FlightDay.TrySaveAsync(db, IsTaken, ct))
+            return (CreateFlightOutcome.DuplicateFlight, null);
 
         await autoLinker.TryLinkArrivalAsync(flight, ct);
 
@@ -80,16 +80,16 @@ public sealed class FlightCreationService(
     public async Task<(CreateFlightOutcome Outcome, DepartureFlight? Flight)> CreateDepartureAsync(DepartureFlightCreationInput input, CancellationToken ct)
     {
         var flightNumber = FlightNumberFormat.Normalize(input.FlightNumber);
-        var flightDate = DateOnly.FromDateTime(input.Std.Date);
-
-        var duplicate = await db.Query<DepartureFlight>()
-            .AnyAsync(f => f.AirlineCode == input.AirlineCode && f.FlightNumber == flightNumber && f.FlightDate == flightDate, ct);
-        if (duplicate)
+        var day = await FlightDay.LoadAsync(db, ct);
+        var flightDate = day.Of(input.Std);
+        Task<bool> IsTaken() => FlightDay.IsTakenAsync<DepartureFlight>(db, flightNumber, flightDate, 0, ct);
+        if (await IsTaken())
             return (CreateFlightOutcome.DuplicateFlight, null);
 
         var (destination, next) = RouteAirports.Fill(input.DestinationAirportCode, input.NextAirportCode, "final destination", "next airport");
         var countryType = await countryTypeResolver.ResolveAsync([destination, next], ct);
         var flight = DepartureFlight.Create(input.AirlineCode, flightNumber, input.Std, destination, countryType, next);
+        flight.SetFlightDate(flightDate);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);
@@ -109,7 +109,8 @@ public sealed class FlightCreationService(
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightCreated, flight, ct);
 
         db.Add(flight);
-        await db.SaveChangesAsync(ct);
+        if (!await FlightDay.TrySaveAsync(db, IsTaken, ct))
+            return (CreateFlightOutcome.DuplicateFlight, null);
 
         await autoLinker.TryLinkDepartureAsync(flight, ct);
 

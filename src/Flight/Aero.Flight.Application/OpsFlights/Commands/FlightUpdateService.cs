@@ -32,16 +32,21 @@ public sealed class FlightUpdateService(
             return new UpdateFlightResult(UpdateFlightOutcome.NotFound, null);
 
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
-        var newFlightDate = DateOnly.FromDateTime(r.Sta.Date);
-
-        var duplicate = await db.Query<ArrivalFlight>()
-            .AnyAsync(f => f.Id != id && f.AirlineCode == flight.AirlineCode && f.FlightNumber == r.FlightNumber && f.FlightDate == newFlightDate, ct);
-        if (duplicate)
+        var day = await FlightDay.LoadAsync(db, ct);
+        var rescheduled = flight.Sta != r.Sta;
+        var flightDate = rescheduled ? day.Of(r.Sta) : flight.FlightDate;
+        var identityChanged = flightDate != flight.FlightDate || FlightDay.NumberKey(flight.FlightNumber) != FlightDay.NumberKey(r.FlightNumber);
+        Task<bool> IsTaken() => FlightDay.IsTakenAsync<ArrivalFlight>(db, r.FlightNumber, flightDate, id, ct);
+        if (identityChanged && await IsTaken())
             return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
 
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
         UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);
-        flight.UpdateSta(r.Sta);
+        if (rescheduled)
+        {
+            flight.UpdateSta(r.Sta);
+            flight.SetFlightDate(flightDate);
+        }
         flight.UpdateOrigin(r.OriginAirportCode, r.DivertAirportCode, r.PreviousAirportCode);
 
         var previousAircraftCode = flight.AircraftCode;
@@ -55,7 +60,8 @@ public sealed class FlightUpdateService(
         if (r.Ata is { } ata) flight.RecordAta(ata);
         if (r.OnBlock is { } onBlock) flight.RecordOnBlock(onBlock);
 
-        await FinalizeArrivalAsync(flight, previousAircraftCode, ct);
+        if (!await FinalizeArrivalAsync(flight, previousAircraftCode, IsTaken, ct))
+            return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
 
         return new UpdateFlightResult(UpdateFlightOutcome.Updated, FlightResponseFactory.FromArrival(flight));
     }
@@ -67,16 +73,21 @@ public sealed class FlightUpdateService(
             return new UpdateFlightResult(UpdateFlightOutcome.NotFound, null);
 
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
-        var newFlightDate = DateOnly.FromDateTime(r.Std.Date);
-
-        var duplicate = await db.Query<DepartureFlight>()
-            .AnyAsync(f => f.Id != id && f.AirlineCode == flight.AirlineCode && f.FlightNumber == r.FlightNumber && f.FlightDate == newFlightDate, ct);
-        if (duplicate)
+        var day = await FlightDay.LoadAsync(db, ct);
+        var rescheduled = flight.Std != r.Std;
+        var flightDate = rescheduled ? day.Of(r.Std) : flight.FlightDate;
+        var identityChanged = flightDate != flight.FlightDate || FlightDay.NumberKey(flight.FlightNumber) != FlightDay.NumberKey(r.FlightNumber);
+        Task<bool> IsTaken() => FlightDay.IsTakenAsync<DepartureFlight>(db, r.FlightNumber, flightDate, id, ct);
+        if (identityChanged && await IsTaken())
             return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
 
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
         UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);
-        flight.UpdateStd(r.Std);
+        if (rescheduled)
+        {
+            flight.UpdateStd(r.Std);
+            flight.SetFlightDate(flightDate);
+        }
         flight.UpdateDestination(r.DestinationAirportCode, r.NextAirportCode);
 
         var previousAircraftCode = flight.AircraftCode;
@@ -90,7 +101,8 @@ public sealed class FlightUpdateService(
         if (r.OffBlock is { } offBlock) flight.RecordOffBlock(offBlock);
         if (r.TakeOff is { } takeOff) flight.RecordTakeOff(takeOff);
 
-        await FinalizeDepartureAsync(flight, previousAircraftCode, ct);
+        if (!await FinalizeDepartureAsync(flight, previousAircraftCode, IsTaken, ct))
+            return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
 
         return new UpdateFlightResult(UpdateFlightOutcome.Updated, FlightResponseFactory.FromDeparture(flight));
     }
@@ -99,36 +111,42 @@ public sealed class FlightUpdateService(
     {
         var previousAircraftCode = flight.AircraftCode;
         flight.ApplyUpdate(message);
-        await FinalizeArrivalAsync(flight, previousAircraftCode, ct);
+        // A patch changes neither the number nor the scheduled time.
+        await FinalizeArrivalAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }
 
     public async Task PatchDepartureAsync(DepartureFlight flight, DepartureFlightUpdated message, CancellationToken ct)
     {
         var previousAircraftCode = flight.AircraftCode;
         flight.ApplyUpdate(message);
-        await FinalizeDepartureAsync(flight, previousAircraftCode, ct);
+        // A patch changes neither the number nor the scheduled time.
+        await FinalizeDepartureAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }
 
     // Replace and patch both end here, so the country type follows the route however it changed.
-    private async Task FinalizeArrivalAsync(ArrivalFlight flight, string? previousAircraftCode, CancellationToken ct)
+    private async Task<bool> FinalizeArrivalAsync(ArrivalFlight flight, string? previousAircraftCode, Func<Task<bool>> isTaken, CancellationToken ct)
     {
         flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([flight.OriginAirportCode, flight.PreviousAirportCode], ct));
         await ruleEngine.EvaluateAsync(RuleTrigger.ArrivalUpdated, flight, ct);
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightUpdated, flight, ct);
         await resourceAutoClose.CloseAllIfCompletedAsync(flight, ct);
-        await db.SaveChangesAsync(ct);
+        if (!await FlightDay.TrySaveAsync(db, isTaken, ct))
+            return false;
         await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode, c => autoLinker.TryLinkArrivalAsync(flight, c), ct);
+        return true;
     }
 
-    private async Task FinalizeDepartureAsync(DepartureFlight flight, string? previousAircraftCode, CancellationToken ct)
+    private async Task<bool> FinalizeDepartureAsync(DepartureFlight flight, string? previousAircraftCode, Func<Task<bool>> isTaken, CancellationToken ct)
     {
         flight.UpdateCountryType(await countryTypeResolver.ResolveAsync([flight.DestinationAirportCode, flight.NextAirportCode], ct));
         await ruleEngine.EvaluateAsync(RuleTrigger.DepartureUpdated, flight, ct);
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightUpdated, flight, ct);
         await resourceAutoClose.CloseAllIfCompletedAsync(flight, ct);
-        await db.SaveChangesAsync(ct);
+        if (!await FlightDay.TrySaveAsync(db, isTaken, ct))
+            return false;
 
         await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode,
             c => autoLinker.TryLinkDepartureAsync(flight, c), ct);
+        return true;
     }
 }

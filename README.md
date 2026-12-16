@@ -107,6 +107,10 @@ warning and the metric `aero.inbox.degraded`; `aero.inbox.messages`, `aero.inbox
 it. Degraded means: a pending message older than 5 minutes, one waiting more than 24 hours for its flight, more than 1000
 waiting, one dead or expired within the last 24 hours, or an inbox that cannot be read (`Inbox:Health`).
 
+A Flight flight date is the day of STA / STD at the station (`FLIGHT.TimeZone`, else UTC). A flight number is used once per
+direction and flight date, whatever the airline code; case and spaces do not count, cancelled flights do, estimated times do not.
+A unique index enforces it. The migration `UniqueFlightPerDay` stops, changing nothing, while the database holds duplicates.
+
 A BRS flight date is the date at the station, in the tenant setting `SCANNER.TimeZone`, else `FLIGHT.TimeZone`, else UTC with a
 warning. Set it before `Aero.Scanner.Migrations` runs: it gives old flights their date once and does not redo it. Events of the
 parser find departures by that date; an arrival can be from one day before the departure date at its origin to two days after.

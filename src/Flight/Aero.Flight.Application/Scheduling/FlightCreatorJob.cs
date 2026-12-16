@@ -39,13 +39,23 @@ internal sealed class FlightCreatorJob(
         var random = Random.Shared;
         var airline = airlines[random.Next(airlines.Count)];
         var airport = airports[random.Next(airports.Count)];
-        var flightNumber = $"{airline.IataCode}{random.Next(100, 9999)}";
+        var flightNumber = FlightNumberFormat.Normalize($"{airline.IataCode}{random.Next(100, 9999)}");
         var scheduled = clock.GetUtcNow().AddHours(random.Next(6, 18));
 
+        var day = await FlightDay.LoadAsync(db, ct);
+        var arrives = random.Next(2) == 0;
+        var flightDate = day.Of(scheduled);
+        if (arrives
+            ? await FlightDay.IsTakenAsync<ArrivalFlight>(db, flightNumber, flightDate, 0, ct)
+            : await FlightDay.IsTakenAsync<DepartureFlight>(db, flightNumber, flightDate, 0, ct))
+            return;
+
         var countryType = await sp.GetRequiredService<IFlightCountryTypeResolver>().ResolveAsync([airport.Id], ct);
-        OpsFlight flight = random.Next(2) == 0
+        OpsFlight flight = arrives
             ? ArrivalFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType, airport.Id)
             : DepartureFlight.Create(airline.Id, flightNumber, scheduled, airport.Id, countryType, airport.Id);
+
+        flight.SetFlightDate(flightDate);
 
         db.Add(flight);
         await db.SaveChangesAsync(ct);

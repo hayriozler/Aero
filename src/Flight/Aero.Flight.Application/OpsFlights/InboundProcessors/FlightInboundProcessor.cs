@@ -32,7 +32,7 @@ public abstract class FlightInboundProcessor<TMessage>(IFlightDbContext db) : II
             return await Db.Query<ArrivalFlight>().FirstOrDefaultAsync(f => f.Id == flightId, ct)
                 ?? throw new InvalidOperationException($"No arrival flight found for id {flightId}.");
 
-        var flightDate = DateOnly.FromDateTime(sta.UtcDateTime.Date);
+        var flightDate = (await FlightDay.LoadAsync(Db, ct)).Of(sta);
         return await Db.Query<ArrivalFlight>().FirstOrDefaultAsync(f => f.FlightNumber == flightNumber && f.FlightDate == flightDate, ct)
             ?? throw new InvalidOperationException($"No arrival flight found for '{flightNumber}' on {flightDate:O}.");
     }
@@ -43,7 +43,7 @@ public abstract class FlightInboundProcessor<TMessage>(IFlightDbContext db) : II
             return await Db.Query<DepartureFlight>().FirstOrDefaultAsync(f => f.Id == flightId, ct)
                 ?? throw new InvalidOperationException($"No departure flight found for id {flightId}.");
 
-        var flightDate = DateOnly.FromDateTime(std.UtcDateTime.Date);
+        var flightDate = (await FlightDay.LoadAsync(Db, ct)).Of(std);
         return await Db.Query<DepartureFlight>().FirstOrDefaultAsync(f => f.FlightNumber == flightNumber && f.FlightDate == flightDate, ct)
             ?? throw new InvalidOperationException($"No departure flight found for '{flightNumber}' on {flightDate:O}.");
     }

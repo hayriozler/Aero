@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215111126_RequireFlightCountryType";
+    public override string LastMigrationId => "20261216085134_UniqueFlightPerDay";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3877,8 +3877,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("DivertAirportCode");
 
-                b.HasIndex("AirlineCode", "FlightNumber", "FlightDate")
-                    .IsUnique();
+                b.HasIndex("FlightNumber", "FlightDate");
 
                 b.ToTable("ArrivalFlight", "ops");
             });
@@ -3918,8 +3917,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("TakeOff")
                     .HasColumnType("timestamp with time zone");
 
-                b.HasIndex("AirlineCode", "FlightNumber", "FlightDate")
-                    .IsUnique();
+                b.HasIndex("FlightNumber", "FlightDate");
 
                 b.ToTable("DepartureFlight", "ops");
             });

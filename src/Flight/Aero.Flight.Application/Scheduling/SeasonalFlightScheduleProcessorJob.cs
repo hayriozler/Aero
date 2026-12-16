@@ -1,7 +1,5 @@
 using Aero.Flight.Application.Interfaces;
-using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.OpsFlights.Commands;
-using Aero.Flight.Domain.Ops;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -51,13 +49,11 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
             .Where(f => f.PeriodBegin < targetEnd && f.PeriodEnd >= targetStart
                 && f.Season!.BeginDate < targetEnd && f.Season.EndDate >= targetStart)
             .ToListAsync(ct);
-        var existing = await ExistingAsync(db.Query<ArrivalFlight>(), targetDate, ct);
 
         var created = 0;
         foreach (var candidate in candidates)
         {
-            if (!OperatesOn(candidate.OpsDays, targetDayOfWeek)
-                || existing.Contains((candidate.AirlineCode, FlightNumberFormat.Normalize(candidate.FlightNumber))))
+            if (!OperatesOn(candidate.OpsDays, targetDayOfWeek))
                 continue;
 
             var time = OnTargetDate(candidate.Sta, targetDate);
@@ -68,6 +64,7 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
                 AircraftTypeCode: candidate.AircraftTypeCode,
                 Comment: candidate.Comment);
 
+            // One already there for the day (an earlier run, or made by hand) is refused as a duplicate.
             var (outcome, _) = await creationService.CreateArrivalAsync(input, ct);
             if (outcome == CreateFlightOutcome.Created) created++;
         }
@@ -85,13 +82,11 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
             .Where(f => f.PeriodBegin < targetEnd && f.PeriodEnd >= targetStart
                 && f.Season!.BeginDate < targetEnd && f.Season.EndDate >= targetStart)
             .ToListAsync(ct);
-        var existing = await ExistingAsync(db.Query<DepartureFlight>(), targetDate, ct);
 
         var created = 0;
         foreach (var candidate in candidates)
         {
-            if (!OperatesOn(candidate.OpsDays, targetDayOfWeek)
-                || existing.Contains((candidate.AirlineCode, FlightNumberFormat.Normalize(candidate.FlightNumber))))
+            if (!OperatesOn(candidate.OpsDays, targetDayOfWeek))
                 continue;
 
             var time = OnTargetDate(candidate.Std, targetDate);
@@ -108,11 +103,6 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
 
         return created;
     }
-    // Flights already created for the day (an earlier run, or by hand), read once instead of checked one by one.
-    private static async Task<HashSet<(string AirlineCode, string FlightNumber)>> ExistingAsync<TFlight>(
-        IQueryable<TFlight> flights, DateOnly targetDate, CancellationToken ct) where TFlight : OpsFlight =>
-        [.. await flights.Where(f => f.FlightDate == targetDate).Select(f => new ValueTuple<string, string>(f.AirlineCode, f.FlightNumber)).ToListAsync(ct)];
-
     private static DateTimeOffset OnTargetDate(DateTimeOffset scheduled, DateOnly targetDate) =>
         new(targetDate.Year, targetDate.Month, targetDate.Day, scheduled.Hour, scheduled.Minute, scheduled.Second, scheduled.Offset);
 

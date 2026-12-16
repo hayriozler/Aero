@@ -53,6 +53,9 @@ public abstract class OpsFlight : AuditBase<long>
         if (FlightDate == dateOnly) return;
         FlightDate = dateOnly;
     }
+    // The day at the station, which the domain cannot work out from the time alone (see FlightDay).
+    public void SetFlightDate(DateOnly flightDate) => FlightDate = flightDate;
+
     public void UpdateFlightNumber(string flightNumber)
     {
         if (FlightNumber == flightNumber) return;

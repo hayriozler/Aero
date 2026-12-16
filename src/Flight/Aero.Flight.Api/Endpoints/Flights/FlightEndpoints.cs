@@ -100,7 +100,7 @@ public static class FlightEndpoints
             return result.Outcome switch
             {
                 CreateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
-                    "A flight with this airline, flight number and date already exists."),
+                    DuplicateMessage("An arrival")),
                 _ => ApiResult.Created(ctx, result.Flight!, $"/api/flights/{result.Flight!.Id}"),
             };
         }).RequireAuthorization(FlightPermissions.FlightWrite);
@@ -120,7 +120,7 @@ public static class FlightEndpoints
             return result.Outcome switch
             {
                 CreateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
-                    "A flight with this airline, flight number and date already exists."),
+                    DuplicateMessage("A departure")),
                 _ => ApiResult.Created(ctx, result.Flight!, $"/api/flights/{result.Flight!.Id}"),
             };
         }).RequireAuthorization(FlightPermissions.FlightWrite);
@@ -142,7 +142,7 @@ public static class FlightEndpoints
             {
                 UpdateFlightOutcome.NotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Arrival flight {id} not found."),
                 UpdateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
-                    "A flight with this airline, flight number and date already exists."),
+                    DuplicateMessage("An arrival")),
                 _ => ApiResult.Ok(ctx, result.Flight!),
             };
         }).RequireAuthorization(FlightPermissions.FlightWrite);
@@ -164,7 +164,7 @@ public static class FlightEndpoints
             {
                 UpdateFlightOutcome.NotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Departure flight {id} not found."),
                 UpdateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
-                    "A flight with this airline, flight number and date already exists."),
+                    DuplicateMessage("A departure")),
                 _ => ApiResult.Ok(ctx, result.Flight!),
             };
         }).RequireAuthorization(FlightPermissions.FlightWrite);
@@ -257,4 +257,8 @@ public static class FlightEndpoints
 
         return app;
     }
+
+    private static string DuplicateMessage(string flight) =>
+        $"{flight} with this flight number already exists on that day (local date at the airport). "
+        + "Cancelled flights count too: change or delete the existing flight.";
 }

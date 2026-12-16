@@ -28,7 +28,8 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
 
         builder.Property(f => f.Id).UseSequence("DepartureFlightSequence");
         builder.Property(f => f.FlightDate).IsRequired().HasColumnType("date");
-        builder.HasIndex(f => new { f.AirlineCode, f.FlightNumber, f.FlightDate }).IsUnique();
+        // For lookups. One flight number per date is a unique index over upper(replace(number)), see the migration UniqueFlightPerDay.
+        builder.HasIndex(f => new { f.FlightNumber, f.FlightDate });
 
         builder.OwnsOne(f => f.LoadInfo, o =>
         {

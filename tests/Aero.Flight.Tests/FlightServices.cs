@@ -31,6 +31,12 @@ internal static class FlightServices
     public static async Task<AeroFlightDbContext> ContextAsync(string name)
     {
         var context = new AeroFlightDbContext(new DbContextOptionsBuilder<AeroFlightDbContext>().UseInMemoryDatabase(name).Options);
+        await SeedAsync(context);
+        return context;
+    }
+
+    public static async Task SeedAsync(AeroFlightDbContext context)
+    {
         foreach (var (code, severity) in new[] { ("D", 1), ("I", 2) })
         {
             var type = (CountryType)Activator.CreateInstance(typeof(CountryType), nonPublic: true)!;
@@ -48,7 +54,6 @@ internal static class FlightServices
         }
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
-        return context;
     }
 
     public static FlightCreationService Creation(AeroFlightDbContext context) => new(
