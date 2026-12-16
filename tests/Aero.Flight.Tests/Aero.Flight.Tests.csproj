@@ -37,6 +37,7 @@
     <Compile Include="..\..\src\Flight\Aero.Flight.Web\Services\Metadatas\CachingMetadataClient.cs" Link="Web\CachingMetadataClient.cs" />
     <Compile Include="..\..\src\Flight\Aero.Flight.Web\Services\Metadatas\IMetadataClient.cs" Link="Web\IMetadataClient.cs" />
     <Compile Include="..\..\src\Flight\Aero.Flight.Web\Shared\VirtualCodeListMath.cs" Link="Web\VirtualCodeListMath.cs" />
+    <Compile Include="..\..\src\Flight\Aero.Flight.Web\Shared\RuleValueLists.cs" Link="Web\RuleValueLists.cs" />
   </ItemGroup>
 
   <ItemGroup>

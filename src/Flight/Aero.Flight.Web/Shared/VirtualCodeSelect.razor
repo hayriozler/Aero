@@ -3,9 +3,10 @@
 
 @* The picker for long lists (airports, airlines, aircraft: tens of thousands of rows). Typing narrows the list and
    every match is listed, but only the rows in view exist on the page (Virtualize), so opening it stays quick.
-   Same keys as CodeSelect: arrows move, Enter picks, Escape and Tab leave the value as it was. *@
+   Same keys as CodeSelect: arrows move, Enter picks, Escape and Tab leave the value as it was.
+   With Multiple, picking ticks or unticks an entry and keeps the list open. *@
 <div class="vcs-host" @onclick="OpenAsync" @onfocusout="BlurredAsync">
-    <MudTextField T="string" Text="@_text" TextChanged="TypedAsync" Immediate="true"
+    <MudTextField @ref="_field" T="string" Text="@_text" TextChanged="TypedAsync" Immediate="true"
                   OnKeyDown="KeyDownAsync" Disabled="@Disabled"
                   Label="@Label" Required="@Required" RequiredError="@RequiredError" HelperText="@HelperText"
                   Margin="@(Dense && Margin == Margin.None ? Margin.Dense : Margin)" Variant="@Variant" Class="@Class" Style="@Style"
@@ -23,6 +24,11 @@
                 <Virtualize Items="_results" ItemSize="RowHeight" OverscanCount="8" Context="code">
                     <div class="vcs-row @(IsActive(code) ? "vcs-row-active" : "")" style="height:@(RowHeight)px"
                          @onmousedown="() => PickAsync(code)" @onmousedown:preventDefault>
+                        @if (Multiple)
+                        {
+                            <MudIcon Size="Size.Small" Class="mr-2"
+                                     Icon="@(IsTicked(code) ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)" />
+                        }
                         @if (ItemTemplate is not null)
                         {
                             @ItemTemplate(code)
@@ -61,6 +67,16 @@
 
     [Parameter]
     public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter]
+    public bool Multiple { get; set; }
+
+    /// <summary>The ticked codes when <see cref="Multiple"/> is set; Value is not used then.</summary>
+    [Parameter]
+    public IReadOnlyList<string> SelectedValues { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> SelectedValuesChanged { get; set; }
 
     [Parameter]
     public string? Label { get; set; }
@@ -108,12 +124,20 @@
     private bool _open;
     private bool _editing;
     private bool _scrollPending;
+    private bool _selectPending;
+    private MudTextField<string>? _field;
     private int _active;
 
     // The text of a code in the box. A picker without ToStringFunc (aircraft, aircraft type) shows the code itself.
     private string DisplayOf(string? code) => VirtualCodeListMath.DisplayOf(code, ToStringFunc);
 
-    private bool CanClear => Clearable && !string.IsNullOrEmpty(Value) && !Disabled;
+    private bool HasValue => Multiple ? SelectedValues.Count > 0 : !string.IsNullOrEmpty(Value);
+
+    private bool CanClear => Clearable && HasValue && !Disabled;
+
+    private string CurrentText => Multiple ? string.Join(", ", SelectedValues.Select(DisplayOf)) : DisplayOf(Value);
+
+    private bool IsTicked(string code) => SelectedValues.Contains(code, StringComparer.OrdinalIgnoreCase);
 
     private string AdornmentIcon => CanClear ? Icons.Material.Filled.Clear : _open ? Icons.Material.Filled.ArrowDropUp : Icons.Material.Filled.ArrowDropDown;
 
@@ -127,10 +151,18 @@
     {
         // Show the current value unless the user is in the middle of typing a search.
         if (!_editing)
-            _text = DisplayOf(Value);
+            _text = CurrentText;
     }
 
-    private Task OpenAsync() => _open || Disabled ? Task.CompletedTask : SearchAsync(_text);
+    // The text is selected on opening, so typing starts a new search instead of adding to the current value.
+    private async Task OpenAsync()
+    {
+        if (_open || Disabled)
+            return;
+
+        _selectPending = true;
+        await SearchAsync(_text);
+    }
 
     private async Task AdornmentAsync()
     {
@@ -138,7 +170,10 @@
         {
             _editing = false;
             _open = false;
-            await ValueChanged.InvokeAsync(null);
+            if (Multiple)
+                await SelectedValuesChanged.InvokeAsync([]);
+            else
+                await ValueChanged.InvokeAsync(null);
         }
     }
 
@@ -146,7 +181,7 @@
     {
         _text = text ?? "";
         _editing = true;
-        if (Clearable && _text.Length == 0 && !string.IsNullOrEmpty(Value))
+        if (Clearable && !Multiple && _text.Length == 0 && !string.IsNullOrEmpty(Value))
             await ValueChanged.InvokeAsync(null);
 
         await SearchAsync(_text);
@@ -159,7 +194,7 @@
         _search?.Dispose();
         var source = _search = new CancellationTokenSource();
 
-        var text = CodeSelectFilter.SearchOf(typed, DisplayOf(Value));
+        var text = _editing ? typed : CodeSelectFilter.SearchOf(typed, CurrentText);
         IEnumerable<string> found;
         try
         {
@@ -174,7 +209,12 @@
             return;
 
         _results = found as List<string> ?? [.. found];
-        _active = VirtualCodeListMath.StartIndex(_results, Value, string.IsNullOrWhiteSpace(text));
+        var nothingTyped = string.IsNullOrWhiteSpace(text);
+        // A ticked code that is no longer in the list stays on top, so it can be seen and unticked.
+        if (Multiple && nothingTyped && SelectedValues.Count > 0)
+            _results = [.. SelectedValues.Except(_results, StringComparer.OrdinalIgnoreCase), .. _results];
+
+        _active = VirtualCodeListMath.StartIndex(_results, Multiple ? SelectedValues.FirstOrDefault() : Value, nothingTyped);
         _open = true;
         _scrollPending = true;
     }
@@ -219,6 +259,17 @@
     private async Task PickAsync(string code)
     {
         _editing = false;
+        if (Multiple)
+        {
+            _active = _results.IndexOf(code);
+            _selectPending = true;
+            IReadOnlyList<string> ticked = IsTicked(code)
+                ? [.. SelectedValues.Where(v => !string.Equals(v, code, StringComparison.OrdinalIgnoreCase))]
+                : [.. SelectedValues, code];
+            await SelectedValuesChanged.InvokeAsync(ticked);
+            return;
+        }
+
         _open = false;
         _text = DisplayOf(code);
         await ValueChanged.InvokeAsync(code);
@@ -236,11 +287,17 @@
         _search?.Cancel();
         _open = false;
         _editing = false;
-        _text = DisplayOf(Value);
+        _text = CurrentText;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_selectPending && _open && _field is not null)
+        {
+            _selectPending = false;
+            await _field.SelectAsync();
+        }
+
         if (!_scrollPending || !_open)
             return;
 

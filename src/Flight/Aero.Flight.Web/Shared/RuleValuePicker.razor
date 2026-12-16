@@ -1,0 +1,101 @@
+@using System.Text.Json
+@using Aero.Flight.Web.Services.Metadatas
+@inject IMetadataClient Metadata
+
+@* The value box of a rule condition or action whose field has a known set of values: fixed Options, or the rows of
+   one or more lookup tables. A saved value that is not in the list is shown as it is and kept until it is changed. *@
+@if (_failed)
+{
+    <MudTextField T="string" Value="@Value" ValueChanged="ValueChanged" Label="@(Multiple ? $"{Label} (comma-separated)" : Label)"
+                  HelperText="The list could not be loaded. Type the code." Variant="Variant.Outlined" Margin="Margin.Dense" />
+}
+else
+{
+    <VirtualCodeSelect Multiple="Multiple" Value="@(Multiple ? null : Value)" SelectedValues="@(Multiple ? Split(Value) : [])"
+                       ValueChanged="ValueChanged" SelectedValuesChanged="@(codes => ValueChanged.InvokeAsync(string.Join(",", codes)))"
+                       SearchFunc="SearchAsync" ToStringFunc="LabelOf" Label="@Label" Clearable="true"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" />
+}
+
+@code {
+    [Parameter]
+    public IReadOnlyList<string> Lists { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<CodeSelectOption>? Options { get; set; }
+
+    [Parameter]
+    public bool Multiple { get; set; }
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    private readonly Dictionary<string, string> _labels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, object> _labelled = [];
+    private bool _failed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Options is not null)
+        {
+            foreach (var option in Options)
+                _labels[option.Code] = option.Label;
+            return;
+        }
+
+        try
+        {
+            await FindAsync("", CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            _failed = true;
+        }
+    }
+
+    private async Task<IEnumerable<string>> SearchAsync(string search, CancellationToken ct)
+    {
+        if (Options is not null)
+            return CodeSelectFilter.Apply(Options, search).Select(o => o.Code).ToList();
+
+        try
+        {
+            return await FindAsync(search, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return [];
+        }
+    }
+
+    private async Task<List<string>> FindAsync(string search, CancellationToken ct)
+    {
+        List<string> found = [];
+        foreach (var list in Lists)
+        {
+            // The client keeps a list for at most 5 seconds, so a change in the table shows up.
+            var rows = await Metadata.GetAllAsync(MetadataCatalog.RouteOf(list), ct);
+            if (!ReferenceEquals(_labelled.GetValueOrDefault(list), rows))
+            {
+                _labelled[list] = rows;
+                CodeSearch.Find(rows, null, _labels);
+            }
+
+            found.AddRange(CodeSearch.Find(rows, search));
+        }
+
+        return Lists.Count > 1 ? [.. found.Distinct(StringComparer.OrdinalIgnoreCase)] : found;
+    }
+
+    private string LabelOf(string? code) =>
+        string.IsNullOrWhiteSpace(code) ? "" : _labels.GetValueOrDefault(code, code);
+
+    private static string[] Split(string? value) =>
+        value?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+}

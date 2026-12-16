@@ -82,7 +82,7 @@
                         {
                             var row = group.Conditions[i];
                             var idx = i;
-                            <MudGrid Spacing="2" Class="mb-1 align-center">
+                            <MudGrid @key="row" Spacing="2" Class="mb-1 align-center">
                                 <MudItem xs="12" sm="4">
                                     <CodeSelect Options="@(FieldsForCondition().Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.Field" ValueChanged="@(v => OnConditionFieldChanged(row, v))"
                                                 Label="Field" Variant="Variant.Outlined" Margin="Margin.Dense" />
@@ -94,20 +94,15 @@
                                 <MudItem xs="12" sm="4">
                                     @{
                                         var arity = OperatorArity(row.Operator);
-                                        var enumValues = EnumValuesFor(row.Field);
                                     }
                                     @if (arity == "none")
                                     {
                                         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3">No value required</MudText>
                                     }
-                                    else if (enumValues is not null && arity == "list")
+                                    else if (RuleValueLists.Picks(row.Field, row.Operator) && SourceFor(row.Field) is { } source)
                                     {
-                                        <CodeMultiSelect Options="@(enumValues.Select(o => new CodeSelectOption(o.Value, o.Label)))" SelectedValues="@ListValues(row.Value)"
-                                                         SelectedValuesChanged="@(v => row.Value = string.Join(",", v))" Label="Values" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                    }
-                                    else if (enumValues is not null)
-                                    {
-                                        <CodeSelect Options="@(enumValues.Select(o => new CodeSelectOption(o.Value, o.Label)))" @bind-Value="row.Value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                        <RuleValuePicker @key="source.Key" Lists="source.Lists" Options="source.Options" Multiple="@(arity == "list")"
+                                                         @bind-Value="row.Value" Label="@(arity == "list" ? "Values" : "Value")" />
                                     }
                                     else if (arity == "list")
                                     {
@@ -147,7 +142,7 @@
                     var row = _actions[i];
                     var idx = i;
                     var matchValueField = FieldsForAction(row.ActionType).FirstOrDefault(f => f.Key == row.TargetField);
-                    <MudGrid Spacing="2" Class="mb-1 align-center">
+                    <MudGrid @key="row" Spacing="2" Class="mb-1 align-center">
                         <MudItem xs="12" sm="2">
                             <CodeSelect Options="@(_metadata.ActionTypes.Select(o => new CodeSelectOption(o.Key, o.Label)))" Value="@row.ActionType" ValueChanged="@(v => OnActionTypeChanged(row, v))"
                                         Label="Action Type" Variant="Variant.Outlined" Margin="Margin.Dense" />
@@ -157,12 +152,9 @@
                                         Label="Target Field" Variant="Variant.Outlined" Margin="Margin.Dense" />
                         </MudItem>
                         <MudItem xs="12" sm="@(matchValueField?.SupportsMatchValue == true ? 3 : 5)">
-                            @{
-                                var enumValues = EnumValuesFor(row.TargetField);
-                            }
-                            @if (enumValues is not null)
+                            @if (SourceFor(row.TargetField) is { } source)
                             {
-                                <CodeSelect Options="@(enumValues.Select(o => new CodeSelectOption(o.Value, o.Label)))" @bind-Value="row.Value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                <RuleValuePicker @key="source.Key" Lists="source.Lists" Options="source.Options" @bind-Value="row.Value" Label="Value" />
                             }
                             else
                             {
@@ -172,8 +164,7 @@
                         @if (matchValueField?.SupportsMatchValue == true)
                         {
                             <MudItem xs="12" sm="2">
-                                <MudTextField T="string" @bind-Value="row.MatchValue" Label="@(matchValueField.MatchValueLabel ?? "Match Value")"
-                                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                <RuleValuePicker Lists="_serviceCodeLists" @bind-Value="row.MatchValue" Label="@(matchValueField.MatchValueLabel ?? "Match Value")" />
                             </MudItem>
                         }
                         <MudItem xs="12" sm="2" Class="d-flex justify-end" style="gap:4px">
@@ -226,6 +217,11 @@
 
     private static readonly CodeSelectOption[] _matchOptions =
         [new("And", "All conditions (AND)"), new("Or", "Any condition (OR)")];
+
+    // The only match value there is: the service code of the Handling Service Payer action.
+    private static readonly string[] _serviceCodeLists = [RuleValueLists.HandlingServices];
+
+    private static readonly CodeSelectOption[] _yesNo = [new("true", "Yes"), new("false", "No")];
 
     private MudForm _form = null!;
     private RuleMetadataResponse? _metadata;
@@ -289,8 +285,18 @@
     private string OperatorArity(string operatorKey) =>
         _metadata!.Operators.FirstOrDefault(o => o.Key == operatorKey)?.Arity ?? "single";
 
-    private IReadOnlyList<MetadataEnumValue>? EnumValuesFor(string fieldKey) =>
-        _metadata!.Fields.FirstOrDefault(f => f.Key == fieldKey)?.EnumValues;
+    // Where the values of a field are picked from; null when the field has no known set and is typed.
+    private ValueSource? SourceFor(string fieldKey)
+    {
+        var field = _metadata!.Fields.FirstOrDefault(f => f.Key == fieldKey);
+        if (field?.EnumValues is { } values)
+            return new(fieldKey, [], [.. values.Select(v => new CodeSelectOption(v.Value, v.Label))]);
+        if (field?.DataType == "Bool")
+            return new(fieldKey, [], _yesNo);
+
+        var lists = RuleValueLists.For(fieldKey, _triggers);
+        return lists.Count > 0 ? new($"{fieldKey}:{string.Join(",", lists)}", lists, null) : null;
+    }
 
     private void OnConditionFieldChanged(ConditionRow row, string value)
     {
@@ -301,26 +307,23 @@
     // Several picked codes do not fit the single-value box.
     private void OnConditionOperatorChanged(ConditionRow row, string value)
     {
-        if (EnumValuesFor(row.Field) is not null && OperatorArity(row.Operator) != OperatorArity(value))
+        if (OperatorArity(value) != "list" && row.Value?.Contains(',') == true && SourceFor(row.Field) is not null)
             row.Value = null;
         row.Operator = value;
     }
-
-    private static string[] ListValues(string? value) =>
-        value?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
     private void OnActionTypeChanged(ActionRow row, string value)
     {
         row.ActionType = value;
         if (FieldsForAction(value).All(f => f.Key != row.TargetField))
-            row.TargetField = FieldsForAction(value).FirstOrDefault()?.Key ?? "";
-
-        if (_metadata!.Fields.FirstOrDefault(f => f.Key == row.TargetField)?.SupportsMatchValue != true)
-            row.MatchValue = null;
+            OnActionTargetFieldChanged(row, FieldsForAction(value).FirstOrDefault()?.Key ?? "");
     }
 
     private void OnActionTargetFieldChanged(ActionRow row, string value)
     {
+        // A code picked for one field means nothing for another.
+        if (value != row.TargetField && (SourceFor(row.TargetField) is not null || SourceFor(value) is not null))
+            row.Value = null;
         row.TargetField = value;
         if (_metadata!.Fields.FirstOrDefault(f => f.Key == value)?.SupportsMatchValue != true)
             row.MatchValue = null;
@@ -403,6 +406,8 @@
     }
 
     private void Cancel() => MudDialog.Cancel();
+
+    private sealed record ValueSource(string Key, IReadOnlyList<string> Lists, IReadOnlyList<CodeSelectOption>? Options);
 
     private sealed class GroupRow
     {
