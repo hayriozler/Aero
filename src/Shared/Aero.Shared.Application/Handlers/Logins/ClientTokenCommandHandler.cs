@@ -5,6 +5,7 @@ using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Responses;
 using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Aero.Shared.Application.Handlers.Logins;
@@ -14,14 +15,18 @@ public sealed class ClientTokenCommandHandler(
     IJwtTokenService jwtTokenService,
     ITenantContext tenantContext,
     IAeroConfigManager aeroConfig,
-    IOptions<JwtOptions> jwt)
+    IOptions<JwtOptions> jwt,
+    ILogger<ClientTokenCommandHandler> logger)
     : ICommandHandler<ClientTokenCommand, ClientTokenResponse?>
 {
     public async Task<ClientTokenResponse?> HandleAsync(ClientTokenCommand command, CancellationToken ct)
     {
         var verified = await clientApps.VerifyAsync(tenantContext.TenantId, command.ClientId, command.ClientSecret, ct);
         if (!verified)
+        {
+            logger.LogWarning("Failed client-token request for client {ClientId}", command.ClientId);
             return null;
+        }
 
         // A principal that is not stored in the database: the token needs a user for its subject, name and roles.
         var principal = User.Create(command.ClientId, passwordHash: string.Empty, realName: command.ClientId);

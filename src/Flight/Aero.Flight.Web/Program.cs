@@ -16,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 
 builder.AddServiceDefaults();
+builder.AddAeroFileLogging("flight-web");
 
 builder.Services.AddRazorPages();
 builder.Services.AddMudServices();
@@ -106,6 +107,9 @@ builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
 
 var app = builder.Build();
+
+app.LogAeroLifetime();
+app.UseAeroRequestLogging();
 
 if (!app.Environment.IsDevelopment())
 {

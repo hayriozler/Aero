@@ -26,6 +26,7 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddAeroFileLogging("flight-api");
 
 // Infrastructure (DB, handlers, etc.) — the AeroFlightDbContext connection is resolved per tenant.
 builder.Services.AddFlightInfrastructure();
@@ -75,6 +76,9 @@ builder.Services.AddValidatorsFromAssembly(typeof(DependencyInjectionService).As
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+app.LogAeroLifetime();
+app.UseAeroRequestLogging();
 
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();

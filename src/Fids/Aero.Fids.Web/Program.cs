@@ -39,6 +39,7 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddAeroFileLogging("fids-web");
 
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
@@ -157,6 +158,9 @@ builder.Services.AddHostedService<ReferenceDataRefreshService>();
 builder.AddRabbitMQClient("rabbitmq");
 
 var app = builder.Build();
+
+app.LogAeroLifetime();
+app.UseAeroRequestLogging();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

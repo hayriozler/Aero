@@ -43,7 +43,11 @@ public static class CookieAuthEndpoints
         // The tenant must be set before the handler is resolved: its DbContext is built from the tenant's connection string.
         var tenant = await ctx.RequestServices.GetRequiredService<ITenantStore>().FindAsync(tenantId.Trim(), ct);
         if (tenant is null)
+        {
+            ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(CookieAuthEndpoints))
+                .LogWarning("Failed login for user {Username}: unknown tenant {TenantId}", Shorten(username), Shorten(tenantId));
             return failure;
+        }
         await ctx.RequestServices.GetRequiredService<FidsTenantResolver>().ResolveAsync(tenant, ct);
         using var tenantScope = ctx.RequestServices.GetRequiredService<ILoggerFactory>()
             .CreateLogger(typeof(CookieAuthEndpoints)).BeginTenantScope(tenant.Id);
@@ -72,6 +76,8 @@ public static class CookieAuthEndpoints
         await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return Results.Redirect("/login");
     }
+
+    private static string Shorten(string value) => value.Length <= 64 ? value : value[..64];
 
     // Only local paths are followed after sign-in, so the form cannot be used as an open redirect.
     private static bool IsLocal(string? url) =>

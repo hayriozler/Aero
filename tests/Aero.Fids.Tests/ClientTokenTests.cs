@@ -66,7 +66,8 @@ public class ClientTokenTests
                 Issuer = "test-issuer",
                 Audience = "test-audience",
                 ExpiryMinutes = 30
-            }));
+            }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ClientTokenCommandHandler>.Instance);
 
     private sealed class FakeClientApps(string knownClient) : IClientAppManager
     {

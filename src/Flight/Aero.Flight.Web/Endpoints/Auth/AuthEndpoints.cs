@@ -16,7 +16,7 @@ public static class AuthEndpoints
         // anonymous visitor, then signed in from another tab; or a missing antiforgery cookie) would otherwise end in a
         // BadHttpRequestException. The check stays on; a failure signs out any stale cookie and returns to the login page.
         app.MapPost("/login", async (
-            HttpContext ctx, IAntiforgery antiforgery, IApiClient api, CancellationToken ct) =>
+            HttpContext ctx, IAntiforgery antiforgery, IApiClient api, ILoggerFactory loggers, CancellationToken ct) =>
         {
             if (!ctx.Request.HasFormContentType || !await antiforgery.IsRequestValidAsync(ctx))
             {
@@ -34,7 +34,11 @@ public static class AuthEndpoints
 
             var result = await api.LoginAsync(form.TenantId, form.Username, form.Password, ct);
             if (result is null)
+            {
+                // The user name is logged, the password never.
+                loggers.CreateLogger("Aero.Flight.Web.Login").LogWarning("Failed login for user {Username} of tenant {TenantId}", Shorten(form.Username), Shorten(form.TenantId));
                 return Results.Redirect("/login?error=1");
+            }
 
             var claims = new List<Claim>
             {
@@ -63,6 +67,9 @@ public static class AuthEndpoints
 
         return app;
     }
+
+    private static string Shorten(string value) => value.Length <= 64 ? value : value[..64];
 }
+
 
 public sealed record LoginFormModel(string TenantId, string Username, string Password, string? ReturnUrl = null);

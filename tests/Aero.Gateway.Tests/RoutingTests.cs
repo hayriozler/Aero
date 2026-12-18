@@ -37,7 +37,10 @@ public sealed class RoutingTests : IAsyncLifetime
         }
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(addresses)));
+        {
+            builder.UseSetting("Logging:File:Enabled", "false");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(addresses));
+        });
         _client = _factory.CreateClient();
     }
 

@@ -27,8 +27,12 @@ public static class Extensions
 
         builder.Services.AddServiceDiscovery();
 
+        builder.Services.AddTransient<HttpFailureLoggingHandler>();
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
+            // Outermost, so one line per failed call after the retries.
+            http.AddHttpMessageHandler<HttpFailureLoggingHandler>();
+
             // Retrying POST/PUT/PATCH/DELETE after a timeout can apply the change twice, so only reads are retried.
             http.AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
 

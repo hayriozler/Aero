@@ -5,6 +5,7 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddAeroFileLogging("gateway");
 
 // The gateway only routes. Every backend validates its own tokens with the shared auth, and that is the
 // security boundary, so the gateway holds no signing keys and passes the Authorization header through.
@@ -27,6 +28,8 @@ builder.Services.AddReverseProxy()
     .AddServiceDiscoveryDestinationResolver();
 
 var app = builder.Build();
+
+app.LogAeroLifetime();
 
 app.MapDefaultEndpoints();
 

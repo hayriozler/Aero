@@ -72,10 +72,9 @@ public sealed class FlightApiSessions(
                 $"/{tenantId}/api/auth/client-token", new { ClientId = _clientId, ClientSecret = secret }, ct);
             if (!response.IsSuccessStatusCode)
             {
-                var body = await response.Content.ReadAsStringAsync(ct);
                 logger.LogError(
-                    "client-token request for tenant {TenantId} returned {StatusCode}. Body: {Body}",
-                    tenantId, (int)response.StatusCode, body);
+                    "client-token request for tenant {TenantId} returned {StatusCode}.",
+                    tenantId, (int)response.StatusCode);
                 response.EnsureSuccessStatusCode();
             }
 
