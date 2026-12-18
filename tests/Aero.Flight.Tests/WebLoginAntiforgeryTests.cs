@@ -54,6 +54,8 @@ public class WebLoginAntiforgeryTests
         app.UseAuthorization();
         app.UseAntiforgery();
         WebAuthEndpoints.MapAuthEndpoints(app);
+        // Stands in for the /login Razor component, which matches every method; the form POST must still pick the handler.
+        app.Map("/login", () => Results.Text("page"));
         app.MapGet("/token", (HttpContext ctx, IAntiforgery af) => af.GetAndStoreTokens(ctx).RequestToken);
         await app.StartAsync(Ct);
 
@@ -162,13 +164,14 @@ public class WebLoginAntiforgeryTests
     }
 
     [Fact]
-    public async Task A_post_that_is_not_a_form_does_not_throw()
+    public async Task A_post_that_is_not_a_form_does_not_reach_the_login_handler()
     {
-        var (app, client, _) = await StartAsync();
+        var (app, client, api) = await StartAsync();
         await using var _a = app;
 
         var res = await client.PostAsync("/login", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"), Ct);
 
-        Assert.Equal("/login?error=expired", res.Headers.Location!.OriginalString);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(0, api.Logins);
     }
 }

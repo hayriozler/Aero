@@ -11,6 +11,7 @@ public static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
+        // Accepts: without it this endpoint ties with the /login Razor component for a form POST (AmbiguousMatchException).
         // The antiforgery token is checked inside the handler, not by the middleware: a stale login page (token minted for an
         // anonymous visitor, then signed in from another tab; or a missing antiforgery cookie) would otherwise end in a
         // BadHttpRequestException. The check stays on; a failure signs out any stale cookie and returns to the login page.
@@ -52,7 +53,7 @@ public static class AuthEndpoints
 
             var isLocalUrl = form.ReturnUrl is ['/', not '/', ..];
             return Results.Redirect(isLocalUrl ? form.ReturnUrl! : "/");
-        }).AllowAnonymous().DisableAntiforgery();
+        }).Accepts<LoginFormModel>("application/x-www-form-urlencoded", "multipart/form-data").AllowAnonymous().DisableAntiforgery();
 
         app.MapPost("/logout", async (HttpContext ctx) =>
         {
