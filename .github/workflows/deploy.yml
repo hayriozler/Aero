@@ -1,0 +1,342 @@
+# Build, test, publish the images to ghcr.io and deploy them with docker compose over SSH.
+#
+#   pull request          tests; builds (without pushing) the images whose files changed
+#   push to main          tests; builds and pushes ALL images tagged with the commit; deploys that tag
+#   workflow_dispatch     with image_tag: deploys an existing tag without building (rollback)
+#                         without image_tag: the same as a push
+#
+# Settings are listed in docs/deploy.md ("GitHub settings"). Secrets exist only in the `Prd` environment.
+name: Build & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Deploy this existing image tag (a commit sha) without building. Empty: build and deploy this commit."
+        required: false
+        default: ""
+
+# A newer run of the same branch or pull request replaces one that has not finished, except the deployment itself
+# (it has its own group below), which is never cancelled half way.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  test:
+    name: Build & test
+    if: ${{ !inputs.image_tag }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # Every project under src and every test project under tests is picked up, so a new project is built and
+      # tested without editing this file. Scanner.Mobile (MAUI) needs a workload and is left out.
+      - name: Build
+        run: |
+          set -e
+          for project in $(find src -name '*.csproj' ! -path '*/Aero.Scanner.Mobile/*' | sort); do
+            echo "::group::build $project"
+            dotnet build "$project" -c Release
+            echo "::endgroup::"
+          done
+
+      - name: Test
+        run: |
+          set -e
+          for project in $(find tests -name '*.csproj' | sort); do
+            echo "::group::test $project"
+            dotnet test --project "$project" -c Release
+            echo "::endgroup::"
+          done
+
+  # Which images to build. A push builds all of them (every image has every commit tag, so any tag can be deployed or rolled
+  # back to, and nothing can be stale). A pull request only checks the images whose files changed.
+  changes:
+    name: Select images
+    if: ${{ !inputs.image_tag }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Detect changes
+        id: filter
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: dorny/paths-filter@v4
+        with:
+          # Anything shared by the images rebuilds all of them.
+          filters: |
+            shared: &shared
+              - 'Directory.Packages.props'
+              - 'Directory.Build.props'
+              - 'global.json'
+              - '.editorconfig'
+              - '.dockerignore'
+              - '.github/workflows/deploy.yml'
+              - 'src/Shared/**'
+              - 'src/Aspire/Aero.ServiceDefaults/**'
+              - 'src/Tenancy/**'
+            tenant-migrations:
+              - *shared
+            flight-migrations:
+              - *shared
+              - 'src/Flight/**'
+            flight-api:
+              - *shared
+              - 'src/Flight/**'
+            flight-web:
+              - *shared
+              - 'src/Flight/**'
+            fids-migrations:
+              - *shared
+              - 'src/Fids/**'
+              - 'src/Flight/Aero.Flight.Contracts/**'
+            fids-web:
+              - *shared
+              - 'src/Fids/**'
+              - 'src/Flight/Aero.Flight.Contracts/**'
+            gateway:
+              - *shared
+              - 'src/Gateway/**'
+            scanner-migrations:
+              - *shared
+              - 'src/Scanner/**'
+            scanner-api:
+              - *shared
+              - 'src/Scanner/**'
+            scanner-webapp:
+              - *shared
+              - 'src/Scanner/**'
+            scanner-data-exchange:
+              - *shared
+              - 'src/Scanner/**'
+              - 'src/Flight/Aero.Flight.Contracts/**'
+            textmessageparser-migrations:
+              - *shared
+              - 'src/TextMessageParser/**'
+            textmessageparser-api:
+              - *shared
+              - 'src/TextMessageParser/**'
+
+      - name: Build the image list
+        id: matrix
+        env:
+          CHANGED: ${{ steps.filter.outputs.changes || '[]' }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          all='[
+            {"name":"tenant-migrations","dockerfile":"src/Tenancy/Aero.Tenant.Migrations/Dockerfile"},
+            {"name":"flight-migrations","dockerfile":"src/Flight/Aero.Flight.Migrations/Dockerfile"},
+            {"name":"fids-migrations","dockerfile":"src/Fids/Aero.Fids.Migrations/Dockerfile"},
+            {"name":"flight-api","dockerfile":"src/Flight/Aero.Flight.Api/Dockerfile"},
+            {"name":"flight-web","dockerfile":"src/Flight/Aero.Flight.Web/Dockerfile"},
+            {"name":"fids-web","dockerfile":"src/Fids/Aero.Fids.Web/Dockerfile"},
+            {"name":"gateway","dockerfile":"src/Gateway/Aero.Gateway/Dockerfile"},
+            {"name":"scanner-migrations","dockerfile":"src/Scanner/Aero.Scanner.Migrations/Dockerfile"},
+            {"name":"scanner-api","dockerfile":"src/Scanner/Aero.Scanner.Api/Dockerfile"},
+            {"name":"scanner-webapp","dockerfile":"src/Scanner/Aero.Scanner.WebApp/Dockerfile"},
+            {"name":"scanner-data-exchange","dockerfile":"src/Scanner/Aero.Scanner.DataExchange/Dockerfile"},
+            {"name":"textmessageparser-migrations","dockerfile":"src/TextMessageParser/Aero.TextMessageParser.Migrations/Dockerfile"},
+            {"name":"textmessageparser-api","dockerfile":"src/TextMessageParser/Aero.TextMessageParser.Api/Dockerfile"}
+          ]'
+          if [ "$EVENT" = "pull_request" ]; then
+            matrix=$(jq -c --argjson changed "$CHANGED" '[.[] | select(.name as $n | $changed | index($n))]' <<<"$all")
+          else
+            matrix=$(jq -c '.' <<<"$all")
+          fi
+          echo "matrix={\"include\":$matrix}" >> "$GITHUB_OUTPUT"
+          echo "images: $(jq -r '[.[].name] | join(", ")' <<<"$matrix")"
+
+  images:
+    name: Image ${{ matrix.name }}
+    needs: [test, changes]
+    if: ${{ !inputs.image_tag && fromJSON(needs.changes.outputs.matrix).include[0] != null }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to ghcr.io
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: echo "repo=${REGISTRY}/${REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      # The build context is the repository root: the Dockerfiles copy src/... and Directory.Packages.props.
+      - name: Build${{ github.event_name != 'pull_request' && ' and push' || '' }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ steps.image.outputs.repo }}/${{ matrix.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.repo }}/${{ matrix.name }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Deploy to the server
+    needs: [test, images]
+    # Only a push to main (or a manual run on main). Never a pull request: the repository is public.
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure')
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    environment: Prd
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: aero-deploy
+      cancel-in-progress: false
+    env:
+      IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Image repository
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: echo "IMAGE_REPO=${REGISTRY}/${REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      # The private key is only in the agent. The host key must be listed in the variable SSH_KNOWN_HOSTS
+      # (ssh-keyscan -p PORT HOST, checked by hand); the connection fails if it differs.
+      - uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Trust the server host key
+        env:
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [ -n "$SSH_KNOWN_HOSTS" ] || { echo "::error::The variable SSH_KNOWN_HOSTS is not set"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      # The whole block goes to deploy/.env; no value is printed (no echo, no set -x; secrets are masked anyway).
+      - name: Write .env
+        env:
+          BIND_ADDRESS: ${{ vars.BIND_ADDRESS }}
+          GATEWAY_PORT: ${{ vars.GATEWAY_PORT }}
+          FLIGHT_WEB_PORT: ${{ vars.FLIGHT_WEB_PORT }}
+          FIDS_WEB_PORT: ${{ vars.FIDS_WEB_PORT }}
+          SCANNER_WEB_PORT: ${{ vars.SCANNER_WEB_PORT }}
+          RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          DB_MIGRATOR_PASSWORD: ${{ secrets.DB_MIGRATOR_PASSWORD }}
+          DB_FLIGHT_PASSWORD: ${{ secrets.DB_FLIGHT_PASSWORD }}
+          DB_FIDS_PASSWORD: ${{ secrets.DB_FIDS_PASSWORD }}
+          DB_SCANNER_PASSWORD: ${{ secrets.DB_SCANNER_PASSWORD }}
+          DB_TEXTPARSER_PASSWORD: ${{ secrets.DB_TEXTPARSER_PASSWORD }}
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+          TENANCY_ENCRYPTION_KEY: ${{ secrets.TENANCY_ENCRYPTION_KEY }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          SEED_NORMAL_PASSWORD: ${{ secrets.SEED_NORMAL_PASSWORD }}
+          SEED_READONLY_PASSWORD: ${{ secrets.SEED_READONLY_PASSWORD }}
+          SEED_DEVICE_KEY: ${{ secrets.SEED_DEVICE_KEY }}
+          SEED_EXIT_PASSWORD: ${{ secrets.SEED_EXIT_PASSWORD }}
+          FLIGHT_JWT_KEY: ${{ secrets.FLIGHT_JWT_KEY }}
+          FIDS_JWT_KEY: ${{ secrets.FIDS_JWT_KEY }}
+          SCANNER_JWT_KEY: ${{ secrets.SCANNER_JWT_KEY }}
+          TEXTPARSER_JWT_KEY: ${{ secrets.TEXTPARSER_JWT_KEY }}
+          FIDS_CLIENT_SECRET: ${{ secrets.FIDS_CLIENT_SECRET }}
+          SCANNER_CLIENT_SECRET: ${{ secrets.SCANNER_CLIENT_SECRET }}
+          TEXTPARSER_CLIENT_SECRET: ${{ secrets.TEXTPARSER_CLIENT_SECRET }}
+          GATEWAY_SHARED_SECRET: ${{ secrets.GATEWAY_SHARED_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          required="IMAGE_REPO IMAGE_TAG POSTGRES_PASSWORD DB_MIGRATOR_PASSWORD DB_FLIGHT_PASSWORD DB_FIDS_PASSWORD
+            DB_SCANNER_PASSWORD DB_TEXTPARSER_PASSWORD RABBITMQ_PASSWORD TENANCY_ENCRYPTION_KEY SEED_ADMIN_PASSWORD
+            SEED_NORMAL_PASSWORD SEED_READONLY_PASSWORD FLIGHT_JWT_KEY FIDS_JWT_KEY SCANNER_JWT_KEY TEXTPARSER_JWT_KEY
+            FIDS_CLIENT_SECRET SCANNER_CLIENT_SECRET TEXTPARSER_CLIENT_SECRET GATEWAY_SHARED_SECRET"
+          optional="BIND_ADDRESS GATEWAY_PORT FLIGHT_WEB_PORT FIDS_WEB_PORT SCANNER_WEB_PORT RABBITMQ_USER SEED_DEVICE_KEY SEED_EXIT_PASSWORD"
+          for name in $required; do
+            [ -n "${!name:-}" ] || { echo "::error::$name is not set (secret or variable of the Prd environment)"; exit 1; }
+          done
+          # Values go into connection strings and a compose file: only characters that need no quoting. The encryption key is base64.
+          for name in $required $optional; do
+            value="${!name:-}"
+            [ -z "$value" ] && continue
+            if [ "$name" = IMAGE_REPO ]; then pattern='^[a-z0-9./_-]+$'
+            elif [ "$name" = TENANCY_ENCRYPTION_KEY ]; then pattern='^[A-Za-z0-9+/]+=*$'
+            else pattern='^[A-Za-z0-9_.-]+$'; fi
+            [[ "$value" =~ $pattern ]] || { echo "::error::$name has characters that are not allowed (letters, digits, _ . - only)"; exit 1; }
+          done
+          {
+            for name in $required $optional; do
+              value="${!name:-}"
+              [ -n "$value" ] && printf '%s=%s\n' "$name" "$value"
+            done
+          } > deploy/.env
+          echo "deploy/.env written ($(grep -c '' deploy/.env) settings)"
+
+      - name: Copy the compose files and scripts to the server
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/aero' }}
+        run: |
+          set -euo pipefail
+          # deploy/ (compose files, deploy.sh, .env) and docs/deploy/ (the PostgreSQL scripts the compose files mount).
+          tar -czf - deploy docs/deploy |
+            ssh -p "$SSH_PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
+              "mkdir -p '$DEPLOY_PATH' && tar -xzf - -C '$DEPLOY_PATH' --no-same-owner && chmod 600 '$DEPLOY_PATH/deploy/.env' && chmod +x '$DEPLOY_PATH/deploy/deploy.sh'"
+
+      - name: Deploy
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/aero' }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The token travels on stdin, not on a command line. It is only good until this job ends.
+          printf '%s\n' "$GHCR_TOKEN" |
+            ssh -p "$SSH_PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
+              "cd '$DEPLOY_PATH' && ./deploy/deploy.sh '$GHCR_USER'"

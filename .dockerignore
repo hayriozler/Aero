@@ -28,3 +28,12 @@ README.md
 !.git/config
 !.git/packed-refs
 !.git/refs/heads/**
+# Not needed to build an image (smaller context, fewer cache misses)
+tests
+docs
+TestResults
+.artifacts-tmp
+.claude
+.github
+**/*.user
+src/Scanner/Aero.Scanner.Mobile

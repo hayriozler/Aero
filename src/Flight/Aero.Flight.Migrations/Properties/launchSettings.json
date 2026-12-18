@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Aero.Flight.Migrations": {
+      "commandName": "Project"
+    },
+    "Container (Dockerfile)": {
+      "commandName": "Docker"
+    }
+  }
+}
