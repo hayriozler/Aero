@@ -24,17 +24,18 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
     private const double _completedFraction = 0.15; // buffer over the "at least 10%" ask
     private const double _stopFraction = 0.30;
 
+    // Types the demo flights are drawn from. They mirror TestRulesSeeder's rules (narrow body: B73x and A32x,
+    // wide body: B74x and A38x), so every generated flight meets the same requirements as the rules ask for.
+    // Each code exists in aircraft_types.csv, and aircraft.csv holds fictional registrations for each of them.
     private static readonly string[] _narrowBodyTypes =
     [
-        "B731", "B732", "B732A", "B732C", "B732F", "B732L", "B733", "B733F", "B733W", "B734",
-        "B735", "B735W", "B736", "B737", "B737W", "B738", "B738W", "B739", "B739W",
-        "A320", "A3202", "A320S", "A321", "A3212",
+        "B733", "B734", "B736", "B737", "B738", "B739",
+        "A319", "A320", "A321",
     ];
 
     private static readonly string[] _wideBodyTypes =
     [
-        "B741", "B741F", "B742", "B742C", "B742F", "B743", "B743C", "B743F",
-        "B744", "B744C", "B744D", "B744F", "B747", "B747F", "B74S", "A380", "A380F",
+        "B744", "B748", "A388",
     ];
 
     private static readonly string[] _terminals = ["D", "T1", "T2"];
@@ -248,7 +249,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
 
     // ~85% narrow-body ("mainly B737/A320 family"), ~15% wide-body — enough wide-body flights to
     // exercise the second rule tier without it dominating the dataset. Registration and
-    // type are picked together from the same real aircraft.csv row, since AircraftCode has a DB
+    // type are picked together from the same aircraft.csv row, since AircraftCode has a DB
     // foreign key to the Aircraft Metadata table — they can't be assigned independently.
     private (string Registration, string TypeCode) PickAircraft(
         List<(string Code, string TypeCode)> narrowBody, List<(string Code, string TypeCode)> wideBody)
