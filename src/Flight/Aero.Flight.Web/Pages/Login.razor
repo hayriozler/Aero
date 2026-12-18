@@ -23,6 +23,13 @@
             </MudAlert>
         }
 
+        @if (Error == "expired")
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4" Variant="Variant.Filled" Dense="true">
+                Your sign-in page was out of date, please sign in again.
+            </MudAlert>
+        }
+
         @* Native POST — cookie sign-in needs a real HTTP request, not the interactive circuit. *@
         <form method="post" action="/login" class="login-form">
             <AntiforgeryToken />
