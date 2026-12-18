@@ -20,9 +20,7 @@ GEO,Gate Open
 LAN,Landed
 NOOP,Non Operational
 ONB,Arrived
-RESA,RESA ya transfer olacak uçuşlar
 RFA,Returned from airborne
 RFT,Return from taxi
 TMO,Expected
-TRSFR,Transfer to Intranet
 XLD,Canceled

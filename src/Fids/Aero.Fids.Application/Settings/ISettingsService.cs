@@ -15,7 +15,7 @@ public interface ISettingsService
     /// <summary>Saves the colours (#rgb or #rrggbb). A colour equal to its default is not stored, so the default can change later.</summary>
     Task SetRemarkColorsAsync(IReadOnlyDictionary<string, string> colors, CancellationToken ct);
 
-    /// <summary>The language of the screens that do not name one (a code such as "en" or "tr").</summary>
+    /// <summary>The language of the screens that do not name one (a code such as "en" or "de").</summary>
     Task<string> GetDefaultLanguageAsync(CancellationToken ct);
 
     Task SetDefaultLanguageAsync(string language, CancellationToken ct);

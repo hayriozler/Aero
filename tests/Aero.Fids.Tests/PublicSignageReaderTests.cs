@@ -26,10 +26,10 @@ public class PublicSignageReaderTests
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        // 21:30 UTC on 1 Dec is 00:30 on 2 Dec in Istanbul.
+        // 21:30 UTC on 1 Dec is 00:30 on 2 Dec in Zeta North.
         var clock = new FakeClock(new DateTimeOffset(2026, 12, 1, 21, 30, 0, TimeSpan.Zero));
         var zones = new TenantTimeZones();
-        zones.Set(_tenantId, "Europe/Istanbul");
+        zones.Set(_tenantId, "Africa/Nairobi");
         var reader = new PublicSignageReader(factory, new FakeTenantStore(), zones, clock);
 
         var active = await reader.GetActiveAsync(_tenantId, TestContext.Current.CancellationToken);
@@ -76,7 +76,7 @@ public class PublicSignageReaderTests
 
     private sealed class FakeTenantStore : ITenantStore
     {
-        private static readonly TenantInfo _tenant = new(_tenantId, "Istanbul", "IST", true,
+        private static readonly TenantInfo _tenant = new(_tenantId, "Zeta Metro", "ZMA", true,
             [new TenantInterfaceInfo(TenantInterfaceSettingConst.FidsInterfaceCodeKey,
                 [new TenantInterfaceSettingInfo(TenantInterfaceSettingConst.FidsConnectionStringKey, InMemoryFactory.ConnectionString)])]);
 

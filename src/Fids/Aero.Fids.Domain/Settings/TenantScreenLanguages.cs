@@ -27,7 +27,7 @@ public sealed class TenantScreenLanguages
         _seconds = Math.Clamp(rotation.Seconds, LanguageRotation.MinSeconds, LanguageRotation.MaxSeconds);
     }
 
-    /// <summary>The airport's language for a code such as "tr", "TR" or "tr-TR"; null when it is blank or not a language here.</summary>
+    /// <summary>The airport's language for a code such as "de", "DE" or "de-DE"; null when it is blank or not a language here.</summary>
     public string? Match(string? code)
     {
         if (ScreenLanguage.NormalizeCode(code) is not { } normalized)

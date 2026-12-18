@@ -27,7 +27,7 @@ internal static class FlightServices
     public static IRuleEngine Rules { get; } = new NoRules();
     public static IResourceAutoCloseService AutoClose { get; } = new NoAutoClose();
 
-    // AYT is domestic (D, lower severity), LHR and JFK international (I).
+    // ZMA is domestic (D, lower severity), LHR and JFK international (I).
     public static async Task<AeroFlightDbContext> ContextAsync(string name)
     {
         var context = new AeroFlightDbContext(new DbContextOptionsBuilder<AeroFlightDbContext>().UseInMemoryDatabase(name).Options);
@@ -45,8 +45,8 @@ internal static class FlightServices
             context.Add(type);
         }
 
-        context.AddRange(Country.Create("TR", "Turkey", "D"), Country.Create("GB", "United Kingdom", "I"), Country.Create("US", "United States", "I"));
-        foreach (var (airport, country) in new[] { ("AYT", "TR"), ("LHR", "GB"), ("JFK", "US") })
+        context.AddRange(Country.Create("ZZ", "Zetaland", "D"), Country.Create("GB", "United Kingdom", "I"), Country.Create("US", "United States", "I"));
+        foreach (var (airport, country) in new[] { ("ZMA", "ZZ"), ("LHR", "GB"), ("JFK", "US") })
         {
             var entity = Airport.Create(airport);
             entity.Update(airport, null, airport, null, country, null);

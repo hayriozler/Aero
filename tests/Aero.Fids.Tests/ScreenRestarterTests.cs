@@ -15,7 +15,7 @@ public class ScreenRestarterTests
         clients.Register("hall", Screen("LTBA", "Hall", null));
         clients.Register("bank-1", Screen("LTBA", "Bank", 1));
         clients.Register("bank-2", Screen("LTBA", "Bank", 2));
-        clients.Register("other-tenant", Screen("LTFM", "Hall", null));
+        clients.Register("other-tenant", Screen("ZZMB", "Hall", null));
         _restarter = new ScreenRestarter(_hub, clients);
     }
 

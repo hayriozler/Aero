@@ -25,13 +25,13 @@ public class CountryTypeBackfillTests
         await using var db = Context(container);
         await db.GetService<IMigrator>().MigrateAsync(_before, Ct);
         await SeedReferenceDataAsync(db);
-        await InsertFlightAsync(db, "ArrivalFlight", 1, "OriginAirportCode", "AYT", "PreviousAirportCode", "LHR");
-        await InsertFlightAsync(db, "ArrivalFlight", 2, "OriginAirportCode", "AYT", "PreviousAirportCode", "AYT");
+        await InsertFlightAsync(db, "ArrivalFlight", 1, "OriginAirportCode", "ZMA", "PreviousAirportCode", "LHR");
+        await InsertFlightAsync(db, "ArrivalFlight", 2, "OriginAirportCode", "ZMA", "PreviousAirportCode", "ZMA");
         await InsertFlightAsync(db, "ArrivalFlight", 3, "OriginAirportCode", "LHR", "PreviousAirportCode", "LHR", "CountryType", "D");
-        await InsertFlightAsync(db, "DepartureFlight", 4, "DestinationAirportCode", "LHR", "NextAirportCode", "AYT");
-        await InsertFlightAsync(db, "DepartureFlight", 5, "DestinationAirportCode", "AYT", "NextAirportCode", "AYT");
-        await InsertFlightAsync(db, "SeasonalFlightScheduleArrivalFlight", 6, "OriginAirportCode", "AYT", "PreviousAirportCode", "LHR");
-        await InsertFlightAsync(db, "SeasonalFlightScheduleDepartureFlight", 7, "DestinationAirportCode", "AYT", "NextAirportCode", "AYT");
+        await InsertFlightAsync(db, "DepartureFlight", 4, "DestinationAirportCode", "LHR", "NextAirportCode", "ZMA");
+        await InsertFlightAsync(db, "DepartureFlight", 5, "DestinationAirportCode", "ZMA", "NextAirportCode", "ZMA");
+        await InsertFlightAsync(db, "SeasonalFlightScheduleArrivalFlight", 6, "OriginAirportCode", "ZMA", "PreviousAirportCode", "LHR");
+        await InsertFlightAsync(db, "SeasonalFlightScheduleDepartureFlight", 7, "DestinationAirportCode", "ZMA", "NextAirportCode", "ZMA");
 
         await CountryTypeBackfill.RunBeforeAsync(db, NullLogger.Instance, Ct);
         await db.Database.MigrateAsync(Ct);
@@ -69,9 +69,9 @@ public class CountryTypeBackfillTests
     {
         await InsertAsync(db, "metadata", "CountryType", "Code", "'D'", "Severity", "1");
         await InsertAsync(db, "metadata", "CountryType", "Code", "'I'", "Severity", "60");
-        await InsertAsync(db, "metadata", "Country", "Code", "'TR'", "CountryTypeCode", "'D'");
+        await InsertAsync(db, "metadata", "Country", "Code", "'ZZ'", "CountryTypeCode", "'D'");
         await InsertAsync(db, "metadata", "Country", "Code", "'GB'", "CountryTypeCode", "'I'");
-        await InsertAsync(db, "metadata", "Airport", "Code", "'AYT'", "CountryCode", "'TR'");
+        await InsertAsync(db, "metadata", "Airport", "Code", "'ZMA'", "CountryCode", "'ZZ'");
         await InsertAsync(db, "metadata", "Airport", "Code", "'LHR'", "CountryCode", "'GB'");
     }
 

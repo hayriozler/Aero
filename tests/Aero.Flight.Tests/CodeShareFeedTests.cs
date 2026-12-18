@@ -112,8 +112,8 @@ public class CodeShareFeedTests
     {
         public string TenantId => "t";
         public bool IsResolved => true;
-        public string? GetSettingValue(string key) => "AYT";
-        public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>("AYT");
+        public string? GetSettingValue(string key) => "ZMA";
+        public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>("ZMA");
         public void Set(TenantInfo tenant) => throw new NotSupportedException();
     }
 

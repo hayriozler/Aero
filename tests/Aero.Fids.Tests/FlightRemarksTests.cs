@@ -13,8 +13,8 @@ public class FlightRemarksTests
     {
         var scheduled = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
         return new FidsFlight(
-            1, type, [new FidsFlightDesignator("TK", "1")], new DateOnly(2026, 12, 2), status, scheduled, "10:00",
-            late ? scheduled.AddMinutes(30) : null, late ? "10:30" : null, null, "IST", resources);
+            1, type, [new FidsFlightDesignator("ZA", "1")], new DateOnly(2026, 12, 2), status, scheduled, "10:00",
+            late ? scheduled.AddMinutes(30) : null, late ? "10:30" : null, null, "ZMB", resources);
     }
 
     private static FidsResource Open(string kind) => new(kind, "1", InternalResourceStatuses.Open, null);

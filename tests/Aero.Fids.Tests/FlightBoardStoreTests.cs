@@ -63,8 +63,8 @@ public class FlightBoardStoreTests
     [Fact]
     public void Eviction_removes_flights_from_an_earlier_day_in_the_tenant_time_zone()
     {
-        // 21:30 UTC on 1 Dec is 00:30 on 2 Dec in Istanbul (UTC+3). A UTC "today" would still be 1 Dec.
-        var (store, clock) = Create(new DateTimeOffset(2026, 12, 1, 20, 30, 0, TimeSpan.Zero), "Europe/Istanbul");
+        // 21:30 UTC on 1 Dec is 00:30 on 2 Dec in Zeta North (UTC+3). A UTC "today" would still be 1 Dec.
+        var (store, clock) = Create(new DateTimeOffset(2026, 12, 1, 20, 30, 0, TimeSpan.Zero), "Africa/Nairobi");
         var evening = new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.Zero); // 20:00 local on 1 Dec
         Assert.True(store.Apply(_tenantId, Flights.Make(1, scheduled: evening, flightDate: new DateOnly(2026, 12, 1))));
         Assert.Empty(store.Evict());
@@ -78,7 +78,7 @@ public class FlightBoardStoreTests
     [Fact]
     public void A_flight_delayed_past_local_midnight_stays_on_the_board()
     {
-        var (store, _) = Create(new DateTimeOffset(2026, 12, 1, 21, 30, 0, TimeSpan.Zero), "Europe/Istanbul");
+        var (store, _) = Create(new DateTimeOffset(2026, 12, 1, 21, 30, 0, TimeSpan.Zero), "Africa/Nairobi");
         var scheduled = new DateTimeOffset(2026, 12, 1, 20, 0, 0, TimeSpan.Zero); // 23:00 local on 1 Dec
         var estimated = new DateTimeOffset(2026, 12, 1, 21, 45, 0, TimeSpan.Zero); // 00:45 local on 2 Dec
 
@@ -179,7 +179,7 @@ public class FlightBoardStoreTests
     {
         var instant = new DateTimeOffset(2026, 12, 1, 21, 30, 0, TimeSpan.Zero);
 
-        Assert.Equal(new DateOnly(2026, 12, 2), TenantLocalTime.DateOf(instant, "Europe/Istanbul"));
+        Assert.Equal(new DateOnly(2026, 12, 2), TenantLocalTime.DateOf(instant, "Africa/Nairobi"));
         Assert.Equal(new DateOnly(2026, 12, 1), TenantLocalTime.DateOf(instant, "UTC"));
         Assert.Equal(new DateOnly(2026, 12, 1), TenantLocalTime.DateOf(instant, "No/SuchZone"));
     }

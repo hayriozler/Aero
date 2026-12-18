@@ -5,30 +5,30 @@ using Microsoft.Extensions.Logging;
 
 namespace Aero.Fids.Migrations.Seeders;
 
-// The screens of Terminal 1. Adds missing ones and corrects changed ones by name; never deletes.
+// The screens of Terminal B. Adds missing ones and corrects changed ones by name; never deletes.
 // Gate and counter codes match the Flight seed data (gates.csv, counters.csv).
 internal sealed class DisplayClientSeeder(FidsDbContext db, ILogger<DisplayClientSeeder> logger)
 {
-    private const string _terminal = "Terminal 1";
+    private const string _terminal = "Terminal B";
 
     private sealed record Screen(string Name, string Type, string? ResourceCode, int ScreenCount = 1);
 
     private static readonly Screen[] _screens =
     [
-        new("T1_Dep_Hall", DisplayClientTypes.DepartureFlightList, null),
-        new("T1_Dep_Bank", DisplayClientTypes.DepartureFlightList, null, ScreenCount: 3),
+        new("B_Dep_Hall", DisplayClientTypes.DepartureFlightList, null),
+        new("B_Dep_Bank", DisplayClientTypes.DepartureFlightList, null, ScreenCount: 3),
 
-        new("T1_Arr_Hall", DisplayClientTypes.ArrivalFlightList, null),
-        new("T1_Arr_Bank", DisplayClientTypes.ArrivalFlightList, null, ScreenCount: 3),
+        new("B_Arr_Hall", DisplayClientTypes.ArrivalFlightList, null),
+        new("B_Arr_Bank", DisplayClientTypes.ArrivalFlightList, null, ScreenCount: 3),
 
-        .. new[] { "08", "09", "10", "11", "12" }
-            .Select(code => new Screen($"T1_Gate_{code}", DisplayClientTypes.Gate, code)),
-        .. Enumerable.Range(101, 4)
-            .Select(code => new Screen($"T1_Arr_Belt_{code}", DisplayClientTypes.ArrivalBelt, code.ToString())),
-        .. Enumerable.Range(101, 4)
-            .Select(code => new Screen($"T1_Dep_Belt_{code}", DisplayClientTypes.DepartureBelt, code.ToString())),
-        .. Enumerable.Range(101, 10)
-            .Select(code => new Screen($"T1_Counter_{code}", DisplayClientTypes.Counter, code.ToString())),
+        .. new[] { "B01", "B02", "B03", "B04", "B05" }
+            .Select(code => new Screen($"B_Gate_{code}", DisplayClientTypes.Gate, code)),
+        .. Enumerable.Range(1, 4)
+            .Select(code => new Screen($"B_Arr_Belt_B{code}", DisplayClientTypes.ArrivalBelt, $"B{code}")),
+        .. Enumerable.Range(1, 4)
+            .Select(code => new Screen($"B_Dep_Belt_B{code}", DisplayClientTypes.DepartureBelt, $"B{code}")),
+        .. Enumerable.Range(17, 10)
+            .Select(code => new Screen($"B_Counter_{code}", DisplayClientTypes.Counter, code.ToString())),
     ];
 
     public async Task SeedAsync(CancellationToken ct)

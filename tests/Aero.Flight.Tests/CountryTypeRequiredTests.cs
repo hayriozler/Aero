@@ -11,7 +11,7 @@ using static Aero.Flight.Tests.FlightServices;
 
 namespace Aero.Flight.Tests;
 
-// AYT is domestic (D), LHR and JFK international (I, worse), so the worst airport of the route decides.
+// ZMA is domestic (D), LHR and JFK international (I, worse), so the worst airport of the route decides.
 public class CountryTypeRequiredTests
 {
     private static readonly DateTimeOffset _noon = new(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
@@ -33,8 +33,8 @@ public class CountryTypeRequiredTests
     {
         await using var context = await ContextAsync(nameof(A_created_flight_gets_the_country_type_of_its_route));
 
-        var (_, arrival) = await Creation(context).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _noon, "AYT", PreviousAirportCode: "JFK"), Ct);
-        var (_, departure) = await Creation(context).CreateDepartureAsync(new DepartureFlightCreationInput("TK", "101", _noon.AddHours(2), "AYT"), Ct);
+        var (_, arrival) = await Creation(context).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _noon, "ZMA", PreviousAirportCode: "JFK"), Ct);
+        var (_, departure) = await Creation(context).CreateDepartureAsync(new DepartureFlightCreationInput("TK", "101", _noon.AddHours(2), "ZMA"), Ct);
 
         Assert.Equal(("I", "D"), (arrival!.CountryType, departure!.CountryType));
     }
@@ -43,16 +43,16 @@ public class CountryTypeRequiredTests
     public async Task Changing_the_origin_or_previous_airport_of_an_arrival_recomputes_it()
     {
         await using var context = await ContextAsync(nameof(Changing_the_origin_or_previous_airport_of_an_arrival_recomputes_it));
-        var (_, flight) = await Creation(context).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _noon, "AYT"), Ct);
+        var (_, flight) = await Creation(context).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _noon, "ZMA"), Ct);
         Assert.Equal("D", flight!.CountryType);
 
-        await Update(context).ReplaceArrivalAsync(flight.Id, Arrival(origin: "AYT", previous: "LHR"), Ct);
+        await Update(context).ReplaceArrivalAsync(flight.Id, Arrival(origin: "ZMA", previous: "LHR"), Ct);
         Assert.Equal("I", flight.CountryType);
 
-        await Update(context).ReplaceArrivalAsync(flight.Id, Arrival(origin: "AYT", previous: "AYT"), Ct);
+        await Update(context).ReplaceArrivalAsync(flight.Id, Arrival(origin: "ZMA", previous: "ZMA"), Ct);
         Assert.Equal("D", flight.CountryType);
 
-        await Update(context).ReplaceArrivalAsync(flight.Id, Arrival(origin: "JFK", previous: "AYT"), Ct);
+        await Update(context).ReplaceArrivalAsync(flight.Id, Arrival(origin: "JFK", previous: "ZMA"), Ct);
         Assert.Equal("I", flight.CountryType);
     }
 
@@ -60,16 +60,16 @@ public class CountryTypeRequiredTests
     public async Task Changing_the_destination_or_next_airport_of_a_departure_recomputes_it()
     {
         await using var context = await ContextAsync(nameof(Changing_the_destination_or_next_airport_of_a_departure_recomputes_it));
-        var (_, flight) = await Creation(context).CreateDepartureAsync(new DepartureFlightCreationInput("TK", "101", _noon, "AYT"), Ct);
+        var (_, flight) = await Creation(context).CreateDepartureAsync(new DepartureFlightCreationInput("TK", "101", _noon, "ZMA"), Ct);
         Assert.Equal("D", flight!.CountryType);
 
-        await Update(context).ReplaceDepartureAsync(flight.Id, Departure(destination: "AYT", next: "JFK"), Ct);
+        await Update(context).ReplaceDepartureAsync(flight.Id, Departure(destination: "ZMA", next: "JFK"), Ct);
         Assert.Equal("I", flight.CountryType);
 
-        await Update(context).ReplaceDepartureAsync(flight.Id, Departure(destination: "AYT", next: "AYT"), Ct);
+        await Update(context).ReplaceDepartureAsync(flight.Id, Departure(destination: "ZMA", next: "ZMA"), Ct);
         Assert.Equal("D", flight.CountryType);
 
-        await Update(context).ReplaceDepartureAsync(flight.Id, Departure(destination: "LHR", next: "AYT"), Ct);
+        await Update(context).ReplaceDepartureAsync(flight.Id, Departure(destination: "LHR", next: "ZMA"), Ct);
         Assert.Equal("I", flight.CountryType);
     }
 
@@ -77,7 +77,7 @@ public class CountryTypeRequiredTests
     public async Task An_inbound_update_also_ends_with_the_country_type_of_the_route()
     {
         await using var context = await ContextAsync(nameof(An_inbound_update_also_ends_with_the_country_type_of_the_route));
-        var (_, flight) = await Creation(context).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _noon, "AYT"), Ct);
+        var (_, flight) = await Creation(context).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _noon, "ZMA"), Ct);
         flight!.UpdateCountryType("I");
 
         await Update(context).PatchArrivalAsync(flight, new ArrivalFlightUpdated("100", _noon), Ct);
@@ -92,19 +92,19 @@ public class CountryTypeRequiredTests
         var resolver = new FlightCountryTypeResolver(context);
 
         var arrival = await new CreateSeasonalFlightScheduleArrivalFlightCommandHandler(context, resolver).HandleAsync(
-            new CreateSeasonalFlightScheduleArrivalFlightCommand(ScheduleArrival("AYT", null)), Ct);
+            new CreateSeasonalFlightScheduleArrivalFlightCommand(ScheduleArrival("ZMA", null)), Ct);
         var departure = await new CreateSeasonalFlightScheduleDepartureFlightCommandHandler(context, resolver).HandleAsync(
-            new CreateSeasonalFlightScheduleDepartureFlightCommand(ScheduleDeparture("AYT", null)), Ct);
+            new CreateSeasonalFlightScheduleDepartureFlightCommand(ScheduleDeparture("ZMA", null)), Ct);
         Assert.Equal(("D", "D"), (arrival.CountryType, departure.CountryType));
 
         var movedArrival = await new UpdateSeasonalFlightScheduleArrivalFlightCommandHandler(context, resolver).HandleAsync(
-            new UpdateSeasonalFlightScheduleArrivalFlightCommand(arrival.Id, ScheduleArrival("AYT", "LHR")), Ct);
+            new UpdateSeasonalFlightScheduleArrivalFlightCommand(arrival.Id, ScheduleArrival("ZMA", "LHR")), Ct);
         var movedDeparture = await new UpdateSeasonalFlightScheduleDepartureFlightCommandHandler(context, resolver).HandleAsync(
-            new UpdateSeasonalFlightScheduleDepartureFlightCommand(departure.Id, ScheduleDeparture("AYT", "JFK")), Ct);
+            new UpdateSeasonalFlightScheduleDepartureFlightCommand(departure.Id, ScheduleDeparture("ZMA", "JFK")), Ct);
         Assert.Equal(("I", "I"), (movedArrival!.CountryType, movedDeparture!.CountryType));
 
         var backArrival = await new UpdateSeasonalFlightScheduleArrivalFlightCommandHandler(context, resolver).HandleAsync(
-            new UpdateSeasonalFlightScheduleArrivalFlightCommand(arrival.Id, ScheduleArrival("JFK", "AYT")), Ct);
+            new UpdateSeasonalFlightScheduleArrivalFlightCommand(arrival.Id, ScheduleArrival("JFK", "ZMA")), Ct);
         Assert.Equal("I", backArrival!.CountryType);
         Assert.Throws<ArgumentException>(() => context.Set<SeasonalFlightScheduleArrivalFlight>().First().UpdateCountryType(""));
     }

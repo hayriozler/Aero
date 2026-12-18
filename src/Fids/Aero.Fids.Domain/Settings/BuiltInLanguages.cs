@@ -8,7 +8,6 @@ public static class BuiltInLanguages
     public static readonly IReadOnlyList<BuiltInLanguage> All =
     [
         new(ScreenTexts.DefaultLanguage, "English", false, new Dictionary<string, string>()),
-        new("tr", "Türkçe", false, ScreenTextsTurkish.Texts),
         new("ar", "العربية", true, ScreenTextsArabic.Texts),
     ];
 }

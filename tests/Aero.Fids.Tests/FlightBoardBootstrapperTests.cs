@@ -91,9 +91,9 @@ public class FlightBoardBootstrapperTests
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Departure, TestContext.Current.CancellationToken);
 
         var flight = Assert.Single(f.Store.GetAll(_tenantId));
-        Assert.Equal("Ankara", flight.RouteAirportName);
-        Assert.Equal("Türkiye", flight.RouteCountryName);
-        Assert.Equal("Turkish Airlines", flight.AirlineName);
+        Assert.Equal("Zeta East", flight.RouteAirportName);
+        Assert.Equal("Zetaland", flight.RouteCountryName);
+        Assert.Equal("Zeta Air", flight.AirlineName);
         Assert.Equal(1, f.Api.Logins); // the reference load shares the board's session
         Assert.Equal(9, f.Api.MetadataRequests); // loaded once per tenant, not per flight type
     }
@@ -104,7 +104,7 @@ public class FlightBoardBootstrapperTests
         var f = await Loaded(Arrival(100) with { ArrivalCodeShares = [new MergedCodeShare("LH", "900")] });
 
         Assert.Equal(
-            [new FidsFlightDesignator("TK", "100", "Turkish Airlines"), new FidsFlightDesignator("LH", "900")],
+            [new FidsFlightDesignator("ZA", "100", "Zeta Air"), new FidsFlightDesignator("LH", "900")],
             Assert.Single(f.Store.GetAll(_tenantId)).Designators);
     }
 
@@ -117,7 +117,7 @@ public class FlightBoardBootstrapperTests
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
 
         var flight = Assert.Single(f.Store.GetAll(_tenantId));
-        Assert.Equal("ESB", flight.RouteAirportCode);
+        Assert.Equal("ZME", flight.RouteAirportCode);
         Assert.Null(flight.RouteAirportName);
         Assert.False(f.Reference.IsLoaded(_tenantId));
     }
@@ -164,15 +164,15 @@ public class FlightBoardBootstrapperTests
     public async Task The_load_asks_for_the_tenant_local_date_and_no_status_filter()
     {
         var f = new Fixture();
-        f.Api.TimeZone = "Europe/Istanbul";
-        f.Clock.Advance(TimeSpan.FromHours(9.5)); // 21:30 UTC on 2 Dec = 00:30 on 3 Dec in Istanbul
+        f.Api.TimeZone = "Africa/Nairobi";
+        f.Clock.Advance(TimeSpan.FromHours(9.5)); // 21:30 UTC on 2 Dec = 00:30 on 3 Dec in Zeta North
 
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
 
         var url = Assert.Single(f.Api.FlightUrls);
         Assert.Contains("fromDate=2026-12-02&toDate=2026-12-04", url);
         Assert.DoesNotContain("statuses=", url);
-        Assert.Equal("Europe/Istanbul", f.Zones.Get(_tenantId));
+        Assert.Equal("Africa/Nairobi", f.Zones.Get(_tenantId));
     }
 
     [Fact]
@@ -197,8 +197,8 @@ public class FlightBoardBootstrapperTests
     }
 
     private static MergedFlightRow Arrival(long id, string? gates = "A1", string? number = "100") => new(
-        id, null, $"TK{number}", "TK", number, null, null, new DateOnly(2026, 12, 2), "SKD", null,
-        _now, null, null, null, null, "ESB", null, gates, null, null, null, null, null, null, null, null, null);
+        id, null, $"ZA{number}", "ZA", number, null, null, new DateOnly(2026, 12, 2), "SKD", null,
+        _now, null, null, null, null, "ZME", null, gates, null, null, null, null, null, null, null, null, null);
 
     private static async Task<Fixture> Loaded(params MergedFlightRow[] arrivals)
     {
@@ -269,13 +269,13 @@ public class FlightBoardBootstrapperTests
 
         await Reload(f);
 
-        Assert.Equal(["TK100", "LH900"], Codes());
+        Assert.Equal(["ZA100", "LH900"], Codes());
 
         f.Api.Rows = type => type == FlightTypes.Arrival ? [Arrival(100)] : [];
 
         await Reload(f);
 
-        Assert.Equal(["TK100"], Codes());
+        Assert.Equal(["ZA100"], Codes());
 
         IEnumerable<string> Codes() =>
             Assert.Single(f.Store.GetAll(_tenantId)).Designators.Select(d => d.AirlineCode + d.FlightNumber);
@@ -375,9 +375,9 @@ public class FlightBoardBootstrapperTests
 
                 object[] data = path[(path.LastIndexOf('/') + 1)..] switch
                 {
-                    "airports" => [new { Code = "ESB", IataCode = "ESB", IcaoCode = "LTAC", Name = "Esenboga", DisplayName = "Ankara", CountryCode = "TR" }],
-                    "airlines" => [new { Code = "TK", IataCode = "TK", IcaoCode = "THY", Name = "TURKISH AIRLINES", DisplayName = "Turkish Airlines" }],
-                    "countries" => [new { Code = "TR", Name = "Türkiye" }],
+                    "airports" => [new { Code = "ZME", IataCode = "ZME", IcaoCode = "ZZME", Name = "Zeta East", DisplayName = "Zeta East", CountryCode = "ZZ" }],
+                    "airlines" => [new { Code = "ZA", IataCode = "ZA", IcaoCode = "ZTA", Name = "ZETA AIR", DisplayName = "Zeta Air" }],
+                    "countries" => [new { Code = "ZZ", Name = "Zetaland" }],
                     _ => [],
                 };
                 return Json(new { Data = data });

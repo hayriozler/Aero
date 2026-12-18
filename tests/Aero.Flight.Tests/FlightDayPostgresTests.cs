@@ -26,7 +26,7 @@ public class FlightDayPostgresTests
         await using var db = Context(container);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(_before, Ct);
-        await SetZoneAsync(db, "Europe/Istanbul");
+        await SetZoneAsync(db, "Africa/Nairobi");
         // As the version before stored them: the FlightDate is the UTC day, so the index let both in.
         await InsertAsync(db, "ArrivalFlight", 1, "TK 100", "Sta", "2026-12-15 23:15Z");
         await InsertAsync(db, "ArrivalFlight", 2, "tk100", "Sta", "2026-12-16 17:50Z", "9Y");
@@ -91,7 +91,7 @@ public class FlightDayPostgresTests
         await using var db = Context(container);
         await db.Database.MigrateAsync(Ct);
         await FlightServices.SeedAsync(db);
-        await SetZoneAsync(db, "Europe/Istanbul");
+        await SetZoneAsync(db, "Africa/Nairobi");
         var sta = new DateTimeOffset(2026, 12, 16, 17, 50, 0, TimeSpan.Zero);
         var service = new FlightCreationService(db,
             new Competes(() => InsertAsync(db, "ArrivalFlight", 900, "TK 100", "Sta", "2026-12-16 10:00Z")),

@@ -13,9 +13,9 @@ public class ReferenceDataTests
     private static readonly DateTimeOffset _now = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
 
     private static TenantReferenceData Data() => new(
-        [new AirportInfo("ESB", "ESB", "LTAC", "Esenboga", "Ankara", "TR"), new AirportInfo("LTFM", "IST", "LTFM", "Istanbul Airport", null, "TR")],
-        [new AirlineInfo("TK", "TK", "THY", "TURKISH AIRLINES", "Turkish Airlines")],
-        [new CountryInfo("TR", "Türkiye")],
+        [new AirportInfo("ZME", "ZME", "ZZME", "Zeta East", "Zeta East", "ZZ"), new AirportInfo("ZZMB", "ZMB", "ZZMB", "Zeta North Airport", null, "ZZ")],
+        [new AirlineInfo("ZA", "ZA", "ZTA", "ZETA AIR", "Zeta Air")],
+        [new CountryInfo("ZZ", "Zetaland")],
         [new TerminalInfo("T1", "International Terminal 1")],
         new Dictionary<string, IReadOnlyList<ResourceInfo>> { [DisplayClientTypes.Gate] = [new ResourceInfo("08", "T1", "T1 Bridge")] });
 
@@ -25,19 +25,19 @@ public class ReferenceDataTests
     [Fact]
     public void A_flight_gets_the_display_name_of_its_airport_its_country_and_its_airline()
     {
-        var flight = Data().Enrich(Flights.Make(1) with { RouteAirportCode = "ESB" });
+        var flight = Data().Enrich(Flights.Make(1) with { RouteAirportCode = "ZME" });
 
-        Assert.Equal("Ankara", flight.RouteAirportName);
-        Assert.Equal("Türkiye", flight.RouteCountryName);
-        Assert.Equal("Turkish Airlines", flight.AirlineName);
+        Assert.Equal("Zeta East", flight.RouteAirportName);
+        Assert.Equal("Zetaland", flight.RouteCountryName);
+        Assert.Equal("Zeta Air", flight.AirlineName);
     }
 
     [Fact]
     public void An_airport_is_found_by_its_IATA_code_and_falls_back_to_its_name_without_a_display_name()
     {
-        var flight = Data().Enrich(Flights.Make(1) with { RouteAirportCode = "IST" });
+        var flight = Data().Enrich(Flights.Make(1) with { RouteAirportCode = "ZMB" });
 
-        Assert.Equal("Istanbul Airport", flight.RouteAirportName);
+        Assert.Equal("Zeta North Airport", flight.RouteAirportName);
     }
 
     [Fact]
@@ -54,15 +54,15 @@ public class ReferenceDataTests
     public void An_updated_airport_replaces_the_old_record_and_a_deleted_one_disappears()
     {
         var renamed = Data().With(
-            ReferenceEntities.Airport, "updated", "ESB",
-            Json(new { Code = "ESB", IataCode = "ESB", IcaoCode = "LTAC", Name = "Esenboga", DisplayName = "Ankara Esenboga", CountryCode = "TR", TimezoneCode = (string?)null }));
+            ReferenceEntities.Airport, "updated", "ZME",
+            Json(new { Code = "ZME", IataCode = "ZME", IcaoCode = "ZZME", Name = "Zeta East", DisplayName = "Zeta East Airport", CountryCode = "ZZ", TimezoneCode = (string?)null }));
 
-        Assert.Equal("Ankara Esenboga", renamed.FindAirport("ESB")!.DisplayName);
+        Assert.Equal("Zeta East Airport", renamed.FindAirport("ZME")!.DisplayName);
         Assert.Equal(2, renamed.Airports.Count);
 
-        var deleted = renamed.With(ReferenceEntities.Airport, "deleted", "ESB", null);
-        Assert.Null(deleted.FindAirport("ESB"));
-        Assert.Null(deleted.FindAirport("LTAC"));
+        var deleted = renamed.With(ReferenceEntities.Airport, "deleted", "ZME", null);
+        Assert.Null(deleted.FindAirport("ZME"));
+        Assert.Null(deleted.FindAirport("ZZME"));
     }
 
     [Fact]
@@ -91,13 +91,13 @@ public class ReferenceDataTests
         var zones = new TenantTimeZones();
         var clock = new FakeClock(_now);
         var store = new FlightBoardStore(clock, zones);
-        var landed = Flights.Make(1, status: InternalFlightStatuses.Landed, scheduled: _now) with { RouteAirportCode = "ESB" };
+        var landed = Flights.Make(1, status: InternalFlightStatuses.Landed, scheduled: _now) with { RouteAirportCode = "ZME" };
         store.Apply("LTBA", landed);
 
         clock.Advance(TimeSpan.FromMinutes(40));
         Assert.Equal(1, store.Refresh("LTBA", Data().Enrich));
         Assert.Equal(0, store.Refresh("LTBA", Data().Enrich));
-        Assert.Equal("Ankara", store.GetAll("LTBA").Single().RouteAirportName);
+        Assert.Equal("Zeta East", store.GetAll("LTBA").Single().RouteAirportName);
 
         // The landed grace window (45 minutes) still counts from the landing, not from the refresh.
         clock.Advance(TimeSpan.FromMinutes(10));

@@ -21,7 +21,7 @@ public class InboxConsumerTests(FlightInboxPostgresFixture postgres) : IClassFix
     private sealed class Tenants : ITenantStore
     {
         public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) =>
-            Task.FromResult(tenantId == "AYT" ? new TenantInfo("AYT", "AYT", "AYT", true, []) : null);
+            Task.FromResult(tenantId == "ZMA" ? new TenantInfo("ZMA", "ZMA", "ZMA", true, []) : null);
 
         public Task<IReadOnlyList<TenantInfo>> GetActiveTenantsAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public void Invalidate() { }
@@ -52,7 +52,7 @@ public class InboxConsumerTests(FlightInboxPostgresFixture postgres) : IClassFix
         await consumer.ExecuteTask!;
 
         await using var channel = await connection.CreateChannelAsync(cancellationToken: Ct);
-        foreach (var (tenant, body) in new[] { ("XXX", "{\"n\":0}"), ("AYT", "{\"n\":1}"), ("AYT", "{\"n\":2}") })
+        foreach (var (tenant, body) in new[] { ("XXX", "{\"n\":0}"), ("ZMA", "{\"n\":1}"), ("ZMA", "{\"n\":2}") })
         {
             var properties = new BasicProperties { Headers = new Dictionary<string, object?> { [MessageHeaders.Tenant] = tenant } };
             await channel.BasicPublishAsync(ExchangeNames.Commands, RoutingKeys.Inbound.MvtReceived,

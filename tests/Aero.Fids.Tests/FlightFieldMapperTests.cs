@@ -120,11 +120,11 @@ public class FlightFieldMapperTests
     public void A_null_airline_code_drops_that_designator_instead_of_pairing_the_next_code_with_the_wrong_number()
     {
         var flight = Map(Mapper(), """
-            {"id":1,"type":"Arrival","flights":[{"airline":null,"number":"1"},{"airline":"TK","number":"2"}]}
+            {"id":1,"type":"Arrival","flights":[{"airline":null,"number":"1"},{"airline":"ZA","number":"2"}]}
             """);
 
         var designator = Assert.Single(flight.Designators);
-        Assert.Equal("TK", designator.AirlineCode);
+        Assert.Equal("ZA", designator.AirlineCode);
         Assert.Equal("2", designator.FlightNumber);
     }
 

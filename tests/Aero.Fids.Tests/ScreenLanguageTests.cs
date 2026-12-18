@@ -23,7 +23,8 @@ internal static class Languages
         IEnumerable<ScreenTranslation>? translations = null, string? defaultLanguage = null, LanguageRotation? rotation = null,
         params ScreenLanguage[] more)
     {
-        var languages = BuiltInLanguages.All.Select(l => ScreenLanguage.Create(l.Code, l.Name, l.IsRightToLeft)).Concat(more);
+        var languages = BuiltInLanguages.All.Select(l => ScreenLanguage.Create(l.Code, l.Name, l.IsRightToLeft))
+            .Append(ScreenLanguage.Create("fr", "Français", false)).Concat(more);
         var seeded = BuiltInLanguages.All.SelectMany(l => l.Texts.Select(t => ScreenTranslation.Create(l.Code, t.Key, t.Value)));
         var own = (translations ?? []).ToList();
         return new TenantScreenLanguages(
@@ -46,7 +47,6 @@ public class ScreenTextsTests
         => Assert.Equal(ScreenTexts.All.Count, ScreenTexts.All.Select(t => t.Key).Distinct().Count());
 
     [Theory]
-    [InlineData("tr")]
     [InlineData("ar")]
     public void A_built_in_language_has_every_text_with_the_same_placeholders(string code)
     {
@@ -73,9 +73,9 @@ public class ScreenTextsTests
     }
 
     [Theory]
-    [InlineData("tr", "tr")]
-    [InlineData("TR", "tr")]
-    [InlineData("tr-TR", "tr")]
+    [InlineData("fr", "fr")]
+    [InlineData("FR", "fr")]
+    [InlineData("fr-CA", "fr")]
     [InlineData("en_GB", "en")]
     [InlineData("ar", "ar")]
     [InlineData("pt-BR", "pt-br")]
@@ -118,7 +118,7 @@ public class ScreenTextsTests
 
         Assert.Equal("Safety", languages.TextsFor("en")["COUNTER_SIDE_TITLE"]);
         Assert.Equal("Safety", languages.TextsFor("de")["COUNTER_SIDE_TITLE"]);
-        Assert.Equal("Güvenlik", languages.TextsFor("tr")["COUNTER_SIDE_TITLE"]);
+        Assert.NotEqual("Safety", languages.TextsFor("ar")["COUNTER_SIDE_TITLE"]);
     }
 
     [Fact]
@@ -126,14 +126,14 @@ public class ScreenTextsTests
     {
         var languages = Languages.Make(
         [
-            ScreenTranslation.Create("tr", "FOOT_ARRIVALS", "", isHidden: true),
-            ScreenTranslation.Create("tr", "COL_TIME", "", isHidden: true),
+            ScreenTranslation.Create("ar", "FOOT_ARRIVALS", "", isHidden: true),
+            ScreenTranslation.Create("ar", "COL_TIME", "", isHidden: true),
         ]);
 
-        var turkish = languages.TextsFor("tr");
+        var arabic = languages.TextsFor("ar");
 
-        Assert.Equal("", turkish["FOOT_ARRIVALS"]);
-        Assert.Equal("Time", turkish["COL_TIME"]);
+        Assert.Equal("", arabic["FOOT_ARRIVALS"]);
+        Assert.Equal("Time", arabic["COL_TIME"]);
         Assert.NotEqual("", languages.TextsFor("en")["FOOT_ARRIVALS"]);
     }
 
@@ -144,14 +144,14 @@ public class ScreenTextsTests
             more: ScreenLanguage.Create("de", "Deutsch", false));
 
         Assert.Equal("", languages.TextsFor("de")["FOOT_ARRIVALS"]);
-        Assert.NotEqual("", languages.TextsFor("tr")["FOOT_ARRIVALS"]);
+        Assert.NotEqual("", languages.TextsFor("ar")["FOOT_ARRIVALS"]);
     }
 }
 
 public class LanguageRotationTests
 {
     private static readonly DateTimeOffset _start = new(2026, 12, 12, 12, 0, 0, TimeSpan.Zero);
-    private static readonly LanguageRotation _everyThirty = new(true, ["en", "tr", "ar"], 30);
+    private static readonly LanguageRotation _everyThirty = new(true, ["en", "fr", "ar"], 30);
 
     [Fact]
     public void Each_language_stays_for_the_interval_and_they_come_round_again()
@@ -162,7 +162,7 @@ public class LanguageRotationTests
         var first = At(0);
 
         Assert.Equal(first, At(29));
-        Assert.Equal(["ar", "en", "tr"], new[] { At(0), At(30), At(60) }.Order());
+        Assert.Equal(["ar", "en", "fr"], new[] { At(0), At(30), At(60) }.Order());
         Assert.NotEqual(first, At(30));
         Assert.Equal(first, At(90));
     }
@@ -170,26 +170,26 @@ public class LanguageRotationTests
     [Fact]
     public void Without_rotation_a_screen_shows_the_default()
     {
-        var languages = Languages.Make(defaultLanguage: "tr", rotation: _everyThirty with { Enabled = false });
+        var languages = Languages.Make(defaultLanguage: "fr", rotation: _everyThirty with { Enabled = false });
 
-        Assert.Equal("tr", languages.CurrentLanguage(_start));
-        Assert.Equal("tr", languages.CurrentLanguage(_start.AddSeconds(30)));
+        Assert.Equal("fr", languages.CurrentLanguage(_start));
+        Assert.Equal("fr", languages.CurrentLanguage(_start.AddSeconds(30)));
     }
 
     [Fact]
     public void A_language_that_is_gone_is_passed_over()
     {
-        var languages = Languages.Make(rotation: new(true, ["de", "tr"], 30));
+        var languages = Languages.Make(rotation: new(true, ["de", "fr"], 30));
 
-        Assert.Equal("tr", languages.CurrentLanguage(_start));
-        Assert.Equal("tr", languages.CurrentLanguage(_start.AddSeconds(30)));
+        Assert.Equal("fr", languages.CurrentLanguage(_start));
+        Assert.Equal("fr", languages.CurrentLanguage(_start.AddSeconds(30)));
     }
 
     [Theory]
     [InlineData("ar", null, "ar")]
-    [InlineData("ar", "tr", "ar")]
-    [InlineData(null, "tr", "tr")]
-    [InlineData("de", "tr", "tr")]
+    [InlineData("ar", "fr", "ar")]
+    [InlineData(null, "fr", "fr")]
+    [InlineData("de", "fr", "fr")]
     public void A_screen_that_asks_for_a_language_or_whose_client_has_one_keeps_it(string? requested, string? client, string expected)
     {
         var languages = Languages.Make(rotation: _everyThirty);
@@ -240,7 +240,17 @@ public class ScreenLanguageServiceTests
         public SettingsService Settings { get; }
         public DisplayClientService DisplayClients { get; }
 
-        public Task<int> SeedAsync() => ScreenLanguageSeeder.SeedAsync(Db, Ct);
+        // The built-in languages, plus French as the admin's own second language (the airport ships English and Arabic only).
+        public async Task<int> SeedAsync(bool french = true)
+        {
+            var added = await ScreenLanguageSeeder.SeedAsync(Db, Ct);
+            if (french && !(await Service.ListAsync(Ct)).Any(l => l.Code == "fr"))
+            {
+                await Service.CreateAsync("fr", "Français", false, Ct);
+                await Service.SaveTranslationsAsync("fr", [new("COL_TIME", "Heure"), new("DELAYED", "En retard {time}")], Ct);
+            }
+            return added;
+        }
 
         public Task<TenantScreenLanguages> ScreensAsync() => Registry.GetAsync(FakeFidsTenantStore.TenantId, Ct);
 
@@ -256,18 +266,18 @@ public class ScreenLanguageServiceTests
         new("DEP-1", DisplayClientTypes.DepartureFlightList, null, null, Language: language);
 
     [Fact]
-    public async Task A_new_database_gets_English_Turkish_and_Arabic()
+    public async Task A_new_database_gets_English_and_Arabic()
     {
         using var f = new Fixture();
-        await f.SeedAsync();
+        await f.SeedAsync(french: false);
 
         var languages = await f.Service.ListAsync(Ct);
 
         Assert.Equal("en", languages[0].Code);
-        Assert.Equal(["ar", "en", "tr"], languages.Select(l => l.Code).Order());
+        Assert.Equal(["ar", "en"], languages.Select(l => l.Code).Order());
         Assert.All(languages, l => Assert.Equal(0, l.Untranslated));
         Assert.True(languages.Single(l => l.Code == "ar").IsRightToLeft);
-        Assert.Equal("Gecikmeli {time}", (await f.ScreensAsync()).TextsFor("tr")["DELAYED"]);
+        Assert.Equal("المغادرة", (await f.ScreensAsync()).TextsFor("ar")["TITLE_DEPARTURES"]);
     }
 
     [Fact]
@@ -275,14 +285,14 @@ public class ScreenLanguageServiceTests
     {
         using var f = new Fixture();
         await f.SeedAsync();
-        await f.Service.SaveTranslationsAsync("tr", [new("COL_TIME", "Zaman"), new("COL_GATE", "")], Ct);
+        await f.Service.SaveTranslationsAsync("fr", [new("COL_TIME", "Temps"), new("COL_GATE", "")], Ct);
         await f.Service.DeleteAsync("ar", Ct);
 
         Assert.Equal(0, await f.SeedAsync());
 
-        var turkish = (await f.ScreensAsync()).TextsFor("tr");
-        Assert.Equal("Zaman", turkish["COL_TIME"]);
-        Assert.Equal("Gate", turkish["COL_GATE"]);
+        var french = (await f.ScreensAsync()).TextsFor("fr");
+        Assert.Equal("Temps", french["COL_TIME"]);
+        Assert.Equal("Gate", french["COL_GATE"]);
         Assert.DoesNotContain(await f.Service.ListAsync(Ct), l => l.Code == "ar");
     }
 
@@ -309,7 +319,7 @@ public class ScreenLanguageServiceTests
     }
 
     [Theory]
-    [InlineData("tr", "Turkish again")]
+    [InlineData("fr", "French again")]
     [InlineData("deutsch", "Deutsch")]
     [InlineData("de", " ")]
     public async Task A_language_needs_a_new_code_and_a_name(string code, string name)
@@ -327,11 +337,11 @@ public class ScreenLanguageServiceTests
         await f.SeedAsync();
 
         var ex = await Assert.ThrowsAsync<FidsValidationException>(() =>
-            f.Service.SaveTranslationsAsync("tr", [new("COL_TIME", "Zaman"), new("DELAYED", "Gecikmeli {saat}")], Ct));
+            f.Service.SaveTranslationsAsync("fr", [new("COL_TIME", "Temps"), new("DELAYED", "En retard {heure}")], Ct));
 
-        Assert.Contains("{saat}", ex.Message);
-        await f.Service.UpdateAsync("tr", "Türkçe", false, Ct);
-        Assert.Equal("Saat", (await f.ScreensAsync()).TextsFor("tr")["COL_TIME"]);
+        Assert.Contains("{heure}", ex.Message);
+        await f.Service.UpdateAsync("fr", "Français", false, Ct);
+        Assert.Equal("Heure", (await f.ScreensAsync()).TextsFor("fr")["COL_TIME"]);
     }
 
     [Fact]
@@ -339,11 +349,11 @@ public class ScreenLanguageServiceTests
     {
         using var f = new Fixture();
         await f.SeedAsync();
-        await f.Settings.SetDefaultLanguageAsync("tr", Ct);
+        await f.Settings.SetDefaultLanguageAsync("fr", Ct);
         await f.DisplayClients.CreateAsync(Client("ar"), Ct);
 
         await Assert.ThrowsAsync<FidsValidationException>(() => f.Service.DeleteAsync("en", Ct));
-        await Assert.ThrowsAsync<FidsValidationException>(() => f.Service.DeleteAsync("tr", Ct));
+        await Assert.ThrowsAsync<FidsValidationException>(() => f.Service.DeleteAsync("fr", Ct));
         await Assert.ThrowsAsync<FidsValidationException>(() => f.Service.DeleteAsync("ar", Ct));
     }
 
@@ -365,8 +375,8 @@ public class ScreenLanguageServiceTests
     }
 
     [Theory]
-    [InlineData(true, 9, "en", "tr")]
-    [InlineData(true, 3601, "en", "tr")]
+    [InlineData(true, 9, "en", "fr")]
+    [InlineData(true, 3601, "en", "fr")]
     [InlineData(true, 30, "en", "en")]
     [InlineData(true, 30, "en", "de")]
     public async Task Rotation_needs_two_languages_and_a_sensible_interval(bool enabled, int seconds, string first, string second)
@@ -385,14 +395,14 @@ public class ScreenLanguageServiceTests
         await f.SeedAsync();
         _ = await f.ScreensAsync();
 
-        await f.Settings.SetLanguageRotationAsync(new(true, ["tr", "ar"], 20), Ct);
+        await f.Settings.SetLanguageRotationAsync(new(true, ["fr", "ar"], 20), Ct);
 
         var saved = await f.Settings.GetLanguageRotationAsync(Ct);
         Assert.Equal((true, 20), (saved.Enabled, saved.Seconds));
-        Assert.Equal(["tr", "ar"], saved.Languages);
+        Assert.Equal(["fr", "ar"], saved.Languages);
         var screens = await f.ScreensAsync();
         var start = DateTimeOffset.FromUnixTimeSeconds(0);
-        Assert.Equal(["tr", "ar", "tr"], new[] { 0, 20, 40 }.Select(s => screens.CurrentLanguage(start.AddSeconds(s))));
+        Assert.Equal(["fr", "ar", "fr"], new[] { 0, 20, 40 }.Select(s => screens.CurrentLanguage(start.AddSeconds(s))));
     }
 
     private sealed class Publisher : ILanguagePublisher
@@ -439,11 +449,11 @@ public class ScreenLanguageServiceTests
 
         var all = given.AllTexts.Languages;
 
-        Assert.Equal(["ar", "en", "tr"], all.Keys);
+        Assert.Equal(["ar", "en", "fr"], all.Keys);
         Assert.True(all["ar"].RightToLeft);
-        Assert.False(all["tr"].RightToLeft);
+        Assert.False(all["fr"].RightToLeft);
         Assert.All(all.Values, language => Assert.Equal(ScreenTexts.All.Count, language.Texts.Count));
-        Assert.Equal("Saat", all["tr"].Texts["COL_TIME"]);
+        Assert.Equal("Heure", all["fr"].Texts["COL_TIME"]);
 
         await rotator.TickAsync(Ct);
         Assert.Empty(sent.Sent);
@@ -454,7 +464,7 @@ public class ScreenLanguageServiceTests
     {
         using var f = new Fixture();
         await f.SeedAsync();
-        await f.Settings.SetLanguageRotationAsync(new(true, ["en", "tr"], 30), Ct);
+        await f.Settings.SetLanguageRotationAsync(new(true, ["en", "fr"], 30), Ct);
         var (rotator, sent, clock, _) = await ConnectedScreenAsync(f);
 
         clock.Advance(TimeSpan.FromSeconds(29));
@@ -465,7 +475,7 @@ public class ScreenLanguageServiceTests
         await rotator.TickAsync(Ct);
 
         var change = Assert.IsType<LanguageChange>(Assert.Single(sent.Sent));
-        Assert.Equal("{\"language\":\"tr\"}", JsonSerializer.Serialize(change, JsonSerializerOptions.Web));
+        Assert.Equal("{\"language\":\"fr\"}", JsonSerializer.Serialize(change, JsonSerializerOptions.Web));
     }
 
     [Fact]
@@ -475,9 +485,9 @@ public class ScreenLanguageServiceTests
         await f.SeedAsync();
         var (rotator, sent, _, _) = await ConnectedScreenAsync(f);
 
-        await f.Service.SaveTranslationsAsync("tr", [new("COL_TIME", "Zaman")], Ct);
+        await f.Service.SaveTranslationsAsync("fr", [new("COL_TIME", "Temps")], Ct);
         await rotator.TickAsync(Ct);
-        Assert.Equal("Zaman", sent.Texts.Last().Languages["tr"].Texts["COL_TIME"]);
+        Assert.Equal("Temps", sent.Texts.Last().Languages["fr"].Texts["COL_TIME"]);
 
         await f.Service.SaveTranslationsAsync("en", [new("FOOT_ARRIVALS", "", IsHidden: true)], Ct);
         await rotator.TickAsync(Ct);
@@ -506,7 +516,7 @@ public class ScreenLanguageServiceTests
         await f.SeedAsync();
         var (rotator, sent, _, _) = await ConnectedScreenAsync(f);
 
-        await f.Settings.SetDefaultLanguageAsync("tr", Ct);
+        await f.Settings.SetDefaultLanguageAsync("fr", Ct);
         await rotator.TickAsync(Ct);
         await f.Settings.SetLanguageRotationAsync(new(true, ["ar", "en"], 30), Ct);
         await rotator.TickAsync(Ct);
@@ -515,7 +525,7 @@ public class ScreenLanguageServiceTests
         await rotator.TickAsync(Ct);
 
         Assert.Empty(sent.Texts);
-        Assert.Equal(["tr", "ar", "tr"], sent.Switches);
+        Assert.Equal(["fr", "ar", "fr"], sent.Switches);
     }
 
     [Fact]

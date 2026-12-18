@@ -107,7 +107,7 @@ public class SettingsServiceTests
 
     private sealed class FakeTenant : ITenantContext
     {
-        public string TenantId => "AYT";
+        public string TenantId => "ZMA";
         public bool IsResolved => true;
         public string? GetSettingValue(string key) => null;
         public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);

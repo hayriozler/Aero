@@ -18,10 +18,10 @@ public class FlightCountryTypeTests
         Assert.Equal("I", flight!.CountryType);
 
         // The edit screen sends the origin as the previous airport of a direct flight.
-        await Update(context).ReplaceArrivalAsync(flight.Id, new UpdateArrivalFlightRequest(_noon, "AYT", "J", "100", "SKD", PreviousAirportCode: "AYT"), Ct);
+        await Update(context).ReplaceArrivalAsync(flight.Id, new UpdateArrivalFlightRequest(_noon, "ZMA", "J", "100", "SKD", PreviousAirportCode: "ZMA"), Ct);
         Assert.Equal("D", flight.CountryType);
 
-        await Update(context).ReplaceArrivalAsync(flight.Id, new UpdateArrivalFlightRequest(_noon, "AYT", "J", "100", "SKD", PreviousAirportCode: "JFK"), Ct);
+        await Update(context).ReplaceArrivalAsync(flight.Id, new UpdateArrivalFlightRequest(_noon, "ZMA", "J", "100", "SKD", PreviousAirportCode: "JFK"), Ct);
         Assert.Equal("I", flight.CountryType);
     }
 
@@ -29,13 +29,13 @@ public class FlightCountryTypeTests
     public async Task A_departure_takes_its_country_type_from_final_destination_and_next_on_create_and_edit()
     {
         await using var context = await ContextAsync(nameof(A_departure_takes_its_country_type_from_final_destination_and_next_on_create_and_edit));
-        var (_, flight) = await Creation(context).CreateDepartureAsync(new DepartureFlightCreationInput("TK", "101", _noon, "AYT"), Ct);
+        var (_, flight) = await Creation(context).CreateDepartureAsync(new DepartureFlightCreationInput("TK", "101", _noon, "ZMA"), Ct);
         Assert.Equal("D", flight!.CountryType);
 
         await Update(context).ReplaceDepartureAsync(flight.Id, new UpdateDepartureFlightRequest(_noon, "LHR", "J", "101", "SKD"), Ct);
         Assert.Equal("I", flight.CountryType);
 
-        await Update(context).ReplaceDepartureAsync(flight.Id, new UpdateDepartureFlightRequest(_noon, "AYT", "J", "101", "SKD", NextAirportCode: "AYT"), Ct);
+        await Update(context).ReplaceDepartureAsync(flight.Id, new UpdateDepartureFlightRequest(_noon, "ZMA", "J", "101", "SKD", NextAirportCode: "ZMA"), Ct);
         Assert.Equal("D", flight.CountryType);
     }
 }

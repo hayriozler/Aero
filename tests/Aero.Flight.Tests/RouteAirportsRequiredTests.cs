@@ -81,19 +81,19 @@ public class RouteAirportsRequiredTests
         await using var db = Context(container);
         await db.GetService<IMigrator>().MigrateAsync(_before, Ct);
         await InsertAsync(db, "ArrivalFlight", 1, "OriginAirportCode", "", "PreviousAirportCode", "LHR");
-        await InsertAsync(db, "ArrivalFlight", 2, "OriginAirportCode", "AYT", "PreviousAirportCode", "");
-        await InsertAsync(db, "ArrivalFlight", 3, "OriginAirportCode", "AYT", "PreviousAirportCode", "LHR");
+        await InsertAsync(db, "ArrivalFlight", 2, "OriginAirportCode", "ZMA", "PreviousAirportCode", "");
+        await InsertAsync(db, "ArrivalFlight", 3, "OriginAirportCode", "ZMA", "PreviousAirportCode", "LHR");
         await InsertAsync(db, "DepartureFlight", 4, "DestinationAirportCode", "", "NextAirportCode", "LHR");
-        await InsertAsync(db, "DepartureFlight", 5, "DestinationAirportCode", "AYT", "NextAirportCode", "");
+        await InsertAsync(db, "DepartureFlight", 5, "DestinationAirportCode", "ZMA", "NextAirportCode", "");
         await InsertAsync(db, "SeasonalFlightScheduleArrivalFlight", 6, "OriginAirportCode", "", "PreviousAirportCode", "LHR");
-        await InsertAsync(db, "SeasonalFlightScheduleDepartureFlight", 7, "DestinationAirportCode", "AYT", "NextAirportCode", "");
+        await InsertAsync(db, "SeasonalFlightScheduleDepartureFlight", 7, "DestinationAirportCode", "ZMA", "NextAirportCode", "");
 
         await db.GetService<IMigrator>().MigrateAsync(_routeMigration, Ct);
 
-        Assert.Equal(["LHR/LHR", "AYT/AYT", "AYT/LHR"], await PairsAsync(db, "ArrivalFlight", "OriginAirportCode", "PreviousAirportCode"));
-        Assert.Equal(["LHR/LHR", "AYT/AYT"], await PairsAsync(db, "DepartureFlight", "DestinationAirportCode", "NextAirportCode"));
+        Assert.Equal(["LHR/LHR", "ZMA/ZMA", "ZMA/LHR"], await PairsAsync(db, "ArrivalFlight", "OriginAirportCode", "PreviousAirportCode"));
+        Assert.Equal(["LHR/LHR", "ZMA/ZMA"], await PairsAsync(db, "DepartureFlight", "DestinationAirportCode", "NextAirportCode"));
         Assert.Equal(["LHR/LHR"], await PairsAsync(db, "SeasonalFlightScheduleArrivalFlight", "OriginAirportCode", "PreviousAirportCode"));
-        Assert.Equal(["AYT/AYT"], await PairsAsync(db, "SeasonalFlightScheduleDepartureFlight", "DestinationAirportCode", "NextAirportCode"));
+        Assert.Equal(["ZMA/ZMA"], await PairsAsync(db, "SeasonalFlightScheduleDepartureFlight", "DestinationAirportCode", "NextAirportCode"));
         Assert.Equal(0, await db.Database.SqlQueryRaw<long>(
             "SELECT count(*) AS \"Value\" FROM information_schema.columns WHERE table_schema = 'ops' AND column_name IN ('OriginAirportCode','PreviousAirportCode','DestinationAirportCode','NextAirportCode') AND column_default IS NOT NULL")
             .SingleAsync(Ct));
@@ -107,7 +107,7 @@ public class RouteAirportsRequiredTests
         await using var db = Context(container);
         await db.GetService<IMigrator>().MigrateAsync(_before, Ct);
         await InsertAsync(db, "DepartureFlight", 1, "DestinationAirportCode", "", "NextAirportCode", "");
-        await InsertAsync(db, "ArrivalFlight", 2, "OriginAirportCode", "AYT", "PreviousAirportCode", "");
+        await InsertAsync(db, "ArrivalFlight", 2, "OriginAirportCode", "ZMA", "PreviousAirportCode", "");
 
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(_routeMigration, Ct));
 

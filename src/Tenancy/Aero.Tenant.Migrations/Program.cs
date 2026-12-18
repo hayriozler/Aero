@@ -69,7 +69,7 @@ if (string.IsNullOrWhiteSpace(textMessageParserClientSecret))
 await using var seedScope = host.Services.CreateAsyncScope();
 var clientAppSeeder = seedScope.ServiceProvider.GetRequiredService<ClientAppSeeder>();
 // TimeZone: the IANA id of the airport's time zone, from the Timezone table.
-(string Id, string Name, string TimeZone)[] airports = [("AYT", "AYT AIRPORT", "Europe/Istanbul"), ("SAW", "SAW AIRPORT", "Europe/Istanbul")];
+(string Id, string Name, string TimeZone)[] airports = [("ZMA", "Zeta Metro Airport", "UTC")];
 foreach (var (tenantId, name, timeZone) in airports)
 {
     // Connection strings are passed as plain text and flagged IsEncrypted: the provisioner encrypts them when it stores them.

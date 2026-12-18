@@ -6,6 +6,109 @@ RabbitMQ management UI: **Exchanges → aeroflight.commands → Publish message*
 shown under each example, add a `tenant` header (**required** — `InboxConsumerService` drops any
 message without one), and paste the JSON body.
 
+## Quick test set: create, update, delete
+
+### Publish settings
+
+RabbitMQ management UI: **Exchanges → aeroflight.commands → Publish message**.
+
+| Field | Value |
+|---|---|
+| Exchange | `aeroflight.commands` |
+| Headers | `tenant` = `ZMA`. Required; it does not go in the JSON. |
+| Properties | `content_type` = `application/json`. `message_id` is optional; if set, use a new one for every message. |
+| Routing key | Given above each payload |
+| Payload | The JSON |
+
+Send the messages in order. Before reusing them, change the dates to the day you are testing.
+`airlineCode` is the code in the airline table (`BAW`, `EZY`), not the IATA code (`BA`, `U2`).
+A message with `paxTotal` currently clears the flight's other passenger and crew counts.
+
+### Arrival
+
+**Create**, `flight.arrival.created`
+
+```json
+{
+  "flightNumber": "BA 2001",
+  "airlineCode": "BAW",
+  "sta": "2026-12-17T18:30:00Z",
+  "originAirportCode": "LHR",
+  "flightTypeCode": "J",
+  "statusCode": "SKD",
+  "terminalCode": "A",
+  "paxTotal": 164
+}
+```
+
+**Update**, `flight.arrival.updated`
+
+```json
+{
+  "flightNumber": "BA 2001",
+  "sta": "2026-12-17T18:30:00Z",
+  "eta": "2026-12-17T19:05:00Z",
+  "paxTotal": 171
+}
+```
+
+**Delete**, `flight.arrival.deleted`
+
+```json
+{
+  "flightNumber": "BA 2001",
+  "scheduled": "2026-12-17T18:30:00Z"
+}
+```
+
+### Departure
+
+**Create**, `flight.departure.created`
+
+```json
+{
+  "flightNumber": "BA 2002",
+  "airlineCode": "BAW",
+  "std": "2026-12-17T20:00:00Z",
+  "destinationAirportCode": "FRA",
+  "flightTypeCode": "J",
+  "statusCode": "SKD",
+  "terminalCode": "B",
+  "paxTotal": 180
+}
+```
+
+**Update**, `flight.departure.updated` (the status field is `flightStatusCode`)
+
+```json
+{
+  "flightNumber": "BA 2002",
+  "std": "2026-12-17T20:00:00Z",
+  "etd": "2026-12-17T20:25:00Z",
+  "flightStatusCode": "OFB",
+  "offBlock": "2026-12-17T20:30:00Z"
+}
+```
+
+**Delete**, `flight.departure.deleted`
+
+```json
+{
+  "flightNumber": "BA 2002",
+  "scheduled": "2026-12-17T20:00:00Z"
+}
+```
+
+### If nothing shows up
+
+- No `tenant` header, or an unknown tenant: the message goes to the dead-letter queue.
+- A code the database does not have: look at `LastError` in `ops."InboxMessage"`.
+- A create for a flight number that already exists on that day: only a warning in the Flight API log.
+
+The older examples further down use codes that may not exist in your database (for example airline `BA`, status `SCH`).
+
+---
+
 ## What happens to a message that fails
 
 The inbox (`ops."InboxMessage"`) marks a failed message as processed, with `Attempts` and `LastError`; it is not tried
@@ -62,12 +165,12 @@ passenger)
 
 ```json
 {
-  "flightNumber": "TK 001",
-  "airlineCode": "TK",
+  "flightNumber": "BA 001",
+  "airlineCode": "BAW",
   "sta": "2026-08-30T11:30:00Z",
   "originAirportCode": "JFK",
   "flightTypeCode": "J",
-  "terminalCode": "T2",
+  "terminalCode": "A",
   "statusCode": "SCH",
   "paxTotal": 210
 }
@@ -79,12 +182,12 @@ passenger)
 
 ```json
 {
-  "flightNumber": "TK 002",
-  "airlineCode": "TK",
+  "flightNumber": "BA 002",
+  "airlineCode": "BAW",
   "std": "2026-08-30T13:00:00Z",
   "destinationAirportCode": "LHR",
   "flightTypeCode": "J",
-  "terminalCode": "T2",  
+  "terminalCode": "A",  
   "statusCode": "SCH"
 }
 ```
@@ -95,7 +198,7 @@ passenger)
 
 ```json
 {
-  "flightNumber": "TK 001",
+  "flightNumber": "BA 001",
   "sta": "2026-08-30T11:30:00Z",
   "eta": "2026-08-30T11:50:00Z"
 }
@@ -107,13 +210,13 @@ passenger)
 
 ```json
 {
-  "flightNumber": "TK 001",
+  "flightNumber": "BA 001",
   "sta": "2026-08-30T11:30:00Z",
   "eta": "2026-08-30T11:45:00Z",
   "ata": "2026-08-30T11:42:00Z",
   "statusCode": "LAN",
   "belts": "B3",
-  "terminalCode": "T2",
+  "terminalCode": "A",
   "parkPositionCode": "P12"
 }
 ```
@@ -124,12 +227,12 @@ passenger)
 
 ```json
 {
-  "flightNumber": "TK 002",
+  "flightNumber": "BA 002",
   "std": "2026-08-30T13:00:00Z",
   "etd": "2026-08-30T13:15:00Z",
   "flightStatusCode": "BRD",
   "counters": "18-22",
-  "terminalCode": "T2"
+  "terminalCode": "A"
 }
 ```
 
@@ -141,7 +244,7 @@ one or more operations under `resources` per flight+kind
 
 ```json
 {
-  "flightNumber": "TK 001",
+  "flightNumber": "BA 001",
   "scheduled": "2026-08-30T11:30:00Z",
   "resourceKind": "Gate",
   "resources": [
@@ -165,7 +268,7 @@ time — a code-less placeholder resource row is a valid state (assigned later v
 
 ```json
 {
-  "flightNumber": "TK 002",
+  "flightNumber": "BA 002",
   "std": "2026-08-30T13:00:00Z",
   "resourceKind": "Belt",
   "resources": [
@@ -183,7 +286,7 @@ existing rows of that kind — here `release` matches the existing `B3` row by c
 
 ```json
 {
-  "flightNumber": "TK 002",
+  "flightNumber": "BA 002",
   "std": "2026-08-30T13:00:00Z",
   "resourceKind": "Counter",
   "resources": [
@@ -200,7 +303,7 @@ code)` fallback — same id-preferred pattern used for the flight lookup itself.
 
 ```json
 {
-  "flightNumber": "TK 001",
+  "flightNumber": "BA 001",
   "scheduled": "2026-08-30T11:30:00Z",
   "deleteLinkedFlight": false
 }

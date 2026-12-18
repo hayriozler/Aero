@@ -38,7 +38,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
         "B744", "B748", "A388",
     ];
 
-    private static readonly string[] _terminals = ["D", "T1", "T2"];
+    private static readonly string[] _terminals = ["A", "B"];
 
     private readonly Random _rng = new();
     private readonly FlightCountryTypeResolver _countryTypes = new(db);

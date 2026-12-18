@@ -3,7 +3,7 @@
 Purpose: the repository is public and the app will be shared with friends. This review lists every seeded or sample
 data set, what in it identifies one airport (AYT, Antalya) or Turkey, and what to replace it with.
 
-Status: **Job A (this review) changes nothing except the airline, aircraft type and aircraft seeds (Job B, done).**
+Status: sections 1 to 8 are the review as first written (only the airline, aircraft type and aircraft seeds were changed then). Section 9 records the later switch of Flight and FIDS to the fictional airport.
 Every other table below is untouched. The owner picks from the suggestions.
 
 Counts are data rows (header not counted) of the CSV or of the seeder list, as of this change.
@@ -246,3 +246,83 @@ An EF migration was **not** added on purpose: it would run on every database, in
 4. Replace Scanner companies and `AIRPORT_CODE`; FIDS sample data and help URLs; the two Turkish remarks.
 5. Decide on the Turkish screen language and Turkish strings in the Scanner mobile app.
 6. Switch existing databases with the SQL in `docs/review/switch-existing-flight-db-to-generic-aircraft.sql`.
+
+---
+
+## 9. Follow-up: Flight and FIDS switched to the fictional airport ZMA (done)
+
+The owner chose to replace the AYT identity in Flight and FIDS. Scanner, Scanner mobile and TextMessageParser were left
+as they are (list at the end of this section). Sections 1 to 8 above describe the state before this follow-up.
+
+### What changed
+
+| Area | Change |
+|---|---|
+| Tenant list (`Aero.Tenant.Migrations/Program.cs`) | `AYT` and `SAW` replaced by one tenant `ZMA` "Zeta Metro Airport", time zone `UTC` |
+| `airports.csv` | added `ZMA` and `ZMB` (country `ZZ`, domestic); the 61 Turkish airports are now country type `I` |
+| `countries.csv` | added `ZZ` ZETALAND (type `D`, the only domestic country); `TR` is now `I` |
+| `terminals.csv` | `A` Domestic Terminal, `B` International Terminal (was `D`, `T1`, `T2`) |
+| `gates.csv` | 20 gates `A01`-`A06`, `B01`-`B14` |
+| `counters.csv` | 60 counters `01`-`60` (A 16 + 1, B 43), descriptions Island 1-5, VIP 1-2, Oversize |
+| `arrival_belts.csv` / `departure_belts.csv` | `A1`-`A4`, `B1`-`B8` / `A1`-`A2`, `B1`-`B24` |
+| `parkingpositions.csv` | 56 positions `P01`-`P40`, `T01`-`T12`, `C01`-`C04` (cargo) |
+| `op_arrivals.csv`, `op_departures.csv` | deleted (real AYT flights; nothing read them) |
+| `remarks.csv` | removed `RESA` (Turkish text) and `TRSFR` ("Transfer to Intranet"); nothing in the code uses these two codes |
+| `FlightSeeder` | `_terminals` is `A`, `B`; the rules in `TestRulesSeeder` are unchanged (they match on aircraft type) |
+| FIDS `DisplayClientSeeder` | 27 display clients now `B_Dep_Hall`, `B_Dep_Bank`, `B_Arr_Hall`, `B_Arr_Bank`, `B_Gate_B01`-`B05`, `B_Arr_Belt_B1`-`B4`, `B_Dep_Belt_B1`-`B4`, `B_Counter_17`-`26`; location "Terminal B"; codes match the Flight seeds |
+| FIDS help URLs (`ScreenDesigns.razor`) | the six examples now use `tenant=ZMA` and the `B_*` names |
+| FIDS sample data (5 JSON files) | airline "Zeta Air" `ZA`, route `ZMB` "Zeta North", country "Zetaland", terminals `A`/`B` |
+| Time zone examples | `Europe/Istanbul` replaced by `Europe/London` in FIDS Settings help and error text and the Shared `Timezone` comment |
+| Tests (Flight, FIDS) | `AYT`/`SAW`/`IST`/`TR`/Istanbul/Ankara/Turkish Airlines test data replaced by `ZMA`/`ZMB`/`ZZ`/Nairobi (a UTC+3 zone without daylight saving, so the time arithmetic is unchanged)/Zeta Air |
+| Docs | `docs/Flight-Inbound-Message-Examples.md` (tenant `ZMA`, airline `BAW`/`BA`, terminals `A`/`B`; the Quick test set section is kept), `docs/Flight-Event-Contract-Examples.md`, the four `docs/review/*status.md` files |
+
+### Turkish content removed (Flight and FIDS)
+
+* The built-in **Turkish language** of FIDS: `ScreenTextsTurkish.cs` (87 lines of texts) deleted and the `tr` / "Türkçe" entry removed
+  from `BuiltInLanguages`. A new FIDS database now gets English (the catalog itself) and Arabic only. The mechanism is
+  unchanged: an admin can still add any language. The tests that used `tr` as the second language now create French
+  (`fr`) as an admin language.
+* The Turkish remark `RESA` ("RESA ya transfer olacak uçuşlar").
+* Turkish counter descriptions (`UZUN`, `KISA`, `CIP KONTUAR`, `1. ADA`) and Turkish country-name spelling are gone with the new `counters.csv`; `countries.csv` still has `TR` "TURKIYE" as a normal international country.
+* Flight had no other Turkish strings. Arabic stays (not Turkey-specific).
+
+### Tenant id is a key: what that means for existing deployments
+
+The tenant id `ZMA` is not a label. It is the key of the tenant catalog row, the name of the databases
+(`ZMA_AERO_FLIGHT`, `ZMA_AERO_FIDS`, ...), the home airport code (`FLIGHT.HomeAirport`), the `tenant` header of every
+inbound message and every token, the RabbitMQ routing key and queue names, and the client apps (`Aero.Fids`,
+`Aero.Scanner`, `Aero.TextMessageParser`) are tied to it. A tenant cannot be renamed in place.
+
+* **A fresh database is the only sensible path** for the ZMA identity. Run the tenant, Flight and FIDS migrations on an
+  empty server (or with new database names); they create `ZMA`, its databases, the layout, the 1,650 demo flights
+  (DEBUG build) and the FIDS screens. Rehearsed below.
+* An existing deployment keeps its `AYT`/`SAW` tenant rows: the tenant migrations only upsert the tenants in the list, they never
+  delete. Flight, FIDS and Scanner migrations loop over every **active** tenant, so they keep migrating `AYT` and `SAW`.
+  To retire them after `ZMA` exists, in the tenant catalog database:
+  `UPDATE "Tenant" SET "IsActive" = false WHERE "Id" IN ('AYT', 'SAW');` (not run; the databases `AYT_AERO_*` stay on disk and can be dropped by hand).
+* Keeping an old `AYT` database under the old name and only cleaning it is possible but leaves the home airport, terminals,
+  gates, counters, belts and flights as they were. `switch-existing-flight-db-to-generic-aircraft.sql` (section 4) switches
+  its aircraft, types and airlines; `switch-existing-fids-db-remove-turkish-and-t1.sql` removes the Turkish language and the
+  `T1_*` display clients. Neither touches the layout, because flights and resource assignments reference the old codes.
+* Scanner (see below) still has `AIRPORT_CODE=AYT` as its seed, so a ZMA Scanner database seeded as it is would say `AYT`.
+
+### Verification
+
+* `dotnet build Aero.slnx`: 0 warnings, 0 errors. Tests: Architecture 7/7, Flight 254 passed + 1 skipped of 255, FIDS 230/230, Scanner 340/340, Gateway 19/19.
+* Fresh throwaway stack (own Postgres and RabbitMQ containers, removed afterwards; not the AppHost): tenant, Flight and FIDS migrations
+  seeded the `ZMA` tenant, the new layout (2 terminals, 20 gates, 60 counters, 12 arrival belts, 56 park positions, 928 airlines,
+  1,472 aircraft, 800 arrivals); Flight API, gateway, Flight Web and FIDS Web started. A headless Chrome signed in to Flight Web as the
+  seeded admin (tenant `ZMA`) and the Ops Desk showed 538 flights scheduled today (265 arrivals, 273 departures); the FIDS
+  screens `B_Dep_Hall`, `B_Arr_Hall` and `B_Gate_B01` rendered flights with `A`/`B` gates and belts and check-in counters.
+
+### Still AYT or Turkey (left on purpose: Scanner, Scanner mobile, TextMessageParser)
+
+| Place | What it would need |
+|---|---|
+| `src/Scanner/Aero.Scanner.Migrations/DataSeedService.cs` | companies `Celebi`, `Tgs` "Turkish Ground Services", `Havas` "Havaş A.ş" to generic names; `AIRPORT_CODE` `"AYT"` to `ZMA` (or the tenant id) |
+| `src/Scanner/Aero.Scanner.Migrations/DataSeedFakerService.cs` | one `AYT`/Turkey reference in the fake data |
+| `src/Scanner/Aero.Scanner.Mobile/appsettings.json` and `README.md` | `"Tenant": "AYT"`; README names tenants `AYT`, `SAW`; "Turkish/English strings" (`Localization/Strings.cs`) |
+| `src/TextMessageParser/Aero.TextMessageParser.Api/TextMessageParser.http` | `@tenant = AYT` |
+| `tests/Aero.Scanner.Tests`, `Aero.TextMessageParser.Api.Tests`, `Aero.Shared.Messaging.Tests` | about 120 uses of `AYT`, `SAW`, `THY`, `TK`, `IST` as sample data (not user-facing) |
+| `src/Flight/.claude/skills/*.md` | UI mock-ups mention "Terminal 1" (developer notes) |
+| Real airports | the world airport list keeps AYT, SAW, IST and the other Turkish airports as ordinary international airports (public data) |

@@ -11,14 +11,14 @@ public class FlightDayTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // The reported pair: 16.12 02:15 and 16.12 20:50 in Istanbul are two UTC days, 15.12 and 16.12.
+    // The reported pair: 16.12 02:15 and 16.12 20:50 in Nairobi are two UTC days, 15.12 and 16.12.
     private static readonly DateTimeOffset _early = new(2026, 12, 15, 23, 15, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset _late = new(2026, 12, 16, 17, 50, 0, TimeSpan.Zero);
 
-    private static async Task<AeroFlightDbContext> IstanbulAsync()
+    private static async Task<AeroFlightDbContext> NairobiAsync()
     {
         var db = await FlightServices.ContextAsync(Guid.NewGuid().ToString());
-        db.Add(AeroConfiguration.Create(FlightDay.TimeZoneConfigName, "Europe/Istanbul", "string"));
+        db.Add(AeroConfiguration.Create(FlightDay.TimeZoneConfigName, "Africa/Nairobi", "string"));
         await db.SaveChangesAsync(Ct);
         return db;
     }
@@ -33,7 +33,7 @@ public class FlightDayTests
     [Fact]
     public async Task The_flight_date_is_the_day_at_the_station()
     {
-        await using var db = await IstanbulAsync();
+        await using var db = await NairobiAsync();
 
         var (_, arrival) = await FlightServices.Creation(db).CreateArrivalAsync(Arrival("TK 100", _early), Ct);
         var (_, departure) = await FlightServices.Creation(db).CreateDepartureAsync(Departure("TK 100", _early), Ct);
@@ -45,7 +45,7 @@ public class FlightDayTests
     [Fact]
     public async Task A_second_flight_on_the_same_station_day_is_refused_per_direction()
     {
-        await using var db = await IstanbulAsync();
+        await using var db = await NairobiAsync();
         var creation = FlightServices.Creation(db);
         await creation.CreateArrivalAsync(Arrival("TK 100", _early), Ct);
 
@@ -63,7 +63,7 @@ public class FlightDayTests
     [Fact]
     public async Task A_cancelled_flight_still_holds_its_number()
     {
-        await using var db = await IstanbulAsync();
+        await using var db = await NairobiAsync();
         var creation = FlightServices.Creation(db);
         var (_, flight) = await creation.CreateArrivalAsync(Arrival("TK 100", _early), Ct);
         flight!.Cancel(_early);
@@ -77,7 +77,7 @@ public class FlightDayTests
     [Fact]
     public async Task An_edit_cannot_take_the_number_and_day_of_another_flight()
     {
-        await using var db = await IstanbulAsync();
+        await using var db = await NairobiAsync();
         var creation = FlightServices.Creation(db);
         var update = FlightServices.Update(db);
         await creation.CreateArrivalAsync(Arrival("TK 100", _early), Ct);
@@ -92,7 +92,7 @@ public class FlightDayTests
         Assert.Equal(UpdateFlightOutcome.DuplicateFlight, renumbered.Outcome);
         Assert.Equal(UpdateFlightOutcome.DuplicateFlight, moved.Outcome);
         Assert.Equal(UpdateFlightOutcome.Updated, sameDay.Outcome);
-        // 21:50 UTC on the 17th is the 18th in Istanbul.
+        // 21:50 UTC on the 17th is the 18th in Nairobi.
         Assert.Equal(UpdateFlightOutcome.Updated, lateEvening.Outcome);
         Assert.Equal(new DateOnly(2026, 12, 18), otherDay.FlightDate);
     }
@@ -100,7 +100,7 @@ public class FlightDayTests
     [Fact]
     public async Task The_airline_code_does_not_make_it_another_flight()
     {
-        await using var db = await IstanbulAsync();
+        await using var db = await NairobiAsync();
         var creation = FlightServices.Creation(db);
         await creation.CreateArrivalAsync(new("AYM", "AYM 1000", _early, "LHR"), Ct);
 
@@ -112,7 +112,7 @@ public class FlightDayTests
     [Fact]
     public async Task Estimated_and_actual_times_do_not_change_the_flight_date_or_count()
     {
-        await using var db = await IstanbulAsync();
+        await using var db = await NairobiAsync();
         var creation = FlightServices.Creation(db);
         var (_, flight) = await creation.CreateArrivalAsync(Arrival("TK 100", _early), Ct);
         var nextDay = _early.AddDays(1);

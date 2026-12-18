@@ -12,7 +12,7 @@ const sdk = fs.readFileSync(path.join(web, 'wwwroot/sdk/v1/fids-client.js'), 'ut
 const design = fs.readFileSync(path.join(web, 'BaseScreenDesigns/standard/fids-screen.js'), 'utf8');
 
 const airport = (code, name, countryName) => ({ code, name, countryName });
-const direct = { flightId: 1, flightType: 'Departure', routeAirportCode: 'IST', routeAirportName: 'Istanbul', routeCountryName: 'Turkey' };
+const direct = { flightId: 1, flightType: 'Departure', routeAirportCode: 'ZMB', routeAirportName: 'Zeta North', routeCountryName: 'Zetaland' };
 const viaFlight = {
     flightId: 2, flightType: 'Departure', routeAirportCode: 'BCN', routeAirportName: 'Barcelona', routeCountryName: 'Spain',
     routeAirports: [airport('LYS', 'Lyon', 'France'), airport('BCN', 'Barcelona', 'Spain')],
@@ -40,9 +40,9 @@ function load(search = '') {
 test('a flight with one route airport gives that airport at every step', () => {
     const { FidsClient } = load();
 
-    assert.strictEqual(JSON.stringify(FidsClient.routeAirports(direct)), JSON.stringify([airport('IST', 'Istanbul', 'Turkey')]));
-    assert.strictEqual(FidsClient.routeAirportAt(direct, 0).code, 'IST');
-    assert.strictEqual(FidsClient.routeAirportAt(direct, 7).code, 'IST');
+    assert.strictEqual(JSON.stringify(FidsClient.routeAirports(direct)), JSON.stringify([airport('ZMB', 'Zeta North', 'Zetaland')]));
+    assert.strictEqual(FidsClient.routeAirportAt(direct, 0).code, 'ZMB');
+    assert.strictEqual(FidsClient.routeAirportAt(direct, 7).code, 'ZMB');
 });
 
 test('a flight with several route airports goes through them in order and wraps around', () => {
@@ -150,17 +150,17 @@ const rowOf = (code, name, flightId, extra = {}) => Object.assign({
 }, extra);
 
 test('a flight list changes the place of a multi-airport flight where it stands, and leaves the other rows alone', () => {
-    const rows = [rowOf('IST', 'Istanbul', 1), rowOf('BCN', 'Barcelona', 2, { routeAirports: viaFlight.routeAirports })];
+    const rows = [rowOf('ZMB', 'Zeta North', 1), rowOf('BCN', 'Barcelona', 2, { routeAirports: viaFlight.routeAirports })];
     const s = screen('DepartureFlightList', rows);
 
     assert.match(s.body.innerHTML, /<bdi>Lyon<\/bdi>/);
-    assert.match(s.body.innerHTML, /<bdi>Istanbul<\/bdi>/);
+    assert.match(s.body.innerHTML, /<bdi>Zeta North<\/bdi>/);
     const drawn = s.body.innerHTML;
 
     s.step(1);
     assert.match(s.body.innerHTML, /<bdi>Barcelona<\/bdi>/);
     assert.doesNotMatch(s.body.innerHTML, /Lyon/);
-    assert.match(s.body.innerHTML, /<bdi>Istanbul<\/bdi>/);
+    assert.match(s.body.innerHTML, /<bdi>Zeta North<\/bdi>/);
     assert.strictEqual(s.body.innerHTML.length - drawn.length, 'Barcelona'.length - 'Lyon'.length, 'only the name changed');
 
     s.step(1);
@@ -168,7 +168,7 @@ test('a flight list changes the place of a multi-airport flight where it stands,
 });
 
 test('a flight with one airport has no marks and nothing to rotate', () => {
-    const s = screen('DepartureFlightList', [rowOf('IST', 'Istanbul', 1)]);
+    const s = screen('DepartureFlightList', [rowOf('ZMB', 'Zeta North', 1)]);
 
     assert.doesNotMatch(s.body.innerHTML, /data-route/);
     const before = s.body.innerHTML;
@@ -220,12 +220,12 @@ test('designatorAt goes through the operating flight and its code shares and wra
     const { FidsClient } = load();
 
     assert.deepStrictEqual([0, 1, 2, -1].map(step => FidsClient.designatorAt(shared(), step).flightNumber), ['1001', '9431', '1001', '9431']);
-    assert.strictEqual(FidsClient.designatorAt({ designators: [{ airlineCode: 'TK', flightNumber: '1' }], airlineName: 'Turkish' }, 5).airlineName, 'Turkish');
+    assert.strictEqual(FidsClient.designatorAt({ designators: [{ airlineCode: 'ZA', flightNumber: '1' }], airlineName: 'Zeta' }, 5).airlineName, 'Zeta');
     assert.strictEqual(FidsClient.designatorAt({ designators: [] }, 1).flightNumber, '');
 });
 
 test('a flight list shows one flight number at a time and changes it together with the airport', () => {
-    const s = screen('DepartureFlightList', [rowOf('BCN', 'Barcelona', 2, shared()), rowOf('IST', 'Istanbul', 1)]);
+    const s = screen('DepartureFlightList', [rowOf('BCN', 'Barcelona', 2, shared()), rowOf('ZMB', 'Zeta North', 1)]);
 
     assert.match(s.body.innerHTML, /data-share="number" data-flight="2"><bdi dir="ltr">KL 1001<\/bdi>/);
     assert.doesNotMatch(s.body.innerHTML, /DL 9431/);
@@ -259,7 +259,7 @@ for (const [type, extra, name] of [
 }
 
 test('the lists of later flights and a closed counter show code shares too', () => {
-    const open = rowOf('IST', 'Istanbul', 1, { gateCode: 'D5' });
+    const open = rowOf('ZMB', 'Zeta North', 1, { gateCode: 'D5' });
     const later = rowOf('BCN', 'Barcelona', 2, shared({ gateCode: 'D5', scheduledTime: '2026-12-05T09:10:00+00:00' }));
     const gate = screen('Gate', [open, later]);
     gate.step(1);

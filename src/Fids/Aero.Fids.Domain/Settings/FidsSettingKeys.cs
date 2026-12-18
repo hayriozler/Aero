@@ -17,7 +17,7 @@ public static class FidsSettingKeys
     // Seconds each airport of a multi-airport route stays on a screen (RouteRotation). 3 when not set.
     public const string RouteRotationSeconds = "Display.RouteRotationSeconds";
 
-    // JSON array of the built-in languages and texts ("tr", "tr/COL_TIME") already seeded, so a seeding run never brings
+    // JSON array of the built-in languages and texts ("ar", "ar/COL_TIME") already seeded, so a seeding run never brings
     // back what an admin removed.
     public const string SeededTexts = "Display.SeededTexts";
 }

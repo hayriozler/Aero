@@ -11,10 +11,10 @@ public class OutboxMessageIdTests
         var time = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
         var row = OutboxMessage.Create("x", "key", "type", "{}", time);
 
-        var id = OutboxDispatchJob.MessageIdOf("AYT", row);
+        var id = OutboxDispatchJob.MessageIdOf("ZMA", row);
 
-        Assert.Equal(id, OutboxDispatchJob.MessageIdOf("AYT", OutboxMessage.Create("x", "key", "type", "{}", time)));
-        Assert.NotEqual(id, OutboxDispatchJob.MessageIdOf("IST", row));
-        Assert.NotEqual(id, OutboxDispatchJob.MessageIdOf("AYT", OutboxMessage.Create("x", "key", "type", "{}", time.AddSeconds(1))));
+        Assert.Equal(id, OutboxDispatchJob.MessageIdOf("ZMA", OutboxMessage.Create("x", "key", "type", "{}", time)));
+        Assert.NotEqual(id, OutboxDispatchJob.MessageIdOf("ZMB", row));
+        Assert.NotEqual(id, OutboxDispatchJob.MessageIdOf("ZMA", OutboxMessage.Create("x", "key", "type", "{}", time.AddSeconds(1))));
     }
 }

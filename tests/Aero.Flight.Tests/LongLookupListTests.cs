@@ -36,11 +36,11 @@ public class LongLookupListTests
     [Fact]
     public void Matches_are_ranked_exact_code_then_prefix_then_other_and_keep_table_order()
     {
-        var rows = Rows(("AAA", "Warsaw SAW airport"), ("SAWX", "Other"), ("SAW", "Sabiha"), ("BBB", "Massawa"), ("SAWA", "Another"));
+        var rows = Rows(("AAA", "Zeta ZMB airport"), ("ZMBX", "Other"), ("ZMB", "Zeta North"), ("BBB", "Kazmbo"), ("ZMBA", "Another"));
 
-        var found = CodeSearch.Find(rows, "saw");
+        var found = CodeSearch.Find(rows, "zmb");
 
-        Assert.Equal(["SAW", "SAWX", "SAWA", "AAA", "BBB"], found);
+        Assert.Equal(["ZMB", "ZMBX", "ZMBA", "AAA", "BBB"], found);
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public class LongLookupListTests
     [Fact]
     public void Rows_without_a_code_are_left_out()
     {
-        var rows = Rows(("", "No code"), ("TK", "Turkish"));
+        var rows = Rows(("", "No code"), ("ZA", "Zeta Air"));
 
-        Assert.Equal(["TK"], CodeSearch.Find(rows, null));
+        Assert.Equal(["ZA"], CodeSearch.Find(rows, null));
         Assert.Empty(CodeSearch.Find(rows, "code"));
     }
 

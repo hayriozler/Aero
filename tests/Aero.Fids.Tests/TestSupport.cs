@@ -26,8 +26,8 @@ internal static class Flights
     {
         var sched = scheduled ?? new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
         return new FidsFlight(
-            id, flightType, [new FidsFlightDesignator("TK", id.ToString())],
-            flightDate ?? DateOnly.FromDateTime(sched.UtcDateTime), status, sched, "00:00", estimated, null, null, "IST", resources ?? []);
+            id, flightType, [new FidsFlightDesignator("ZA", id.ToString())],
+            flightDate ?? DateOnly.FromDateTime(sched.UtcDateTime), status, sched, "00:00", estimated, null, null, "ZMB", resources ?? []);
     }
 }
 
@@ -47,7 +47,7 @@ internal sealed class FakeFidsTenantStore : ITenantStore
 {
     public const string TenantId = "LTBA";
 
-    private static readonly TenantInfo _tenant = new(TenantId, "Istanbul", "IST", true,
+    private static readonly TenantInfo _tenant = new(TenantId, "Zeta Metro", "ZMA", true,
         [new TenantInterfaceInfo(TenantInterfaceSettingConst.FidsInterfaceCodeKey,
             [new TenantInterfaceSettingInfo(TenantInterfaceSettingConst.FidsConnectionStringKey, InMemoryFidsFactory.ConnectionString)])]);
 

@@ -28,7 +28,7 @@ public sealed class SettingsService(
         }
         catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
         {
-            throw new FidsValidationException($"'{timeZoneId}' is not a known time zone. Use a name such as Europe/Istanbul.");
+            throw new FidsValidationException($"'{timeZoneId}' is not a known time zone. Use a name such as Europe/London.");
         }
 
         var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == FidsSettingKeys.TimeZone, ct);

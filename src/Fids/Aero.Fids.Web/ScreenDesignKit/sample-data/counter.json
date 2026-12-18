@@ -1,7 +1,7 @@
 {
   "displayInfo": {
     "name": "CNT-11", "type": "Counter", "resourceCode": "11", "location": "Check-in island 1",
-    "bankSize": 1, "timeZone": "Europe/Amsterdam", "utcOffsetMinutes": 60, "terminalCode": "T1", "terminalName": "Terminal 1"
+    "bankSize": 1, "timeZone": "Europe/Amsterdam", "utcOffsetMinutes": 60, "terminalCode": "B", "terminalName": "Terminal B"
   },
   "items": [
     {

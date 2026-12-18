@@ -33,7 +33,7 @@ public class ClientTokenTests
         Assert.Equal(_tenantId, token.Claims.First(c => c.Type == "tenant").Value);
         Assert.Equal(ClientAppRoles.FidsClientId, token.Claims.First(c => c.Type == "client_id").Value);
         Assert.Equal([ClientAppRoles.FidsServiceRole], token.Claims.Where(c => c.Type == "role").Select(c => c.Value));
-        Assert.Equal("Europe/Istanbul", response.TimeZone);
+        Assert.Equal("Africa/Nairobi", response.TimeZone);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class ClientTokenTests
         public IReadOnlyList<TenantInterfaceInfo> Interfaces => [];
         public string? GetSettingValue(string key) => null;
         public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
-        public static string HomeAirportCode => "IST";
+        public static string HomeAirportCode => "ZMB";
         public bool IsResolved => true;
         public void Set(TenantInfo tenant) { }
     }
@@ -92,6 +92,6 @@ public class ClientTokenTests
         public Task SetAsync(string configurationName, string value, CancellationToken ct) => Task.CompletedTask;
 
         public Task<IReadOnlyDictionary<string, string>> GetByPrefixAsync(string prefix, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string> { ["TimeZone"] = "Europe/Istanbul" });
+            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string> { ["TimeZone"] = "Africa/Nairobi" });
     }
 }

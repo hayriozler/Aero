@@ -46,7 +46,7 @@ function screen(options = {}) {
     vm.createContext(context);
     vm.runInContext(sdk, context);
     context.window.FidsClient.connect({
-        tenant: 'AYT', name: 'B', debug: false, lang: options.lang,
+        tenant: 'ZMA', name: 'B', debug: false, lang: options.lang,
         onDisplayInfo: info => screen.drawn.push(info),
         onBankSlot: slot => screen.slots.push(slot),
         onUpdate: list => screen.updates.push(list),

@@ -82,7 +82,7 @@ public class InboxProcessorJobTests(FlightInboxPostgresFixture postgres) : IClas
         await using var scope = provider.CreateAsyncScope();
         var job = new InboxProcessorJob(provider.GetRequiredService<IServiceScopeFactory>(), null!, TimeProvider.System,
             NullLogger<InboxProcessorJob>.Instance);
-        await job.ProcessTenantBatchAsync(scope.ServiceProvider, new TenantInfo("AYT", "AYT", "AYT", true, []), Ct);
+        await job.ProcessTenantBatchAsync(scope.ServiceProvider, new TenantInfo("ZMA", "ZMA", "ZMA", true, []), Ct);
     }
 
     private static async Task<List<InboxMessage>> MessagesAsync(string cs)
