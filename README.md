@@ -57,8 +57,26 @@ prefix `FlightApi:PathPrefix` (default `/flight`), which `Aero.ServiceDefaults` 
 set `FlightApi__BaseAddress` to the gateway's address, and point the gateway at the real backends with
 `ReverseProxy__Clusters__flightCluster__Destinations__flight-api__Address` (and the same for the other clusters).
 The `/flight` route has its own rate limit (`RateLimit:Internal:PermitLimit`, per minute and client address, because the
-web hosts call for all their users), a 10 MB body limit and a 2 minute activity timeout. `scanner-data-exchange` still
-calls `flight-api` directly.
+web hosts call for all their users), a 10 MB body limit and a 2 minute activity timeout. `scanner-data-exchange` calls
+the Flight API the same way, through the gateway.
+
+### Gateway shared secret
+
+`flight-api`, `scanner-api` and `textmessageparser-api` accept only calls that came through the gateway. The gateway adds
+the header `X-Aero-Gateway: <secret>` to every request it forwards (it removes any value the client sent first); an API
+answers 403 with an empty body when the header is missing or wrong (constant-time comparison). Every path of these three
+APIs is protected except `/health` and `/alive`, which stay open for container health checks inside the container network.
+`fids-service` and `flight-web` serve pages, static files, SignalR/Blazor and screen calls that users and displays open
+directly, so they check nothing.
+
+- `Gateway__SharedSecret` is the secret (environment variable, never a file in the repository). Generate one with
+  `openssl rand -hex 32`. The gateway and the three APIs need the same value.
+- `Gateway__RequireHeader` switches the check. Default: on, except in the Development environment. With it on and no
+  secret, a service refuses to start. The gateway sends the header whenever a secret is set.
+- The AppHost creates a random secret on every start and gives it to the gateway and the APIs, so F5 needs no setup.
+  Aspire still reaches the services without the header in Development because the check is off there; set
+  `Gateway__RequireHeader=true` to test it.
+- Rejected calls are logged at Warning (method and path only, at most one line per 30 seconds per service).
 
 ### Parsed events to the BRS
 

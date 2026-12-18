@@ -18,6 +18,9 @@ var fidsClientSecret = builder.AddParameter("fids-client-secret", secret: true);
 // The Scanner API logs in the same way as Aero.Scanner, to read flights.
 var scannerClientSecret = builder.AddParameter("scanner-client-secret", secret: true);
 var textMessageParserClientSecret = builder.AddParameter("textmessageparser-client-secret", secret: true);
+// Shared secret the gateway adds to every forwarded request; the APIs reject calls without it. New random value on every start.
+var gatewaySharedSecret = builder.AddParameter("gateway-shared-secret",
+    () => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)), secret: true);
 var postgres = builder.AddPostgres("postgres", password: postgresPassword)
     .WithHostPort(5050)
     .WithDataVolume("aeroflight-postgres-data")
@@ -61,6 +64,7 @@ var textMessageParserApi = builder.AddDotnetProject(
     .WithReference(rabbitmq)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", textMessageParserJwtKey)
+    .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
     .WaitFor(tenantDb)
     .WaitForCompletion(textMessageParserMigrations);
 
@@ -82,6 +86,7 @@ var flightApi = builder.AddDotnetProject("flight-api",
     .WithReference(rabbitmq)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", flightJwtKey)
+    .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
     .WaitForCompletion(tenantMigrations)
     .WaitForCompletion(flightMigrations);
 
@@ -89,6 +94,7 @@ var flightApi = builder.AddDotnetProject("flight-api",
 // routes (fids-service, scanner-api) below. It waits only for the Flight API, so FIDS referencing it is not a cycle.
 var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
     .WithReference(flightApi)
+    .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
     .WithReference(textMessageParserApi)
     .WaitFor(flightApi);
 
@@ -133,17 +139,18 @@ var scannerApi = builder.AddDotnetProject(
     .WithReference(tenantDb)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", scannerJwtKey)
+    .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
     .WaitForCompletion(scannerMigrations);
 
 // The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and the baggage and flight events of the
 // Text Message Parser (RabbitMQ) go into the BRS database.
-// It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API and starts without them.
+// It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API (it reaches the Flight API through the gateway, which it does not wait for) and starts without them.
 builder.AddDotnetProject(
         "scanner-data-exchange",
         "../../Scanner/Aero.Scanner.DataExchange/Aero.Scanner.DataExchange.csproj")
     .WithReference(tenantDb)
     .WithReference(rabbitmq)
-    .WithReference(flightApi)
+    .WithReference(gateway)
     .WithEnvironment("FlightApi__ClientSecret", scannerClientSecret)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WaitForCompletion(scannerMigrations);

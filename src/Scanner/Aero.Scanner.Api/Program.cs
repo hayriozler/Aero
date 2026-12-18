@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddGatewayTrust();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<QueryCollector>();
@@ -50,6 +51,8 @@ builder.Services.AddHostedService<DashboardRefreshWorker>();
 
 
 var app = builder.Build();
+
+app.UseGatewayTrust();
 
 app.UseMiddleware<RequestTimingMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();

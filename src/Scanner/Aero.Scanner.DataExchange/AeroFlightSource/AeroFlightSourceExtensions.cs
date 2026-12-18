@@ -1,5 +1,6 @@
 using Aero.Scanner.DataExchange.Monitoring;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
+using Aero.ServiceDefaults;
 using Aero.Shared.Messaging;
 
 namespace Aero.Scanner.DataExchange.AeroFlightSource;
@@ -14,7 +15,8 @@ public static class AeroFlightSourceExtensions
     public static IHostApplicationBuilder AddAeroFlightSource(this IHostApplicationBuilder builder)
     {
         builder.Services.AddHttpClient(AeroFlightApiSessions.HttpClientName, client =>
-            client.BaseAddress = new Uri("https+http://flight-api"));
+            client.BaseAddress = FlightApiGateway.BaseAddress(builder.Configuration))
+            .AddFlightApiGatewayPrefix(builder.Configuration);
         builder.Services.AddSingleton(new AeroFlightClientSettings(builder.Configuration["FlightApi:ClientSecret"]));
         builder.Services.AddSingleton<AeroFlightApiSessions>();
         builder.Services.AddSingleton<AeroFlightLoader>();

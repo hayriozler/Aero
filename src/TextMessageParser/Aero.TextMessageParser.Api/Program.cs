@@ -23,6 +23,7 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddGatewayTrust();
 
 builder.Services
     .AddTextMessageParserApplication()
@@ -79,6 +80,8 @@ builder.Services.Configure<EventPublishingOptions>(builder.Configuration.GetSect
 builder.Services.AddTextMessageParserPublishing();
 
 var app = builder.Build();
+
+app.UseGatewayTrust();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<SlowRequestMiddleware>();

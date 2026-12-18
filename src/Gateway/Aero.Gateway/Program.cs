@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.RateLimiting;
+using Aero.Gateway;
 using Aero.ServiceDefaults;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddGatewayTrust();
 builder.AddAeroFileLogging("gateway");
 
 // The gateway only routes. Every backend validates its own tokens with the shared auth, and that is the
@@ -25,7 +27,8 @@ builder.Services.AddRateLimiter(options =>
 // Routes and clusters are in appsettings.json. Destinations are Aspire service names.
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
-    .AddServiceDiscoveryDestinationResolver();
+    .AddServiceDiscoveryDestinationResolver()
+    .AddGatewaySecretHeader();
 
 var app = builder.Build();
 
