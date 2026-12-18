@@ -1,3 +1,4 @@
+using Aero.ServiceDefaults;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -95,6 +96,65 @@ public sealed class RoutingTests : IAsyncLifetime
         Assert.Equal("{\"clientId\":\"Aero.Fids\"}", seen.Body);
     }
 
+    [Fact]
+    public async Task Flight_clients_using_the_path_prefix_handler_reach_the_flight_api_with_tenant_token_and_forwarded_headers()
+    {
+        using var client = new HttpClient(new PathPrefixHandler("/flight") { InnerHandler = _factory.Server.CreateHandler() })
+        {
+            BaseAddress = new Uri("http://gateway.test"),
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/LTBA/api/flights?fromDate=2026-12-02");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "abc.def.ghi");
+        request.Headers.Add("X-Tenant-Id", "LTBA");
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        var seen = await ReadAsync(response);
+        Assert.Equal("flightCluster", seen.Backend);
+        Assert.Equal("/LTBA/api/flights", seen.Path);
+        Assert.Equal("?fromDate=2026-12-02", seen.Query);
+        Assert.Equal("Bearer abc.def.ghi", seen.Authorization);
+        Assert.Equal("LTBA", seen.TenantHeader);
+        Assert.Equal("gateway.test", seen.ForwardedHost);
+    }
+
+    [Fact]
+    public async Task The_path_prefix_is_added_once_when_a_request_is_sent_again()
+    {
+        var seenPaths = new List<string>();
+        var handler = new PathPrefixHandler("/flight") { InnerHandler = new Recorder(seenPaths) };
+        using var invoker = new HttpMessageInvoker(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://gateway.test/LTBA/api/flights?x=1");
+
+        await invoker.SendAsync(request, CancellationToken.None);
+        await invoker.SendAsync(request, CancellationToken.None);
+
+        Assert.Equal(["/flight/LTBA/api/flights?x=1", "/flight/LTBA/api/flights?x=1"], seenPaths);
+    }
+
+    [Theory]
+    [InlineData("flight", "/flight")]
+    [InlineData("/flight/", "/flight")]
+    [InlineData("", "/flight")]
+    public void The_prefix_comes_from_configuration(string configured, string expected)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["FlightApi:PathPrefix"] = configured })
+            .Build();
+
+        Assert.Equal(expected, FlightApiGateway.PathPrefix(config));
+        Assert.Equal("https+http://api-gateway", FlightApiGateway.BaseAddress(new ConfigurationBuilder().Build()).OriginalString);
+    }
+
+    private sealed class Recorder(List<string> paths) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            paths.Add(request.RequestUri!.PathAndQuery);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+
     [Theory]
     [InlineData("/nothing-here")]
     [InlineData("/apiary")]
@@ -116,7 +176,8 @@ public sealed class RoutingTests : IAsyncLifetime
             var body = await reader.ReadToEndAsync();
             return Results.Json(new Seen(
                 name, context.Request.Method, context.Request.Path.Value ?? "", context.Request.QueryString.Value ?? "",
-                context.Request.Headers.Authorization.ToString(), body));
+                context.Request.Headers.Authorization.ToString(), body,
+                context.Request.Headers["X-Tenant-Id"].ToString(), context.Request.Headers["X-Forwarded-Host"].ToString()));
         });
         await app.StartAsync();
         return app;
@@ -129,5 +190,5 @@ public sealed class RoutingTests : IAsyncLifetime
             ?? throw new InvalidOperationException("The backend returned no body: " + json);
     }
 
-    private sealed record Seen(string Backend, string Method, string Path, string Query, string Authorization, string Body);
+    private sealed record Seen(string Backend, string Method, string Path, string Query, string Authorization, string Body, string TenantHeader, string ForwardedHost);
 }

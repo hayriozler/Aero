@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Aero.ServiceDefaults;
 using System.Threading.RateLimiting;
 
@@ -12,16 +13,9 @@ builder.AddServiceDefaults();
 // One bucket per client address, so one noisy caller cannot use up the limit of everyone else.
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddPolicy("api", httpContext => RateLimitPartition.GetSlidingWindowLimiter(
-        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new SlidingWindowRateLimiterOptions
-        {
-            Window = TimeSpan.FromMinutes(1),
-            SegmentsPerWindow = 6,
-            PermitLimit = 300,
-            QueueLimit = 50,
-            QueueProcessingOrder = QueueProcessingOrder.OldestFirst
-        }));
+    AddPolicy(options, "api", builder.Configuration.GetValue("RateLimit:Api:PermitLimit", 300));
+    // Flight.Web and FIDS call the Flight API for every user and screen from a few addresses, so they need a much larger bucket.
+    AddPolicy(options, "internal", builder.Configuration.GetValue("RateLimit:Internal:PermitLimit", 6000));
 
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
@@ -60,3 +54,15 @@ app.MapReverseProxy();
 
 await app.RunAsync();
 
+
+static void AddPolicy(RateLimiterOptions options, string name, int permitLimit) =>
+    options.AddPolicy(name, httpContext => RateLimitPartition.GetSlidingWindowLimiter(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new SlidingWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            SegmentsPerWindow = 6,
+            PermitLimit = permitLimit,
+            QueueLimit = 50,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+        }));

@@ -51,6 +51,15 @@ from `POST /api/textparser-auth/client-token` (body `clientId` and `clientSecret
 header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carries the tenant. Submitting messages is all
 its API does. Its background processor works through every active tenant that has a text parser database.
 
+Calls between components go through the gateway, not service to service. `flight-web` and `fids-service`
+call the Flight API at `FlightApi:BaseAddress` (default `https+http://api-gateway`) with the path
+prefix `FlightApi:PathPrefix` (default `/flight`), which `Aero.ServiceDefaults` adds to every request. In a deployment
+set `FlightApi__BaseAddress` to the gateway's address, and point the gateway at the real backends with
+`ReverseProxy__Clusters__flightCluster__Destinations__flight-api__Address` (and the same for the other clusters).
+The `/flight` route has its own rate limit (`RateLimit:Internal:PermitLimit`, per minute and client address, because the
+web hosts call for all their users), a 10 MB body limit and a 2 minute activity timeout. `scanner-data-exchange` still
+calls `flight-api` directly.
+
 ### Parsed events to the BRS
 
 The parser publishes what it parsed (baggage and flight events) to RabbitMQ, and the BRS data exchange

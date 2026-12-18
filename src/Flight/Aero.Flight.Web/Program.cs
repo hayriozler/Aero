@@ -50,15 +50,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAntiforgery(options => options.Cookie.Name = "aero.flight.antiforgery");
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
-string remoteApi = "https+http://flight-api";
+// Every client here talks to the Flight API, through the gateway (api-gateway, route /flight).
+var remoteApi = FlightApiGateway.BaseAddress(builder.Configuration);
+builder.Services.AddFlightApiGatewayPrefixToAllClients(builder.Configuration);
 builder.Services.AddHttpClient<IApiClient, ApiClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 
 builder.Services.AddHttpClient<MetadataDataClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 // One per user session: lookup lists are kept for at most 5 seconds (see CachingMetadataClient).
 builder.Services.AddSingleton(TimeProvider.System);
@@ -67,38 +69,38 @@ builder.Services.AddScoped<IMetadataClient>(sp =>
 
 builder.Services.AddHttpClient<IAirlineExtrasClient, AirlineExtrasClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 
 builder.Services.AddHttpClient<IAirportImagesClient, AirportImagesClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 
 builder.Services.AddHttpClient<ICompanyExtrasClient, CompanyExtrasClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 
 builder.Services.AddHttpClient<IRulesClient, RulesClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 
 builder.Services.AddHttpClient<ISettingsClient, SettingsClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 
 builder.Services.AddScoped<MovementsFilterState>();
 builder.Services.AddHttpClient<IFlightsClient, FlightsClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 
 builder.Services.AddHttpClient<ISeasonalFlightScheduleClient, SeasonalFlightScheduleClient>(client =>
 {
-    client.BaseAddress = new Uri(remoteApi);
+    client.BaseAddress = remoteApi;
 });
 builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();

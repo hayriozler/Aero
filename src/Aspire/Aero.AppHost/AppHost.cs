@@ -85,8 +85,16 @@ var flightApi = builder.AddDotnetProject("flight-api",
     .WaitForCompletion(tenantMigrations)
     .WaitForCompletion(flightMigrations);
 
+// Components reach the Flight API through the gateway, not directly. The gateway is declared here and gets its other
+// routes (fids-service, scanner-api) below. It waits only for the Flight API, so FIDS referencing it is not a cycle.
+var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
+    .WithReference(flightApi)
+    .WithReference(textMessageParserApi)
+    .WaitFor(flightApi);
+
 builder.AddDotnetProject("flight-web", "../../Flight/Aero.Flight.Web/Aero.Flight.Web.csproj")
-    .WithReference(flightApi);
+    .WithReference(gateway)
+    .WaitFor(gateway);
 
 var fidsMigrations = builder.AddDotnetProject(
         "fids-migrations",
@@ -101,11 +109,11 @@ var fidsService = builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids
     .WithEnvironment("FlightApi__ClientSecret", fidsClientSecret)
     .WithReference(rabbitmq)
     .WithReference(tenantDb)
-    .WithReference(flightApi)
+    .WithReference(gateway)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", fidsJwtKey)
     .WaitFor(rabbitmq)
-    .WaitFor(flightApi)
+    .WaitFor(gateway)
     .WaitForCompletion(fidsMigrations);
 
 var scannerMigrations = builder.AddDotnetProject(
@@ -140,11 +148,9 @@ builder.AddDotnetProject(
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WaitForCompletion(scannerMigrations);
 
-var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
+gateway
     .WithReference(scannerApi)
-    .WithReference(flightApi)
     .WithReference(fidsService)
-    .WithReference(textMessageParserApi)
     .WaitFor(scannerApi);
 
 builder.AddDotnetProject("scanner-webapp", "../../Scanner/Aero.Scanner.WebApp/Aero.Scanner.WebApp.csproj")
