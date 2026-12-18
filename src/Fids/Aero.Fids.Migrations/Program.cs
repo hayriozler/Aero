@@ -28,7 +28,7 @@ builder.Services.AddTenant(tenantConnectionString, encryptionKey);
 builder.Services.AddScoped(sp =>
 {
     var options = new DbContextOptionsBuilder<FidsDbContext>();
-    options.UseFidsNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.FidsConnectionStringKey));
+    options.UseFidsNpgsql(Aero.Shared.Infrastructure.Tenancy.DatabaseCredentials.ForMigrations(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.FidsConnectionStringKey), builder.Configuration));
     return new FidsDbContext(options.Options);
 });
 builder.Services.Configure<SeedOptions>(builder.Configuration.GetSection(SeedOptions.Section));

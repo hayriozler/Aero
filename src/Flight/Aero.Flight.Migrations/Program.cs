@@ -31,7 +31,7 @@ builder.Services.AddTenant(tenantConnectionString, encryptionKey);
 builder.Services.AddScoped(sp =>
 {
     var options = new DbContextOptionsBuilder<AeroFlightDbContext>();
-    options.UseFlightNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.FlightConnectionStringKey))
+    options.UseFlightNpgsql(Aero.Shared.Infrastructure.Tenancy.DatabaseCredentials.ForMigrations(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.FlightConnectionStringKey), builder.Configuration))
         .AddInterceptors(new SeedAuditInterceptor());
     return new AeroFlightDbContext(options.Options);
 });

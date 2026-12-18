@@ -24,7 +24,7 @@ builder.Services.AddTenant(tenantConnectionString, encryptionKey);
 builder.Services.AddScoped(sp =>
 {
     var options = new DbContextOptionsBuilder<TextMessageParserDbContext>();
-    options.UseTextMessageParserNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.TextParserConnectionStringKey));
+    options.UseTextMessageParserNpgsql(Aero.Shared.Infrastructure.Tenancy.DatabaseCredentials.ForMigrations(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.TextParserConnectionStringKey), builder.Configuration));
     return new TextMessageParserDbContext(options.Options);
 });
 using var host = builder.Build();

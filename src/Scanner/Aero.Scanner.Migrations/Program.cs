@@ -26,7 +26,7 @@ builder.Services.AddTenant(tenantConnectionString, encryptionKey);
 builder.Services.AddScoped(sp =>
 {
     var options = new DbContextOptionsBuilder<AeroScanDataContext>();
-    options.UseScannerNpgsql(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.ScannerConnectionStringKey));
+    options.UseScannerNpgsql(Aero.Shared.Infrastructure.Tenancy.DatabaseCredentials.ForMigrations(sp.GetRequiredService<ITenantContext>().GetRequiredSettingValue(TenantInterfaceSettingConst.ScannerConnectionStringKey), builder.Configuration));
     return new AeroScanDataContext(options.Options);
 });
 

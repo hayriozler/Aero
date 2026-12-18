@@ -91,7 +91,7 @@ return 0;
 
 async Task UpsertAirportAsync(string tenantId, string name, string timeZone)
 {
-    string Database(string suffix) => new NpgsqlConnectionStringBuilder(tenantConnectionString) { Database = $"{tenantId}_{suffix}" }.ConnectionString;
+    string Database(string suffix, string interfaceName) => Aero.Shared.Infrastructure.Tenancy.DatabaseCredentials.ForInterface(new NpgsqlConnectionStringBuilder(tenantConnectionString) { Database = $"{tenantId}_{suffix}" }.ConnectionString, builder.Configuration, interfaceName);
 
     if (!await timezones.ExistsAsync(timeZone))
         throw new InvalidOperationException($"Tenant {tenantId}: time zone '{timeZone}' is not in the Timezone table.");
@@ -100,23 +100,23 @@ async Task UpsertAirportAsync(string tenantId, string name, string timeZone)
     {
         new(TenantInterfaceSettingConst.FlightInterfaceCodeKey,
         [
-            new(TenantInterfaceSettingConst.FlightConnectionStringKey, Database(TenantInterfaceSettingConst.FlightConnectionStringSuffix), true),
+            new(TenantInterfaceSettingConst.FlightConnectionStringKey, Database(TenantInterfaceSettingConst.FlightConnectionStringSuffix, "Flight"), true),
             new(TenantInterfaceSettingConst.FlightHomeAirportKey, tenantId),
             new(TenantInterfaceSettingConst.FlightTimeZoneKey, timeZone),
         ]),
         new(TenantInterfaceSettingConst.ScannerInterfaceCodeKey,
         [
-            new(TenantInterfaceSettingConst.ScannerConnectionStringKey, Database(TenantInterfaceSettingConst.ScannerConnectionStringSuffix), true),
+            new(TenantInterfaceSettingConst.ScannerConnectionStringKey, Database(TenantInterfaceSettingConst.ScannerConnectionStringSuffix, "Scanner"), true),
             new(TenantInterfaceSettingConst.ScannerTimeZoneKey, timeZone),
         ]),
         new(TenantInterfaceSettingConst.FidsInterfaceCodeKey,
         [
-            new(TenantInterfaceSettingConst.FidsConnectionStringKey, Database(TenantInterfaceSettingConst.FidsConnectionStringSuffix), true),
+            new(TenantInterfaceSettingConst.FidsConnectionStringKey, Database(TenantInterfaceSettingConst.FidsConnectionStringSuffix, "Fids"), true),
             new(TenantInterfaceSettingConst.FidsTimeZoneKey, timeZone),
         ]),
         new(TenantInterfaceSettingConst.TextParserInterfaceCodeKey,
         [
-            new(TenantInterfaceSettingConst.TextParserConnectionStringKey, Database(TenantInterfaceSettingConst.TextParserConnectionStringSuffix), true),
+            new(TenantInterfaceSettingConst.TextParserConnectionStringKey, Database(TenantInterfaceSettingConst.TextParserConnectionStringSuffix, "TextParser"), true),
             new(TenantInterfaceSettingConst.TextParserHomeAirportKey, tenantId),
         ]),
     };
