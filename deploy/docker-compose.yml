@@ -1,5 +1,6 @@
-# Compose file: Aero Flight + FIDS (postgres, rabbitmq, tenant / flight / fids migrations, flight-api, flight-web,
-# fids, api-gateway). Only Flight and FIDS are deployed; the Scanner and Text Message Parser are not. See docs/deploy.md.
+# Compose file: Aero Flight + FIDS (rabbitmq, tenant / flight / fids migrations, db-grants, flight-api, flight-web,
+# fids, api-gateway). PostgreSQL is NOT in this stack: it runs elsewhere (another compose project and Docker network)
+# and is reached through POSTGRES_HOST and the external network POSTGRES_NETWORK. Only Flight and FIDS are deployed; the Scanner and Text Message Parser are not. See docs/deploy.md.
 #
 # Every secret comes from the .env file next to this file (the deploy workflow writes it). No secret is written in here.
 # Run:  docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --wait
@@ -39,29 +40,6 @@ x-job: &job
 
 services:
   # ---------------------------------------------------------------------------------------------- infrastructure
-  # Not published: only the services on the network reach it. Use `docker compose exec postgres psql` or an SSH tunnel.
-  postgres:
-    image: postgres:17
-    restart: unless-stopped
-    networks: [aero]
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (server deploy/.env only, not a GitHub secret)}
-    command:
-      - postgres
-      - -c
-      - log_min_duration_statement=200
-      - -c
-      - "log_line_prefix=%m [%p] db=%d app=%a "
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
-
   # Not published. The management UI (15672) is reached through an SSH tunnel.
   rabbitmq:
     image: rabbitmq:4-management
@@ -87,9 +65,11 @@ services:
   db-grants:
     image: postgres:17
     <<: *job
+    networks: [aero, postgres]
     entrypoint: ["sh", "/deploy/postgres-setup.sh", "grants"]
     environment:
-      PGHOST: postgres
+      PGHOST: ${POSTGRES_HOST:?POSTGRES_HOST is required}
+      PGPORT: ${POSTGRES_PORT:-5432}
       MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD}
     volumes:
       - ../docs/deploy:/deploy:ro
@@ -102,22 +82,22 @@ services:
   tenant-migrations:
     image: ${IMAGE_REPO:?IMAGE_REPO is required}/tenant-migrations:${IMAGE_TAG:-latest}
     <<: *job
+    networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=postgres;Port=5432;Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD is required}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST:?POSTGRES_HOST is required};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD is required}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY:?TENANCY_ENCRYPTION_KEY is required}
       Tenancy__DatabaseUsers__Flight__Username: sc_aero_flight
       Tenancy__DatabaseUsers__Flight__Password: ${DB_FLIGHT_PASSWORD:?DB_FLIGHT_PASSWORD is required}
       Tenancy__DatabaseUsers__Fids__Username: sc_fids_user
       Tenancy__DatabaseUsers__Fids__Password: ${DB_FIDS_PASSWORD:?DB_FIDS_PASSWORD is required}
       ClientApps__Fids__Secret: ${FIDS_CLIENT_SECRET:?FIDS_CLIENT_SECRET is required}
-    depends_on:
-      postgres: { condition: service_healthy }
 
   flight-migrations:
     image: ${IMAGE_REPO}/flight-migrations:${IMAGE_TAG:-latest}
     <<: *job
+    networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=postgres;Port=5432;Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Migrator__Username: sc_aero_migrator
       Migrator__Password: ${DB_MIGRATOR_PASSWORD}
@@ -130,8 +110,9 @@ services:
   fids-migrations:
     image: ${IMAGE_REPO}/fids-migrations:${IMAGE_TAG:-latest}
     <<: *job
+    networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=postgres;Port=5432;Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Migrator__Username: sc_aero_migrator
       Migrator__Password: ${DB_MIGRATOR_PASSWORD}
@@ -145,8 +126,9 @@ services:
   flight-api:
     image: ${IMAGE_REPO}/flight-api:${IMAGE_TAG:-latest}
     <<: *service
+    networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=postgres;Port=5432;Database=tenant;Username=sc_aero_flight;Password=${DB_FLIGHT_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=sc_aero_flight;Password=${DB_FLIGHT_PASSWORD}
       ConnectionStrings__rabbitmq: amqp://${RABBITMQ_USER:-aero}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Jwt__Key: ${FLIGHT_JWT_KEY:?FLIGHT_JWT_KEY is required}
@@ -194,10 +176,11 @@ services:
   fids-service:
     image: ${IMAGE_REPO}/fids-web:${IMAGE_TAG:-latest}
     <<: *service
+    networks: [aero, postgres]
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${FIDS_WEB_PORT:-8082}:8080"
     environment:
-      ConnectionStrings__tenant: Host=postgres;Port=5432;Database=tenant;Username=sc_fids_user;Password=${DB_FIDS_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=sc_fids_user;Password=${DB_FIDS_PASSWORD}
       ConnectionStrings__rabbitmq: amqp://${RABBITMQ_USER:-aero}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Jwt__Key: ${FIDS_JWT_KEY:?FIDS_JWT_KEY is required}
@@ -217,9 +200,13 @@ networks:
   # A fixed name, so that anything else can join it (external: true).
   aero:
     name: ${AERO_NETWORK:-aero_net}
+  # The network of the existing PostgreSQL container (created by its own compose project). Only the services that talk to
+  # PostgreSQL join it; rabbitmq and the gateway stay on aero_net.
+  postgres:
+    name: ${POSTGRES_NETWORK:?POSTGRES_NETWORK is required}
+    external: true
 
 volumes:
-  postgres-data:
   rabbitmq-data:
   logs:
   # Keys that protect cookies and anti-forgery tokens: kept so that a deployment does not sign everybody out.

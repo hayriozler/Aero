@@ -5,12 +5,12 @@
 #   postgres-setup.sh grants   give each role its rights in the catalog and in every tenant database (postgres-grants.sql),
 #                              as sc_aero_migrator
 #
-# Environment: PGHOST (default postgres), POSTGRES_USER (default postgres), POSTGRES_PASSWORD, MIGRATOR_PASSWORD,
+# Environment: PGHOST (required), PGPORT, POSTGRES_USER (default postgres), POSTGRES_PASSWORD, MIGRATOR_PASSWORD,
 # FLIGHT_DB_PASSWORD, FIDS_DB_PASSWORD.
 set -eu
 
 dir=$(dirname "$0")
-export PGHOST="${PGHOST:-postgres}"
+export PGHOST="${PGHOST:?PGHOST is required}"
 
 case "${1:-}" in
 roles)

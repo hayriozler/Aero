@@ -13,13 +13,13 @@ push to main ──► build + push 7 images (tag = commit sha, and latest) ─�
 | File | What |
 | --- | --- |
 | `.github/workflows/deploy.yml` | image build, deploy. Pull requests only build (no push, no deploy). There is no test job. |
-| `deploy/docker-compose.yml` | postgres, rabbitmq, tenant / flight / fids migrations, `db-grants`, flight-api, api-gateway, flight-web, fids-service |
+| `deploy/docker-compose.yml` | rabbitmq (PostgreSQL is external), tenant / flight / fids migrations, `db-grants`, flight-api, api-gateway, flight-web, fids-service |
 | `deploy/deploy.sh` | runs on the server: pull, `up`, prune old images |
 | `deploy/.env.example` | the names of all settings (no values) |
 | `docs/deploy/postgres-roles.sql`, `postgres-setup.sh` | optional manual scripts to create the roles (not run by the stack); `postgres-grants.sql` is run by `db-grants` |
 
 Published ports (bound to `127.0.0.1` unless `BIND_ADDRESS` says otherwise): the gateway `8080`, Flight Web `8081`,
-FIDS `8082`. **Nothing else is published**: not flight-api, postgres or rabbitmq. The
+FIDS `8082`. **Nothing else is published**: not flight-api or rabbitmq. The
 APIs also refuse a call that lacks the gateway header (`Gateway__SharedSecret`), so even a container on the network cannot use
 them without the gateway.
 
@@ -57,6 +57,9 @@ connection strings); `TENANCY_ENCRYPTION_KEY` is base64. The workflow checks thi
 | `SSH_KNOWN_HOSTS` | verified `ssh-keyscan` output (see above) |
 | `SSH_PORT` (optional, 22), `DEPLOY_PATH` (optional, `/opt/aero`) | |
 | `BIND_ADDRESS`, `GATEWAY_PORT`, `FLIGHT_WEB_PORT`, `FIDS_WEB_PORT`, `RABBITMQ_USER` (optional) | defaults `127.0.0.1`, 8080, 8081, 8082, `aero` |
+| `POSTGRES_HOST` | name or address of your PostgreSQL server as seen from the Docker network `POSTGRES_NETWORK` (usually the container name). **Required.** |
+| `POSTGRES_NETWORK` | name of the existing Docker network the PostgreSQL container is attached to (`docker network ls`). **Required.** |
+| `POSTGRES_PORT` (optional) | default 5432 |
 
 | Secret | Generate with | Used by |
 | --- | --- | --- |
@@ -74,7 +77,7 @@ settings, Actions → General, workflow permissions can stay "read".
 
 ## First deploy
 
-1. Create the PostgreSQL roles and put `POSTGRES_PASSWORD` into the server `.env` (see "PostgreSQL roles"), add the settings above, then push to `main` (or run the workflow by hand on `main`). The workflow builds and pushes the
+1. Prepare your PostgreSQL server (see "External PostgreSQL"), add the settings above, then push to `main` (or run the workflow by hand on `main`). The workflow builds and pushes the
    images and deploys; the first run takes the longest (all images are built from scratch).
 2. On the server: `docker compose -p aero ps`. The jobs `tenant-migrations`,
    `flight-migrations`, `fids-migrations`, `db-grants` are `Exited (0)`; the services are `healthy`.
@@ -83,7 +86,7 @@ settings, Actions → General, workflow permissions can stay "read".
 4. The packages created by the workflow are private by default and linked to the repository. Nothing else needs doing for the
    server to pull them.
 
-The start order is `postgres` → `tenant-migrations` → `flight-migrations` → `fids-migrations` → `db-grants` → `flight-api` →
+The start order is `tenant-migrations` → `flight-migrations` → `fids-migrations` → `db-grants` → `flight-api` →
 `api-gateway` → `flight-web`, `fids-service` (all through `depends_on: service_completed_successfully / service_healthy`, no
 sleeps).
 Every deployment runs the migrations again (they are idempotent). The services show as `healthy` once they answer HTTP; their
@@ -112,8 +115,48 @@ so a deployment does not sign users out.
 
 ## PostgreSQL roles
 
+## External PostgreSQL
+
+The stack has no PostgreSQL container. It uses the server you already run (another compose project, another Docker network).
+Nothing in the stack needs the superuser password; `POSTGRES_PASSWORD` does not exist here.
+
+What you do on the PostgreSQL side, once:
+
+1. **Roles.** Run `docs/deploy/postgres-roles.sql` as the superuser (see the header of the file, or `postgres-setup.sh roles`
+   with `PGHOST`, `POSTGRES_PASSWORD`, `MIGRATOR_PASSWORD`, `FLIGHT_DB_PASSWORD`, `FIDS_DB_PASSWORD`). The three passwords are the
+   secrets `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD`, `DB_FIDS_PASSWORD`.
+2. **Database `tenant`**, empty and owned by the migrator: `CREATE DATABASE tenant OWNER sc_aero_migrator;` (the roles script
+   does this too). The tenant migrations need only `DB_MIGRATOR_PASSWORD`: they connect as `sc_aero_migrator` to `tenant`, and
+   the migrator creates the tenant databases (`CREATEDB`).
+3. **`pg_hba.conf`** must let the roles in from the subnet of `POSTGRES_NETWORK`, with `scram-sha-256`, for example
+   (`docker network inspect <network> --format '{{(index .IPAM.Config 0).Subnet}}'` gives the subnet):
+
+   ```
+   host  all  sc_aero_migrator,sc_aero_flight,sc_fids_user  172.20.0.0/16  scram-sha-256
+   ```
+
+   then `SELECT pg_reload_conf();`. `listen_addresses` must include the container address (`'*'` in the official image).
+4. **Network.** The containers of this stack join the existing network `POSTGRES_NETWORK` (declared `external`; it must exist
+   before the deploy, the stack never creates or removes it). So the PostgreSQL container must be attached to that network;
+   if it is on another network, either set `POSTGRES_NETWORK` to the network it is on, or connect it
+   (`docker network connect <network> <container>`) and use `POSTGRES_HOST` = its name there.
+
+`POSTGRES_HOST` is also written into the connection strings that the tenant migrations store in the catalog, so it must resolve
+from every service that reads the catalog (it does: they all join `POSTGRES_NETWORK`).
+
+Test from the server (a throwaway container, no secret on the command line history: it asks nothing and stops after one query):
+
+```bash
+docker run --rm -it --network "$POSTGRES_NETWORK" postgres:17 \
+  psql "host=$POSTGRES_HOST port=${POSTGRES_PORT:-5432} dbname=tenant user=sc_aero_migrator" -c 'select current_user, current_database()'
+```
+
+(psql asks for the password.) A refusal "no pg_hba.conf entry" means step 3, a timeout or "could not translate host name" means step 4.
+
+## PostgreSQL roles
+
 One superuser would let every service read and change every database, and run DDL. Instead there are three roles
-created **by hand** before the first deploy, with the passwords of the secrets `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD` and `DB_FIDS_PASSWORD`. `docs/deploy/postgres-roles.sql` (run through `docs/deploy/postgres-setup.sh roles`, or with `psql -v migrator_password=... -v flight_password=... -v fids_password=...`) is an optional script that does it, including the empty database `tenant` owned by the migrator. The stack itself does not create roles. The postgres container is still started by the compose file; its superuser password `POSTGRES_PASSWORD` is **not a GitHub secret**: write it once as a line `POSTGRES_PASSWORD=...` into `deploy/.env` on the server (`/opt/aero/deploy/.env`); every deployment rewrites that file and keeps this line. It is only used when the data volume is first created (and by the optional roles script):
+created **by hand** before the first deploy, with the passwords of the secrets `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD` and `DB_FIDS_PASSWORD`. `docs/deploy/postgres-roles.sql` is an optional script that does it, including the empty database `tenant` owned by the migrator. The stack itself does not create roles:
 
 | Role | Used by | Rights |
 | --- | --- | --- |
@@ -153,33 +196,14 @@ a service that is taken over could decrypt the connection strings of the other s
 against SQL injection or a code defect in one service, not against code execution in a service. Separate keys per service would need a
 code change.
 
-Check what a role can do: `docker compose -p aero exec postgres psql -U postgres -c '\du'` and
-`PGPASSWORD=... psql -h postgres -U sc_fids_user -d ZMA_AERO_FLIGHT` (must be refused).
+Check what a role can do: `psql -h "$POSTGRES_HOST" -U postgres -c '\du'` against your server and
+`PGPASSWORD=... psql -h "$POSTGRES_HOST" -U sc_fids_user -d ZMA_AERO_FLIGHT` (must be refused).
 
-## Backup and restore of the database volume
+## Backup
 
-The data is in the volume `aero_postgres-data` (and the broker's queues in `aero_rabbitmq-data`). Use a logical dump as the
-backup (consistent while running), taken as the superuser:
-
-```bash
-cd /opt/aero
-docker compose -p aero exec -T postgres pg_dumpall -U postgres --clean --if-exists | gzip > /backup/aero-$(date +%F).sql.gz
-```
-
-`pg_dumpall` includes the roles (with their password hashes), so the dump is as secret as `.env`: keep it root-only, off the
-server too (`scp`/restic/borg), and test a restore. Run it daily from cron, keep a few weeks.
-
-Restore into an empty volume (a new server, or after `docker compose -p aero down` and `docker volume rm aero_postgres-data`
-**on purpose**):
-
-```bash
-docker compose -p aero up -d postgres
-gunzip -c /backup/aero-2026-12-18.sql.gz | docker compose -p aero exec -T postgres psql -U postgres -d postgres
-./deploy/deploy.sh     # the migrations and grants find everything in place
-```
-
-Also keep `TENANCY_ENCRYPTION_KEY` and the other secrets somewhere safe: the dump holds the encrypted connection strings, not the key.
-A cold copy of the volume works as well: stop `postgres`, `docker run --rm -v aero_postgres-data:/d -v /backup:/b alpine tar czf /b/pgdata.tgz -C /d .`, start it again.
+The PostgreSQL data belongs to your server, so its backup is yours too (for example `pg_dumpall` there, which includes the roles).
+This stack only has the volumes `aero_rabbitmq-data`, `aero_logs` and `aero_dataprotection`. Also keep `TENANCY_ENCRYPTION_KEY` and
+the other secrets somewhere safe: the databases hold the encrypted connection strings, not the key.
 
 ## Notes and limits
 

@@ -40,7 +40,7 @@ report_failure() {
 }
 trap report_failure ERR
 
-# Postgres, rabbitmq, the migrations in order, then the services.
+# rabbitmq, the migrations in order (PostgreSQL is external), then the services.
 # `--wait` returns when everything is running and healthy and the one-shot jobs finished with exit code 0.
 echo "== starting Flight + FIDS"
 "${compose[@]}" up -d --remove-orphans --wait --wait-timeout 900
