@@ -109,10 +109,10 @@ jobs:
               echo "Dockerfile: $2"
           }
           SERVICES=(
-            "gateway|deploy/gateway/Dockerfile|$GATEWAY"
-            "flightapi|deploy/flightapi/Dockerfile|$FLIGHTAPI"
-            "flightweb|deploy/flightweb/Dockerfile|$FLIGHTWEB"
-            "fidsweb|deploy/fidsweb/Dockerfile|$FIDSWEB"
+            "gateway|src/Gateway/Dockerfile|$GATEWAY"
+            "flightapi|src/Flight/Dockerfile|$FLIGHTAPI"
+            "flightweb|src/Flight/Dockerfile|$FLIGHTWEB"
+            "fidsweb|src/Fids/Dockerfile|$FIDSWEB"
           )
 
           for service in "${SERVICES[@]}"; do
