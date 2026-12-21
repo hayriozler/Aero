@@ -6,7 +6,7 @@
 #                              as sc_aero_migrator
 #
 # Environment: PGHOST (default postgres), POSTGRES_USER (default postgres), POSTGRES_PASSWORD, MIGRATOR_PASSWORD,
-# FLIGHT_DB_PASSWORD, FIDS_DB_PASSWORD, SCANNER_DB_PASSWORD, TEXTPARSER_DB_PASSWORD.
+# FLIGHT_DB_PASSWORD, FIDS_DB_PASSWORD.
 set -eu
 
 dir=$(dirname "$0")
@@ -19,8 +19,6 @@ roles)
     -v migrator_password="$MIGRATOR_PASSWORD" \
     -v flight_password="$FLIGHT_DB_PASSWORD" \
     -v fids_password="$FIDS_DB_PASSWORD" \
-    -v scanner_password="$SCANNER_DB_PASSWORD" \
-    -v textparser_password="$TEXTPARSER_DB_PASSWORD" \
     -f "$dir/postgres-roles.sql"
   echo "roles are in place"
   ;;
@@ -31,7 +29,7 @@ grants)
     psql -v ON_ERROR_STOP=1 -q -U sc_aero_migrator -d "$1" -v db="$1" -v role="$2" -v access="$3" -f "$dir/postgres-grants.sql" </dev/null
   }
   # Every role reads the tenant catalog.
-  for role in sc_aero_flight sc_fids_user sc_aero_scanner sc_aero_textparser; do
+  for role in sc_aero_flight sc_fids_user; do
     grant tenant "$role" readonly
   done
   # {tenantId}_AERO_FLIGHT and so on: a database is found by its suffix, so a new tenant needs nothing more than a run.
@@ -41,8 +39,6 @@ grants)
   }
   each_database _AERO_FLIGHT sc_aero_flight
   each_database _AERO_FIDS sc_fids_user
-  each_database _AERO_SCANNER sc_aero_scanner
-  each_database _AERO_TEXTPARSER sc_aero_textparser
   echo "grants are in place"
   ;;
 *)

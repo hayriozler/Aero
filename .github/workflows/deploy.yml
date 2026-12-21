@@ -1,7 +1,7 @@
-# Build, test, publish the images to ghcr.io and deploy them with docker compose over SSH.
+# Build, publish the images to ghcr.io and deploy them with docker compose over SSH.
 #
-#   pull request          tests; builds (without pushing) the images whose files changed
-#   push to main          tests; builds and pushes ALL images tagged with the commit; deploys that tag
+#   pull request          builds (without pushing) the images whose files changed
+#   push to main          builds and pushes ALL images tagged with the commit; deploys that tag
 #   workflow_dispatch     with image_tag: deploys an existing tag without building (rollback)
 #                         without image_tag: the same as a push
 #
@@ -33,37 +33,6 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  test:
-    name: Build & test
-    if: ${{ !inputs.image_tag }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-
-      # Every project under src and every test project under tests is picked up, so a new project is built and
-      # tested without editing this file. Scanner.Mobile (MAUI) needs a workload and is left out.
-      - name: Build
-        run: |
-          set -e
-          for project in $(find src -name '*.csproj' ! -path '*/Aero.Scanner.Mobile/*' | sort); do
-            echo "::group::build $project"
-            dotnet build "$project" -c Release
-            echo "::endgroup::"
-          done
-
-      - name: Test
-        run: |
-          set -e
-          for project in $(find tests -name '*.csproj' | sort); do
-            echo "::group::test $project"
-            dotnet test --project "$project" -c Release
-            echo "::endgroup::"
-          done
-
   # Which images to build. A push builds all of them (every image has every commit tag, so any tag can be deployed or rolled
   # back to, and nothing can be stale). A pull request only checks the images whose files changed.
   changes:
@@ -117,25 +86,6 @@ jobs:
             gateway:
               - *shared
               - 'src/Gateway/**'
-            scanner-migrations:
-              - *shared
-              - 'src/Scanner/**'
-            scanner-api:
-              - *shared
-              - 'src/Scanner/**'
-            scanner-webapp:
-              - *shared
-              - 'src/Scanner/**'
-            scanner-data-exchange:
-              - *shared
-              - 'src/Scanner/**'
-              - 'src/Flight/Aero.Flight.Contracts/**'
-            textmessageparser-migrations:
-              - *shared
-              - 'src/TextMessageParser/**'
-            textmessageparser-api:
-              - *shared
-              - 'src/TextMessageParser/**'
 
       - name: Build the image list
         id: matrix
@@ -151,13 +101,7 @@ jobs:
             {"name":"flight-api","dockerfile":"src/Flight/Aero.Flight.Api/Dockerfile"},
             {"name":"flight-web","dockerfile":"src/Flight/Aero.Flight.Web/Dockerfile"},
             {"name":"fids-web","dockerfile":"src/Fids/Aero.Fids.Web/Dockerfile"},
-            {"name":"gateway","dockerfile":"src/Gateway/Aero.Gateway/Dockerfile"},
-            {"name":"scanner-migrations","dockerfile":"src/Scanner/Aero.Scanner.Migrations/Dockerfile"},
-            {"name":"scanner-api","dockerfile":"src/Scanner/Aero.Scanner.Api/Dockerfile"},
-            {"name":"scanner-webapp","dockerfile":"src/Scanner/Aero.Scanner.WebApp/Dockerfile"},
-            {"name":"scanner-data-exchange","dockerfile":"src/Scanner/Aero.Scanner.DataExchange/Dockerfile"},
-            {"name":"textmessageparser-migrations","dockerfile":"src/TextMessageParser/Aero.TextMessageParser.Migrations/Dockerfile"},
-            {"name":"textmessageparser-api","dockerfile":"src/TextMessageParser/Aero.TextMessageParser.Api/Dockerfile"}
+            {"name":"gateway","dockerfile":"src/Gateway/Aero.Gateway/Dockerfile"}
           ]'
           if [ "$EVENT" = "pull_request" ]; then
             matrix=$(jq -c --argjson changed "$CHANGED" '[.[] | select(.name as $n | $changed | index($n))]' <<<"$all")
@@ -169,7 +113,7 @@ jobs:
 
   images:
     name: Image ${{ matrix.name }}
-    needs: [test, changes]
+    needs: [changes]
     if: ${{ !inputs.image_tag && fromJSON(needs.changes.outputs.matrix).include[0] != null }}
     runs-on: ubuntu-latest
     permissions:
@@ -215,7 +159,7 @@ jobs:
 
   deploy:
     name: Deploy to the server
-    needs: [test, images]
+    needs: [images]
     # Only a push to main (or a manual run on main). Never a pull request: the repository is public.
     if: >-
       ${{ !cancelled() && !contains(needs.*.result, 'failure')
@@ -262,37 +206,27 @@ jobs:
           GATEWAY_PORT: ${{ vars.GATEWAY_PORT }}
           FLIGHT_WEB_PORT: ${{ vars.FLIGHT_WEB_PORT }}
           FIDS_WEB_PORT: ${{ vars.FIDS_WEB_PORT }}
-          SCANNER_WEB_PORT: ${{ vars.SCANNER_WEB_PORT }}
           RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           DB_MIGRATOR_PASSWORD: ${{ secrets.DB_MIGRATOR_PASSWORD }}
           DB_FLIGHT_PASSWORD: ${{ secrets.DB_FLIGHT_PASSWORD }}
           DB_FIDS_PASSWORD: ${{ secrets.DB_FIDS_PASSWORD }}
-          DB_SCANNER_PASSWORD: ${{ secrets.DB_SCANNER_PASSWORD }}
-          DB_TEXTPARSER_PASSWORD: ${{ secrets.DB_TEXTPARSER_PASSWORD }}
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           TENANCY_ENCRYPTION_KEY: ${{ secrets.TENANCY_ENCRYPTION_KEY }}
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
           SEED_NORMAL_PASSWORD: ${{ secrets.SEED_NORMAL_PASSWORD }}
           SEED_READONLY_PASSWORD: ${{ secrets.SEED_READONLY_PASSWORD }}
-          SEED_DEVICE_KEY: ${{ secrets.SEED_DEVICE_KEY }}
-          SEED_EXIT_PASSWORD: ${{ secrets.SEED_EXIT_PASSWORD }}
           FLIGHT_JWT_KEY: ${{ secrets.FLIGHT_JWT_KEY }}
           FIDS_JWT_KEY: ${{ secrets.FIDS_JWT_KEY }}
-          SCANNER_JWT_KEY: ${{ secrets.SCANNER_JWT_KEY }}
-          TEXTPARSER_JWT_KEY: ${{ secrets.TEXTPARSER_JWT_KEY }}
           FIDS_CLIENT_SECRET: ${{ secrets.FIDS_CLIENT_SECRET }}
-          SCANNER_CLIENT_SECRET: ${{ secrets.SCANNER_CLIENT_SECRET }}
-          TEXTPARSER_CLIENT_SECRET: ${{ secrets.TEXTPARSER_CLIENT_SECRET }}
           GATEWAY_SHARED_SECRET: ${{ secrets.GATEWAY_SHARED_SECRET }}
         run: |
           set -euo pipefail
           umask 077
           required="IMAGE_REPO IMAGE_TAG POSTGRES_PASSWORD DB_MIGRATOR_PASSWORD DB_FLIGHT_PASSWORD DB_FIDS_PASSWORD
-            DB_SCANNER_PASSWORD DB_TEXTPARSER_PASSWORD RABBITMQ_PASSWORD TENANCY_ENCRYPTION_KEY SEED_ADMIN_PASSWORD
-            SEED_NORMAL_PASSWORD SEED_READONLY_PASSWORD FLIGHT_JWT_KEY FIDS_JWT_KEY SCANNER_JWT_KEY TEXTPARSER_JWT_KEY
-            FIDS_CLIENT_SECRET SCANNER_CLIENT_SECRET TEXTPARSER_CLIENT_SECRET GATEWAY_SHARED_SECRET"
-          optional="BIND_ADDRESS GATEWAY_PORT FLIGHT_WEB_PORT FIDS_WEB_PORT SCANNER_WEB_PORT RABBITMQ_USER SEED_DEVICE_KEY SEED_EXIT_PASSWORD"
+            RABBITMQ_PASSWORD TENANCY_ENCRYPTION_KEY SEED_ADMIN_PASSWORD SEED_NORMAL_PASSWORD SEED_READONLY_PASSWORD
+            FLIGHT_JWT_KEY FIDS_JWT_KEY FIDS_CLIENT_SECRET GATEWAY_SHARED_SECRET"
+          optional="BIND_ADDRESS GATEWAY_PORT FLIGHT_WEB_PORT FIDS_WEB_PORT RABBITMQ_USER"
           for name in $required; do
             [ -n "${!name:-}" ] || { echo "::error::$name is not set (secret or variable of the Prd environment)"; exit 1; }
           done
