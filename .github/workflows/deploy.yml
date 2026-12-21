@@ -160,11 +160,13 @@ jobs:
             COMMIT_DATE=${{ needs.changes.outputs.commit_date }}
             DEPLOY_RUN_NUMBER=${{ github.run_number }}
             DEPLOY_RUN_ID=${{ github.run_id }}
-          run: |
-            echo "=========================================="
-            echo "          DOCKER BUILD RESULT"
-            echo "=========================================="
-            echo "Project : ${{ matrix.name }}"
-            echo "Digest  : ${{ steps.docker_build.outputs.digest }}"
-            echo "Image   : ${{ env.REGISTRY }}/${{ needs.changes.outputs.repo_lower }}-${{ matrix.name }}:${{ needs.changes.outputs.image_tag }}"
-            echo "=========================================="
+
+      - name: Display build result
+        run: |
+          echo "=========================================="
+          echo "          DOCKER BUILD RESULT"
+          echo "=========================================="
+          echo "Project : ${{ matrix.name }}"
+          echo "Digest  : ${{ steps.docker_build.outputs.digest }}"
+          echo "Image   : ${{ env.REGISTRY }}/${{ needs.changes.outputs.repo_lower }}-${{ matrix.name }}:${{ needs.changes.outputs.image_tag }}"
+          echo "=========================================="
