@@ -42,8 +42,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Detect changes
-        id: changes
-        if: ${{ github.event_name == 'pull_request' }}
+        id: changes        
         uses: dorny/paths-filter@v4
         with:
           filters: |
@@ -91,6 +90,13 @@ jobs:
           FLIGHTWEB: ${{ steps.changes.outputs.flightweb }}
           FIDSWEB: ${{ steps.changes.outputs.fidsweb }}
         run: |
+          echo "Generating build matrix..."
+          echo "Event name: $EVENT_NAME"
+          echo "GATEWAY: $GATEWAY"
+          echo "FLIGHTAPI: $FLIGHTAPI"
+          echo "FLIGHTWEB: $FLIGHTWEB"
+          echo "FIDSWEB: $FIDSWEB"
+
           MATRIX='{"include":[]}'
 
           add_service() {
@@ -98,20 +104,24 @@ jobs:
               --arg name "$1" \
               --arg dockerfile "$2" \
               '.include += [{"name":$name,"dockerfile":$dockerfile}]')
+
+              echo "Added service: $1"
+              echo "Dockerfile: $2"
           }
+          SERVICES=(
+            "gateway|deploy/gateway/Dockerfile|$GATEWAY"
+            "flightapi|deploy/flightapi/Dockerfile|$FLIGHTAPI"
+            "flightweb|deploy/flightweb/Dockerfile|$FLIGHTWEB"
+            "fidsweb|deploy/fidsweb/Dockerfile|$FIDSWEB"
+          )
 
-          if [[ "$EVENT_NAME" != "pull_request" ]]; then
-            add_service gateway deploy/gateway/Dockerfile
-            add_service flightapi deploy/flightapi/Dockerfile
-            add_service flightweb deploy/flightweb/Dockerfile
-            add_service fidsweb deploy/fidsweb/Dockerfile
-          else
-            [[ "$GATEWAY" == "true" ]] && add_service gateway deploy/gateway/Dockerfile
-            [[ "$FLIGHTAPI" == "true" ]] && add_service flightapi deploy/flightapi/Dockerfile
-            [[ "$FLIGHTWEB" == "true" ]] && add_service flightweb deploy/flightweb/Dockerfile
-            [[ "$FIDSWEB" == "true" ]] && add_service fidsweb deploy/fidsweb/Dockerfile
-          fi
+          for service in "${SERVICES[@]}"; do
+            IFS='|' read -r name dockerfile changed <<< "$service"
 
+            # if [[ "$EVENT_NAME" != "pull_request" || "$changed" == "true" ]]; then
+              add_service "$name" "$dockerfile"
+            # fi
+          done
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 
           echo "Selected build matrix:"
