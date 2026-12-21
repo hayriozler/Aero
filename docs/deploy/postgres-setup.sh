@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-shot database setup of the compose stack (service db-roles and db-grants). Needs the psql client (postgres image).
+# Optional manual helper (the compose stack runs only `grants`, as the service db-grants). Needs the psql client (postgres image).
 #
 #   postgres-setup.sh roles    create or update the roles (postgres-roles.sql), as the superuser
 #   postgres-setup.sh grants   give each role its rights in the catalog and in every tenant database (postgres-grants.sql),

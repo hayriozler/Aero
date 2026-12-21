@@ -46,7 +46,7 @@ services:
     networks: [aero]
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (server deploy/.env only, not a GitHub secret)}
     command:
       - postgres
       - -c
@@ -81,22 +81,7 @@ services:
       start_period: 30s
 
   # ---------------------------------------------------------------------------------------------- database setup
-  # Creates the PostgreSQL roles (docs/deploy/postgres-roles.sql): a privileged migrator and one restricted role per service.
-  db-roles:
-    image: postgres:17
-    <<: *job
-    entrypoint: ["sh", "/deploy/postgres-setup.sh", "roles"]
-    environment:
-      PGHOST: postgres
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD is required}
-      FLIGHT_DB_PASSWORD: ${DB_FLIGHT_PASSWORD:?DB_FLIGHT_PASSWORD is required}
-      FIDS_DB_PASSWORD: ${DB_FIDS_PASSWORD:?DB_FIDS_PASSWORD is required}
-    volumes:
-      - ../docs/deploy:/deploy:ro
-    depends_on:
-      postgres: { condition: service_healthy }
+  # The PostgreSQL roles (migrator, flight, fids) are created by hand, outside this stack: docs/deploy/postgres-roles.sql.
 
   # Gives each restricted role its rights in the catalog and in every tenant database the migrations have created.
   db-grants:
@@ -118,15 +103,15 @@ services:
     image: ${IMAGE_REPO:?IMAGE_REPO is required}/tenant-migrations:${IMAGE_TAG:-latest}
     <<: *job
     environment:
-      ConnectionStrings__tenant: Host=postgres;Port=5432;Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD}
+      ConnectionStrings__tenant: Host=postgres;Port=5432;Database=tenant;Username=sc_aero_migrator;Password=${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD is required}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY:?TENANCY_ENCRYPTION_KEY is required}
       Tenancy__DatabaseUsers__Flight__Username: sc_aero_flight
-      Tenancy__DatabaseUsers__Flight__Password: ${DB_FLIGHT_PASSWORD}
+      Tenancy__DatabaseUsers__Flight__Password: ${DB_FLIGHT_PASSWORD:?DB_FLIGHT_PASSWORD is required}
       Tenancy__DatabaseUsers__Fids__Username: sc_fids_user
-      Tenancy__DatabaseUsers__Fids__Password: ${DB_FIDS_PASSWORD}
+      Tenancy__DatabaseUsers__Fids__Password: ${DB_FIDS_PASSWORD:?DB_FIDS_PASSWORD is required}
       ClientApps__Fids__Secret: ${FIDS_CLIENT_SECRET:?FIDS_CLIENT_SECRET is required}
     depends_on:
-      db-roles: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
 
   flight-migrations:
     image: ${IMAGE_REPO}/flight-migrations:${IMAGE_TAG:-latest}

@@ -13,10 +13,10 @@ push to main ──► build + push 7 images (tag = commit sha, and latest) ─�
 | File | What |
 | --- | --- |
 | `.github/workflows/deploy.yml` | image build, deploy. Pull requests only build (no push, no deploy). There is no test job. |
-| `deploy/docker-compose.yml` | postgres, rabbitmq, `db-roles`, tenant / flight / fids migrations, `db-grants`, flight-api, api-gateway, flight-web, fids-service |
+| `deploy/docker-compose.yml` | postgres, rabbitmq, tenant / flight / fids migrations, `db-grants`, flight-api, api-gateway, flight-web, fids-service |
 | `deploy/deploy.sh` | runs on the server: pull, `up`, prune old images |
 | `deploy/.env.example` | the names of all settings (no values) |
-| `docs/deploy/postgres-roles.sql`, `postgres-grants.sql`, `postgres-setup.sh` | PostgreSQL roles and rights (see below) |
+| `docs/deploy/postgres-roles.sql`, `postgres-setup.sh` | optional manual scripts to create the roles (not run by the stack); `postgres-grants.sql` is run by `db-grants` |
 
 Published ports (bound to `127.0.0.1` unless `BIND_ADDRESS` says otherwise): the gateway `8080`, Flight Web `8081`,
 FIDS `8082`. **Nothing else is published**: not flight-api, postgres or rabbitmq. The
@@ -61,7 +61,6 @@ connection strings); `TENANCY_ENCRYPTION_KEY` is base64. The workflow checks thi
 | Secret | Generate with | Used by |
 | --- | --- | --- |
 | `SSH_PRIVATE_KEY` | `ssh-keygen` above | the workflow |
-| `POSTGRES_PASSWORD` | `openssl rand -hex 24` | superuser; only the `db-roles` job uses it |
 | `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD`, `DB_FIDS_PASSWORD` | `openssl rand -hex 24` each | the PostgreSQL roles |
 | `RABBITMQ_PASSWORD` | `openssl rand -hex 24` | broker user |
 | `TENANCY_ENCRYPTION_KEY` | `openssl rand -base64 32` | decrypts the connection strings in the tenant catalog. **Losing or changing it makes the catalog unreadable: keep a copy.** |
@@ -75,16 +74,16 @@ settings, Actions → General, workflow permissions can stay "read".
 
 ## First deploy
 
-1. Add the settings above, then push to `main` (or run the workflow by hand on `main`). The workflow builds and pushes the
+1. Create the PostgreSQL roles and put `POSTGRES_PASSWORD` into the server `.env` (see "PostgreSQL roles"), add the settings above, then push to `main` (or run the workflow by hand on `main`). The workflow builds and pushes the
    images and deploys; the first run takes the longest (all images are built from scratch).
-2. On the server: `docker compose -p aero ps`. The jobs `db-roles`, `tenant-migrations`,
+2. On the server: `docker compose -p aero ps`. The jobs `tenant-migrations`,
    `flight-migrations`, `fids-migrations`, `db-grants` are `Exited (0)`; the services are `healthy`.
 3. Sign in at Flight Web with user `admin` and `SEED_ADMIN_PASSWORD` for the tenant that
    `src/Tenancy/Aero.Tenant.Migrations/Program.cs` creates (its `airports` list).
 4. The packages created by the workflow are private by default and linked to the repository. Nothing else needs doing for the
    server to pull them.
 
-The start order is `db-roles` → `tenant-migrations` → `flight-migrations` → `fids-migrations` → `db-grants` → `flight-api` →
+The start order is `postgres` → `tenant-migrations` → `flight-migrations` → `fids-migrations` → `db-grants` → `flight-api` →
 `api-gateway` → `flight-web`, `fids-service` (all through `depends_on: service_completed_successfully / service_healthy`, no
 sleeps).
 Every deployment runs the migrations again (they are idempotent). The services show as `healthy` once they answer HTTP; their
@@ -114,7 +113,7 @@ so a deployment does not sign users out.
 ## PostgreSQL roles
 
 One superuser would let every service read and change every database, and run DDL. Instead there are three roles
-(`docs/deploy/postgres-roles.sql`), created by the one-shot service `db-roles` with the passwords from `.env`:
+created **by hand** before the first deploy, with the passwords of the secrets `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD` and `DB_FIDS_PASSWORD`. `docs/deploy/postgres-roles.sql` (run through `docs/deploy/postgres-setup.sh roles`, or with `psql -v migrator_password=... -v flight_password=... -v fids_password=...`) is an optional script that does it, including the empty database `tenant` owned by the migrator. The stack itself does not create roles. The postgres container is still started by the compose file; its superuser password `POSTGRES_PASSWORD` is **not a GitHub secret**: write it once as a line `POSTGRES_PASSWORD=...` into `deploy/.env` on the server (`/opt/aero/deploy/.env`); every deployment rewrites that file and keeps this line. It is only used when the data volume is first created (and by the optional roles script):
 
 | Role | Used by | Rights |
 | --- | --- | --- |
@@ -135,7 +134,7 @@ it also sets default privileges so that tables the migrator creates later reach 
 **How the catalog gets the restricted roles.** `Aero.Tenant.Migrations` builds the stored strings from the tenant connection string
 (which is the migrator's). With `Tenancy__DatabaseUsers__{Flight|Fids}__Username` and `__Password` (set in
 `tenant-migrations`) it writes that role into the stored string of the interface instead. It does so on every run, so
-rotating a password is: change the secret, deploy (the roles are updated by `db-roles`, the catalog by the tenant migrations),
+rotating a password is: change the role password in PostgreSQL by hand, change the secret, deploy (the catalog is updated by the tenant migrations),
 and the services restart with the new string.
 
 **How the migrations still run privileged.** `flight-migrations` and `fids-migrations`

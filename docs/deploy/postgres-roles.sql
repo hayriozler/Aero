@@ -6,7 +6,7 @@
 --        -v migrator_password=... -v flight_password=... -v fids_password=... -f postgres-roles.sql
 --
 -- It can be run again at any time (it creates what is missing and sets the passwords and attributes again), so it also
--- rotates passwords. In the compose files the one-shot service `db-roles` runs it through postgres-setup.sh.
+-- rotates passwords. Run it by hand (or through `postgres-setup.sh roles`); the compose stack does not run it.
 --
 --   sc_aero_migrator    LOGIN CREATEDB, no superuser. Runs every *.Migrations project and the grants, owns the tenant
 --                       catalog database `tenant` and every tenant database ({tenantId}_AERO_FLIGHT, ...).
