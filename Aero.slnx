@@ -9,6 +9,11 @@
     <File Path="global.json" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/Solution Items/deploy/">
+    <File Path=".github/workflows/deploy.yml" />
+    <File Path="deploy/deploy.sh" />
+    <File Path="deploy/docker-compose.yml" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Aspire/">
     <Project Path="src/Aspire/Aero.AppHost/Aero.AppHost.csproj" />
