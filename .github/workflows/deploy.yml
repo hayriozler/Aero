@@ -122,10 +122,12 @@ jobs:
               add_service "$name" "$dockerfile"
             # fi
           done
-          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
-
-          echo "Selected build matrix:"
+          echo "::group::Selected build matrix"
           echo "$MATRIX" | jq .
+          echo "::endgroup::"
+
+          # GitHub Actions output (compact JSON)
+          echo "matrix=$(echo "$MATRIX" | jq -c .)" >> "$GITHUB_OUTPUT"
 
   # build:
   #   name: Build ${{ matrix.name }}
