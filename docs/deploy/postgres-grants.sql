@@ -1,3 +1,4 @@
+-- OPTIONAL example for the separate-roles setup; the deploy does not run it.
 -- Gives one run time role the rights it needs in ONE database, and takes everyone else out of that database.
 -- Run as sc_aero_migrator (the owner of the database), connected to the database to change:
 --

@@ -7,16 +7,16 @@ push to main ──► build + push 7 images (tag = commit sha, and latest) ─�
                                                                                       │
               /opt/aero/deploy/docker-compose.yml          Flight + FIDS             ◄┘  ./deploy/deploy.sh
               /opt/aero/deploy/.env                        written by the workflow (mode 600, never committed)
-              /opt/aero/docs/deploy/postgres-*             PostgreSQL role scripts that the compose files mount
+              /opt/aero/docs/deploy/postgres-*             optional PostgreSQL example scripts (not used by the stack)
 ```
 
 | File | What |
 | --- | --- |
 | `.github/workflows/deploy.yml` | image build, deploy. Pull requests only build (no push, no deploy). There is no test job. |
-| `deploy/docker-compose.yml` | rabbitmq (PostgreSQL is external), tenant / flight / fids migrations, `db-grants`, flight-api, api-gateway, flight-web, fids-service |
+| `deploy/docker-compose.yml` | rabbitmq (PostgreSQL is external), tenant / flight / fids migrations, flight-api, api-gateway, flight-web, fids-service |
 | `deploy/deploy.sh` | runs on the server: pull, `up`, prune old images |
 | `deploy/.env.example` | the names of all settings (no values) |
-| `docs/deploy/postgres-roles.sql`, `postgres-setup.sh` | optional manual scripts to create the roles (not run by the stack); `postgres-grants.sql` is run by `db-grants` |
+| `docs/deploy/postgres-one-user.sql` | example SQL that creates the one PostgreSQL user and the empty `tenant` database (run by hand, not by the stack). `postgres-roles.sql`, `postgres-grants.sql`, `postgres-setup.sh` are optional examples for separate roles per service |
 
 Published ports (bound to `127.0.0.1` unless `BIND_ADDRESS` says otherwise): the gateway `8080`, Flight Web `8081`,
 FIDS `8082`. **Nothing else is published**: not flight-api or rabbitmq. The
@@ -60,11 +60,12 @@ connection strings); `TENANCY_ENCRYPTION_KEY` is base64. The workflow checks thi
 | `POSTGRES_HOST` | name or address of your PostgreSQL server as seen from the Docker network `POSTGRES_NETWORK` (usually the container name). **Required.** |
 | `POSTGRES_NETWORK` | name of the existing Docker network the PostgreSQL container is attached to (`docker network ls`). **Required.** |
 | `POSTGRES_PORT` (optional) | default 5432 |
+| `DB_USER` | the one PostgreSQL user of the migrations and all services. **Required, no default.** |
 
 | Secret | Generate with | Used by |
 | --- | --- | --- |
 | `SSH_PRIVATE_KEY` | `ssh-keygen` above | the workflow |
-| `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD`, `DB_FIDS_PASSWORD` | `openssl rand -hex 24` each | the PostgreSQL roles |
+| `DB_PASSWORD` | `openssl rand -hex 24` | password of `DB_USER` |
 | `RABBITMQ_PASSWORD` | `openssl rand -hex 24` | broker user |
 | `TENANCY_ENCRYPTION_KEY` | `openssl rand -base64 32` | decrypts the connection strings in the tenant catalog. **Losing or changing it makes the catalog unreadable: keep a copy.** |
 | `SEED_ADMIN_PASSWORD`, `SEED_NORMAL_PASSWORD`, `SEED_READONLY_PASSWORD` | your choice | first users of Flight (all three) and FIDS (admin) |
@@ -80,13 +81,13 @@ settings, Actions → General, workflow permissions can stay "read".
 1. Prepare your PostgreSQL server (see "External PostgreSQL"), add the settings above, then push to `main` (or run the workflow by hand on `main`). The workflow builds and pushes the
    images and deploys; the first run takes the longest (all images are built from scratch).
 2. On the server: `docker compose -p aero ps`. The jobs `tenant-migrations`,
-   `flight-migrations`, `fids-migrations`, `db-grants` are `Exited (0)`; the services are `healthy`.
+   `flight-migrations`, `fids-migrations` are `Exited (0)`; the services are `healthy`.
 3. Sign in at Flight Web with user `admin` and `SEED_ADMIN_PASSWORD` for the tenant that
    `src/Tenancy/Aero.Tenant.Migrations/Program.cs` creates (its `airports` list).
 4. The packages created by the workflow are private by default and linked to the repository. Nothing else needs doing for the
    server to pull them.
 
-The start order is `tenant-migrations` → `flight-migrations` → `fids-migrations` → `db-grants` → `flight-api` →
+The start order is `tenant-migrations` → `flight-migrations` → `fids-migrations` → `flight-api` →
 `api-gateway` → `flight-web`, `fids-service` (all through `depends_on: service_completed_successfully / service_healthy`, no
 sleeps).
 Every deployment runs the migrations again (they are idempotent). The services show as `healthy` once they answer HTTP; their
@@ -113,91 +114,67 @@ File logs (`Logging__File__Path`, default `/app/logs`) of all services are in th
 `docker run --rm -v aero_logs:/l alpine ls -l /l`. The Data Protection keys (cookies, anti-forgery) are in `aero_dataprotection`,
 so a deployment does not sign users out.
 
-## PostgreSQL roles
-
 ## External PostgreSQL
 
 The stack has no PostgreSQL container. It uses the server you already run (another compose project, another Docker network).
 Nothing in the stack needs the superuser password; `POSTGRES_PASSWORD` does not exist here.
 
-What you do on the PostgreSQL side, once:
+There is **one PostgreSQL user** for the migrations and for every service (variable `DB_USER`, secret `DB_PASSWORD`). The stack
+does not create it. What you do on the PostgreSQL side, once:
 
-1. **Roles.** Run `docs/deploy/postgres-roles.sql` as the superuser (see the header of the file, or `postgres-setup.sh roles`
-   with `PGHOST`, `POSTGRES_PASSWORD`, `MIGRATOR_PASSWORD`, `FLIGHT_DB_PASSWORD`, `FIDS_DB_PASSWORD`). The three passwords are the
-   secrets `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD`, `DB_FIDS_PASSWORD`.
-2. **Database `tenant`**, empty and owned by the migrator: `CREATE DATABASE tenant OWNER sc_aero_migrator;` (the roles script
-   does this too). The tenant migrations need only `DB_MIGRATOR_PASSWORD`: they connect as `sc_aero_migrator` to `tenant`, and
-   the migrator creates the tenant databases (`CREATEDB`).
-3. **`pg_hba.conf`** must let the roles in from the subnet of `POSTGRES_NETWORK`, with `scram-sha-256`, for example
+1. **The user and the empty database `tenant`**, created by hand. Run `docs/deploy/postgres-one-user.sql` as the superuser
+   (`psql -v ON_ERROR_STOP=1 -U postgres -d postgres -v db_user=aero -v db_password=... -f docs/deploy/postgres-one-user.sql`),
+   or the equivalent:
+
+   ```sql
+   CREATE ROLE aero WITH LOGIN CREATEDB NOSUPERUSER PASSWORD '...';
+   CREATE DATABASE tenant OWNER aero;
+   ```
+
+   `DB_USER` is that name and `DB_PASSWORD` its password. `CREATEDB` is required: the tenant migrations create the per-tenant
+   databases (`{tenantId}_AERO_FLIGHT`, `{tenantId}_AERO_FIDS`), which are then owned by the same user. No superuser is needed.
+2. **`pg_hba.conf`** must let the user in from the subnet of `POSTGRES_NETWORK`, with `scram-sha-256`, for example
    (`docker network inspect <network> --format '{{(index .IPAM.Config 0).Subnet}}'` gives the subnet):
 
    ```
-   host  all  sc_aero_migrator,sc_aero_flight,sc_fids_user  172.20.0.0/16  scram-sha-256
+   host  all  aero  172.20.0.0/16  scram-sha-256
    ```
 
    then `SELECT pg_reload_conf();`. `listen_addresses` must include the container address (`'*'` in the official image).
-4. **Network.** The containers of this stack join the existing network `POSTGRES_NETWORK` (declared `external`; it must exist
+3. **Network.** The containers of this stack join the existing network `POSTGRES_NETWORK` (declared `external`; it must exist
    before the deploy, the stack never creates or removes it). So the PostgreSQL container must be attached to that network;
    if it is on another network, either set `POSTGRES_NETWORK` to the network it is on, or connect it
    (`docker network connect <network> <container>`) and use `POSTGRES_HOST` = its name there.
 
-`POSTGRES_HOST` is also written into the connection strings that the tenant migrations store in the catalog, so it must resolve
-from every service that reads the catalog (it does: they all join `POSTGRES_NETWORK`).
-
-Test from the server (a throwaway container, no secret on the command line history: it asks nothing and stops after one query):
+Test from the server (a throwaway container; psql asks for the password and stops after one query):
 
 ```bash
 docker run --rm -it --network "$POSTGRES_NETWORK" postgres:17 \
-  psql "host=$POSTGRES_HOST port=${POSTGRES_PORT:-5432} dbname=tenant user=sc_aero_migrator" -c 'select current_user, current_database()'
+  psql "host=$POSTGRES_HOST port=${POSTGRES_PORT:-5432} dbname=tenant user=$DB_USER" -c 'select current_user, current_database()'
 ```
 
-(psql asks for the password.) A refusal "no pg_hba.conf entry" means step 3, a timeout or "could not translate host name" means step 4.
+A refusal "no pg_hba.conf entry" means step 2, a timeout or "could not translate host name" means step 3.
 
-## PostgreSQL roles
+## PostgreSQL user
 
-One superuser would let every service read and change every database, and run DDL. Instead there are three roles
-created **by hand** before the first deploy, with the passwords of the secrets `DB_MIGRATOR_PASSWORD`, `DB_FLIGHT_PASSWORD` and `DB_FIDS_PASSWORD`. `docs/deploy/postgres-roles.sql` is an optional script that does it, including the empty database `tenant` owned by the migrator. The stack itself does not create roles:
+**Where each service takes its connection string.** Every service and migration has `ConnectionStrings__tenant`: the catalog
+database `tenant`, with `DB_USER` and `DB_PASSWORD`. The catalog (tables `TenantInterfaceSetting`, encrypted with
+`TENANCY_ENCRYPTION_KEY`) holds the per-tenant strings `FLIGHT.ConnectionString` and `FIDS.ConnectionString` (and, unused here,
+`SCANNER` and `TEXTPARSER` ones), pointing to `{tenantId}_AERO_FLIGHT` and so on.
 
-| Role | Used by | Rights |
-| --- | --- | --- |
-| `sc_aero_migrator` | all `*-migrations`, `db-grants` | `CREATEDB`, not a superuser. Owns the databases `tenant` and `{tenant}_AERO_*` and creates their schemas and tables. |
-| `sc_aero_flight` | flight-api | CONNECT to `*_AERO_FLIGHT` (SELECT, INSERT, UPDATE, DELETE on tables, USAGE on sequences) and read-only on the catalog `tenant` |
-| `sc_fids_user` | fids-service | the same for `*_AERO_FIDS` |
+**How the catalog gets the user.** `Aero.Tenant.Migrations` builds each stored string from its own `ConnectionStrings__tenant`
+(host, port, user, password) and only replaces the database name. The compose file sets no `Tenancy__DatabaseUsers__*` and no
+`Migrator__*` setting, so the stored strings carry `DB_USER` / `DB_PASSWORD` and the flight / fids migrations and services
+connect with that user (`DatabaseCredentials` changes nothing while those settings are empty). The AppHost in development can still use
+separate roles through those settings.
 
-A run time role cannot CREATE, DROP, ALTER or TRUNCATE, cannot read the migration history, and cannot even connect to the
-database of another service. `docs/deploy/postgres-grants.sql` sets this per database (run by `db-grants` after the migrations);
-it also sets default privileges so that tables the migrator creates later reach the role without another run.
+**Changing the password.** Change it in PostgreSQL (`ALTER ROLE ... PASSWORD`), change the secret `DB_PASSWORD`, deploy. The tenant
+migrations rewrite the stored strings on every run and the services restart with the new password.
 
-**Where each service takes its connection string.** Every service has `ConnectionStrings__tenant`: the catalog database
-`tenant`. The catalog (tables `TenantInterfaceSetting`, encrypted with `TENANCY_ENCRYPTION_KEY`) holds the per-tenant strings
-`FLIGHT.ConnectionString` and `FIDS.ConnectionString` (and, unused here, `SCANNER` and `TEXTPARSER` ones), pointing to
-`{tenantId}_AERO_FLIGHT` and so on. The run time role of a service therefore appears twice: in its own
-`ConnectionStrings__tenant` (compose) and in the string stored in the catalog.
-
-**How the catalog gets the restricted roles.** `Aero.Tenant.Migrations` builds the stored strings from the tenant connection string
-(which is the migrator's). With `Tenancy__DatabaseUsers__{Flight|Fids}__Username` and `__Password` (set in
-`tenant-migrations`) it writes that role into the stored string of the interface instead. It does so on every run, so
-rotating a password is: change the role password in PostgreSQL by hand, change the secret, deploy (the catalog is updated by the tenant migrations),
-and the services restart with the new string.
-
-**How the migrations still run privileged.** `flight-migrations` and `fids-migrations`
-read the stored string, which now has the restricted role. `Migrator__Username` and
-`Migrator__Password` replace the user and password for the migration only (`DatabaseCredentials.ForMigrations`). Without
-these settings nothing changes: the AppHost in development keeps using one user.
-
-**A new tenant.** Add it to the `airports` list of `Aero.Tenant.Migrations/Program.cs`, merge, deploy. The tenant migrations store its
-catalog rows with the restricted roles in the strings; the flight / fids migrations (as migrator)
-create `{tenantId}_AERO_FLIGHT`, ...; `db-grants` finds the new databases by their suffix, restricts CONNECT and grants the
-roles. No manual SQL. A database that is created and not yet granted cannot be used by the services (they have no rights yet), and
-the services wait for `db-grants`.
-
-**Limits to know.** The catalog is readable by every service role and the encryption key is the same for all services, so
-a service that is taken over could decrypt the connection strings of the other services. The roles protect against mistakes and
-against SQL injection or a code defect in one service, not against code execution in a service. Separate keys per service would need a
-code change.
-
-Check what a role can do: `psql -h "$POSTGRES_HOST" -U postgres -c '\du'` against your server and
-`PGPASSWORD=... psql -h "$POSTGRES_HOST" -U sc_fids_user -d ZMA_AERO_FLIGHT` (must be refused).
+**Limits to know.** The user owns every database and can read and change all of them, and a service that is taken over could
+read the catalog and decrypt the other connection strings with the shared `TENANCY_ENCRYPTION_KEY`. If you want a restricted role per service
+later, `docs/deploy/postgres-roles.sql`, `postgres-grants.sql` and `postgres-setup.sh` are examples; the compose file would need the
+`Migrator__*` and `Tenancy__DatabaseUsers__*` settings (see `DatabaseCredentials.cs`).
 
 ## Backup
 
@@ -209,5 +186,5 @@ the other secrets somewhere safe: the databases hold the encrypted connection st
 
 - The images are built on Linux from a Git checkout (LF line endings). `docker build` from a Windows working copy with CRLF files
   fails the formatting analyzer (IDE0055); use a fresh clone or `git config core.autocrlf input`.
-- The Scanner and Text Message Parser projects (their Dockerfiles stay in the repository) are not built, deployed or tested by the workflow; the compose file has no service, role or secret for them. `Aero.Tenant.Migrations` still writes their catalog rows (with the migrator role, since no `Tenancy__DatabaseUsers__Scanner` / `TextParser` is set) and creates a client app only for a secret that is set, so a deployment without the Scanner values works. To deploy them again, restore `deploy/docker-compose.scanner.yml` and the removed settings from git history.
+- The Scanner and Text Message Parser projects (their Dockerfiles stay in the repository) are not built, deployed or tested by the workflow; the compose file has no service, role or secret for them. `Aero.Tenant.Migrations` still writes their catalog rows (with the same user, since no `Tenancy__DatabaseUsers__Scanner` / `TextParser` is set) and creates a client app only for a secret that is set, so a deployment without the Scanner values works. To deploy them again, restore `deploy/docker-compose.scanner.yml` and the removed settings from git history.
 - Actions are referenced by major version tag. Pin them to a commit sha if you want protection against a moved tag.

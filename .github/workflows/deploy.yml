@@ -210,9 +210,8 @@ jobs:
           POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
           POSTGRES_PORT: ${{ vars.POSTGRES_PORT }}
           POSTGRES_NETWORK: ${{ vars.POSTGRES_NETWORK }}
-          DB_MIGRATOR_PASSWORD: ${{ secrets.DB_MIGRATOR_PASSWORD }}
-          DB_FLIGHT_PASSWORD: ${{ secrets.DB_FLIGHT_PASSWORD }}
-          DB_FIDS_PASSWORD: ${{ secrets.DB_FIDS_PASSWORD }}
+          DB_USER: ${{ vars.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           TENANCY_ENCRYPTION_KEY: ${{ secrets.TENANCY_ENCRYPTION_KEY }}
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
@@ -225,7 +224,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          required="IMAGE_REPO IMAGE_TAG POSTGRES_HOST POSTGRES_NETWORK DB_MIGRATOR_PASSWORD DB_FLIGHT_PASSWORD DB_FIDS_PASSWORD
+          required="IMAGE_REPO IMAGE_TAG POSTGRES_HOST POSTGRES_NETWORK DB_USER DB_PASSWORD
             RABBITMQ_PASSWORD TENANCY_ENCRYPTION_KEY SEED_ADMIN_PASSWORD SEED_NORMAL_PASSWORD SEED_READONLY_PASSWORD
             FLIGHT_JWT_KEY FIDS_JWT_KEY FIDS_CLIENT_SECRET GATEWAY_SHARED_SECRET"
           optional="BIND_ADDRESS GATEWAY_PORT FLIGHT_WEB_PORT FIDS_WEB_PORT RABBITMQ_USER POSTGRES_PORT"
@@ -257,7 +256,7 @@ jobs:
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/aero' }}
         run: |
           set -euo pipefail
-          # deploy/ (compose files, deploy.sh, .env) and docs/deploy/ (the PostgreSQL scripts the compose files mount).
+          # deploy/ (compose files, deploy.sh, .env) and docs/deploy/ (the optional PostgreSQL example scripts).
           tar -czf - deploy docs/deploy |
             ssh -p "$SSH_PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
               "mkdir -p '$DEPLOY_PATH' && cd '$DEPLOY_PATH' && tar -xzf - --no-same-owner && chmod 600 deploy/.env && chmod +x deploy/deploy.sh"

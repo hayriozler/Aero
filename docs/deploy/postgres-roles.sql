@@ -1,4 +1,4 @@
--- PostgreSQL roles of Aero: one privileged role for the migrations, one restricted role per service.
+-- OPTIONAL example, not used by the deploy (which uses one user: postgres-one-user.sql). PostgreSQL roles of Aero: one privileged role for the migrations, one restricted role per service.
 -- Run as the PostgreSQL superuser, connected to the database `postgres`, with psql variables for the passwords
 -- (never write a password into this file):
 --
