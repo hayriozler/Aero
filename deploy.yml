@@ -1,0 +1,165 @@
+name: Build & Deploy
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Deploy an existing image tag (rollback). Empty: build and deploy this commit."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  changes:
+    name: Select images
+    if: ${{ !inputs.image_tag }}
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: read
+
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      image_tag: ${{ github.sha }}
+      repo_lower: ${{ steps.repo.outputs.name }}
+      commit_sha_short: ${{ steps.repo.outputs.sha_short }}
+      commit_date: ${{ steps.repo.outputs.date }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Detect changes
+        id: changes
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            shared: &shared
+              - 'Directory.Packages.props'
+              - 'Directory.Build.props'
+              - 'global.json'
+              - '.editorconfig'
+              - '.dockerignore'
+              - '.github/workflows/deploy.yml'
+              - 'src/Shared/**'
+              - 'src/Aspire/Aero.ServiceDefaults/**'
+              - 'src/Tenancy/**'
+
+            gateway:
+              - *shared
+              - 'src/Gateway/**'
+
+            flightapi:
+              - *shared
+              - 'src/Flight/**'
+
+            flightweb:
+              - *shared
+              - 'src/Flight/**'
+
+            fidsweb:
+              - *shared
+              - 'src/Fids/**'
+              - 'src/Flight/Aero.Flight.Contracts/**'
+
+      - name: Repository information
+        id: repo
+        run: |
+          echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "date=$(git log -1 --format='%cI')" >> "$GITHUB_OUTPUT"
+
+      - name: Generate build matrix
+        id: matrix
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GATEWAY: ${{ steps.changes.outputs.gateway }}
+          FLIGHTAPI: ${{ steps.changes.outputs.flightapi }}
+          FLIGHTWEB: ${{ steps.changes.outputs.flightweb }}
+          FIDSWEB: ${{ steps.changes.outputs.fidsweb }}
+        run: |
+          MATRIX='{"include":[]}'
+
+          add_service() {
+            MATRIX=$(echo "$MATRIX" | jq \
+              --arg name "$1" \
+              --arg dockerfile "$2" \
+              '.include += [{"name":$name,"dockerfile":$dockerfile}]')
+          }
+
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            add_service gateway deploy/gateway/Dockerfile
+            add_service flightapi deploy/flightapi/Dockerfile
+            add_service flightweb deploy/flightweb/Dockerfile
+            add_service fidsweb deploy/fidsweb/Dockerfile
+          else
+            [[ "$GATEWAY" == "true" ]] && add_service gateway deploy/gateway/Dockerfile
+            [[ "$FLIGHTAPI" == "true" ]] && add_service flightapi deploy/flightapi/Dockerfile
+            [[ "$FLIGHTWEB" == "true" ]] && add_service flightweb deploy/flightweb/Dockerfile
+            [[ "$FIDSWEB" == "true" ]] && add_service fidsweb deploy/fidsweb/Dockerfile
+          fi
+
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+          echo "Selected build matrix:"
+          echo "$MATRIX" | jq .
+
+  # build:
+  #   name: Build ${{ matrix.name }}
+  #   needs: changes
+  #   if: ${{ needs.changes.outputs.matrix != '{"include":[]}' }}
+
+  #   runs-on: ubuntu-latest
+
+  #   strategy:
+  #     fail-fast: false
+  #     matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+
+  #   steps:
+  #     - uses: actions/checkout@v7
+
+  #     - name: Set up QEMU
+  #       uses: docker/setup-qemu-action@v3
+
+  #     - name: Set up Docker Buildx
+  #       uses: docker/setup-buildx-action@v3
+
+  #     - name: Log in to GitHub Container Registry
+  #       if: ${{ github.event_name != 'pull_request' }}
+  #       uses: docker/login-action@v3
+  #       with:
+  #         registry: ${{ env.REGISTRY }}
+  #         username: ${{ github.actor }}
+  #         password: ${{ secrets.GITHUB_TOKEN }}
+
+  #     - name: Build and push image
+  #       uses: docker/build-push-action@v5
+  #       with:
+  #         context: .
+  #         file: ${{ matrix.dockerfile }}
+  #         push: ${{ github.event_name != 'pull_request' }}
+  #         platforms: linux/amd64,linux/arm64
+
+  #         tags: |
+  #           ${{ env.REGISTRY }}/${{ needs.changes.outputs.repo_lower }}-${{ matrix.name }}:${{ needs.changes.outputs.image_tag }}
+
+  #         build-args: |
+  #           REGISTRY=${{ env.REGISTRY }}
+  #           REPO_LOWER=${{ needs.changes.outputs.repo_lower }}
+  #           COMMIT_SHA_SHORT=${{ needs.changes.outputs.commit_sha_short }}
+  #           COMMIT_DATE=${{ needs.changes.outputs.commit_date }}
+  #           DEPLOY_RUN_NUMBER=${{ github.run_number }}
+  #           DEPLOY_RUN_ID=${{ github.run_id }}
