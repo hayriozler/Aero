@@ -74,6 +74,17 @@ jobs:
               - 'src/Fids/**'
               - 'src/Flight/Aero.Flight.Contracts/**'
 
+            tenantmigrations:
+              - *shared
+
+            flightmigrations:
+              - *shared
+              - 'src/Flight/**'
+
+            fidsmigrations:
+              - *shared
+              - 'src/Fids/**'
+
       - name: Repository information
         id: repo
         run: |
@@ -89,6 +100,9 @@ jobs:
           FLIGHTAPI: ${{ steps.changes.outputs.flightapi }}
           FLIGHTWEB: ${{ steps.changes.outputs.flightweb }}
           FIDSWEB: ${{ steps.changes.outputs.fidsweb }}
+          TENANTMIGRATIONS: ${{ steps.changes.outputs.tenantmigrations }}
+          FLIGHTMIGRATIONS: ${{ steps.changes.outputs.flightmigrations }}
+          FIDSMIGRATIONS: ${{ steps.changes.outputs.fidsmigrations }}
         run: |
           echo "Generating build matrix..."
           echo "Event name: $EVENT_NAME"
@@ -96,6 +110,9 @@ jobs:
           echo "FLIGHTAPI: $FLIGHTAPI"
           echo "FLIGHTWEB: $FLIGHTWEB"
           echo "FIDSWEB: $FIDSWEB"
+          echo "TENANTMIGRATIONS: $TENANTMIGRATIONS"
+          echo "FLIGHTMIGRATIONS: $FLIGHTMIGRATIONS"
+          echo "FIDSMIGRATIONS: $FIDSMIGRATIONS"
 
           MATRIX='{"include":[]}'
 
@@ -109,18 +126,21 @@ jobs:
               echo "Dockerfile: $2"
           }
           SERVICES=(
-            "gateway|src/Gateway/Dockerfile|$GATEWAY"
-            "flightapi|src/Flight/Dockerfile|$FLIGHTAPI"
-            "flightweb|src/Flight/Dockerfile|$FLIGHTWEB"
-            "fidsweb|src/Fids/Dockerfile|$FIDSWEB"
+            "gateway|src/Gateway/Aero.Gateway/Dockerfile|$GATEWAY"
+            "flightapi|src/Flight/Aero.Flight.Api/Dockerfile|$FLIGHTAPI"
+            "flightweb|src/Flight/Aero.Flight.Web/Dockerfile|$FLIGHTWEB"
+            "fidsweb|src/Fids/Aero.Fids.Web/Dockerfile|$FIDSWEB"
+            "tenantmigrations|src/Tenancy/Aero.Tenant.Migrations/Dockerfile|$TENANTMIGRATIONS"
+            "flightmigrations|src/Flight/Aero.Flight.Migrations/Dockerfile|$FLIGHTMIGRATIONS"
+            "fidsmigrations|src/Fids/Aero.Fids.Migrations/Dockerfile|$FIDSMIGRATIONS"
           )
 
           for service in "${SERVICES[@]}"; do
             IFS='|' read -r name dockerfile changed <<< "$service"
 
-            # if [[ "$EVENT_NAME" != "pull_request" || "$changed" == "true" ]]; then
+            if [[ "$EVENT_NAME" != "pull_request" || "$changed" == "true" ]]; then
               add_service "$name" "$dockerfile"
-            # fi
+            fi
           done
           echo "::group::Selected build matrix"
           echo "$MATRIX" | jq .
@@ -145,6 +165,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Build & push image
+        id: docker_build
         uses: docker/build-push-action@v6
         with:
           context: .
