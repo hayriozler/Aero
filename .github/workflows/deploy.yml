@@ -31,6 +31,10 @@ jobs:
       contents: read
       pull-requests: read
 
+    defaults:
+      run:
+        shell: pwsh # every run step in this job is PowerShell, the only bash is the script sent to the server
+
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       image_tag: ${{ github.sha }}
@@ -88,9 +92,14 @@ jobs:
       - name: Repository information
         id: repo
         run: |
-          echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-          echo "date=$(git log -1 --format='%cI')" >> "$GITHUB_OUTPUT"
+          $ErrorActionPreference = 'Stop'
+          $sha = git rev-parse --short HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git rev-parse failed' }
+          $date = git log -1 --format='%cI'
+          if ($LASTEXITCODE -ne 0) { throw 'git log failed' }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "name=$($env:GITHUB_REPOSITORY.ToLowerInvariant())"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "sha_short=$sha"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "date=$date"
 
       - name: Generate build matrix
         id: matrix
@@ -104,50 +113,45 @@ jobs:
           FLIGHTMIGRATIONS: ${{ steps.changes.outputs.flightmigrations }}
           FIDSMIGRATIONS: ${{ steps.changes.outputs.fidsmigrations }}
         run: |
-          echo "Generating build matrix..."
-          echo "Event name: $EVENT_NAME"
-          echo "GATEWAY: $GATEWAY"
-          echo "FLIGHTAPI: $FLIGHTAPI"
-          echo "FLIGHTWEB: $FLIGHTWEB"
-          echo "FIDSWEB: $FIDSWEB"
-          echo "TENANTMIGRATIONS: $TENANTMIGRATIONS"
-          echo "FLIGHTMIGRATIONS: $FLIGHTMIGRATIONS"
-          echo "FIDSMIGRATIONS: $FIDSMIGRATIONS"
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Generating build matrix..."
+          Write-Host "Event name: $env:EVENT_NAME"
+          Write-Host "GATEWAY: $env:GATEWAY"
+          Write-Host "FLIGHTAPI: $env:FLIGHTAPI"
+          Write-Host "FLIGHTWEB: $env:FLIGHTWEB"
+          Write-Host "FIDSWEB: $env:FIDSWEB"
+          Write-Host "TENANTMIGRATIONS: $env:TENANTMIGRATIONS"
+          Write-Host "FLIGHTMIGRATIONS: $env:FLIGHTMIGRATIONS"
+          Write-Host "FIDSMIGRATIONS: $env:FIDSMIGRATIONS"
 
-          MATRIX='{"include":[]}'
-
-          add_service() {
-            MATRIX=$(echo "$MATRIX" | jq \
-              --arg name "$1" \
-              --arg dockerfile "$2" \
-              '.include += [{"name":$name,"dockerfile":$dockerfile}]')
-
-              echo "Added service: $1"
-              echo "Dockerfile: $2"
-          }
-          SERVICES=(
-            "gateway|src/Gateway/Aero.Gateway/Dockerfile|$GATEWAY"
-            "flightapi|src/Flight/Aero.Flight.Api/Dockerfile|$FLIGHTAPI"
-            "flightweb|src/Flight/Aero.Flight.Web/Dockerfile|$FLIGHTWEB"
-            "fidsweb|src/Fids/Aero.Fids.Web/Dockerfile|$FIDSWEB"
-            "tenantmigrations|src/Tenancy/Aero.Tenant.Migrations/Dockerfile|$TENANTMIGRATIONS"
-            "flightmigrations|src/Flight/Aero.Flight.Migrations/Dockerfile|$FLIGHTMIGRATIONS"
-            "fidsmigrations|src/Fids/Aero.Fids.Migrations/Dockerfile|$FIDSMIGRATIONS"
+          # name, Dockerfile, changed flag from the paths filter
+          $services = @(
+            @('gateway', 'src/Gateway/Aero.Gateway/Dockerfile', $env:GATEWAY),
+            @('flightapi', 'src/Flight/Aero.Flight.Api/Dockerfile', $env:FLIGHTAPI),
+            @('flightweb', 'src/Flight/Aero.Flight.Web/Dockerfile', $env:FLIGHTWEB),
+            @('fidsweb', 'src/Fids/Aero.Fids.Web/Dockerfile', $env:FIDSWEB),
+            @('tenantmigrations', 'src/Tenancy/Aero.Tenant.Migrations/Dockerfile', $env:TENANTMIGRATIONS),
+            @('flightmigrations', 'src/Flight/Aero.Flight.Migrations/Dockerfile', $env:FLIGHTMIGRATIONS),
+            @('fidsmigrations', 'src/Fids/Aero.Fids.Migrations/Dockerfile', $env:FIDSMIGRATIONS)
           )
 
-          for service in "${SERVICES[@]}"; do
-            IFS='|' read -r name dockerfile changed <<< "$service"
+          $include = @()
+          foreach ($service in $services) {
+            $name, $dockerfile, $changed = $service
+            if ($env:EVENT_NAME -ne 'pull_request' -or $changed -eq 'true') {
+              $include += [ordered]@{ name = $name; dockerfile = $dockerfile }
+              Write-Host "Added service: $name"
+              Write-Host "Dockerfile: $dockerfile"
+            }
+          }
 
-            if [[ "$EVENT_NAME" != "pull_request" || "$changed" == "true" ]]; then
-              add_service "$name" "$dockerfile"
-            fi
-          done
-          echo "::group::Selected build matrix"
-          echo "$MATRIX" | jq .
-          echo "::endgroup::"
+          # compact JSON, an empty selection is exactly {"include":[]}, the build job compares against that
+          $matrix = [ordered]@{ include = $include } | ConvertTo-Json -Compress -Depth 5
+          Write-Host "::group::Selected build matrix"
+          $matrix | ConvertFrom-Json | ConvertTo-Json -Depth 5
+          Write-Host "::endgroup::"
 
-          # GitHub Actions output (compact JSON)
-          echo "matrix=$(echo "$MATRIX" | jq -c .)" >> "$GITHUB_OUTPUT"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "matrix=$matrix"
 
   build:
     name: Build ${{ matrix.name }}
@@ -155,6 +159,10 @@ jobs:
     if: ${{ needs.changes.outputs.matrix != '{"include":[]}' }} # if there are any services to build
 
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: pwsh # every run step in this job is PowerShell, the only bash is the script sent to the server
 
     strategy:
       fail-fast: false # in case one service fails, we still want to build the others
@@ -192,13 +200,13 @@ jobs:
 
       - name: Display build result
         run: |
-          echo "=========================================="
-          echo "          DOCKER BUILD RESULT"
-          echo "=========================================="
-          echo "Project : ${{ matrix.name }}"
-          echo "Digest  : ${{ steps.docker_build.outputs.digest }}"
-          echo "Image   : ${{ env.REGISTRY }}/${{ needs.changes.outputs.repo_lower }}-${{ matrix.name }}:${{ needs.changes.outputs.image_tag }}"
-          echo "=========================================="
+          Write-Host "=========================================="
+          Write-Host "          DOCKER BUILD RESULT"
+          Write-Host "=========================================="
+          Write-Host "Project : ${{ matrix.name }}"
+          Write-Host "Digest  : ${{ steps.docker_build.outputs.digest }}"
+          Write-Host "Image   : ${{ env.REGISTRY }}/${{ needs.changes.outputs.repo_lower }}-${{ matrix.name }}:${{ needs.changes.outputs.image_tag }}"
+          Write-Host "=========================================="
 
   env-file:
     name: Write .env on server
@@ -208,6 +216,10 @@ jobs:
 
     runs-on: ubuntu-latest
     environment: Prd
+
+    defaults:
+      run:
+        shell: pwsh # every run step in this job is PowerShell, the only bash is the script sent to the server
 
     permissions:
       contents: read
@@ -220,24 +232,31 @@ jobs:
           SSH_PORT: ${{ vars.SSH_PORT }}
           SSH_USER: ${{ vars.SSH_USER }}
         run: |
-          missing=()
-          [[ -n "$SSH_PRIVATE_KEY" ]] || missing+=(SSH_PRIVATE_KEY)
-          [[ -n "$SSH_HOST" ]] || missing+=(SSH_HOST)
-          [[ -n "$SSH_USER" ]] || missing+=(SSH_USER)
-          if (( ${#missing[@]} )); then
-            echo "::error::Missing in environment Prd: ${missing[*]}"
+          $ErrorActionPreference = 'Stop'
+          $missing = @()
+          if (-not $env:SSH_PRIVATE_KEY) { $missing += 'SSH_PRIVATE_KEY' }
+          if (-not $env:SSH_HOST) { $missing += 'SSH_HOST' }
+          if (-not $env:SSH_USER) { $missing += 'SSH_USER' }
+          if ($missing) {
+            Write-Host "::error::Missing in environment Prd: $($missing -join ' ')"
             exit 1
-          fi
+          }
 
-          install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/deploy_key"
+          $utf8 = [Text.UTF8Encoding]::new($false) # no BOM
+          $key = "$env:RUNNER_TEMP/deploy_key"
+          install -m 600 /dev/null $key
+          if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+          [IO.File]::WriteAllText($key, "$env:SSH_PRIVATE_KEY`n", $utf8)
 
           # trust the host key on first connect
-          ssh-keyscan -p "${SSH_PORT:-22}" "$SSH_HOST" > "$RUNNER_TEMP/known_hosts"
-          if [[ ! -s "$RUNNER_TEMP/known_hosts" ]]; then
-            echo "::error::ssh-keyscan found no host key for SSH_HOST"
+          $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+          $scan = @(ssh-keyscan -p $port $env:SSH_HOST)
+          if ($LASTEXITCODE -ne 0) { throw 'ssh-keyscan failed' }
+          if ($scan.Count -eq 0) {
+            Write-Host "::error::ssh-keyscan found no host key for SSH_HOST"
             exit 1
-          fi
+          }
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/known_hosts", ($scan -join "`n") + "`n", $utf8)
 
       - name: Write /opt/aero/.env
         env:
@@ -249,7 +268,7 @@ jobs:
           POSTGRES_NETWORK: ${{ vars.POSTGRES_NETWORK }}
           DB_MIGRATOR_USER: ${{ vars.DB_MIGRATOR_USER }}
           DB_MIGRATOR_PASSWORD: ${{ secrets.DB_MIGRATOR_PASSWORD }}
-          RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}          
+          RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           TENANCY_ENCRYPTION_KEY: ${{ secrets.TENANCY_ENCRYPTION_KEY }}
           FLIGHT_JWT_KEY: ${{ secrets.FLIGHT_JWT_KEY }}
@@ -263,74 +282,92 @@ jobs:
           INPUT_TAG: ${{ inputs.image_tag }}
           NEW_TAG: ${{ inputs.image_tag || needs.changes.outputs.image_tag }}
         run: |
-          POSTGRES_PORT="${POSTGRES_PORT:-5432}"
-          RABBITMQ_USER="${RABBITMQ_USER:-rbmq-user-aero}"
-          export IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+          $ErrorActionPreference = 'Stop'
+          $utf8 = [Text.UTF8Encoding]::new($false) # no BOM
+          if (-not $env:POSTGRES_PORT) { $env:POSTGRES_PORT = '5432' }
+          if (-not $env:RABBITMQ_USER) { $env:RABBITMQ_USER = 'rbmq-user-aero' }
+          $env:IMAGE_REPO = "ghcr.io/$($env:GITHUB_REPOSITORY.ToLowerInvariant())"
 
-          remote() {
-            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
-              -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-              "$SSH_USER@$SSH_HOST" "$@"
+          # ssh as a process: stdin goes out as raw bytes (LF, no BOM) and a failed ssh throws
+          function Invoke-Remote([string]$Command, [byte[]]$Stdin, [switch]$Capture) {
+            $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+            $psi = [Diagnostics.ProcessStartInfo]::new('ssh')
+            foreach ($arg in '-i', "$env:RUNNER_TEMP/deploy_key", '-p', $port,
+                '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+                '-o', "UserKnownHostsFile=$env:RUNNER_TEMP/known_hosts",
+                "$env:SSH_USER@$env:SSH_HOST", $Command) {
+              $psi.ArgumentList.Add($arg)
+            }
+            $psi.RedirectStandardInput = $null -ne $Stdin
+            $psi.RedirectStandardOutput = $Capture.IsPresent
+            $process = [Diagnostics.Process]::Start($psi)
+            if ($null -ne $Stdin) {
+              $process.StandardInput.BaseStream.Write($Stdin, 0, $Stdin.Length)
+              $process.StandardInput.Close()
+            }
+            $output = if ($Capture) { $process.StandardOutput.ReadToEnd() }
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) { throw "ssh exited with code $($process.ExitCode)" }
+            $output
           }
 
           # a service built in this run gets the new tag, any other keeps the tag in the old .env
-          old_env=$(remote 'cat /opt/aero/.env 2>/dev/null || true')
-          tags=()
-          no_tag=()
-          for service in GATEWAY FLIGHTAPI FLIGHTWEB FIDSWEB TENANTMIGRATIONS FLIGHTMIGRATIONS FIDSMIGRATIONS; do
-            tag_name="${service}_TAG"
-            tags+=("$tag_name")
-            if [[ -n "$INPUT_TAG" ]] || jq -e --arg name "${service,,}" 'any(.include[]; .name == $name)' <<< "$MATRIX" > /dev/null; then
-              printf -v "$tag_name" '%s' "$NEW_TAG"
-            else
-              printf -v "$tag_name" '%s' "$(grep "^${tag_name}=" <<< "$old_env" | tail -n 1 | cut -d= -f2- || true)"
-              [[ -n "${!tag_name}" ]] || no_tag+=("$service")
-            fi
-          done
-          if (( ${#no_tag[@]} )); then
-            echo "::error::Not built in this run and no previous tag on the server: ${no_tag[*]}"
+          $oldEnv = Invoke-Remote 'cat /opt/aero/.env 2>/dev/null || true' -Capture
+          $built = if ($env:MATRIX) { @((ConvertFrom-Json $env:MATRIX).include.name) } else { @() } # empty when an image tag was given
+          $tags = @()
+          $noTag = @()
+          foreach ($service in 'GATEWAY', 'FLIGHTAPI', 'FLIGHTWEB', 'FIDSWEB', 'TENANTMIGRATIONS', 'FLIGHTMIGRATIONS', 'FIDSMIGRATIONS') {
+            $tagName = "${service}_TAG"
+            $tags += $tagName
+            if ($env:INPUT_TAG -or $built -contains $service.ToLowerInvariant()) {
+              $tagValue = $env:NEW_TAG
+            } else {
+              $line = @($oldEnv -split "`n" | Where-Object { $_.StartsWith("$tagName=") }) | Select-Object -Last 1
+              $tagValue = if ($line) { $line.Substring($tagName.Length + 1) }
+              if (-not $tagValue) { $noTag += $service }
+            }
+            [Environment]::SetEnvironmentVariable($tagName, $tagValue)
+          }
+          if ($noTag) {
+            Write-Host "::error::Not built in this run and no previous tag on the server: $($noTag -join ' ')"
             exit 1
-          fi
+          }
 
-          names=(
-            POSTGRES_HOST POSTGRES_PORT POSTGRES_NETWORK DB_MIGRATOR_USER RABBITMQ_USER
-            DB_MIGRATOR_PASSWORD RABBITMQ_PASSWORD TENANCY_ENCRYPTION_KEY FLIGHT_JWT_KEY
-            FIDS_JWT_KEY FIDS_CLIENT_SECRET GATEWAY_SHARED_SECRET
-            SEED_ADMIN_PASSWORD SEED_NORMAL_PASSWORD SEED_READONLY_PASSWORD
-            IMAGE_REPO
-          )
-          names+=("${tags[@]}")
+          $names = @(
+            'POSTGRES_HOST', 'POSTGRES_PORT', 'POSTGRES_NETWORK', 'DB_MIGRATOR_USER', 'RABBITMQ_USER',
+            'DB_MIGRATOR_PASSWORD', 'RABBITMQ_PASSWORD', 'TENANCY_ENCRYPTION_KEY', 'FLIGHT_JWT_KEY',
+            'FIDS_JWT_KEY', 'FIDS_CLIENT_SECRET', 'GATEWAY_SHARED_SECRET',
+            'SEED_ADMIN_PASSWORD', 'SEED_NORMAL_PASSWORD', 'SEED_READONLY_PASSWORD',
+            'IMAGE_REPO'
+          ) + $tags
 
-          empty=()
-          multiline=()
-          for name in "${names[@]}"; do
-            value="${!name}"
-            if [[ -z "$value" ]]; then
-              empty+=("$name")
-            elif [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
-              multiline+=("$name")
-            fi
-          done
-          if (( ${#empty[@]} )); then
-            echo "::error::Empty in environment Prd: ${empty[*]}"
-          fi
-          if (( ${#multiline[@]} )); then
-            echo "::error::Contains a line break: ${multiline[*]}"
-          fi
-          if (( ${#empty[@]} + ${#multiline[@]} )); then
+          $empty = @()
+          $multiline = @()
+          foreach ($name in $names) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if (-not $value) {
+              $empty += $name
+            } elseif ($value -match "[\r\n]") {
+              $multiline += $name
+            }
+          }
+          if ($empty) {
+            Write-Host "::error::Empty in environment Prd: $($empty -join ' ')"
+          }
+          if ($multiline) {
+            Write-Host "::error::Contains a line break: $($multiline -join ' ')"
+          }
+          if ($empty -or $multiline) {
             exit 1
-          fi
+          }
 
           # the values travel over ssh stdin, so they never appear in a command line or log
-          for name in "${names[@]}"; do
-            printf '%s=%s\n' "$name" "${!name}"
-          done | remote \
-            'umask 077; mkdir -p /opt/aero && cat > /opt/aero/.env.tmp && chmod 600 /opt/aero/.env.tmp && mv /opt/aero/.env.tmp /opt/aero/.env'
+          $content = ($names | ForEach-Object { "${_}=$([Environment]::GetEnvironmentVariable($_))`n" }) -join ''
+          Invoke-Remote 'umask 077; mkdir -p /opt/aero && cat > /opt/aero/.env.tmp && chmod 600 /opt/aero/.env.tmp && mv /opt/aero/.env.tmp /opt/aero/.env' -Stdin ($utf8.GetBytes($content))
 
       - name: Remove SSH key
         if: ${{ always() }}
-        run: rm -f "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"
+        run: Remove-Item -Force -ErrorAction SilentlyContinue "$env:RUNNER_TEMP/deploy_key", "$env:RUNNER_TEMP/known_hosts"
 
   migrate:
     name: Run migrations on server
@@ -345,6 +382,10 @@ jobs:
 
     runs-on: ubuntu-latest
     environment: Prd
+
+    defaults:
+      run:
+        shell: pwsh # every run step in this job is PowerShell, the only bash is the script sent to the server
 
     permissions:
       contents: read
@@ -362,50 +403,96 @@ jobs:
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
-          missing=()
-          [[ -n "$SSH_PRIVATE_KEY" ]] || missing+=(SSH_PRIVATE_KEY)
-          [[ -n "$SSH_HOST" ]] || missing+=(SSH_HOST)
-          [[ -n "$SSH_USER" ]] || missing+=(SSH_USER)
-          if (( ${#missing[@]} )); then
-            echo "::error::Missing in environment Prd: ${missing[*]}"
+          $ErrorActionPreference = 'Stop'
+          $missing = @()
+          if (-not $env:SSH_PRIVATE_KEY) { $missing += 'SSH_PRIVATE_KEY' }
+          if (-not $env:SSH_HOST) { $missing += 'SSH_HOST' }
+          if (-not $env:SSH_USER) { $missing += 'SSH_USER' }
+          if ($missing) {
+            Write-Host "::error::Missing in environment Prd: $($missing -join ' ')"
             exit 1
-          fi
+          }
 
-          install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/deploy_key"
+          $utf8 = [Text.UTF8Encoding]::new($false) # no BOM
+          $key = "$env:RUNNER_TEMP/deploy_key"
+          install -m 600 /dev/null $key
+          if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+          [IO.File]::WriteAllText($key, "$env:SSH_PRIVATE_KEY`n", $utf8)
 
           # trust the host key on first connect
-          ssh-keyscan -p "${SSH_PORT:-22}" "$SSH_HOST" > "$RUNNER_TEMP/known_hosts"
-          if [[ ! -s "$RUNNER_TEMP/known_hosts" ]]; then
-            echo "::error::ssh-keyscan found no host key for SSH_HOST"
+          $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+          $scan = @(ssh-keyscan -p $port $env:SSH_HOST)
+          if ($LASTEXITCODE -ne 0) { throw 'ssh-keyscan failed' }
+          if ($scan.Count -eq 0) {
+            Write-Host "::error::ssh-keyscan found no host key for SSH_HOST"
             exit 1
-          fi
+          }
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/known_hosts", ($scan -join "`n") + "`n", $utf8)
 
       - name: Copy compose file
         run: |
-          remote() {
-            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
-              -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-              "$SSH_USER@$SSH_HOST" "$@"
+          $ErrorActionPreference = 'Stop'
+
+          # ssh as a process: stdin goes out as raw bytes (LF, no BOM) and a failed ssh throws
+          function Invoke-Remote([string]$Command, [byte[]]$Stdin, [switch]$Capture) {
+            $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+            $psi = [Diagnostics.ProcessStartInfo]::new('ssh')
+            foreach ($arg in '-i', "$env:RUNNER_TEMP/deploy_key", '-p', $port,
+                '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+                '-o', "UserKnownHostsFile=$env:RUNNER_TEMP/known_hosts",
+                "$env:SSH_USER@$env:SSH_HOST", $Command) {
+              $psi.ArgumentList.Add($arg)
+            }
+            $psi.RedirectStandardInput = $null -ne $Stdin
+            $psi.RedirectStandardOutput = $Capture.IsPresent
+            $process = [Diagnostics.Process]::Start($psi)
+            if ($null -ne $Stdin) {
+              $process.StandardInput.BaseStream.Write($Stdin, 0, $Stdin.Length)
+              $process.StandardInput.Close()
+            }
+            $output = if ($Capture) { $process.StandardOutput.ReadToEnd() }
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) { throw "ssh exited with code $($process.ExitCode)" }
+            $output
           }
 
-          cat deploy/docker-compose.migrations.yml | remote \
-            'mkdir -p /opt/aero && cat > /opt/aero/docker-compose.migrations.yml.tmp && mv /opt/aero/docker-compose.migrations.yml.tmp /opt/aero/docker-compose.migrations.yml'
+          $compose = [IO.File]::ReadAllBytes("$env:GITHUB_WORKSPACE/deploy/docker-compose.migrations.yml")
+          Invoke-Remote 'mkdir -p /opt/aero && cat > /opt/aero/docker-compose.migrations.yml.tmp && mv /opt/aero/docker-compose.migrations.yml.tmp /opt/aero/docker-compose.migrations.yml' -Stdin $compose
 
       - name: Run migrations
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          remote() {
-            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
-              -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-              "$SSH_USER@$SSH_HOST" "$@"
+          $ErrorActionPreference = 'Stop'
+
+          # ssh as a process: stdin goes out as raw bytes (LF, no BOM) and a failed ssh throws
+          function Invoke-Remote([string]$Command, [byte[]]$Stdin, [switch]$Capture) {
+            $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+            $psi = [Diagnostics.ProcessStartInfo]::new('ssh')
+            foreach ($arg in '-i', "$env:RUNNER_TEMP/deploy_key", '-p', $port,
+                '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+                '-o', "UserKnownHostsFile=$env:RUNNER_TEMP/known_hosts",
+                "$env:SSH_USER@$env:SSH_HOST", $Command) {
+              $psi.ArgumentList.Add($arg)
+            }
+            $psi.RedirectStandardInput = $null -ne $Stdin
+            $psi.RedirectStandardOutput = $Capture.IsPresent
+            $process = [Diagnostics.Process]::Start($psi)
+            if ($null -ne $Stdin) {
+              $process.StandardInput.BaseStream.Write($Stdin, 0, $Stdin.Length)
+              $process.StandardInput.Close()
+            }
+            $output = if ($Capture) { $process.StandardOutput.ReadToEnd() }
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) { throw "ssh exited with code $($process.ExitCode)" }
+            $output
           }
 
-          # runs on the server, $1 is the ghcr.io user and the token arrives on stdin
-          script=$(cat <<'EOF'
+          # single-quote a value for the remote shell
+          function ConvertTo-ShellQuoted([string]$Value) { "'" + $Value.Replace("'", "'\''") + "'" }
+
+          # runs on the server (bash), $1 is the ghcr.io user and the token arrives on stdin
+          $remoteScript = @'
           set -euo pipefail
           # throwaway docker config, so the token is never stored on the server
           export DOCKER_CONFIG=$(mktemp -d)
@@ -429,30 +516,49 @@ jobs:
             fi
           done
           exit "$failed"
-          EOF
-          )
-          printf '%s' "$GITHUB_TOKEN" | remote "bash -c ${script@Q} _ ${GITHUB_ACTOR@Q}"
+          '@
+
+          $token = [Text.UTF8Encoding]::new($false).GetBytes($env:GITHUB_TOKEN)
+          Invoke-Remote "bash -c $(ConvertTo-ShellQuoted $remoteScript) _ $(ConvertTo-ShellQuoted $env:GITHUB_ACTOR)" -Stdin $token
 
       - name: Remove migration containers and images
         if: ${{ always() }}
         run: |
-          remote() {
-            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
-              -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-              "$SSH_USER@$SSH_HOST" "$@"
+          $ErrorActionPreference = 'Stop'
+
+          # ssh as a process: stdin goes out as raw bytes (LF, no BOM) and a failed ssh throws
+          function Invoke-Remote([string]$Command, [byte[]]$Stdin, [switch]$Capture) {
+            $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+            $psi = [Diagnostics.ProcessStartInfo]::new('ssh')
+            foreach ($arg in '-i', "$env:RUNNER_TEMP/deploy_key", '-p', $port,
+                '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+                '-o', "UserKnownHostsFile=$env:RUNNER_TEMP/known_hosts",
+                "$env:SSH_USER@$env:SSH_HOST", $Command) {
+              $psi.ArgumentList.Add($arg)
+            }
+            $psi.RedirectStandardInput = $null -ne $Stdin
+            $psi.RedirectStandardOutput = $Capture.IsPresent
+            $process = [Diagnostics.Process]::Start($psi)
+            if ($null -ne $Stdin) {
+              $process.StandardInput.BaseStream.Write($Stdin, 0, $Stdin.Length)
+              $process.StandardInput.Close()
+            }
+            $output = if ($Capture) { $process.StandardOutput.ReadToEnd() }
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) { throw "ssh exited with code $($process.ExitCode)" }
+            $output
           }
 
           # only this compose project: its containers, network and the three images
-          remote 'docker compose -p aero-migrations -f /opt/aero/docker-compose.migrations.yml --env-file /opt/aero/.env down --rmi all --remove-orphans'
+          Invoke-Remote 'docker compose -p aero-migrations -f /opt/aero/docker-compose.migrations.yml --env-file /opt/aero/.env down --rmi all --remove-orphans'
 
-          left=$(remote "docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E -- '-(tenant|flight|fids)migrations:' || true")
-          if [[ -n "$left" ]]; then
-            echo "::error::Migration images still on the server: $left"
+          $left = (Invoke-Remote "docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E -- '-(tenant|flight|fids)migrations:' || true" -Capture).Trim()
+          if ($left) {
+            Write-Host "::error::Migration images still on the server: $left"
             exit 1
-          fi
-          echo "Migration containers, network and images removed from the server"
+          }
+          Write-Host "Migration containers, network and images removed from the server"
 
       - name: Remove SSH key
         if: ${{ always() }}
-        run: rm -f "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"
+        run: Remove-Item -Force -ErrorAction SilentlyContinue "$env:RUNNER_TEMP/deploy_key", "$env:RUNNER_TEMP/known_hosts"
