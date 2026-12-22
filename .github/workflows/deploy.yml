@@ -161,7 +161,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
 
     steps:
-      - name: Log in to ghcr.io
+      - name: Log in to ghcr.io # only needed for pushes, not for PRs
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
@@ -199,3 +199,260 @@ jobs:
           echo "Digest  : ${{ steps.docker_build.outputs.digest }}"
           echo "Image   : ${{ env.REGISTRY }}/${{ needs.changes.outputs.repo_lower }}-${{ matrix.name }}:${{ needs.changes.outputs.image_tag }}"
           echo "=========================================="
+
+  env-file:
+    name: Write .env on server
+    needs: [changes, build]
+    # run when build succeeded or was skipped, never on pull requests
+    if: ${{ !cancelled() && !failure() && github.event_name != 'pull_request' }}
+
+    runs-on: ubuntu-latest
+    environment: Prd
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          SSH_USER: ${{ vars.SSH_USER }}
+        run: |
+          missing=()
+          [[ -n "$SSH_PRIVATE_KEY" ]] || missing+=(SSH_PRIVATE_KEY)
+          [[ -n "$SSH_HOST" ]] || missing+=(SSH_HOST)
+          [[ -n "$SSH_USER" ]] || missing+=(SSH_USER)
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing in environment Prd: ${missing[*]}"
+            exit 1
+          fi
+
+          install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/deploy_key"
+
+          # trust the host key on first connect
+          ssh-keyscan -p "${SSH_PORT:-22}" "$SSH_HOST" > "$RUNNER_TEMP/known_hosts"
+          if [[ ! -s "$RUNNER_TEMP/known_hosts" ]]; then
+            echo "::error::ssh-keyscan found no host key for SSH_HOST"
+            exit 1
+          fi
+
+      - name: Write /opt/aero/.env
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
+          POSTGRES_PORT: ${{ vars.POSTGRES_PORT }}
+          POSTGRES_NETWORK: ${{ vars.POSTGRES_NETWORK }}
+          DB_MIGRATOR_USER: ${{ vars.DB_MIGRATOR_USER }}
+          DB_MIGRATOR_PASSWORD: ${{ secrets.DB_MIGRATOR_PASSWORD }}
+          RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}          
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+          TENANCY_ENCRYPTION_KEY: ${{ secrets.TENANCY_ENCRYPTION_KEY }}
+          FLIGHT_JWT_KEY: ${{ secrets.FLIGHT_JWT_KEY }}
+          FIDS_JWT_KEY: ${{ secrets.FIDS_JWT_KEY }}
+          FIDS_CLIENT_SECRET: ${{ secrets.FIDS_CLIENT_SECRET }}
+          GATEWAY_SHARED_SECRET: ${{ secrets.GATEWAY_SHARED_SECRET }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          SEED_NORMAL_PASSWORD: ${{ secrets.SEED_NORMAL_PASSWORD }}
+          SEED_READONLY_PASSWORD: ${{ secrets.SEED_READONLY_PASSWORD }}
+          MATRIX: ${{ needs.changes.outputs.matrix }}
+          INPUT_TAG: ${{ inputs.image_tag }}
+          NEW_TAG: ${{ inputs.image_tag || needs.changes.outputs.image_tag }}
+        run: |
+          POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+          RABBITMQ_USER="${RABBITMQ_USER:-rbmq-user-aero}"
+          export IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+
+          remote() {
+            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
+              -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+              "$SSH_USER@$SSH_HOST" "$@"
+          }
+
+          # a service built in this run gets the new tag, any other keeps the tag in the old .env
+          old_env=$(remote 'cat /opt/aero/.env 2>/dev/null || true')
+          tags=()
+          no_tag=()
+          for service in GATEWAY FLIGHTAPI FLIGHTWEB FIDSWEB TENANTMIGRATIONS FLIGHTMIGRATIONS FIDSMIGRATIONS; do
+            tag_name="${service}_TAG"
+            tags+=("$tag_name")
+            if [[ -n "$INPUT_TAG" ]] || jq -e --arg name "${service,,}" 'any(.include[]; .name == $name)' <<< "$MATRIX" > /dev/null; then
+              printf -v "$tag_name" '%s' "$NEW_TAG"
+            else
+              printf -v "$tag_name" '%s' "$(grep "^${tag_name}=" <<< "$old_env" | tail -n 1 | cut -d= -f2- || true)"
+              [[ -n "${!tag_name}" ]] || no_tag+=("$service")
+            fi
+          done
+          if (( ${#no_tag[@]} )); then
+            echo "::error::Not built in this run and no previous tag on the server: ${no_tag[*]}"
+            exit 1
+          fi
+
+          names=(
+            POSTGRES_HOST POSTGRES_PORT POSTGRES_NETWORK DB_MIGRATOR_USER RABBITMQ_USER
+            DB_MIGRATOR_PASSWORD RABBITMQ_PASSWORD TENANCY_ENCRYPTION_KEY FLIGHT_JWT_KEY
+            FIDS_JWT_KEY FIDS_CLIENT_SECRET GATEWAY_SHARED_SECRET
+            SEED_ADMIN_PASSWORD SEED_NORMAL_PASSWORD SEED_READONLY_PASSWORD
+            IMAGE_REPO
+          )
+          names+=("${tags[@]}")
+
+          empty=()
+          multiline=()
+          for name in "${names[@]}"; do
+            value="${!name}"
+            if [[ -z "$value" ]]; then
+              empty+=("$name")
+            elif [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+              multiline+=("$name")
+            fi
+          done
+          if (( ${#empty[@]} )); then
+            echo "::error::Empty in environment Prd: ${empty[*]}"
+          fi
+          if (( ${#multiline[@]} )); then
+            echo "::error::Contains a line break: ${multiline[*]}"
+          fi
+          if (( ${#empty[@]} + ${#multiline[@]} )); then
+            exit 1
+          fi
+
+          # the values travel over ssh stdin, so they never appear in a command line or log
+          for name in "${names[@]}"; do
+            printf '%s=%s\n' "$name" "${!name}"
+          done | remote \
+            'umask 077; mkdir -p /opt/aero && cat > /opt/aero/.env.tmp && chmod 600 /opt/aero/.env.tmp && mv /opt/aero/.env.tmp /opt/aero/.env'
+
+      - name: Remove SSH key
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"
+
+  migrate:
+    name: Run migrations on server
+    needs: [changes, env-file]
+    # run when a migration image was built in this run or an image tag was given, never on pull requests
+    if: >-
+      ${{ !cancelled() && !failure() && github.event_name != 'pull_request' &&
+      (inputs.image_tag != '' ||
+      contains(needs.changes.outputs.matrix, 'tenantmigrations') ||
+      contains(needs.changes.outputs.matrix, 'flightmigrations') ||
+      contains(needs.changes.outputs.matrix, 'fidsmigrations')) }}
+
+    runs-on: ubuntu-latest
+    environment: Prd
+
+    permissions:
+      contents: read
+      packages: read
+
+    env:
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_PORT: ${{ vars.SSH_PORT }}
+      SSH_USER: ${{ vars.SSH_USER }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          missing=()
+          [[ -n "$SSH_PRIVATE_KEY" ]] || missing+=(SSH_PRIVATE_KEY)
+          [[ -n "$SSH_HOST" ]] || missing+=(SSH_HOST)
+          [[ -n "$SSH_USER" ]] || missing+=(SSH_USER)
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing in environment Prd: ${missing[*]}"
+            exit 1
+          fi
+
+          install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/deploy_key"
+
+          # trust the host key on first connect
+          ssh-keyscan -p "${SSH_PORT:-22}" "$SSH_HOST" > "$RUNNER_TEMP/known_hosts"
+          if [[ ! -s "$RUNNER_TEMP/known_hosts" ]]; then
+            echo "::error::ssh-keyscan found no host key for SSH_HOST"
+            exit 1
+          fi
+
+      - name: Copy compose file
+        run: |
+          remote() {
+            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
+              -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+              "$SSH_USER@$SSH_HOST" "$@"
+          }
+
+          cat deploy/docker-compose.migrations.yml | remote \
+            'mkdir -p /opt/aero && cat > /opt/aero/docker-compose.migrations.yml.tmp && mv /opt/aero/docker-compose.migrations.yml.tmp /opt/aero/docker-compose.migrations.yml'
+
+      - name: Run migrations
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          remote() {
+            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
+              -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+              "$SSH_USER@$SSH_HOST" "$@"
+          }
+
+          # runs on the server, $1 is the ghcr.io user and the token arrives on stdin
+          script=$(cat <<'EOF'
+          set -euo pipefail
+          # throwaway docker config, so the token is never stored on the server
+          export DOCKER_CONFIG=$(mktemp -d)
+          trap 'docker logout ghcr.io || true; rm -rf "$DOCKER_CONFIG"' EXIT
+          compose() {
+            docker compose -p aero-migrations -f /opt/aero/docker-compose.migrations.yml --env-file /opt/aero/.env "$@"
+          }
+
+          docker login ghcr.io -u "$1" --password-stdin
+          compose pull
+
+          # tenant runs first, flight and fids wait for it; up fails if tenant fails
+          failed=0
+          compose up -d || failed=1
+          for id in $(compose ps -aq); do
+            code=$(docker wait "$id")
+            if [[ "$code" != 0 ]]; then
+              echo "::error::$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.service" }}' "$id") exited with code $code"
+              docker logs --tail 40 "$id" 2>&1
+              failed=1
+            fi
+          done
+          exit "$failed"
+          EOF
+          )
+          printf '%s' "$GITHUB_TOKEN" | remote "bash -c ${script@Q} _ ${GITHUB_ACTOR@Q}"
+
+      - name: Remove migration containers and images
+        if: ${{ always() }}
+        run: |
+          remote() {
+            ssh -i "$RUNNER_TEMP/deploy_key" -p "${SSH_PORT:-22}" \
+              -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+              "$SSH_USER@$SSH_HOST" "$@"
+          }
+
+          # only this compose project: its containers, network and the three images
+          remote 'docker compose -p aero-migrations -f /opt/aero/docker-compose.migrations.yml --env-file /opt/aero/.env down --rmi all --remove-orphans'
+
+          left=$(remote "docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E -- '-(tenant|flight|fids)migrations:' || true")
+          if [[ -n "$left" ]]; then
+            echo "::error::Migration images still on the server: $left"
+            exit 1
+          fi
+          echo "Migration containers, network and images removed from the server"
+
+      - name: Remove SSH key
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"

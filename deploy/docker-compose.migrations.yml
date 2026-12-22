@@ -1,0 +1,47 @@
+# One-shot database migrations. Run as their own compose project, before the stack is started.
+# PostgreSQL is external: it is reached through POSTGRES_HOST on the external network POSTGRES_NETWORK.
+name: aero-migrations
+
+x-migration: &migration
+  restart: "no"
+  networks: [postgres]
+
+x-environment: &environment
+  DOTNET_ENVIRONMENT: Production
+  ConnectionStrings__tenant: Host=${POSTGRES_HOST:?POSTGRES_HOST is required};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_MIGRATOR_USER:?DB_MIGRATOR_USER is required};Password=${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD is required}
+  Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY:?TENANCY_ENCRYPTION_KEY is required}
+
+services:
+  tenant-migrations:
+    <<: *migration
+    image: ${IMAGE_REPO:?IMAGE_REPO is required}-tenantmigrations:${TENANTMIGRATIONS_TAG:?TENANTMIGRATIONS_TAG is required}
+    environment:
+      <<: *environment
+      ClientApps__Fids__Secret: ${FIDS_CLIENT_SECRET:?FIDS_CLIENT_SECRET is required}
+
+  flight-migrations:
+    <<: *migration
+    image: ${IMAGE_REPO}-flightmigrations:${FLIGHTMIGRATIONS_TAG:?FLIGHTMIGRATIONS_TAG is required}
+    environment:
+      <<: *environment
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is required}
+      Seed__NormalPassword: ${SEED_NORMAL_PASSWORD:?SEED_NORMAL_PASSWORD is required}
+      Seed__ReadOnlyPassword: ${SEED_READONLY_PASSWORD:?SEED_READONLY_PASSWORD is required}
+    depends_on:
+      tenant-migrations:
+        condition: service_completed_successfully
+
+  fids-migrations:
+    <<: *migration
+    image: ${IMAGE_REPO}-fidsmigrations:${FIDSMIGRATIONS_TAG:?FIDSMIGRATIONS_TAG is required}
+    environment:
+      <<: *environment
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD}
+    depends_on:
+      tenant-migrations:
+        condition: service_completed_successfully
+
+networks:
+  postgres:
+    external: true
+    name: ${POSTGRES_NETWORK:?POSTGRES_NETWORK is required}

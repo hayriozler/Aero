@@ -59,7 +59,7 @@ services:
       start_period: 30s
 
   # ---------------------------------------------------------------------------------------------- migrations, in order
-  # One PostgreSQL user (DB_USER, DB_PASSWORD; created by hand, with CREATEDB) is used by the migrations and by every service.
+  # One PostgreSQL user (DB_MIGRATOR_USER, DB_MIGRATOR_PASSWORD; created by hand, with CREATEDB) is used by the migrations and by every service.
   # The strings the migrations store in the catalog take the user and password of ConnectionStrings__tenant (no Migrator__* or
   # Tenancy__DatabaseUsers__* settings), so the services connect with the same user (docs/deploy.md, "PostgreSQL user").
   tenant-migrations:
@@ -67,7 +67,7 @@ services:
     <<: *job
     networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=${POSTGRES_HOST:?POSTGRES_HOST is required};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_USER:?DB_USER is required};Password=${DB_PASSWORD:?DB_PASSWORD is required}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST:?POSTGRES_HOST is required};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_MIGRATOR_USER:?DB_MIGRATOR_USER is required};Password=${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD is required}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY:?TENANCY_ENCRYPTION_KEY is required}
       ClientApps__Fids__Secret: ${FIDS_CLIENT_SECRET:?FIDS_CLIENT_SECRET is required}
 
@@ -76,7 +76,7 @@ services:
     <<: *job
     networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_USER};Password=${DB_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_MIGRATOR_USER};Password=${DB_MIGRATOR_PASSWORD}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is required}
       Seed__NormalPassword: ${SEED_NORMAL_PASSWORD:?SEED_NORMAL_PASSWORD is required}
@@ -89,7 +89,7 @@ services:
     <<: *job
     networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_USER};Password=${DB_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_MIGRATOR_USER};Password=${DB_MIGRATOR_PASSWORD}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD}
     depends_on:
@@ -103,7 +103,7 @@ services:
     <<: *service
     networks: [aero, postgres]
     environment:
-      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_USER};Password=${DB_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_MIGRATOR_USER};Password=${DB_MIGRATOR_PASSWORD}
       ConnectionStrings__rabbitmq: amqp://${RABBITMQ_USER:-aero}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Jwt__Key: ${FLIGHT_JWT_KEY:?FLIGHT_JWT_KEY is required}
@@ -154,7 +154,7 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${FIDS_WEB_PORT:-8082}:8080"
     environment:
-      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_USER};Password=${DB_PASSWORD}
+      ConnectionStrings__tenant: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_MIGRATOR_USER};Password=${DB_MIGRATOR_PASSWORD}
       ConnectionStrings__rabbitmq: amqp://${RABBITMQ_USER:-aero}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Jwt__Key: ${FIDS_JWT_KEY:?FIDS_JWT_KEY is required}
