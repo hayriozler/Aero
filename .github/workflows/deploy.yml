@@ -353,18 +353,43 @@ jobs:
               $multiline += $name
             }
           }
+          # the compose file builds amqp://user:password@rabbitmq:5672 from these two, so only URL safe characters are allowed
+          $notUrlSafe = @()
+          foreach ($name in 'RABBITMQ_USER', 'RABBITMQ_PASSWORD') {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value -and $value -notmatch '\A[A-Za-z0-9._~-]+\z') { $notUrlSafe += $name }
+          }
+
+          # the tenant key is base64 of exactly 32 bytes, the same check the services make at start
+          $badKey = @()
+          if ($env:TENANCY_ENCRYPTION_KEY) {
+            try {
+              $keyBytes = [Convert]::FromBase64String($env:TENANCY_ENCRYPTION_KEY)
+              if ($keyBytes.Length -ne 32 -or [Convert]::ToBase64String($keyBytes) -cne $env:TENANCY_ENCRYPTION_KEY) { $badKey += 'TENANCY_ENCRYPTION_KEY' }
+            } catch {
+              $badKey += 'TENANCY_ENCRYPTION_KEY'
+            }
+          }
+
           if ($empty) {
             Write-Host "::error::Empty in environment Prd: $($empty -join ' ')"
           }
           if ($multiline) {
             Write-Host "::error::Contains a line break: $($multiline -join ' ')"
           }
-          if ($empty -or $multiline) {
+          if ($notUrlSafe) {
+            Write-Host "::error::Contains a character outside A-Z a-z 0-9 - . _ ~: $($notUrlSafe -join ' ')"
+          }
+          if ($badKey) {
+            Write-Host "::error::Not base64 of exactly 32 bytes: $($badKey -join ' ')"
+          }
+          if ($empty -or $multiline -or $notUrlSafe -or $badKey) {
             exit 1
           }
 
           # the values travel over ssh stdin, so they never appear in a command line or log
-          $content = ($names | ForEach-Object { "${_}=$([Environment]::GetEnvironmentVariable($_))`n" }) -join ''
+          # docker compose reads $ in an .env value as a variable, so every $ is doubled; the tag lines read back above never contain $
+          $content = ($names | ForEach-Object { "${_}=$([Environment]::GetEnvironmentVariable($_).Replace('$', '$$'))`n" }) -join ''
           Invoke-Remote 'umask 077; mkdir -p /opt/aero && cat > /opt/aero/.env.tmp && chmod 600 /opt/aero/.env.tmp && mv /opt/aero/.env.tmp /opt/aero/.env' -Stdin ($utf8.GetBytes($content))
 
       - name: Remove SSH key
