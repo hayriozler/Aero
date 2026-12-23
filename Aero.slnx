@@ -14,6 +14,34 @@
     <File Path="deploy/docker-compose.apps.yml" />
     <File Path="deploy/docker-compose.migrations.yml" />
   </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/deploy.md" />
+    <File Path="docs/Flight-Event-Contract-Examples.md" />
+    <File Path="docs/Flight-Inbound-Message-Examples.md" />
+    <File Path="docs/iata-rp1745-analysis.md" />
+    <File Path="docs/logging.md" />
+    <File Path="docs/Reference-Data-and-Ops-Architecture.md" />
+  </Folder>
+  <Folder Name="/docs/deploy/">
+    <File Path="docs/deploy/cloudflare-tunnels.sh" />
+    <File Path="docs/deploy/postgres-grants.sql" />
+    <File Path="docs/deploy/postgres-one-user.sql" />
+    <File Path="docs/deploy/postgres-roles.sql" />
+    <File Path="docs/deploy/postgres-setup.sh" />
+  </Folder>
+  <Folder Name="/docs/review/">
+    <File Path="docs/review/diagnostics.csv" />
+    <File Path="docs/review/fids-gateway-status.md" />
+    <File Path="docs/review/flight-status.md" />
+    <File Path="docs/review/metadata-review.md" />
+    <File Path="docs/review/REVIEW-REPORT.md" />
+    <File Path="docs/review/scanner-contract.md" />
+    <File Path="docs/review/scanner-tmp-status.md" />
+    <File Path="docs/review/shared-security-status.md" />
+    <File Path="docs/review/structure-status.md" />
+    <File Path="docs/review/switch-existing-fids-db-remove-turkish-and-t1.sql" />
+    <File Path="docs/review/switch-existing-flight-db-to-generic-aircraft.sql" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Aspire/">
     <Project Path="src/Aspire/Aero.AppHost/Aero.AppHost.csproj" />
@@ -81,11 +109,5 @@
     <Project Path="tests/Aero.Scanner.Tests/Aero.Scanner.Tests.csproj" />
     <Project Path="tests/Aero.Shared.Messaging.Tests/Aero.Shared.Messaging.Tests.csproj" />
     <Project Path="tests/Aero.TextMessageParser.Api.Tests/Aero.TextMessageParser.Api.Tests.csproj" />
-  </Folder>
-  <Folder Name="/docs/">
-    <File Path="docs/Flight-Event-Contract-Examples.md" />
-    <File Path="docs/Flight-Inbound-Message-Examples.md" />
-    <File Path="docs/iata-rp1745-analysis.md" />
-    <File Path="docs/Reference-Data-and-Ops-Architecture.md" />
   </Folder>
 </Solution>
