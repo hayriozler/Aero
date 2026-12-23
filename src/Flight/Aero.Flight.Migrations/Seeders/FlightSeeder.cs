@@ -217,7 +217,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
             case ArrivalFlight arrival:
                 if (_rng.Next(2) == 0)
                 {
-                    arrival.FlightUpdateStatus("TD");
+                    arrival.FlightUpdateStatus("LND");
                     arrival.RecordTouchDown(arrival.Sta.AddMinutes(_rng.Next(-5, 10)));
                 }
                 else

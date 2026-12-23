@@ -61,11 +61,11 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
 
         // Flight status chip color in the UI — key is FlightStatus.Color.{code}, value is a MudBlazor
         // Color name. FlightStatus.Color.Default is the fallback for any status code not listed here.
-        await EnsureAsync("FlightStatus.Color.XLD", "Error", "color", ct);
+        await EnsureAsync("FlightStatus.Color.CNL", "Error", "color", ct);
         await EnsureAsync("FlightStatus.Color.DIV", "Error", "color", ct);
-        await EnsureAsync("FlightStatus.Color.TMO", "Warning", "color", ct);
-        await EnsureAsync("FlightStatus.Color.OFF", "Info", "color", ct);
-        await EnsureAsync("FlightStatus.Color.TD", "Info", "color", ct);
+        await EnsureAsync("FlightStatus.Color.EST", "Warning", "color", ct);
+        await EnsureAsync("FlightStatus.Color.AIR", "Info", "color", ct);
+        await EnsureAsync("FlightStatus.Color.LND", "Info", "color", ct);
         await EnsureAsync("FlightStatus.Color.ONB", "Info", "color", ct);
         await EnsureAsync("FlightStatus.Color.OFB", "Info", "color", ct);
         await EnsureAsync("FlightStatus.Color.Default", "Success", "color", ct);

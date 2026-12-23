@@ -200,24 +200,47 @@ public class DataSeedService(
     [
         ("Departure", "SKD", nameof(DepartureFlightStatus.Scheduled)),
         ("Departure", "OFB", nameof(DepartureFlightStatus.Departed)),
-        ("Departure", "OFF", nameof(DepartureFlightStatus.Departed)),
+        ("Departure", "AIR", nameof(DepartureFlightStatus.Departed)),
         ("Departure", "COM", nameof(DepartureFlightStatus.Departed)),
-        ("Departure", "OCC", nameof(DepartureFlightStatus.Departed)),
-        ("Departure", "BIL", nameof(DepartureFlightStatus.Completed)),
-        ("Departure", "XLD", nameof(DepartureFlightStatus.Cancelled)),
+        ("Departure", "INV", nameof(DepartureFlightStatus.Completed)),
+        ("Departure", "CNL", nameof(DepartureFlightStatus.Cancelled)),
         ("Arrival", "SKD", nameof(ArrivalFlightStatus.Scheduled)),
-        ("Arrival", "TMO", nameof(ArrivalFlightStatus.Estimated)),
-        ("Arrival", "TD", nameof(ArrivalFlightStatus.Landed)),
+        ("Arrival", "EST", nameof(ArrivalFlightStatus.Estimated)),
+        ("Arrival", "LND", nameof(ArrivalFlightStatus.Landed)),
         ("Arrival", "ONB", nameof(ArrivalFlightStatus.Arrived)),
         ("Arrival", "COM", nameof(ArrivalFlightStatus.Arrived)),
-        ("Arrival", "OCC", nameof(ArrivalFlightStatus.Arrived)),
-        ("Arrival", "BIL", nameof(ArrivalFlightStatus.Completed)),
-        ("Arrival", "XLD", nameof(ArrivalFlightStatus.Cancelled)),
+        ("Arrival", "INV", nameof(ArrivalFlightStatus.Completed)),
+        ("Arrival", "CNL", nameof(ArrivalFlightStatus.Cancelled)),
         ("Arrival", "DIV", nameof(ArrivalFlightStatus.Diverted)),
     ];
 
+    private static readonly Dictionary<string, string> _renamedFlightStatuses = new()
+    {
+        ["BIL"] = "INV",
+        ["OCC"] = "COM",
+        ["OFF"] = "AIR",
+        ["TMO"] = "EST",
+        ["TD"] = "LND",
+        ["XLD"] = "CNL",
+    };
+
     private async Task SeedFlightStatusMapsAsync()
     {
+        // The flight status codes were renamed (flight_status.csv). A map on an old code moves to the new code with the
+        // target the operator chose; when the new code already has a map, that one stays and the old one goes (OCC was a
+        // copy of COM). The source status is part of the key, so the row is replaced.
+        var rows = await dataContext.FlightStatusMapSet.ToListAsync();
+        foreach (var old in rows)
+        {
+            if (!_renamedFlightStatuses.TryGetValue(old.SourceStatus, out var newCode))
+                continue;
+
+            dataContext.FlightStatusMapSet.Remove(old);
+            if (!rows.Any(m => m.Direction == old.Direction && m.SourceStatus == newCode))
+                dataContext.FlightStatusMapSet.Add(FlightStatusMap.Create(old.Direction, newCode, old.TargetStatus));
+        }
+        await dataContext.SaveChangesAsync();
+
         var existing = (await dataContext.FlightStatusMapSet.Select(m => new { m.Direction, m.SourceStatus }).ToListAsync())
             .Select(m => (m.Direction, m.SourceStatus)).ToHashSet();
         foreach (var (direction, source, target) in _flightStatusMaps)
@@ -226,9 +249,9 @@ public class DataSeedService(
                 dataContext.FlightStatusMapSet.Add(FlightStatusMap.Create(direction, source, target));
         }
 
-        // BIL (the whole process is over) was first seeded as Departed/Arrived; it now has its own status.
+        // INV (the whole process is over) was first seeded as Departed/Arrived; it now has its own status.
         var billing = await dataContext.FlightStatusMapSet
-            .Where(m => m.SourceStatus == "BIL" && (m.TargetStatus == nameof(DepartureFlightStatus.Departed) || m.TargetStatus == nameof(ArrivalFlightStatus.Arrived)))
+            .Where(m => m.SourceStatus == "INV" && (m.TargetStatus == nameof(DepartureFlightStatus.Departed) || m.TargetStatus == nameof(ArrivalFlightStatus.Arrived)))
             .ToListAsync();
         foreach (var map in billing)
             map.Update(nameof(DepartureFlightStatus.Completed));

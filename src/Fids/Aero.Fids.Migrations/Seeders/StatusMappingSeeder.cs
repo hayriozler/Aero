@@ -11,22 +11,20 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
     [
         // flight_status.csv — direction-agnostic codes.
         (StatusMappingDimensions.Flight, null, "SKD", InternalFlightStatuses.Scheduled),
-        (StatusMappingDimensions.Flight, null, "TMO", InternalFlightStatuses.Scheduled),
+        (StatusMappingDimensions.Flight, null, "EST", InternalFlightStatuses.Scheduled),
         (StatusMappingDimensions.Flight, null, "OFB", InternalFlightStatuses.Departed),
-        (StatusMappingDimensions.Flight, null, "OFF", InternalFlightStatuses.Departed),
-        (StatusMappingDimensions.Flight, null, "TD", InternalFlightStatuses.Landed),
+        (StatusMappingDimensions.Flight, null, "AIR", InternalFlightStatuses.Departed),
+        (StatusMappingDimensions.Flight, null, "LND", InternalFlightStatuses.Landed),
         (StatusMappingDimensions.Flight, null, "ONB", InternalFlightStatuses.Landed),
-        (StatusMappingDimensions.Flight, null, "XLD", InternalFlightStatuses.Cancelled),
+        (StatusMappingDimensions.Flight, null, "CNL", InternalFlightStatuses.Cancelled),
         (StatusMappingDimensions.Flight, null, "DIV", InternalFlightStatuses.Diverted),
 
         // flight_status.csv — "the whole process is over" codes mean a different internal status
         // depending on direction (departed vs. landed).
         (StatusMappingDimensions.Flight, "Departure", "COM", InternalFlightStatuses.Departed),
-        (StatusMappingDimensions.Flight, "Departure", "OCC", InternalFlightStatuses.Departed),
-        (StatusMappingDimensions.Flight, "Departure", "BIL", InternalFlightStatuses.Completed),
+        (StatusMappingDimensions.Flight, "Departure", "INV", InternalFlightStatuses.Completed),
         (StatusMappingDimensions.Flight, "Arrival", "COM", InternalFlightStatuses.Landed),
-        (StatusMappingDimensions.Flight, "Arrival", "OCC", InternalFlightStatuses.Landed),
-        (StatusMappingDimensions.Flight, "Arrival", "BIL", InternalFlightStatuses.Completed),
+        (StatusMappingDimensions.Flight, "Arrival", "INV", InternalFlightStatuses.Completed),
 
         // gate_statuses.csv — codes flagged is_open/is_close, plus Available/Assigned/Out of Service, which are
         // "not open" rather than an unknown state. Boarding and FinalCall are left for the tenant to decide.
@@ -57,6 +55,16 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
         (StatusMappingDimensions.Belt, "Departure", "X", InternalResourceStatuses.Closed),
     ];
 
+    private static readonly Dictionary<string, string> _renamedFlightStatuses = new()
+    {
+        ["BIL"] = "INV",
+        ["OCC"] = "COM",
+        ["OFF"] = "AIR",
+        ["TMO"] = "EST",
+        ["TD"] = "LND",
+        ["XLD"] = "CNL",
+    };
+
     public async Task SeedAsync(CancellationToken ct)
     {
         // Per-row rather than "table empty" — mirrors FieldMappingSeeder — so a default added later
@@ -77,9 +85,29 @@ internal sealed partial class StatusMappingSeeder(FidsDbContext db, ILogger<Stat
         if (bothBelts.Count > 0)
             await db.SaveChangesAsync(ct);
 
-        // BIL (billing: the whole process is over) used to be seeded as Departed/Landed; it now has its own status.
+        // The flight status codes were renamed (flight_status.csv). A mapping on an old code moves to the new code with the
+        // meaning the tenant gave it; when the new code already has a mapping, that one stays and the old one goes (OCC
+        // was a copy of COM).
+        var flightRows = await db.StatusMappingSet.Where(m => m.Dimension == StatusMappingDimensions.Flight).ToListAsync(ct);
+        var renamed = false;
+        var taken = flightRows.Select(m => (m.FlightType, m.ExternalValue.ToUpperInvariant())).ToHashSet();
+        foreach (var old in flightRows)
+        {
+            if (!_renamedFlightStatuses.TryGetValue(old.ExternalValue.Trim().ToUpperInvariant(), out var newCode))
+                continue;
+
+            db.StatusMappingSet.Remove(old);
+            if (taken.Add((old.FlightType, newCode)))
+                db.StatusMappingSet.Add(StatusMapping.Create(old.Dimension, old.FlightType, newCode, old.InternalValue));
+            renamed = true;
+        }
+
+        if (renamed)
+            await db.SaveChangesAsync(ct);
+
+        // INV (invoiced: the whole process is over) used to be seeded as Departed/Landed; it now has its own status.
         var billing = await db.StatusMappingSet
-            .Where(m => m.Dimension == StatusMappingDimensions.Flight && m.ExternalValue == "BIL"
+            .Where(m => m.Dimension == StatusMappingDimensions.Flight && m.ExternalValue == "INV"
                 && (m.InternalValue == InternalFlightStatuses.Departed || m.InternalValue == InternalFlightStatuses.Landed))
             .ToListAsync(ct);
         foreach (var mapping in billing)
