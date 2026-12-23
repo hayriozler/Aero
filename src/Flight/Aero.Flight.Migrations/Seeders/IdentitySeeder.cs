@@ -28,7 +28,7 @@ internal sealed partial class IdentitySeeder(
 
         await EnsurePermissionCatalogAsync(ct);
         await AssignPermissionsAsync(adminRole, _allPermissions.Select(p => p.Code), ct);
-        await AssignPermissionsAsync(viewAllRole, [FlightPermissions.MetadataView, FlightPermissions.FlightView, FlightPermissions.SeasonalFlightScheduleView], ct);
+        await AssignPermissionsAsync(viewAllRole, [FlightPermissions.MetadataView, FlightPermissions.FlightView, FlightPermissions.SeasonalFlightScheduleView, FlightPermissions.RuleView], ct);
         await AssignPermissionsAsync(writeRole, [FlightPermissions.MetadataView, FlightPermissions.MetadataCreate, FlightPermissions.MetadataUpdate], ct);
         await AssignPermissionsAsync(fidsServiceRole, [FlightPermissions.FlightView, FlightPermissions.MetadataView], ct);
         await AssignPermissionsAsync(scannerServiceRole, [FlightPermissions.FlightView, FlightPermissions.MetadataView], ct);

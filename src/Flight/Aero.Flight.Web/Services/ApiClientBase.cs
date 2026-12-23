@@ -10,6 +10,8 @@ public abstract class ApiClientBase(HttpClient httpClient, IHttpContextAccessor 
 {
     protected static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    public const string ForbiddenMessage = "You do not have permission to do this.";
+
     protected HttpClient Http => httpClient;
 
     // Prefixes the tenant segment (from the auth cookie) and attaches the bearer token.
@@ -41,6 +43,9 @@ public abstract class ApiClientBase(HttpClient httpClient, IHttpContextAccessor 
         {
             messages = [];
         }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+            messages = [ForbiddenMessage];
 
         if (messages.Count == 0)
             messages.Add($"Request failed with status {(int)response.StatusCode}.");

@@ -10,6 +10,7 @@ public static class FlightPermissions
     public const string FlightWrite = "flight.write";
     public const string SeasonalFlightScheduleView = "seasonalflightschedule.view";
     public const string SeasonalFlightScheduleWrite = "seasonalflightschedule.write";
+    public const string RuleView = "rule.view";
     public const string RuleManage = "rule.manage";
     public const string SettingsManage = "settings.manage";
     public static readonly IReadOnlyList<(string Code, string Description)> All =
@@ -22,6 +23,7 @@ public static class FlightPermissions
         (FlightWrite, "Create and update flights"),
         (SeasonalFlightScheduleView, "View seasonal flight schedules"),
         (SeasonalFlightScheduleWrite, "Create and update seasonal flight schedules"),
+        (RuleView, "View rules"),
         (RuleManage, "Manage rules"),
         (SettingsManage, "View and change system settings"),
     ];

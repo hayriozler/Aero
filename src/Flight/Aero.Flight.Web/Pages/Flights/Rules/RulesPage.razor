@@ -16,9 +16,12 @@
         <MudTooltip Text="Refresh">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadRulesAsync" />
         </MudTooltip>
+        @if (_canManage)
+        {
         <MudTooltip Text="Add New">
             <MudIconButton Icon="@Icons.Material.Filled.Add" Color="Color.Primary" OnClick="OpenCreateAsync" />
         </MudTooltip>
+        }
     </div>
 </div>
 
@@ -37,17 +40,26 @@
         </TemplateColumn>
         <TemplateColumn Title="Enabled" Sortable="false">
             <CellTemplate>
-                <MudSwitch T="bool" Value="@context.Item.IsEnabled" Color="Color.Primary"
+                <MudSwitch T="bool" Value="@context.Item.IsEnabled" Color="Color.Primary" ReadOnly="@(!_canManage)" Disabled="@(!_canManage)"
                            ValueChanged="@(v => ToggleEnabledAsync(context.Item, v))" />
             </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
             <CellTemplate>
-                <MudTooltip Text="Copy">
-                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => OpenCopyAsync(context.Item))" />
-                </MudTooltip>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                @if (_canManage)
+                {
+                    <MudTooltip Text="Copy">
+                        <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => OpenCopyAsync(context.Item))" />
+                    </MudTooltip>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                }
+                else
+                {
+                    <MudTooltip Text="View">
+                        <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
+                    </MudTooltip>
+                }
             </CellTemplate>
         </TemplateColumn>
     </Columns>
@@ -64,8 +76,21 @@
 
     private List<RuleResponse> _rules = [];
     private bool _loading;
+    private bool _canManage;
 
-    protected override async Task OnInitializedAsync() => await LoadRulesAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _canManage = await Client.CanManageAsync();
+        }
+        catch (Exception)
+        {
+            _canManage = false;
+        }
+
+        await LoadRulesAsync();
+    }
 
     private async Task LoadRulesAsync()
     {
@@ -120,8 +145,8 @@
 
     private async Task OpenEditAsync(RuleResponse rule)
     {
-        var parameters = new DialogParameters<RuleEditDialog> { { x => x.Existing, rule } };
-        var dialog = await DialogService.ShowAsync<RuleEditDialog>($"Edit Rule '{rule.Name}'", parameters, DialogOptions);
+        var parameters = new DialogParameters<RuleEditDialog> { { x => x.Existing, rule }, { x => x.ReadOnly, !_canManage } };
+        var dialog = await DialogService.ShowAsync<RuleEditDialog>(_canManage ? $"Edit Rule '{rule.Name}'" : $"Rule '{rule.Name}'", parameters, DialogOptions);
         var result = await dialog.Result;
         if (result is { Canceled: false })
             await LoadRulesAsync();

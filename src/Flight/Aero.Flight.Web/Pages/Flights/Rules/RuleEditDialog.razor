@@ -17,6 +17,7 @@
                 <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
             }
 
+            <div inert="@ReadOnly">
             <MudForm @ref="_form">
                 <MudText Typo="Typo.subtitle1" Class="mb-2">Rule Details</MudText>
                 <MudGrid Spacing="3" Class="mb-4">
@@ -178,6 +179,7 @@
                     </MudGrid>
                 }
             </MudForm>
+            </div>
         }
     </DialogContent>
     <DialogActions>
@@ -188,7 +190,7 @@
         {
             <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" Class="mx-2" />
         }
-        else
+        else if (!ReadOnly)
         {
             <MudTooltip Text="@(IsEdit ? "Save Changes" : "Create")">
                 <MudIconButton Icon="@Icons.Material.Filled.Save" Color="Color.Primary" OnClick="SubmitAsync" Disabled="@(_metadata is null)" />
@@ -212,6 +214,9 @@
 
     [Parameter]
     public RuleResponse? CopyFrom { get; set; }
+
+    [Parameter]
+    public bool ReadOnly { get; set; }
 
     private bool IsEdit => Existing is not null;
 

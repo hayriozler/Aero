@@ -98,6 +98,7 @@ tenant.MapAuthEndpoints();
 tenant.MapClientTokenEndpoint();
 tenant.MapIdentityUserEndpoints();
 tenant.MapRoleEndpoints();
+tenant.MapMyPermissionEndpoints();
 tenant.MapMetadataEndpoints();
 tenant.MapAirlineContactEndpoints();
 tenant.MapAirlineLogoEndpoints();
