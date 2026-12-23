@@ -137,11 +137,10 @@ jobs:
 
           $include = @()
           foreach ($service in $services) {
-            $name, $dockerfile, $changed = $service
-            if ($env:EVENT_NAME -ne 'pull_request' -or $changed -eq 'true') {
-              $include += [ordered]@{ name = $name; dockerfile = $dockerfile }
-              Write-Host "Added service: $name"
-              Write-Host "Dockerfile: $dockerfile"
+            if ($env:EVENT_NAME -ne 'pull_request' -or $service.changed -eq 'true') {
+              $include += [ordered]@{ name = $service.name; dockerfile = $service.dockerfile }
+              Write-Host "Added service: $($service.name)"
+              Write-Host "Dockerfile: $($service.dockerfile)"
             }
           }
 
@@ -316,7 +315,7 @@ jobs:
           $built = if ($env:MATRIX) { @((ConvertFrom-Json $env:MATRIX).include.name) } else { @() } # empty when an image tag was given
           $tags = @()
           $noTag = @()
-          foreach ($service in 'GATEWAY', 'FLIGHTAPI', 'FLIGHTWEB', 'FIDSWEB', 'TENANTMIGRATIONS', 'FLIGHTMIGRATIONS', 'FIDSMIGRATIONS') {
+          foreach ($service in @('GATEWAY', 'FLIGHTAPI', 'FLIGHTWEB', 'FIDSWEB', 'TENANTMIGRATIONS', 'FLIGHTMIGRATIONS', 'FIDSMIGRATIONS')) {
             $tagName = "${service}_TAG"
             $tags += $tagName
             if ($env:INPUT_TAG -or $built -contains $service.ToLowerInvariant()) {
