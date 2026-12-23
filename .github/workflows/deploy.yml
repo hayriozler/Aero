@@ -551,7 +551,7 @@ jobs:
             $output
           }
 
-          # only this compose project: its containers, network and the three images
+          # only this compose project: its containers, network and the three images, CLEAN UP migrations
           Invoke-Remote 'docker compose -p aero-migrations -f /opt/aero/docker-compose.migrations.yml --env-file /opt/aero/.env down --rmi all --remove-orphans'
 
           $left = (Invoke-Remote "docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E -- '-(tenant|flight|fids)migrations:' || true" -Capture).Trim()
