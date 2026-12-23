@@ -28,6 +28,7 @@
     <File Path="docs/deploy/postgres-one-user.sql" />
     <File Path="docs/deploy/postgres-roles.sql" />
     <File Path="docs/deploy/postgres-setup.sh" />
+    <File Path="docs/deploy/zma-sample-data.sql" />
   </Folder>
   <Folder Name="/docs/review/">
     <File Path="docs/review/diagnostics.csv" />
