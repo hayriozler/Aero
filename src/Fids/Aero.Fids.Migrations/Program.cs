@@ -6,14 +6,12 @@ using Aero.Shared.Application.Services;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Services;
-using Aero.Shared.Infrastructure.Tenancy;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -69,8 +67,6 @@ foreach (var tenant in tenants)
     var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
     logger.LogInformation("Tenant {TenantId}: applying {Count} migration(s).", tenant.Id, pending.Count);
     await db.Database.MigrateAsync(ct);
-    await RuntimeRoleGrants.ApplyAsync((NpgsqlConnection)db.Database.GetDbConnection(), builder.Configuration, "Fids",
-        ["public"], "public.\"MigrationHistory\"", logger, ct);
 
     await services.GetRequiredService<FidsIdentitySeeder>().SeedAsync(ct);
     await services.GetRequiredService<FieldMappingSeeder>().SeedAsync(ct);
