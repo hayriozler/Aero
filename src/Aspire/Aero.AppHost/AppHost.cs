@@ -54,7 +54,7 @@ var textMessageParserMigrations = builder.AddDotnetProject(
     .WaitFor(postgres)
     .WithReference(tenantDb)
     .WaitFor(tenantDb)
-    .WaitFor(tenantMigrations);
+    .WaitForCompletion(tenantMigrations);
 
 // It publishes the parsed events to RabbitMQ. It starts and accepts messages without the broker; the events wait in its database.
 var textMessageParserApi = builder.AddDotnetProject(
@@ -88,15 +88,17 @@ var flightApi = builder.AddDotnetProject("flight-api",
     .WithEnvironment("Jwt__Key", flightJwtKey)
     .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
     .WaitForCompletion(tenantMigrations)
-    .WaitForCompletion(flightMigrations);
+    .WaitForCompletion(flightMigrations)
+    .WithHttpHealthCheck("/health");
 
 // Components reach the Flight API through the gateway, not directly. The gateway is declared here and gets its other
-// routes (fids-service, scanner-api) below. It waits only for the Flight API, so FIDS referencing it is not a cycle.
+// routes (fids-service, scanner-api) below. It waits only for the Flight API and the Scanner API, not for FIDS, so FIDS referencing it is not a cycle.
 var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
     .WithReference(flightApi)
     .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
     .WithReference(textMessageParserApi)
-    .WaitFor(flightApi);
+    .WaitFor(flightApi)
+    .WithHttpHealthCheck("/health");
 
 builder.AddDotnetProject("flight-web", "../../Flight/Aero.Flight.Web/Aero.Flight.Web.csproj")
     .WithReference(gateway)
@@ -144,7 +146,7 @@ var scannerApi = builder.AddDotnetProject(
 
 // The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and the baggage and flight events of the
 // Text Message Parser (RabbitMQ) go into the BRS database.
-// It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API (it reaches the Flight API through the gateway, which it does not wait for) and starts without them.
+// It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API (it reaches the Flight API through the gateway, which it waits for) and starts without them.
 builder.AddDotnetProject(
         "scanner-data-exchange",
         "../../Scanner/Aero.Scanner.DataExchange/Aero.Scanner.DataExchange.csproj")
@@ -153,6 +155,7 @@ builder.AddDotnetProject(
     .WithReference(gateway)
     .WithEnvironment("FlightApi__ClientSecret", scannerClientSecret)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
+    .WaitFor(gateway)
     .WaitForCompletion(scannerMigrations);
 
 gateway
