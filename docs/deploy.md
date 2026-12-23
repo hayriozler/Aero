@@ -188,8 +188,8 @@ later, `docs/deploy/postgres-roles.sql`, `postgres-grants.sql` and `postgres-set
 
 ## Quick Cloudflare tunnels (testing)
 
-The apps listen only on `127.0.0.1` (gateway 18080, Flight Web 18081, FIDS Web 18082). To reach them from outside without a
-reverse proxy, `docs/deploy/cloudflare-tunnels.sh` starts one Cloudflare quick tunnel per port. It needs no account, no login
+Only Flight Web (18081) and FIDS Web (18082) are meant to be reachable from outside; the gateway (18080) and the APIs stay private on `127.0.0.1`. To reach the two web apps without a
+reverse proxy, `docs/deploy/cloudflare-tunnels.sh` starts one Cloudflare quick tunnel per web app. It needs no account, no login
 and no service; every tunnel gets a random `https://....trycloudflare.com` address that changes at each start. For testing, not
 for production (for a fixed hostname use a named tunnel with a token from the Cloudflare dashboard).
 
@@ -197,11 +197,11 @@ for production (for a fixed hostname use a named tunnel with a token from the Cl
    `scp docs/deploy/cloudflare-tunnels.sh <user>@<server>:~/`
 2. Install the `cloudflared` binary once. It is downloaded into `~/aero-tunnels` (override with `TUNNEL_DIR`); nothing else is installed:
    `sh cloudflare-tunnels.sh install`
-3. Start the three tunnels (in the background) and print the addresses:
+3. Start the two tunnels (in the background) and print the addresses:
    `sh cloudflare-tunnels.sh start`
 4. Later: `sh cloudflare-tunnels.sh urls` (addresses), `status`, and `stop` (stops only the tunnels this script started).
 
-Other ports: set `GATEWAY_PORT`, `FLIGHTWEB_PORT` and `FIDSWEB_PORT` for the command, for example
+Other ports: set `FLIGHTWEB_PORT` and `FIDSWEB_PORT` for the command, for example
 `FLIGHTWEB_PORT=18091 sh cloudflare-tunnels.sh start`. The tunnels stop when the server restarts; start them again.
 A single tunnel by hand: `~/aero-tunnels/cloudflared tunnel --url http://127.0.0.1:18081`.
 

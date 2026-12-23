@@ -1,5 +1,6 @@
 #!/bin/sh
-# Quick Cloudflare tunnels for the three Aero ports on the server. No account, no login, no service: every tunnel gets a
+# Quick Cloudflare tunnels for the two Aero web ports on the server (Flight Web and FIDS Web; the gateway stays private).
+# No account, no login, no service: every tunnel gets a
 # random https://....trycloudflare.com address that changes at each start. For testing, not for production.
 #
 #   cloudflare-tunnels.sh install   download the cloudflared binary into the work folder (once)
@@ -8,18 +9,17 @@
 #   cloudflare-tunnels.sh status    show which tunnels are running
 #   cloudflare-tunnels.sh stop      stop the tunnels started by this script (nothing else)
 #
-# Ports (the apps compose file publishes them on 127.0.0.1): override with GATEWAY_PORT, FLIGHTWEB_PORT, FIDSWEB_PORT.
+# Ports (the apps compose file publishes them on 127.0.0.1): override with FLIGHTWEB_PORT, FIDSWEB_PORT.
 # Work folder (binary, logs, pid files): TUNNEL_DIR, default $HOME/aero-tunnels.
 set -eu
 
 dir=${TUNNEL_DIR:-$HOME/aero-tunnels}
 bin=$dir/cloudflared
-gateway_port=${GATEWAY_PORT:-18080}
 flightweb_port=${FLIGHTWEB_PORT:-18081}
 fidsweb_port=${FIDSWEB_PORT:-18082}
 
 # name:port
-apps="flight-web:$flightweb_port fids-web:$fidsweb_port gateway:$gateway_port"
+apps="flight-web:$flightweb_port fids-web:$fidsweb_port"
 
 install_binary() {
   if [ -x "$bin" ]; then
