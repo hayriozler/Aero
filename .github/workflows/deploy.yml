@@ -564,3 +564,157 @@ jobs:
       - name: Remove SSH key
         if: ${{ always() }}
         run: Remove-Item -Force -ErrorAction SilentlyContinue "$env:RUNNER_TEMP/deploy_key", "$env:RUNNER_TEMP/known_hosts"
+
+  apps:
+    name: Start apps on server
+    needs: [changes, env-file, migrate]
+    # migrate is skipped when no migration image was built, that must not skip the apps; env-file must have succeeded
+    if: ${{ !cancelled() && !failure() && needs.env-file.result == 'success' && github.event_name != 'pull_request' }}
+
+    runs-on: ubuntu-latest
+    environment: Prd
+
+    defaults:
+      run:
+        shell: pwsh # every run step in this job is PowerShell, the only bash is the script sent to the server
+
+    permissions:
+      contents: read
+      packages: read
+
+    env:
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_PORT: ${{ vars.SSH_PORT }}
+      SSH_USER: ${{ vars.SSH_USER }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $missing = @()
+          if (-not $env:SSH_PRIVATE_KEY) { $missing += 'SSH_PRIVATE_KEY' }
+          if (-not $env:SSH_HOST) { $missing += 'SSH_HOST' }
+          if (-not $env:SSH_USER) { $missing += 'SSH_USER' }
+          if ($missing) {
+            Write-Host "::error::Missing in environment Prd: $($missing -join ' ')"
+            exit 1
+          }
+
+          $utf8 = [Text.UTF8Encoding]::new($false) # no BOM
+          $key = "$env:RUNNER_TEMP/deploy_key"
+          install -m 600 /dev/null $key
+          if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+          [IO.File]::WriteAllText($key, "$env:SSH_PRIVATE_KEY`n", $utf8)
+
+          # trust the host key on first connect
+          $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+          $scan = @(ssh-keyscan -p $port $env:SSH_HOST)
+          if ($LASTEXITCODE -ne 0) { throw 'ssh-keyscan failed' }
+          if ($scan.Count -eq 0) {
+            Write-Host "::error::ssh-keyscan found no host key for SSH_HOST"
+            exit 1
+          }
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/known_hosts", ($scan -join "`n") + "`n", $utf8)
+
+      - name: Copy compose file
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # ssh as a process: stdin goes out as raw bytes (LF, no BOM) and a failed ssh throws
+          function Invoke-Remote([string]$Command, [byte[]]$Stdin, [switch]$Capture) {
+            $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+            $psi = [Diagnostics.ProcessStartInfo]::new('ssh')
+            foreach ($arg in '-i', "$env:RUNNER_TEMP/deploy_key", '-p', $port,
+                '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+                '-o', "UserKnownHostsFile=$env:RUNNER_TEMP/known_hosts",
+                "$env:SSH_USER@$env:SSH_HOST", $Command) {
+              $psi.ArgumentList.Add($arg)
+            }
+            $psi.RedirectStandardInput = $null -ne $Stdin
+            $psi.RedirectStandardOutput = $Capture.IsPresent
+            $process = [Diagnostics.Process]::Start($psi)
+            if ($null -ne $Stdin) {
+              $process.StandardInput.BaseStream.Write($Stdin, 0, $Stdin.Length)
+              $process.StandardInput.Close()
+            }
+            $output = if ($Capture) { $process.StandardOutput.ReadToEnd() }
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) { throw "ssh exited with code $($process.ExitCode)" }
+            $output
+          }
+
+          $compose = [IO.File]::ReadAllBytes("$env:GITHUB_WORKSPACE/deploy/docker-compose.apps.yml")
+          Invoke-Remote 'mkdir -p /opt/aero && cat > /opt/aero/docker-compose.apps.yml.tmp && mv /opt/aero/docker-compose.apps.yml.tmp /opt/aero/docker-compose.apps.yml' -Stdin $compose
+
+      - name: Start apps
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # ssh as a process: stdin goes out as raw bytes (LF, no BOM) and a failed ssh throws
+          function Invoke-Remote([string]$Command, [byte[]]$Stdin, [switch]$Capture) {
+            $port = if ($env:SSH_PORT) { $env:SSH_PORT } else { '22' }
+            $psi = [Diagnostics.ProcessStartInfo]::new('ssh')
+            foreach ($arg in '-i', "$env:RUNNER_TEMP/deploy_key", '-p', $port,
+                '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+                '-o', "UserKnownHostsFile=$env:RUNNER_TEMP/known_hosts",
+                "$env:SSH_USER@$env:SSH_HOST", $Command) {
+              $psi.ArgumentList.Add($arg)
+            }
+            $psi.RedirectStandardInput = $null -ne $Stdin
+            $psi.RedirectStandardOutput = $Capture.IsPresent
+            $process = [Diagnostics.Process]::Start($psi)
+            if ($null -ne $Stdin) {
+              $process.StandardInput.BaseStream.Write($Stdin, 0, $Stdin.Length)
+              $process.StandardInput.Close()
+            }
+            $output = if ($Capture) { $process.StandardOutput.ReadToEnd() }
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) { throw "ssh exited with code $($process.ExitCode)" }
+            $output
+          }
+
+          # single-quote a value for the remote shell
+          function ConvertTo-ShellQuoted([string]$Value) { "'" + $Value.Replace("'", "'\''") + "'" }
+
+          # runs on the server (bash), $1 is the ghcr.io user and the token arrives on stdin
+          $remoteScript = @'
+          set -euo pipefail
+          # throwaway docker config, so the token is never stored on the server
+          export DOCKER_CONFIG=$(mktemp -d)
+          trap 'docker logout ghcr.io || true; rm -rf "$DOCKER_CONFIG"' EXIT
+          compose() {
+            docker compose -p aero -f /opt/aero/docker-compose.apps.yml --env-file /opt/aero/.env "$@"
+          }
+
+          docker login ghcr.io -u "$1" --password-stdin
+          compose pull
+
+          # up waits for the health checks (rabbitmq, flight-api, gateway, then the web apps)
+          failed=0
+          compose up -d --wait --wait-timeout 300 || failed=1
+          compose ps -a
+
+          # on failure show the last lines of every service that is not running or not healthy
+          if [[ "$failed" != 0 ]]; then
+            while read -r service state health; do
+              if [[ "$state" != running || "$health" == unhealthy || "$health" == starting ]]; then
+                echo "::error::$service is $state ${health:-without health check}"
+                compose logs --tail 40 "$service" 2>&1 || true
+              fi
+            done < <(compose ps -a --format '{{.Service}} {{.State}} {{.Health}}')
+          fi
+          exit "$failed"
+          '@
+
+          $token = [Text.UTF8Encoding]::new($false).GetBytes($env:GITHUB_TOKEN)
+          Invoke-Remote "bash -c $(ConvertTo-ShellQuoted $remoteScript) _ $(ConvertTo-ShellQuoted $env:GITHUB_ACTOR)" -Stdin $token
+
+      - name: Remove SSH key
+        if: ${{ always() }}
+        run: Remove-Item -Force -ErrorAction SilentlyContinue "$env:RUNNER_TEMP/deploy_key", "$env:RUNNER_TEMP/known_hosts"
