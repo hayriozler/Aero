@@ -9,12 +9,14 @@ using Aero.Shared.Application.Persistence;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Aero.Shared.Infrastructure.Services;
+using Aero.Shared.Infrastructure.Tenancy;
 using Aero.Shared.WebUtilities.DependencyInjections;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Configuration.AddMigrationSources(args);
@@ -88,6 +90,9 @@ foreach (var tenant in tenants)
     logger.LogInformation("Migrating and seeding tenant {TenantId}...", tenant.Id);
     await CountryTypeBackfill.RunBeforeAsync(db, logger, ct);
     await db.Database.MigrateAsync(ct);
+    // The model schemas, plus public where the sequences and the history table are.
+    await RuntimeRoleGrants.ApplyAsync((NpgsqlConnection)db.Database.GetDbConnection(), builder.Configuration, "Flight",
+        ["audits", "identity", "metadata", "ops", "public"], "public.\"MigrationsHistory\"", logger, ct);
 
     await services.GetRequiredService<IdentitySeeder>().SeedAsync(ct);
     await services.GetRequiredService<ResourceSeeder>().SeedAsync(ct);
