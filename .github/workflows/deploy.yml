@@ -137,10 +137,11 @@ jobs:
 
           $include = @()
           foreach ($service in $services) {
-            if ($env:EVENT_NAME -ne 'pull_request' -or $service.changed -eq 'true') {
-              $include += [ordered]@{ name = $service.name; dockerfile = $service.dockerfile }
-              Write-Host "Added service: $($service.name)"
-              Write-Host "Dockerfile: $($service.dockerfile)"
+            $name, $dockerfile, $changed = $service
+            if ($env:EVENT_NAME -ne 'pull_request' -or $changed -eq 'true') {
+              $include += [ordered]@{ name = $name; dockerfile = $dockerfile }
+              Write-Host "Added service: $name"
+              Write-Host "Dockerfile: $dockerfile"
             }
           }
 
