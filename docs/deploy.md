@@ -73,6 +73,16 @@ connection strings); `TENANCY_ENCRYPTION_KEY` is base64. The workflow checks thi
 | `FIDS_CLIENT_SECRET` | `openssl rand -hex 24` | client apps; the tenant migrations store the hash |
 | `GATEWAY_SHARED_SECRET` | `openssl rand -hex 24` | `Gateway__SharedSecret`: sent by the gateway, checked by flight-api |
 
+**RabbitMQ user and password: letters, digits and `- . _ ~` only.** The apps compose file builds
+`amqp://user:password@rabbitmq:5672` from them, so characters such as `@ : / % # ? $ * +` or a space break the address
+(the apps crash with "Invalid URI: Invalid port specified") or are read wrongly in `.env`. The `Write .env on server` job
+checks this and fails with the name of the setting, never the value. Generate a password that always passes:
+`openssl rand -hex 24`, or in PowerShell
+`$c='abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $b=New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); Set-Clipboard (-join ($b | % { $c[$_ % $c.Length] }))`.
+RabbitMQ keeps the user in its data volume and applies `RABBITMQ_USER` / `RABBITMQ_PASSWORD` only when the volume is
+created. After changing them, stop the project and remove the volume (`docker compose -p aero -f /opt/aero/docker-compose.apps.yml
+--env-file /opt/aero/.env down`, then `docker volume rm aero_rabbitmq-data`) and re-run all jobs.
+
 `GITHUB_TOKEN` (automatic) pushes the images and, during the deployment only, lets the server pull them. In the repository
 settings, Actions → General, workflow permissions can stay "read".
 
@@ -175,6 +185,25 @@ migrations rewrite the stored strings on every run and the services restart with
 read the catalog and decrypt the other connection strings with the shared `TENANCY_ENCRYPTION_KEY`. If you want a restricted role per service
 later, `docs/deploy/postgres-roles.sql`, `postgres-grants.sql` and `postgres-setup.sh` are examples; the compose file would need the
 `Migrator__*` and `Tenancy__DatabaseUsers__*` settings (see `DatabaseCredentials.cs`).
+
+## Quick Cloudflare tunnels (testing)
+
+The apps listen only on `127.0.0.1` (gateway 18080, Flight Web 18081, FIDS Web 18082). To reach them from outside without a
+reverse proxy, `docs/deploy/cloudflare-tunnels.sh` starts one Cloudflare quick tunnel per port. It needs no account, no login
+and no service; every tunnel gets a random `https://....trycloudflare.com` address that changes at each start. For testing, not
+for production (for a fixed hostname use a named tunnel with a token from the Cloudflare dashboard).
+
+1. Copy the script to the server (it must have LF line endings; if a Windows copy fails with `\r`, run `sed -i 's/\r$//' cloudflare-tunnels.sh`):
+   `scp docs/deploy/cloudflare-tunnels.sh <user>@<server>:~/`
+2. Install the `cloudflared` binary once. It is downloaded into `~/aero-tunnels` (override with `TUNNEL_DIR`); nothing else is installed:
+   `sh cloudflare-tunnels.sh install`
+3. Start the three tunnels (in the background) and print the addresses:
+   `sh cloudflare-tunnels.sh start`
+4. Later: `sh cloudflare-tunnels.sh urls` (addresses), `status`, and `stop` (stops only the tunnels this script started).
+
+Other ports: set `GATEWAY_PORT`, `FLIGHTWEB_PORT` and `FIDSWEB_PORT` for the command, for example
+`FLIGHTWEB_PORT=18091 sh cloudflare-tunnels.sh start`. The tunnels stop when the server restarts; start them again.
+A single tunnel by hand: `~/aero-tunnels/cloudflared tunnel --url http://127.0.0.1:18081`.
 
 ## Backup
 
