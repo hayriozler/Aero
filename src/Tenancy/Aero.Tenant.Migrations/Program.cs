@@ -30,7 +30,6 @@ using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
 
 var db = host.Services.GetRequiredService<TenantDbContext>();
-await MigrationHistoryUpgrade.RunAsync(db);
 
 var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
 if (pending.Count != 0)
@@ -91,7 +90,7 @@ return 0;
 
 async Task UpsertAirportAsync(string tenantId, string name, string timeZone)
 {
-    string Database(string suffix, string interfaceName) => Aero.Shared.Infrastructure.Tenancy.DatabaseCredentials.ForInterface(new NpgsqlConnectionStringBuilder(tenantConnectionString) { Database = $"{tenantId}_{suffix}" }.ConnectionString, builder.Configuration, interfaceName);
+    string Database(string suffix, string interfaceName) => DatabaseCredentials.ForInterface(new NpgsqlConnectionStringBuilder(tenantConnectionString) { Database = $"{tenantId}_{suffix}" }.ConnectionString, builder.Configuration, interfaceName);
 
     if (!await timezones.ExistsAsync(timeZone))
         throw new InvalidOperationException($"Tenant {tenantId}: time zone '{timeZone}' is not in the Timezone table.");

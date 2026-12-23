@@ -12,15 +12,15 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Aero.Tenant.Migrations.Migrations;
 
 [DbContext(typeof(TenantDbContext))]
-[Migration("20261205111048_TimezoneCatalog")]
-partial class _20261205111048_TimezoneCatalog
+[Migration("20261222170854_Initial")]
+partial class _20261222170854_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");

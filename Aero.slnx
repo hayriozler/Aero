@@ -6,13 +6,11 @@
     <File Path="CLAUDE.md" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
-    <File Path="docker-compose.yml" />
     <File Path="global.json" />
     <File Path="README.md" />
   </Folder>
   <Folder Name="/deploy/">
     <File Path=".github/workflows/deploy.yml" />
-    <File Path="deploy/docker-compose.yml" />
     <File Path="deploy/docker-compose.migrations.yml" />
   </Folder>
   <Folder Name="/src/" />

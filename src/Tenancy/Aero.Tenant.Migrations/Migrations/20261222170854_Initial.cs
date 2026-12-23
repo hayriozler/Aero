@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Aero.Tenant.Migrations.Migrations;
 
 /// <inheritdoc />
-public partial class _20261203093234_InitialCreate : Migration
+public partial class _20261222170854_Initial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -27,6 +27,18 @@ public partial class _20261203093234_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_Tenant", x => x.Id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "Timezone",
+            columns: table => new
+            {
+                Code = table.Column<string>(type: "citext", maxLength: 50, nullable: false),
+                Description = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_Timezone", x => x.Code);
             });
 
         migrationBuilder.CreateTable(
@@ -115,6 +127,9 @@ public partial class _20261203093234_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "TenantInterfaceSetting");
+
+        migrationBuilder.DropTable(
+            name: "Timezone");
 
         migrationBuilder.DropTable(
             name: "Tenant");
