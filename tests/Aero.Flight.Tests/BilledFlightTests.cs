@@ -30,7 +30,7 @@ public class BilledFlightTests
     // The same save an operator makes to bill a flight.
     private static async Task BillAsync(AeroFlightDbContext context, OpsFlight flight)
     {
-        flight.FlightUpdateStatus(FlightStatusCodes.Billed);
+        flight.FlightUpdateStatus(FlightStatusCodes.Invoiced);
         await context.SaveChangesAsync(Ct);
     }
 
@@ -48,14 +48,14 @@ public class BilledFlightTests
         await BillAsync(context, arrival);
 
         await AssertRefusedAsync(context, () => Update(context).ReplaceArrivalAsync(
-            arrival.Id, new UpdateArrivalFlightRequest(_noon.AddHours(1), "LHR", "J", "100", "BIL"), Ct));
+            arrival.Id, new UpdateArrivalFlightRequest(_noon.AddHours(1), "LHR", "J", "100", "INV"), Ct));
         await AssertRefusedAsync(context, () => Update(context).ReplaceArrivalAsync(
             arrival.Id, new UpdateArrivalFlightRequest(_noon, "LHR", "J", "100", "SKD"), Ct));
         await AssertRefusedAsync(context, () => new DeleteArrivalFlightCommandHandler(context, Rules)
             .HandleAsync(new DeleteArrivalFlightCommand(arrival.Id), Ct));
 
         var stored = await context.Set<ArrivalFlight>().AsNoTracking().SingleAsync(Ct);
-        Assert.Equal((FlightStatusCodes.Billed, _noon), (stored.Status, stored.Sta));
+        Assert.Equal((FlightStatusCodes.Invoiced, _noon), (stored.Status, stored.Sta));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class BilledFlightTests
         await AssertRefusedAsync(context, () => new DeleteDepartureFlightCommandHandler(context, Rules)
             .HandleAsync(new DeleteDepartureFlightCommand(departure.Id), Ct));
 
-        Assert.Equal(FlightStatusCodes.Billed, (await context.Set<DepartureFlight>().AsNoTracking().SingleAsync(Ct)).Status);
+        Assert.Equal(FlightStatusCodes.Invoiced, (await context.Set<DepartureFlight>().AsNoTracking().SingleAsync(Ct)).Status);
     }
 
     [Theory]

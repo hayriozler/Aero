@@ -105,7 +105,7 @@ A message with `paxTotal` currently clears the flight's other passenger and crew
 - A code the database does not have: look at `LastError` in `ops."InboxMessage"`.
 - A create for a flight number that already exists on that day: only a warning in the Flight API log.
 
-The older examples further down use codes that may not exist in your database (for example airline `BA`, status `SCH`).
+The older examples further down use codes that may not exist in your database (for example airline `BA`).
 
 ---
 
@@ -171,7 +171,7 @@ passenger)
   "originAirportCode": "JFK",
   "flightTypeCode": "J",
   "terminalCode": "A",
-  "statusCode": "SCH",
+  "statusCode": "SKD",
   "paxTotal": 210
 }
 ```
@@ -188,7 +188,7 @@ passenger)
   "destinationAirportCode": "LHR",
   "flightTypeCode": "J",
   "terminalCode": "A",  
-  "statusCode": "SCH"
+  "statusCode": "SKD"
 }
 ```
 
@@ -214,7 +214,7 @@ passenger)
   "sta": "2026-08-30T11:30:00Z",
   "eta": "2026-08-30T11:45:00Z",
   "ata": "2026-08-30T11:42:00Z",
-  "statusCode": "LAN",
+  "statusCode": "LND",
   "belts": "B3",
   "terminalCode": "A",
   "parkPositionCode": "P12"
@@ -230,7 +230,7 @@ passenger)
   "flightNumber": "BA 002",
   "std": "2026-08-30T13:00:00Z",
   "etd": "2026-08-30T13:15:00Z",
-  "flightStatusCode": "BRD",
+  "flightStatusCode": "OFB",
   "counters": "18-22",
   "terminalCode": "A"
 }

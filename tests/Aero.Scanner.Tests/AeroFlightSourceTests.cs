@@ -11,7 +11,7 @@ public class AeroFlightSourceTests
 
     private const string _arrival = """
         {"flightType":"Arrival","tenantTimeZone":"Europe/Istanbul",
-         "flight":{"id":42,"airlineCode":"TK","flightNumber":"1234","status":"TD","countryType":"I","sta":"2026-12-06T10:00:00+00:00","eta":"2026-12-06T10:20:00+00:00",
+         "flight":{"id":42,"airlineCode":"TK","flightNumber":"1234","status":"LND","countryType":"I","sta":"2026-12-06T10:00:00+00:00","eta":"2026-12-06T10:20:00+00:00",
                    "originAirportCode":"LHR","terminalCode":"T1","aircraftCode":"TC-ABC"},
          "beltsResources":[{"operation":"unchanged","resource":{"code":"B1"}},{"operation":"deleted","resource":{"code":"B2"}},{"operation":"inserted","resource":{"code":"B3"}}]}
         """;
@@ -24,7 +24,7 @@ public class AeroFlightSourceTests
         Assert.NotNull(flight);
         Assert.Equal("Arrival", flight.Direction);
         Assert.Equal("42", flight.RemoteId);
-        Assert.Equal("TD", flight.StatusCode);
+        Assert.Equal("LND", flight.StatusCode);
         Assert.Equal("LHR", flight.OtherAirport);
         Assert.Equal("TC-ABC", flight.Registration);
         Assert.Equal(new DateTime(2026, 12, 6, 10, 0, 0, DateTimeKind.Utc), flight.ScheduledUtc);

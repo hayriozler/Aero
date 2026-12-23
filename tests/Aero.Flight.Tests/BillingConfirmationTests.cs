@@ -11,7 +11,7 @@ public class BillingConfirmationTests
     public async Task Setting_billed_goes_ahead_only_when_confirmed(bool? answer, bool expected)
     {
         var message = "";
-        var allowed = await BilledFlight.MaySetStatusAsync("SKD", "BIL", "Arrival TK100", (_, text) =>
+        var allowed = await BilledFlight.MaySetStatusAsync("SKD", "INV", "Arrival TK100", (_, text) =>
         {
             message = text;
             return Task.FromResult(answer);
@@ -22,9 +22,9 @@ public class BillingConfirmationTests
     }
 
     [Theory]
-    [InlineData("SKD", "XLD")]
+    [InlineData("SKD", "CNL")]
     [InlineData("SKD", "")]
-    [InlineData("BIL", "BIL")]
+    [InlineData("INV", "INV")]
     public async Task Other_status_changes_are_not_asked_about(string current, string next) =>
         Assert.True(await BilledFlight.MaySetStatusAsync(current, next, null, (_, _) => throw new InvalidOperationException("asked")));
 }

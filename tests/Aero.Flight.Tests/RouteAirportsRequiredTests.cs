@@ -53,8 +53,8 @@ public class RouteAirportsRequiredTests
     {
         var arrival = new ArrivalCreateRequestValidator().Validate(new ArrivalCreateRequest("TK", "TK100", _time, first) { PreviousAirportCode = second });
         var departure = new DepartureCreateRequestValidator().Validate(new DepartureCreateRequest("TK", "TK101", _time, first) { NextAirportCode = second });
-        var arrivalEdit = new UpdateArrivalFlightRequestValidator().Validate(new UpdateArrivalFlightRequest(_time, first, "J", "TK100", "SCH") { PreviousAirportCode = second });
-        var departureEdit = new UpdateDepartureFlightRequestValidator().Validate(new UpdateDepartureFlightRequest(_time, first, "J", "TK101", "SCH") { NextAirportCode = second });
+        var arrivalEdit = new UpdateArrivalFlightRequestValidator().Validate(new UpdateArrivalFlightRequest(_time, first, "J", "TK100", "SKD") { PreviousAirportCode = second });
+        var departureEdit = new UpdateDepartureFlightRequestValidator().Validate(new UpdateDepartureFlightRequest(_time, first, "J", "TK101", "SKD") { NextAirportCode = second });
 
         Assert.Equal(valid, arrival.IsValid);
         Assert.Equal(valid, departure.IsValid);

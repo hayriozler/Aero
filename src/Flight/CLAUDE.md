@@ -62,7 +62,7 @@ Package versions live in `Directory.Packages.props` at the repository root. Proj
 
 - **Flight:** one aircraft movement, an arrival or a departure, with an airline, flight number, route and scheduled, estimated and actual times. A flight with no type given is a scheduled passenger flight (type `J`).
 - **Resource allocation:** assigning a gate, stand, check-in counter, baggage belt and so on to a flight for a time window.
-- **Flight status:** free-form codes from the FlightStatus table; `SKD` is the default and `XLD` is cancelled.
+- **Flight status:** free-form codes from the FlightStatus table (`flight_status.csv`); `SKD` is the default, `CNL` is cancelled and `INV` (invoiced) is final: nothing on an invoiced flight can change.
 - **Rules:** tenant rules evaluated on flight changes (for example resource counts and defaults).
 - **Movement message:** a raw operational message, stored read-only against a flight.
 

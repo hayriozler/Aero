@@ -6,7 +6,7 @@ public static class InternalFlightStatuses
     public const string Boarding = "BOARDING";
     public const string Departed = "DEPARTED";
     public const string Landed = "LANDED";
-    // The whole process of the flight is over (a billing status such as BIL): nothing is left to show or handle.
+    // The whole process of the flight is over (an invoicing status such as INV): nothing is left to show or handle.
     public const string Completed = "COMPLETED";
     public const string Cancelled = "CANCELLED";
     public const string Diverted = "DIVERTED";

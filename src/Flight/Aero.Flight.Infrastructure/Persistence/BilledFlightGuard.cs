@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Aero.Flight.Infrastructure.Persistence;
 
-// Refuses a save that changes a flight stored as billed, or anything belonging to one. Every writer saves through
+// Refuses a save that changes a flight stored as invoiced (INV), or anything belonging to one. Every writer saves through
 // the context, so this covers the API, inbound messages and jobs. ExecuteUpdate, ExecuteDelete and SQL bypass it.
 public static class BilledFlightGuard
 {
@@ -62,12 +62,12 @@ public static class BilledFlightGuard
     // Read from the database, so the save that bills a flight is still allowed.
     private static IQueryable<string> BilledArrivals(DbContext context, HashSet<long> ids) => context.Set<ArrivalFlight>()
         .AsNoTracking()
-        .Where(f => ids.Contains(f.Id) && f.Status == FlightStatusCodes.Billed)
+        .Where(f => ids.Contains(f.Id) && f.Status == FlightStatusCodes.Invoiced)
         .Select(f => f.AirlineCode + f.FlightNumber);
 
     private static IQueryable<string> BilledDepartures(DbContext context, HashSet<long> ids) => context.Set<DepartureFlight>()
         .AsNoTracking()
-        .Where(f => ids.Contains(f.Id) && f.Status == FlightStatusCodes.Billed)
+        .Where(f => ids.Contains(f.Id) && f.Status == FlightStatusCodes.Invoiced)
         .Select(f => f.AirlineCode + f.FlightNumber);
 
     private static (HashSet<long> Arrivals, HashSet<long> Departures) Touched(DbContext context)
@@ -106,7 +106,7 @@ public static class BilledFlightGuard
         return (arrivals, departures);
     }
 
-    // The old value too, so a row cannot be moved off a billed flight.
+    // The old value too, so a row cannot be moved off an invoiced flight.
     private static void Collect(HashSet<long> ids, EntityEntry entry, string propertyName)
     {
         var property = entry.Property(propertyName);

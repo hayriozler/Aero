@@ -235,7 +235,7 @@ internal sealed class FlightSeeder(AeroFlightDbContext db, ITenantContext tenant
                 }
                 else
                 {
-                    departure.FlightUpdateStatus(FlightStatusCodes.Departed);
+                    departure.FlightUpdateStatus(FlightStatusCodes.Airborne);
                     departure.RecordOffBlock(departure.Std.AddMinutes(_rng.Next(-8, 0)));
                     departure.RecordTakeOff(departure.Std.AddMinutes(_rng.Next(1, 10)));
                 }

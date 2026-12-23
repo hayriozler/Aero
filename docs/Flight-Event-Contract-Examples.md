@@ -59,7 +59,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
     "airlineCode": "TK",
     "flightNumber": "TK 010",
     "flightDate": "2026-08-29",
-    "status": "SCH",
+    "status": "SKD",
     "terminalCode": "A",
     "gates": "C7",
     "gateStatusCode": "A",
@@ -108,7 +108,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
     "airlineCode": "TK",
     "flightNumber": "TK 002",
     "flightDate": "2026-08-28",
-    "status": "BRD",
+    "status": "OFB",
     "terminalCode": "A",
     "counters": "18-22",
     "counterStatusCode": "A",
@@ -119,7 +119,7 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
     "updatedBy": "operator2"
   },
   "changes": {
-    "status": { "old": "SCH", "new": "BRD" },
+    "status": { "old": "SKD", "new": "OFB" },
     "counters": { "old": "15-17", "new": "18-22" }
   }
 }
@@ -152,7 +152,7 @@ There is no separate `flight.status.changed` event (see Scope below) — a cance
     "updatedBy": "operator1"
   },
   "changes": {
-    "status": { "old": "SCH", "new": "CNL" },
+    "status": { "old": "SKD", "new": "CNL" },
     "cancellationDateTime": { "old": null, "new": "2026-08-28T09:15:00Z" }
   }
 }
@@ -172,7 +172,7 @@ There is no separate `flight.status.changed` event (see Scope below) — a cance
     "airlineCode": "TK",
     "flightNumber": "TK 001",
     "flightDate": "2026-08-28",
-    "status": "LAN",
+    "status": "LND",
     "belts": "B8",
     "beltStatusCode": "A",
     "baggageWeight": 3120.5,

@@ -682,7 +682,7 @@
             ["group"] = item.ResourceCode,
             ["content"] = $"{item.FlightDisplay} ({DirectionLetter(item.Direction)}) · {FormatLocal(item.Start)}–{FormatLocal(item.End)}",
             ["title"] = $"{item.FlightDisplay} ({item.Direction})\n{FormatFull(item.Start)} – {FormatFull(item.End)}"
-                + (item.State is null ? "" : $"\n{item.State}") + (item.Billed ? "\nBilled, read-only" : ""),
+                + (item.State is null ? "" : $"\n{item.State}") + (item.Billed ? "\nInvoiced, read-only" : ""),
             ["start"] = ToLocalWallClock(item.Start),
             ["end"] = ToLocalWallClock(item.End),
             ["className"] = "gantt-item",

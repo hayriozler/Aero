@@ -27,7 +27,7 @@ public class FlightDayTests
 
     private static DepartureFlightCreationInput Departure(string number, DateTimeOffset std) => new("TK", number, std, "LHR");
 
-    private static UpdateArrivalFlightRequest Edit(string number, DateTimeOffset sta, string status = "SCH") =>
+    private static UpdateArrivalFlightRequest Edit(string number, DateTimeOffset sta, string status = "SKD") =>
         new(sta, "LHR", "J", number, status, null, null, null, null, null, null, null, null, null);
 
     [Fact]

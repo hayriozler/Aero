@@ -24,6 +24,8 @@ public sealed class ResourceDefaults(IReadOnlyDictionary<string, string> values,
     public string? StatusCode(string kind) => defaultStatusCodesByKind.GetValueOrDefault(kind);
 }
 
+// Setter takes (flight, value, matchValue, defaults); matchValue is only ever non-null when
+// SupportsMatchValue is true for this field, every other setter ignores it.
 public sealed record FlightRuleField(
     string Key,
     string Label,
@@ -32,8 +34,6 @@ public sealed record FlightRuleField(
     bool UsableInCondition,
     bool UsableInAction,
     Func<OpsFlight, object?> Getter,
-    // (flight, value, matchValue, defaults) — matchValue is only ever non-null when
-    // SupportsMatchValue is true for this field; every other setter ignores it.
     Action<OpsFlight, string?, string?, ResourceDefaults>? Setter,
     IReadOnlyList<RuleActionType>? SupportedActionTypes = null,
     bool SupportsMatchValue = false,
@@ -108,7 +108,7 @@ public sealed class FlightRuleFieldCatalog
         new FlightRuleField("CountryType", "Country Type", RuleFieldDataType.String, _both, true, true,
             f => f.CountryType, (f, v, _, _) => { if (!string.IsNullOrWhiteSpace(v)) f.UpdateCountryType(v); }, _setOrAppend),
         // Raw status assignment — bypasses Cancel()'s CancellationDateTime side effect, so a rule
-        // that sets Status to "XLD" won't stamp a cancellation time the way the Cancel flow does.
+        // that sets Status to "CNL" won't stamp a cancellation time the way the Cancel flow does.
         new FlightRuleField(StatusKey, "Flight Status", RuleFieldDataType.String, _both, true, true,
             f => f.Status, (f, v, _, _) => f.FlightUpdateStatus(v ?? f.Status), _setOrAppend),
         new FlightRuleField("IsGeneralAviation", "Is General Aviation", RuleFieldDataType.Bool, _both, true, true,

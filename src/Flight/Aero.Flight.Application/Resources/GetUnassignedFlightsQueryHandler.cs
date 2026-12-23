@@ -91,12 +91,12 @@ public sealed class GetUnassignedFlightsQueryHandler(IFlightDbContext db)
         return [.. arrivals.Concat(departures).OrderBy(i => i.ScheduledTime)];
     }
 
-    // A billed flight takes no new resource, so it is not offered.
+    // An invoiced flight takes no new resource, so it is not offered.
     private IQueryable<ArrivalFlight> Arrivals(GetUnassignedFlightsQuery query) =>
-        (query.Filter ?? FlightFilter.None).Arrivals(db.Query<ArrivalFlight>()).Where(f => f.Status != FlightStatusCodes.Billed);
+        (query.Filter ?? FlightFilter.None).Arrivals(db.Query<ArrivalFlight>()).Where(f => f.Status != FlightStatusCodes.Invoiced);
 
     private IQueryable<DepartureFlight> Departures(GetUnassignedFlightsQuery query) =>
-        (query.Filter ?? FlightFilter.None).Departures(db.Query<DepartureFlight>()).Where(f => f.Status != FlightStatusCodes.Billed);
+        (query.Filter ?? FlightFilter.None).Departures(db.Query<DepartureFlight>()).Where(f => f.Status != FlightStatusCodes.Invoiced);
 
     private static (DateTimeOffset From, DateTimeOffset To) Range(GetUnassignedFlightsQuery query) => (
         new DateTimeOffset(query.FromDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),

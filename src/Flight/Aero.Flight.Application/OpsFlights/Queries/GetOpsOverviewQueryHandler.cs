@@ -10,7 +10,7 @@ namespace Aero.Flight.Application.OpsFlights.Queries;
 public sealed class GetOpsOverviewQueryHandler(IFlightDbContext db) : IQueryHandler<GetOpsOverviewQuery, OpsOverview>
 {
     private static readonly string[] _departedStatuses =
-        [FlightStatusCodes.OffBlock, FlightStatusCodes.Departed, FlightStatusCodes.Cancelled];
+        [FlightStatusCodes.OffBlock, FlightStatusCodes.Airborne, FlightStatusCodes.Cancelled];
 
     public async Task<OpsOverview> HandleAsync(GetOpsOverviewQuery query, CancellationToken ct)
     {

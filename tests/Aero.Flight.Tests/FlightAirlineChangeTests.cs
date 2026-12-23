@@ -31,7 +31,7 @@ public class FlightAirlineChangeTests
     }
 
     private static UpdateArrivalFlightRequest Edit(string? airline) =>
-        new(_sta, "LHR", "J", "TK 100", "SCH") { AirlineCode = airline };
+        new(_sta, "LHR", "J", "TK 100", "SKD") { AirlineCode = airline };
 
     [Fact]
     public async Task The_new_airline_is_stored_and_nothing_else_about_the_flight_identity_changes()
@@ -54,7 +54,7 @@ public class FlightAirlineChangeTests
         var (db, _, departure) = await ArrangeAsync();
         await using var __ = db;
 
-        var request = new UpdateDepartureFlightRequest(_sta.AddHours(2), "LHR", "J", "TK 101", "SCH") { AirlineCode = "PC" };
+        var request = new UpdateDepartureFlightRequest(_sta.AddHours(2), "LHR", "J", "TK 101", "SKD") { AirlineCode = "PC" };
         var result = await FlightServices.Update(db).ReplaceDepartureAsync(departure.Id, request, Ct);
 
         Assert.Equal(UpdateFlightOutcome.Updated, result.Outcome);

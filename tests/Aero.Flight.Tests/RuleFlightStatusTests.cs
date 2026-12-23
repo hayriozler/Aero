@@ -52,7 +52,7 @@ public class RuleFlightStatusTests
     {
         await using var context = await ContextAsync(name);
         var rule = Rule.Create("Diverted or in range", null, [RuleTrigger.DepartureUpdated], isEnabled: true, stopOnMatch: false);
-        rule.AddConditionGroup(ConditionLogicalOperator.And).AddCondition("Status", ConditionOperator.In, "DIV,TMO");
+        rule.AddConditionGroup(ConditionLogicalOperator.And).AddCondition("Status", ConditionOperator.In, "DIV,EST");
         rule.AddAction(RuleActionType.RequireResourceCount, "RequiredCounters", "2", null, 0);
         rule.AddAction(RuleActionType.RequireResourceCount, "RequiredParkPositions", "1", null, 1);
         rule.AddAction(RuleActionType.AppendField, "Comment", "matched", null, 2);
@@ -98,7 +98,7 @@ public class RuleFlightStatusTests
         var id = await DepartureWithRuleAsync(name);
 
         await SetStatusAsync(name, id, "DIV");
-        await SetStatusAsync(name, id, "TMO");
+        await SetStatusAsync(name, id, "EST");
         await SetStatusAsync(name, id, "DIV");
 
         await AssertStoredAsync(name, 2, 1, "matched");
@@ -122,7 +122,7 @@ public class RuleFlightStatusTests
         {
             var service = new FlightUpdateService(context, Engine(context), new FlightCountryTypeResolver(context), new FlightAutoLinker(context), AutoClose);
             var flight = await context.Set<DepartureFlight>().SingleAsync(Ct);
-            await service.PatchDepartureAsync(flight, new DepartureFlightUpdated("101", _noon, id, FlightStatusCode: "TMO"), Ct);
+            await service.PatchDepartureAsync(flight, new DepartureFlightUpdated("101", _noon, id, FlightStatusCode: "EST"), Ct);
         }
 
         await AssertStoredAsync(name, 2, 1, "matched");

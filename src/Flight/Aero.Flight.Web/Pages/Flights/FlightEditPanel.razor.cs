@@ -94,7 +94,7 @@ public partial class FlightEditPanel : IAsyncDisposable
     private List<MetadataOption> _terminals = [];
     private IReadOnlyDictionary<string, string> _statusColors = new Dictionary<string, string>();
 
-    // The stored status, so picking BIL in the list does not lock the panel before the save.
+    // The stored status, so picking INV in the list does not lock the panel before the save.
     private bool IsBilled => BilledFlight.Is(_storedStatus);
 
     private bool IsLocked => IsBilled || _flightStatuses.Any(s =>

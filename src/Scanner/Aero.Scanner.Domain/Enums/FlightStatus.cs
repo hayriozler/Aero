@@ -11,7 +11,7 @@ public enum DepartureFlightStatus
     GateClosed = 7,
     Departed = 8,
     Cancelled = 9,
-    // The whole process of the flight is over (a billing status such as BIL).
+    // The whole process of the flight is over (an invoicing status such as INV).
     Completed = 10
 }
 
@@ -24,6 +24,6 @@ public enum ArrivalFlightStatus
     Delayed = 4,
     Cancelled = 5,
     Diverted = 6,
-    // The whole process of the flight is over (a billing status such as BIL).
+    // The whole process of the flight is over (an invoicing status such as INV).
     Completed = 7
 }

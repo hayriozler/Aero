@@ -33,10 +33,10 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         var (start, end) = RangeOf(query);
         var arrivals = await Arrivals(query).SelectMany(f => f.OpsGates.Where(g => g.Code != null && (g.BeginActual ?? g.BeginPlan) <= end && (g.EndActual ?? g.EndPlan) >= start), (f, g) => new RawItem(
             g.Id, f.Id, g.Code, g.BeginActual ?? g.BeginPlan, g.EndActual ?? g.EndPlan,
-            f.AirlineCode, f.FlightNumber, null, null, "Arrival", g.StatusCode, f.Status == FlightStatusCodes.Billed)).ToListAsync(ct);
+            f.AirlineCode, f.FlightNumber, null, null, "Arrival", g.StatusCode, f.Status == FlightStatusCodes.Invoiced)).ToListAsync(ct);
         var departures = await Departures(query).SelectMany(f => f.OpsGates.Where(g => g.Code != null && (g.BeginActual ?? g.BeginPlan) <= end && (g.EndActual ?? g.EndPlan) >= start), (f, g) => new RawItem(
             g.Id, f.Id, g.Code, g.BeginActual ?? g.BeginPlan, g.EndActual ?? g.EndPlan,
-            null, null, f.AirlineCode, f.FlightNumber, "Departure", g.StatusCode, f.Status == FlightStatusCodes.Billed)).ToListAsync(ct);
+            null, null, f.AirlineCode, f.FlightNumber, "Departure", g.StatusCode, f.Status == FlightStatusCodes.Invoiced)).ToListAsync(ct);
 
         return await MaterializeAsync("Gate", arrivals.Concat(departures), query, ct);
     }
@@ -46,7 +46,7 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         var (start, end) = RangeOf(query);
         var items = await Departures(query).SelectMany(f => f.OpsCounters.Where(c => c.Code != null && (c.BeginActual ?? c.BeginPlan) <= end && (c.EndActual ?? c.EndPlan) >= start), (f, c) => new RawItem(
             c.Id, f.Id, c.Code, c.BeginActual ?? c.BeginPlan, c.EndActual ?? c.EndPlan,
-            null, null, f.AirlineCode, f.FlightNumber, "Departure", c.StatusCode, f.Status == FlightStatusCodes.Billed)).ToListAsync(ct);
+            null, null, f.AirlineCode, f.FlightNumber, "Departure", c.StatusCode, f.Status == FlightStatusCodes.Invoiced)).ToListAsync(ct);
 
         return await MaterializeAsync("Counter", items, query, ct);
     }
@@ -56,7 +56,7 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         var (start, end) = RangeOf(query);
         var items = await Arrivals(query).SelectMany(f => f.OpsBelts.Where(b => b.Code != null && (b.BeginActual ?? b.BeginPlan) <= end && (b.EndActual ?? b.EndPlan) >= start), (f, b) => new RawItem(
             b.Id, f.Id, b.Code, b.BeginActual ?? b.BeginPlan, b.EndActual ?? b.EndPlan,
-            f.AirlineCode, f.FlightNumber, null, null, "Arrival", b.StatusCode, f.Status == FlightStatusCodes.Billed)).ToListAsync(ct);
+            f.AirlineCode, f.FlightNumber, null, null, "Arrival", b.StatusCode, f.Status == FlightStatusCodes.Invoiced)).ToListAsync(ct);
 
         return await MaterializeAsync("ArrivalBelt", items, query, ct);
     }
@@ -66,7 +66,7 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         var (start, end) = RangeOf(query);
         var items = await Departures(query).SelectMany(f => f.OpsBelts.Where(b => b.Code != null && (b.BeginActual ?? b.BeginPlan) <= end && (b.EndActual ?? b.EndPlan) >= start), (f, b) => new RawItem(
             b.Id, f.Id, b.Code, b.BeginActual ?? b.BeginPlan, b.EndActual ?? b.EndPlan,
-            null, null, f.AirlineCode, f.FlightNumber, "Departure", b.StatusCode, f.Status == FlightStatusCodes.Billed)).ToListAsync(ct);
+            null, null, f.AirlineCode, f.FlightNumber, "Departure", b.StatusCode, f.Status == FlightStatusCodes.Invoiced)).ToListAsync(ct);
 
         return await MaterializeAsync("DepartureBelt", items, query, ct);
     }
@@ -97,8 +97,8 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
             s.ArrivalFlightId != null && s.DepartureFlightId != null
                 ? "Turnaround"
                 : s.ArrivalFlightId != null ? "Arrival" : "Departure", null,
-            (s.ArrivalFlight != null && s.ArrivalFlight.Status == FlightStatusCodes.Billed)
-            || (s.DepartureFlight != null && s.DepartureFlight.Status == FlightStatusCodes.Billed))).ToListAsync(ct);
+            (s.ArrivalFlight != null && s.ArrivalFlight.Status == FlightStatusCodes.Invoiced)
+            || (s.DepartureFlight != null && s.DepartureFlight.Status == FlightStatusCodes.Invoiced))).ToListAsync(ct);
 
         return await MaterializeAsync("ParkPosition", items, query, ct);
     }

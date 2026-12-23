@@ -40,7 +40,7 @@ Counts are data rows (header not counted) of the CSV or of the seeder list, as o
 | `arrivalbelt_statuses.csv`, `departurebelt_statuses.csv` | 6 / 5 | None. | none | Keep. |
 | `parkingpositions.csv` | 116 | Stand numbers follow the AYT apron (77 `P`, 39 `T`). No coordinates (all empty), so nothing leaks geographically. | `P01`-`P40`, `T01`-`T12`. | Replace (low risk, optional). |
 | `parkposition_types.csv` | 5 | None. | none | Keep. |
-| `flight_status.csv` | 11 | None. (`OFB` description "Departured,Departed,off block" is a typo, not identifying.) | none | Keep. |
+| `flight_status.csv` | 10 | None. (The file was reduced to the 10 own codes AIR CNL COM DIV EST INV LND OFB ONB SKD; nothing identifying.) | none | Keep. |
 | `flight_types.csv` | 19 | None (IATA service types). | none | Keep. |
 | `deboarding_statuses.csv` | 5 | None. | none | Keep. |
 | `delayreasons.csv` | 87 | None. IATA delay codes in English. | none | Keep. |

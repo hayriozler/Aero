@@ -144,7 +144,7 @@ public class FlightDayPostgresTests
             [timeColumn] = $"'{time}'",
             ["FlightDate"] = $"'{time[..10]}'",
             ["CountryType"] = "'I'",
-            ["StatusCode"] = "'SCH'",
+            ["StatusCode"] = "'SKD'",
         };
         var columns = await db.Database.SqlQueryRaw<string>(
             "SELECT column_name || ':' || data_type AS \"Value\" FROM information_schema.columns " +
