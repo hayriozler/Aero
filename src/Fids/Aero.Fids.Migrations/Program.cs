@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -67,6 +68,7 @@ foreach (var tenant in tenants)
     var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
     logger.LogInformation("Tenant {TenantId}: applying {Count} migration(s).", tenant.Id, pending.Count);
     await db.Database.MigrateAsync(ct);
+    await FidsRuntimeGrants.ApplyAsync((NpgsqlConnection)db.Database.GetDbConnection(), builder.Configuration, logger, ct);
 
     await services.GetRequiredService<FidsIdentitySeeder>().SeedAsync(ct);
     await services.GetRequiredService<FieldMappingSeeder>().SeedAsync(ct);

@@ -27,6 +27,7 @@ services:
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is required}
       Seed__NormalPassword: ${SEED_NORMAL_PASSWORD:?SEED_NORMAL_PASSWORD is required}
       Seed__ReadOnlyPassword: ${SEED_READONLY_PASSWORD:?SEED_READONLY_PASSWORD is required}
+      Tenancy__DatabaseUsers__Flight__Username: ${DB_FLIGHT_USER:?DB_FLIGHT_USER is required}
     depends_on:
       tenant-migrations:
         condition: service_completed_successfully
@@ -37,6 +38,7 @@ services:
     environment:
       <<: *environment
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD}
+      Tenancy__DatabaseUsers__Fids__Username: ${DB_FIDS_USER:?DB_FIDS_USER is required}
     depends_on:
       tenant-migrations:
         condition: service_completed_successfully

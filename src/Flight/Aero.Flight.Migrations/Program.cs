@@ -15,6 +15,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Configuration.AddMigrationSources(args);
@@ -88,6 +89,7 @@ foreach (var tenant in tenants)
     logger.LogInformation("Migrating and seeding tenant {TenantId}...", tenant.Id);
     await CountryTypeBackfill.RunBeforeAsync(db, logger, ct);
     await db.Database.MigrateAsync(ct);
+    await FlightRuntimeGrants.ApplyAsync((NpgsqlConnection)db.Database.GetDbConnection(), builder.Configuration, logger, ct);
 
     await services.GetRequiredService<IdentitySeeder>().SeedAsync(ct);
     await services.GetRequiredService<ResourceSeeder>().SeedAsync(ct);
