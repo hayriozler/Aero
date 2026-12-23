@@ -67,7 +67,7 @@ services:
     <<: *app
     image: ${IMAGE_REPO:?IMAGE_REPO is required}-gateway:${GATEWAY_TAG:?GATEWAY_TAG is required}
     ports:
-      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+      - "127.0.0.1:${GATEWAY_PORT:-18080}:8080"
     environment:
       services__flight-api__http__0: http://flight-api:8080
       services__fids-service__http__0: http://fids-web:8080
@@ -99,7 +99,7 @@ services:
     <<: *app
     image: ${IMAGE_REPO}-flightweb:${FLIGHTWEB_TAG:?FLIGHTWEB_TAG is required}
     ports:
-      - "127.0.0.1:${FLIGHTWEB_PORT:-8081}:8080"
+      - "127.0.0.1:${FLIGHTWEB_PORT:-18081}:8080"
     environment:
       FlightApi__BaseAddress: http://gateway:8080
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
@@ -117,7 +117,7 @@ services:
     image: ${IMAGE_REPO}-fidsweb:${FIDSWEB_TAG:?FIDSWEB_TAG is required}
     networks: [aero_net, postgres]
     ports:
-      - "127.0.0.1:${FIDSWEB_PORT:-8082}:8080"
+      - "127.0.0.1:${FIDSWEB_PORT:-18082}:8080"
     environment:
       ConnectionStrings__tenant: *tenant-connection
       ConnectionStrings__rabbitmq: *rabbitmq-connection
