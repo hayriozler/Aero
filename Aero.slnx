@@ -108,6 +108,7 @@
     <Project Path="tests/Aero.Gateway.Tests/Aero.Gateway.Tests.csproj" />
     <Project Path="tests/Aero.Flight.Tests/Aero.Flight.Tests.csproj" />
     <Project Path="tests/Aero.Scanner.Tests/Aero.Scanner.Tests.csproj" />
+    <Project Path="tests/Aero.Tenant.Tests/Aero.Tenant.Tests.csproj" />
     <Project Path="tests/Aero.Shared.Messaging.Tests/Aero.Shared.Messaging.Tests.csproj" />
     <Project Path="tests/Aero.TextMessageParser.Api.Tests/Aero.TextMessageParser.Api.Tests.csproj" />
   </Folder>

@@ -67,9 +67,8 @@ if (string.IsNullOrWhiteSpace(textMessageParserClientSecret))
 
 await using var seedScope = host.Services.CreateAsyncScope();
 var clientAppSeeder = seedScope.ServiceProvider.GetRequiredService<ClientAppSeeder>();
-// TimeZone: the IANA id of the airport's time zone, from the Timezone table.
-(string Id, string Name, string TimeZone)[] airports = [("ZMA", "Zeta Metro Airport", "UTC")];
-foreach (var (tenantId, name, timeZone) in airports)
+// ZMA everywhere; AYT too in Debug builds only (see SeedTenants).
+foreach (var (tenantId, name, timeZone) in SeedTenants.All)
 {
     // Connection strings are passed as plain text and flagged IsEncrypted: the provisioner encrypts them when it stores them.
     await UpsertAirportAsync(tenantId, name, timeZone);
