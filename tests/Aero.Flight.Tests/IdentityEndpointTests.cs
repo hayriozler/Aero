@@ -183,6 +183,20 @@ public class IdentityEndpointTests
     }
 
     [Fact]
+    public async Task The_audit_of_a_role_is_read_by_its_name_with_the_view_permission_only()
+    {
+        var (app, client, adminId, _) = await StartAsync();
+        await using var _app = app;
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/roles/Operator/audit")).Status);
+
+        client.DefaultRequestHeaders.Remove("X-Test-Role");
+        client.DefaultRequestHeaders.Add("X-Test-Role", "RoleViewer");
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/roles/FidsService/audit")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Get, $"/api/users/{adminId}/audit")).Status);
+    }
+
+    [Fact]
     public async Task A_204_response_has_no_body_so_a_proxy_can_pass_it_on()
     {
         var (app, client, _, _) = await StartAsync();

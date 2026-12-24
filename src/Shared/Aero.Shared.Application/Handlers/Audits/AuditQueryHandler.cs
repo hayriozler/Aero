@@ -11,9 +11,12 @@ public sealed class AuditQueryHandler<TEntity, TLog>(IDataStoreContext db)
     : IQueryHandler<AuditQuery<TEntity>, IReadOnlyList<AuditEntryResponse>>
     where TLog : AuditLogBase
 {
+    private static object KeyValue(string id) =>
+        typeof(TEntity).BaseType is { IsGenericType: true } b && b.GetGenericArguments()[0] == typeof(string) ? id : int.Parse(id);
+
     public async Task<IReadOnlyList<AuditEntryResponse>> HandleAsync(AuditQuery<TEntity> query, CancellationToken ct)
     {
-        var primaryKeyJson = JsonSerializer.Serialize(new Dictionary<string, object?> { ["Id"] = int.Parse(query.Id) });
+        var primaryKeyJson = JsonSerializer.Serialize(new Dictionary<string, object?> { ["Id"] = KeyValue(query.Id) });
 
         var logs = await db.Query<TLog>()
             .Where(l => l.PrimaryKey == primaryKeyJson)
