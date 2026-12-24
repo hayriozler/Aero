@@ -1,4 +1,7 @@
 @using Aero.Flight.Web.Services.Metadatas
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
+@inject PermissionsState Perms
 
 @* The contacts of an airline or a company: add, change and remove. The owner's panel supplies the API calls. *@
 
@@ -8,19 +11,22 @@
 }
 else
 {
-    <MudGrid Spacing="2" Class="mb-3">
-        <MudItem xs="12" sm="4">
-            <CodeSelect Options="@(CodeSelectOption.FromCodes(ContactTypeOptions.All))" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense" />
-        </MudItem>
-        <MudItem xs="12" sm="6">
-            <MudTextField @bind-Value="_value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="100" />
-        </MudItem>
-        <MudItem xs="12" sm="2" Class="d-flex align-center">
-            <MudTooltip Text="@(_editingId is null ? "Add" : "Update")">
-                <MudIconButton Icon="@Icons.Material.Filled.Save" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_saving || string.IsNullOrWhiteSpace(_value))" />
-            </MudTooltip>
-        </MudItem>
-    </MudGrid>
+    @if (_canCreate || _editingId is not null)
+    {
+        <MudGrid Spacing="2" Class="mb-3">
+            <MudItem xs="12" sm="4">
+                <CodeSelect Options="@(CodeSelectOption.FromCodes(ContactTypeOptions.All))" @bind-Value="_type" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_value" Label="Value" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="100" />
+            </MudItem>
+            <MudItem xs="12" sm="2" Class="d-flex align-center">
+                <MudTooltip Text="@(_editingId is null ? "Add" : "Update")">
+                    <MudIconButton Icon="@Icons.Material.Filled.Save" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_saving || string.IsNullOrWhiteSpace(_value))" />
+                </MudTooltip>
+            </MudItem>
+        </MudGrid>
+    }
 
     @if (_editingId is not null)
     {
@@ -46,8 +52,14 @@ else
                         <td>@contact.ContactType</td>
                         <td>@contact.Value</td>
                         <td class="text-right">
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => BeginEdit(contact))" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveAsync(contact.Id))" />
+                            @if (_canUpdate)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => BeginEdit(contact))" />
+                            }
+                            @if (_canDelete)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveAsync(contact.Id))" />
+                            }
                         </td>
                     </tr>
                 }
@@ -85,7 +97,23 @@ else
     private string _type = ContactTypeOptions.All[0];
     private string _value = "";
 
-    protected override async Task OnInitializedAsync() => await ReloadAsync();
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    private async Task LoadPermissionsAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.MetadataCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.MetadataUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.MetadataDelete);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPermissionsAsync();
+        await ReloadAsync();
+    }
 
     private async Task ReloadAsync()
     {
