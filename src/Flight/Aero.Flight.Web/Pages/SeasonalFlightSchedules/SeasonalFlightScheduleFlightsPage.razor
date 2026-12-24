@@ -1,13 +1,17 @@
 @page "/seasonal-flight-schedule/flights"
 @attribute [Authorize]
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
 @using Aero.Flight.Contracts.SeasonalFlightSchedules
 @using Aero.Flight.Web.Services.SeasonalFlightSchedules
 @inject ISeasonalFlightScheduleClient ScheduleClient
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject PermissionsState Perms
 
 <PageTitle>Seasonal Flight Schedule — Flights</PageTitle>
 
+<RequirePermission Code="@FlightPermissions.SeasonalFlightScheduleView">
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Seasonal Flight Schedule — Manual Flight Entry</MudText>
 </div>
@@ -21,9 +25,12 @@
 }
 
 <div class="d-flex justify-end mb-2">
+    @if (_canCreate)
+    {
     <MudTooltip Text="Add Schedule Flight">
         <MudIconButton Icon="@Icons.Material.Filled.Add" Color="Color.Primary" OnClick="AddAsync" Disabled="@(_seasons.Count == 0)" />
     </MudTooltip>
+    }
 </div>
 
 <MudTable Items="_rows" Dense="true" Hover="true" Bordered="false" Elevation="1">
@@ -46,14 +53,21 @@
         <MudTd DataLabel="Period">@context.PeriodBegin.ToString("yyyy-MM-dd") — @context.PeriodEnd.ToString("yyyy-MM-dd")</MudTd>
         <MudTd DataLabel="Ops Days">@(context.OpsDays ?? "—")</MudTd>
         <MudTd>
-            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" />
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" />
+            @if (_canUpdate)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" />
+            }
+            @if (_canDelete)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" />
+            }
         </MudTd>
     </RowTemplate>
     <NoRecordsContent>
         <MudText Color="Color.Secondary">No schedule flights defined yet.</MudText>
     </NoRecordsContent>
 </MudTable>
+</RequirePermission>
 
 @code {
     public const string DirectionArrival = "Arrival";
@@ -66,8 +80,21 @@
     private string? _selectedScheduleSeasonCode;
     private bool _loading;
 
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    private async Task LoadPermissionsAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.SeasonalFlightScheduleCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.SeasonalFlightScheduleUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.SeasonalFlightScheduleDelete);
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        await LoadPermissionsAsync();
         try
         {
             _seasons = (await ScheduleClient.GetSeasonsAsync()).ToList();

@@ -1,18 +1,25 @@
 @page "/seasonal-flight-schedule/seasons"
 @attribute [Authorize]
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
 @using Aero.Flight.Contracts.SeasonalFlightSchedules
 @using Aero.Flight.Web.Services.SeasonalFlightSchedules
 @inject ISeasonalFlightScheduleClient ScheduleClient
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject PermissionsState Perms
 
 <PageTitle>Seasons — AeroFlight</PageTitle>
 
+<RequirePermission Code="@FlightPermissions.SeasonalFlightScheduleView">
 <div class="d-flex justify-space-between align-center mb-4">
     <MudText Typo="Typo.h5">Seasonal Flight Schedule — Seasons</MudText>
+    @if (_canCreate)
+    {
     <MudTooltip Text="Add Season">
         <MudIconButton Icon="@Icons.Material.Filled.Add" Color="Color.Primary" OnClick="AddAsync" />
     </MudTooltip>
+    }
 </div>
 
 @if (_loading)
@@ -34,20 +41,43 @@
         <MudTd DataLabel="Begin Date">@context.BeginDate.ToString("yyyy-MM-dd")</MudTd>
         <MudTd DataLabel="End Date">@context.EndDate.ToString("yyyy-MM-dd")</MudTd>
         <MudTd>
-            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" />
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" />
+            @if (_canUpdate)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" />
+            }
+            @if (_canDelete)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" />
+            }
         </MudTd>
     </RowTemplate>
     <NoRecordsContent>
         <MudText Color="Color.Secondary">No seasons defined yet.</MudText>
     </NoRecordsContent>
 </MudTable>
+</RequirePermission>
 
 @code {
     private List<ScheduleSeasonResponse> _items = [];
     private bool _loading;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    private async Task LoadPermissionsAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.SeasonalFlightScheduleCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.SeasonalFlightScheduleUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.SeasonalFlightScheduleDelete);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPermissionsAsync();
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {

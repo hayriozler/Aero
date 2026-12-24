@@ -8,11 +8,14 @@
 @inject IMetadataClient Metadata
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
+@inject PermissionsState Perms
 
 <div class="d-flex justify-space-between align-center mb-2">
     <MudText Typo="Typo.subtitle2">Delays</MudText>
     <MudTooltip Text="Add Delay">
-        <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddAsync" Disabled="@ReadOnly" />
+        <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddAsync" Disabled="@(ReadOnly || !_canCreate)" />
     </MudTooltip>
 </div>
 
@@ -21,7 +24,7 @@
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" />
 }
 
-<MudTable Items="_items" Dense="true" Hover="true" Bordered="false" Elevation="1" ReadOnly="@ReadOnly"
+<MudTable Items="_items" Dense="true" Hover="true" Bordered="false" Elevation="1" ReadOnly="@(ReadOnly || !_canUpdate)"
           EditTrigger="TableEditTrigger.EditButton" CanCancelEdit="true" IsEditRowSwitchingBlocked="true"
           RowEditPreview="BackupItem" RowEditCancel="RestoreItem" RowEditCommit="@(item => _ = CommitAsync((DelayRow)item))">
     <HeaderContent>
@@ -35,7 +38,7 @@
         <MudTd DataLabel="Minutes">@(context.DelayMinutes?.ToString("0.##") ?? "—")</MudTd>
         <MudTd DataLabel="Comment">@(context.Comment ?? "—")</MudTd>
         <MudTd>
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" Disabled="@ReadOnly" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" Disabled="@(ReadOnly || !_canDelete)" />
         </MudTd>
     </RowTemplate>
     <RowEditingTemplate>
@@ -61,6 +64,18 @@
 
     [Parameter]
     public bool ReadOnly { get; set; }
+
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.FlightCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.FlightUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.FlightDelete);
+    }
 
     private List<DelayRow> _items = [];
     private DelayRow? _backup;

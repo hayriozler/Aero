@@ -26,6 +26,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PermissionsClient = web::Aero.Flight.Web.Services.Identity.PermissionsClient;
 using RulesClient = web::Aero.Flight.Web.Services.Rules.RulesClient;
 
 namespace Aero.Flight.Tests;
@@ -116,20 +117,41 @@ public class RuleEndpointTests
     }
 
     [Fact]
-    public async Task The_web_client_knows_who_may_manage_and_words_a_403_plainly()
+    public async Task The_web_client_words_a_403_plainly()
     {
         var (app, viewer) = await StartAsync("Viewer");
         await using var _ = app;
         var client = new RulesClient(viewer, new HttpContextAccessor());
 
-        Assert.False(await client.CanManageAsync(Ct));
         var denied = await Assert.ThrowsAsync<ApiException>(() => client.SetEnabledAsync(1, false, Ct));
         Assert.Equal(403, denied.StatusCode);
         Assert.Equal("You do not have permission to do this.", denied.Message);
+    }
+
+    [Fact]
+    public async Task Each_rule_change_needs_its_own_permission()
+    {
+        var (app, editor) = await StartAsync("RuleEditor");
+        await using var _ = app;
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(editor, HttpMethod.Get, "/api/rules"));
+        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(editor, HttpMethod.Post, "/api/rules", NewRule("x")));
+        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(editor, HttpMethod.Delete, "/api/rules/1"));
+        Assert.NotEqual(HttpStatusCode.Forbidden, await SendAsync(editor, HttpMethod.Put, "/api/rules/1/enabled", new { isEnabled = false }));
+    }
+
+    [Fact]
+    public async Task The_web_permissions_client_lists_what_the_user_may_do()
+    {
+        var (app, viewer) = await StartAsync("Viewer");
+        await using var _ = app;
+        var mine = await new PermissionsClient(viewer, new HttpContextAccessor()).GetMineAsync(Ct);
+        Assert.Contains(FlightPermissions.RuleView, mine);
+        Assert.DoesNotContain(Aero.Shared.Domain.Identity.Permissions.RoleView, mine);
 
         var (adminApp, admin) = await StartAsync("Admin");
         await using var __ = adminApp;
-        Assert.True(await new RulesClient(admin, new HttpContextAccessor()).CanManageAsync(Ct));
+        Assert.Contains(Aero.Shared.Domain.Identity.Permissions.RoleView,
+            await new PermissionsClient(admin, new HttpContextAccessor()).GetMineAsync(Ct));
     }
 
     private sealed class TestTenant : ITenantContext
@@ -146,7 +168,8 @@ public class RuleEndpointTests
         public Task<IReadOnlySet<string>> GetPermissionsAsync(IReadOnlyCollection<string> roleNames, CancellationToken ct)
         {
             string[] codes = roleNames.Contains("Admin")
-                ? [FlightPermissions.RuleView, FlightPermissions.RuleManage]
+                ? [FlightPermissions.RuleView, FlightPermissions.RuleCreate, FlightPermissions.RuleUpdate, FlightPermissions.RuleDelete, Aero.Shared.Domain.Identity.Permissions.RoleView]
+                : roleNames.Contains("RuleEditor") ? [FlightPermissions.RuleView, FlightPermissions.RuleUpdate]
                 : roleNames.Contains("Viewer") ? [FlightPermissions.RuleView] : [];
             return Task.FromResult<IReadOnlySet<string>>(codes.ToHashSet());
         }

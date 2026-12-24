@@ -1,18 +1,32 @@
 @page "/flights/new"
 @attribute [Authorize]
 @using System.Text.Json
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
 @using Aero.Flight.Web.Services.Flights
 @using Aero.Flight.Web.Services.Metadatas
 @using Aero.Shared.Application.Managers
 @using Aero.Shared.Contracts.Responses
 @inject IApiClient Api
 @inject IFlightsClient Flights
+@inject PermissionsState Perms
 @inject IMetadataClient MetadataData
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
 <PageTitle>Create New Flight — AeroFlight</PageTitle>
 
+@if (!_accessChecked)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (!_canCreate)
+{
+    <MudText Typo="Typo.h5">Create New Flight</MudText>
+    <MudText Class="mt-2">You do not have access.</MudText>
+}
+else
+{
 <div class="d-flex align-center mb-4" style="gap:8px">
     <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => Navigation.NavigateTo("/"))" />
     <div>
@@ -101,6 +115,7 @@
         </div>
     </MudForm>
 </MudPaper>
+}
 
 @code {
     [CascadingParameter]
@@ -116,8 +131,16 @@
     private TimeZoneInfo _timeZoneManager = TimeZoneInfo.Utc;
     private string _dateFormat = DateTimeFormatter.DefaultDateFormat;
 
+    private bool _accessChecked;
+    private bool _canCreate;
+
     protected override async Task OnInitializedAsync()
     {
+        _canCreate = (await Perms.GetAsync()).Contains(FlightPermissions.FlightCreate);
+        _accessChecked = true;
+        if (!_canCreate)
+            return;
+
         if (AuthState is not null)
         {
             var state = await AuthState;

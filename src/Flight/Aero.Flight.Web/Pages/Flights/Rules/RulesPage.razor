@@ -1,12 +1,16 @@
 @page "/rules"
 @attribute [Authorize]
 @using Aero.Flight.Web.Services.Rules
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
 @inject IRulesClient Client
+@inject PermissionsState Perms
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>Business Rules — AeroFlight</PageTitle>
 
+<RequirePermission Code="@FlightPermissions.RuleView">
 <div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
     <div>
         <MudText Typo="Typo.h5">Business Rules</MudText>
@@ -16,7 +20,7 @@
         <MudTooltip Text="Refresh">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadRulesAsync" />
         </MudTooltip>
-        @if (_canManage)
+        @if (_canCreate)
         {
         <MudTooltip Text="Add New">
             <MudIconButton Icon="@Icons.Material.Filled.Add" Color="Color.Primary" OnClick="OpenCreateAsync" />
@@ -40,21 +44,27 @@
         </TemplateColumn>
         <TemplateColumn Title="Enabled" Sortable="false">
             <CellTemplate>
-                <MudSwitch T="bool" Value="@context.Item.IsEnabled" Color="Color.Primary" ReadOnly="@(!_canManage)" Disabled="@(!_canManage)"
+                <MudSwitch T="bool" Value="@context.Item.IsEnabled" Color="Color.Primary" ReadOnly="@(!_canUpdate)" Disabled="@(!_canUpdate)"
                            ValueChanged="@(v => ToggleEnabledAsync(context.Item, v))" />
             </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
             <CellTemplate>
-                @if (_canManage)
+                @if (_canCreate)
                 {
                     <MudTooltip Text="Copy">
                         <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => OpenCopyAsync(context.Item))" />
                     </MudTooltip>
+                }
+                @if (_canUpdate)
+                {
                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
+                }
+                @if (_canDelete)
+                {
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
                 }
-                else
+                @if (!_canUpdate)
                 {
                     <MudTooltip Text="View">
                         <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
@@ -70,26 +80,26 @@
         <MudDataGridPager T="RuleResponse" PageSizeOptions="new[] { 10, 25, 50, 100 }" />
     </PagerContent>
 </MudDataGrid>
+</RequirePermission>
 
 @code {
     private static readonly DialogOptions DialogOptions = new() { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true };
 
     private List<RuleResponse> _rules = [];
     private bool _loading;
-    private bool _canManage;
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
 
     protected override async Task OnInitializedAsync()
     {
-        try
-        {
-            _canManage = await Client.CanManageAsync();
-        }
-        catch (Exception)
-        {
-            _canManage = false;
-        }
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.RuleCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.RuleUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.RuleDelete);
 
-        await LoadRulesAsync();
+        if (permissions.Contains(FlightPermissions.RuleView))
+            await LoadRulesAsync();
     }
 
     private async Task LoadRulesAsync()
@@ -145,8 +155,8 @@
 
     private async Task OpenEditAsync(RuleResponse rule)
     {
-        var parameters = new DialogParameters<RuleEditDialog> { { x => x.Existing, rule }, { x => x.ReadOnly, !_canManage } };
-        var dialog = await DialogService.ShowAsync<RuleEditDialog>(_canManage ? $"Edit Rule '{rule.Name}'" : $"Rule '{rule.Name}'", parameters, DialogOptions);
+        var parameters = new DialogParameters<RuleEditDialog> { { x => x.Existing, rule }, { x => x.ReadOnly, !_canUpdate } };
+        var dialog = await DialogService.ShowAsync<RuleEditDialog>(_canUpdate ? $"Edit Rule '{rule.Name}'" : $"Rule '{rule.Name}'", parameters, DialogOptions);
         var result = await dialog.Result;
         if (result is { Canceled: false })
             await LoadRulesAsync();

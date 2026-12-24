@@ -97,7 +97,7 @@ public static class FlightResourceEndpoints
 
             var result = await handler.HandleAsync(new AddFlightResourceCommand<TResource>(flightId, request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Id}");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightCreate);
 
         app.MapPut($"{basePath}/{{resourceId:long}}", async (
             long flightId,
@@ -116,7 +116,7 @@ public static class FlightResourceEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "RESOURCE_NOT_FOUND", $"Resource {resourceId} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapDelete($"{basePath}/{{resourceId:long}}", async (
             long flightId,
@@ -129,7 +129,7 @@ public static class FlightResourceEndpoints
             return deleted
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "RESOURCE_NOT_FOUND", $"Resource {resourceId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightDelete);
 
         app.MapPut($"{basePath}/payer", async (
             long flightId,
@@ -145,7 +145,7 @@ public static class FlightResourceEndpoints
 
             var result = await handler.HandleAsync(new BulkUpdateResourcePayerCommand<TResource>(flightId, request.PayerCompanyCode), ct);
             return ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapPut($"{basePath}/status", async (
             long flightId,
@@ -161,6 +161,6 @@ public static class FlightResourceEndpoints
 
             var result = await handler.HandleAsync(new BulkUpdateResourceStatusCommand<TResource>(flightId, request.StatusCode), ct);
             return ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
     }
 }

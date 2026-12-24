@@ -160,11 +160,68 @@ public class IdentityEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Get, "/api/users")).Status);
     }
 
+    [Fact]
+    public async Task Role_view_reads_and_each_change_needs_its_own_permission()
+    {
+        var (app, client, _, _) = await StartAsync();
+        await using var _app = app;
+
+        client.DefaultRequestHeaders.Remove("X-Test-Role");
+        client.DefaultRequestHeaders.Add("X-Test-Role", "RoleViewer");
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/roles")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/permissions")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/roles/Operator/permissions")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Post, "/api/roles", new { name = "New" })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Put, "/api/roles/Operator", new { name = "x" })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(client, HttpMethod.Put, "/api/roles/Operator/permissions", new { permissionCodes = Array.Empty<string>() })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Delete, "/api/roles/Operator")).Status);
+
+        client.DefaultRequestHeaders.Remove("X-Test-Role");
+        client.DefaultRequestHeaders.Add("X-Test-Role", "RoleCreateOnly");
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Get, "/api/roles")).Status);
+    }
+
+    [Fact]
+    public async Task A_204_response_has_no_body_so_a_proxy_can_pass_it_on()
+    {
+        var (app, client, _, _) = await StartAsync();
+        await using var _app = app;
+
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(client, HttpMethod.Post, "/api/roles", new { name = "Temp" })).Status);
+        using var response = await client.DeleteAsync("/api/roles/Temp", Ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Null(response.Content.Headers.ContentType);
+    }
+
+    [Fact]
+    public async Task User_view_reads_users_and_each_change_needs_its_own_permission()
+    {
+        var (app, client, adminId, _) = await StartAsync();
+        await using var _app = app;
+
+        client.DefaultRequestHeaders.Remove("X-Test-Role");
+        client.DefaultRequestHeaders.Add("X-Test-Role", "UserViewer");
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/users")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, $"/api/users/{adminId}")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, $"/api/users/{adminId}/audit")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(client, HttpMethod.Post, "/api/users", new { username = "new", password = "secret123" })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Put, $"/api/users/{adminId}", new { realName = "x" })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(client, HttpMethod.Post, $"/api/users/{adminId}/roles", new { roleName = "Operator" })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Delete, $"/api/users/{adminId}")).Status);
+    }
+
     private sealed class AdminMayDoAll : IUserPermissionService
     {
         public Task<IReadOnlySet<string>> GetPermissionsAsync(IReadOnlyCollection<string> roleNames, CancellationToken ct)
         {
-            string[] codes = roleNames.Contains("Admin") ? [Permissions.UserManage, Permissions.RoleManage] : [];
+            string[] codes = roleNames.Contains("Admin") ? [.. Permissions.All.Select(p => p.Code)]
+                : roleNames.Contains("RoleViewer") ? [Permissions.RoleView]
+                : roleNames.Contains("UserViewer") ? [Permissions.UserView]
+                : roleNames.Contains("RoleCreateOnly") ? [Permissions.RoleCreate] : [];
             return Task.FromResult<IReadOnlySet<string>>(codes.ToHashSet());
         }
     }

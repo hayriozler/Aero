@@ -16,6 +16,9 @@ internal sealed partial class IdentitySeeder(
 {
     private static readonly (string Code, string Description)[] _allPermissions = [.. Permissions.All, .. FlightPermissions.All];
 
+    private static readonly IReadOnlyDictionary<string, string[]> _replacedCodes =
+        Permissions.Replaced.Concat(FlightPermissions.Replaced).ToDictionary(p => p.Key, p => p.Value);
+
     public async Task SeedAsync(CancellationToken ct)
     {
         var options = opts.Value;
@@ -27,6 +30,7 @@ internal sealed partial class IdentitySeeder(
         var scannerServiceRole = await EnsureRoleAsync("ScannerService", "Aero.Scanner's own client-credentials principal — flight and metadata read access only", ct);
 
         await EnsurePermissionCatalogAsync(ct);
+        await PermissionCodeMigrator.ReplaceAsync(db, _replacedCodes, ct);
         await AssignPermissionsAsync(adminRole, _allPermissions.Select(p => p.Code), ct);
         await AssignPermissionsAsync(viewAllRole, [FlightPermissions.MetadataView, FlightPermissions.FlightView, FlightPermissions.SeasonalFlightScheduleView, FlightPermissions.RuleView], ct);
         await AssignPermissionsAsync(writeRole, [FlightPermissions.MetadataView, FlightPermissions.MetadataCreate, FlightPermissions.MetadataUpdate], ct);

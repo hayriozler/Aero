@@ -1,11 +1,14 @@
 @page "/flights/timeline"
 @attribute [Authorize]
+@using Aero.Flight.Domain.Identity
 
 <PageTitle>Resource Timeline — AeroFlight</PageTitle>
 
+<RequirePermission Code="@FlightPermissions.FlightView">
 <div class="mb-3">
     <MudText Typo="Typo.h5">Resource Timeline</MudText>
     <MudText Typo="Typo.body2" Color="Color.Secondary">Gate, counter, park position and belt occupancy over a selected day.</MudText>
 </div>
 
 <ResourceGantt />
+</RequirePermission>

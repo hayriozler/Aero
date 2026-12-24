@@ -1,0 +1,32 @@
+@using Aero.Flight.Web.Services.Identity
+@inject PermissionsState Perms
+
+@if (!_checked)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (!_allowed)
+{
+    <MudText Class="mt-2">You do not have access.</MudText>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private bool _checked;
+    private bool _allowed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allowed = (await Perms.GetAsync()).Contains(Code);
+        _checked = true;
+    }
+}

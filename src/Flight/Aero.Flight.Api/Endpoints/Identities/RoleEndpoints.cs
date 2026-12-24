@@ -8,5 +8,5 @@ public static class RoleEndpoints
 {
     public static IEndpointRouteBuilder MapRoleEndpoints(this IEndpointRouteBuilder app) =>
         app.MapIdentityRoleEndpoints(new(
-            Permissions.All.Concat(FlightPermissions.All), Permissions.RoleManage, Permissions.RoleManage, ServeHistory: true));
+            Permissions.All.Concat(FlightPermissions.All), Permissions.RoleView, Permissions.RoleCreate, Permissions.RoleUpdate, Permissions.RoleDelete, ServeHistory: true));
 }

@@ -2,12 +2,26 @@
 @attribute [Authorize]
 @using Aero.Flight.Contracts.Settings
 @using Aero.Flight.Web.Services.Settings
+@using Aero.Flight.Web.Services.Identity
+@using Aero.Flight.Domain.Identity
 @inject ISettingsClient SettingsApi
+@inject PermissionsState Perms
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>Settings — AeroFlight</PageTitle>
 
+@if (!_accessChecked)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (!_canView)
+{
+    <MudText Typo="Typo.h5">Settings</MudText>
+    <MudText Class="mt-2">You do not have access.</MudText>
+}
+else
+{
 <div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
     <div>
         <MudText Typo="Typo.h5">Settings</MudText>
@@ -17,9 +31,12 @@
         <MudTooltip Text="Refresh">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
         </MudTooltip>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateAsync">
-            New Setting
-        </MudButton>
+        @if (_canCreate)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateAsync">
+                New Setting
+            </MudButton>
+        }
     </div>
 </div>
 
@@ -58,16 +75,22 @@
         <PropertyColumn Property="x => x.Description" Title="Description" />
         <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
             <CellTemplate>
-                @if (context.Item.IsUpdateable)
-                {
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
-                }
-                else
+                @if (!context.Item.IsUpdateable)
                 {
                     <MudTooltip Text="This setting is protected">
                         <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
                     </MudTooltip>
+                }
+                else
+                {
+                    @if (_canUpdate)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
+                    }
+                    @if (_canDelete)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                    }
                 }
             </CellTemplate>
         </TemplateColumn>
@@ -79,6 +102,7 @@
         <MudText Class="pa-4">No settings match.</MudText>
     </NoRecordsContent>
 </MudDataGrid>
+}
 
 @code {
     private IReadOnlyList<SettingResponse> _settings = [];
@@ -102,7 +126,23 @@
          (s.Value?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false) ||
          (s.Description?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false)));
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private bool _canView;
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+    private bool _accessChecked;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canView = permissions.Contains(FlightPermissions.SettingsView);
+        _canCreate = permissions.Contains(FlightPermissions.SettingsCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.SettingsUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.SettingsDelete);
+        _accessChecked = true;
+        if (_canView)
+            await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -114,7 +154,7 @@
         }
         catch (ApiException ex)
         {
-            _error = ex.StatusCode == 403 ? "You do not have permission to manage settings." : ex.Message;
+            _error = ex.StatusCode == 403 ? "You do not have access." : ex.Message;
         }
         finally
         {

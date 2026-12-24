@@ -44,7 +44,7 @@ public static class FlightServiceEndpoints
 
             var result = await handler.HandleAsync(new AddServiceCommand<TService>(flightId, request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Id}");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightCreate);
 
         app.MapPut($"{basePath}/{{serviceId:long}}", async (
             long flightId,
@@ -63,7 +63,7 @@ public static class FlightServiceEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "SERVICE_NOT_FOUND", $"Service {serviceId} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapDelete($"{basePath}/{{serviceId:long}}", async (
             long flightId,
@@ -76,6 +76,6 @@ public static class FlightServiceEndpoints
             return deleted
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "SERVICE_NOT_FOUND", $"Service {serviceId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightDelete);
     }
 }

@@ -44,7 +44,7 @@ public static class FlightCodeShareEndpoints
 
             var result = await handler.HandleAsync(new AddCodeShareCommand<TCodeShare>(flightId, request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Id}");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightCreate);
 
         app.MapPut($"{basePath}/{{codeShareId:long}}", async (
             long flightId,
@@ -63,7 +63,7 @@ public static class FlightCodeShareEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "CODESHARE_NOT_FOUND", $"Codeshare {codeShareId} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapDelete($"{basePath}/{{codeShareId:long}}", async (
             long flightId,
@@ -76,6 +76,6 @@ public static class FlightCodeShareEndpoints
             return deleted
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "CODESHARE_NOT_FOUND", $"Codeshare {codeShareId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightDelete);
     }
 }

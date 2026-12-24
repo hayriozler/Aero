@@ -9,6 +9,7 @@ using Aero.Scanner.Domain.Enums;
 using Aero.Scanner.Infrastructure;
 using Aero.Shared.Application.Services;
 using Aero.Shared.Domain.Identity;
+using Aero.Shared.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -50,6 +51,8 @@ public class DataSeedService(
         }
         await dataContext.SaveChangesAsync();
 
+        await PermissionCodeMigrator.ReplaceAsync(dataContext, Permissions.Replaced, default);
+
         var granted = (await dataContext.RolePermissionSet
             .Select(rp => new { rp.RoleName, rp.PermissionCode }).ToListAsync())
             .Select(rp => (rp.RoleName, rp.PermissionCode)).ToHashSet();
@@ -58,8 +61,9 @@ public class DataSeedService(
             if (!granted.Contains((SystemDefinedRoles.Admin, code)))
                 dataContext.RolePermissionSet.Add(RolePermission.Create(SystemDefinedRoles.Admin, code));
         }
-        if (!granted.Contains((SystemDefinedRoles.RamSupervisor, Permissions.UserManage)))
-            dataContext.RolePermissionSet.Add(RolePermission.Create(SystemDefinedRoles.RamSupervisor, Permissions.UserManage));
+        foreach (var code in new[] { Permissions.UserView, Permissions.UserCreate, Permissions.UserUpdate, Permissions.UserDelete })
+            if (!granted.Contains((SystemDefinedRoles.RamSupervisor, code)))
+                dataContext.RolePermissionSet.Add(RolePermission.Create(SystemDefinedRoles.RamSupervisor, code));
         await dataContext.SaveChangesAsync();
 
         if (!await dataContext.CompanySet.AnyAsync())

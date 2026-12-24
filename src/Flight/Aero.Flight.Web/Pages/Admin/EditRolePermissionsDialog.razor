@@ -10,16 +10,42 @@
         }
         else
         {
-            @foreach (var group in _permissions.GroupBy(p => p.Code.Split('.')[0]))
-            {
-                <MudText Typo="Typo.subtitle2" Class="mt-2 text-capitalize">@group.Key</MudText>
-                @foreach (var perm in group)
-                {
-                    <MudCheckBox T="bool" Value="@_granted.Contains(perm.Code)"
-                                 ValueChanged="@(v => Toggle(perm.Code, v))" Dense="true"
-                                 Label="@($"{perm.Code} — {perm.Description}")" />
-                }
-            }
+            var grid = PermissionGrid.Build(_permissions);
+            <MudSimpleTable Dense="true" Hover="true" Striped="true">
+                <thead>
+                    <tr>
+                        <th>Area</th>
+                        @foreach (var action in grid.Actions)
+                        {
+                            <th style="text-align:center">@PermissionGrid.ActionTitle(action)</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in grid.Rows)
+                    {
+                        <tr>
+                            <td>@row.Area</td>
+                            @foreach (var action in grid.Actions)
+                            {
+                                <td style="text-align:center">
+                                    @if (row.Cells.TryGetValue(action, out var perm))
+                                    {
+                                        <MudTooltip Text="@($"{perm.Code} — {perm.Description}")">
+                                            <MudCheckBox T="bool" Value="@_granted.Contains(perm.Code)"
+                                                         ValueChanged="@(v => Toggle(perm.Code, v))" Dense="true" />
+                                        </MudTooltip>
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">—</MudText>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
         }
     </DialogContent>
     <DialogActions>

@@ -103,7 +103,7 @@ public static class FlightEndpoints
                     DuplicateMessage("An arrival")),
                 _ => ApiResult.Created(ctx, result.Flight!, $"/api/flights/{result.Flight!.Id}"),
             };
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightCreate);
 
         group.MapPost("/departures", async (
             DepartureCreateRequest request,
@@ -123,7 +123,7 @@ public static class FlightEndpoints
                     DuplicateMessage("A departure")),
                 _ => ApiResult.Created(ctx, result.Flight!, $"/api/flights/{result.Flight!.Id}"),
             };
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightCreate);
 
         group.MapPut("/arrivals/{id:long}", async (
             long id,
@@ -146,7 +146,7 @@ public static class FlightEndpoints
                     DuplicateMessage("An arrival")),
                 _ => ApiResult.Ok(ctx, result.Flight!),
             };
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         group.MapPut("/departures/{id:long}", async (
             long id,
@@ -169,7 +169,7 @@ public static class FlightEndpoints
                     DuplicateMessage("A departure")),
                 _ => ApiResult.Ok(ctx, result.Flight!),
             };
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         group.MapDelete("/arrivals/{id:long}", async (
             long id,
@@ -182,7 +182,7 @@ public static class FlightEndpoints
             return deleted
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Arrival flight {id} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightDelete);
 
         group.MapDelete("/departures/{id:long}", async (
             long id,
@@ -195,7 +195,7 @@ public static class FlightEndpoints
             return deleted
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Departure flight {id} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightDelete);
 
         group.MapPost("/arrivals/{id:long}/unlink", async (
             long id,
@@ -207,7 +207,7 @@ public static class FlightEndpoints
             return unlinked
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "FLIGHT_NOT_LINKED", $"Arrival flight {id} not found or not linked to a departure.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         group.MapPost("/departures/{id:long}/unlink", async (
             long id,
@@ -219,7 +219,7 @@ public static class FlightEndpoints
             return unlinked
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "FLIGHT_NOT_LINKED", $"Departure flight {id} not found or not linked to an arrival.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         group.MapPost("/arrivals/{id:long}/link", async (
             long id,
@@ -237,7 +237,7 @@ public static class FlightEndpoints
                 LinkFlightsResult.ArrivalAlreadyLinked => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Arrival flight {id} is already linked. Unlink it first."),
                 _ => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Departure flight {request.OtherFlightId} is already linked. Unlink it first."),
             };
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         group.MapPost("/departures/{id:long}/link", async (
             long id,
@@ -255,7 +255,7 @@ public static class FlightEndpoints
                 LinkFlightsResult.ArrivalAlreadyLinked => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Arrival flight {request.OtherFlightId} is already linked. Unlink it first."),
                 _ => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Departure flight {id} is already linked. Unlink it first."),
             };
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         return app;
     }

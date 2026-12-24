@@ -20,8 +20,8 @@ public static class ApiResult
     public static IResult Paged<T>(HttpContext ctx, IReadOnlyList<T> data, ApiPagination pagination)
         => Respond(ctx, StatusCodes.Status200OK, data, pagination, null);
 
-    public static IResult NoContent(HttpContext ctx)
-        => Respond<object>(ctx, StatusCodes.Status204NoContent, null, null, null);
+    public static IResult NoContent(HttpContext _)
+        => Results.NoContent();
 
     public static IResult NotFound(HttpContext ctx, string code, string message)
         => Respond<object>(ctx, StatusCodes.Status404NotFound, null, null, [new(code, message, null)]);

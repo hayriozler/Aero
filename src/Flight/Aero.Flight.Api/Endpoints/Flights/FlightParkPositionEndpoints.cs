@@ -42,7 +42,7 @@ public static class FlightParkPositionEndpoints
 
             var result = await handler.HandleAsync(new AddParkPositionCommand(flightId, isArrival, request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Id}");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightCreate);
 
         app.MapPut($"{basePath}/{{parkPositionId:long}}", async (
             long flightId,
@@ -61,7 +61,7 @@ public static class FlightParkPositionEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "PARK_POSITION_NOT_FOUND", $"Park position {parkPositionId} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapDelete($"{basePath}/{{parkPositionId:long}}", async (
             long flightId,
@@ -74,6 +74,6 @@ public static class FlightParkPositionEndpoints
             return deleted
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "PARK_POSITION_NOT_FOUND", $"Park position {parkPositionId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightDelete);
     }
 }

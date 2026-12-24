@@ -30,7 +30,7 @@ public static class IdentityUserEndpoints
             HttpContext ctx,
             CancellationToken ct) =>
             ApiResult.Ok(ctx, await handler.HandleAsync(new GetUsersQuery(), ct)))
-            .RequireAuthorization(Permissions.UserManage);
+            .RequireAuthorization(Permissions.UserView);
 
         group.MapGet("/{id:int}", async (
             int id,
@@ -42,7 +42,7 @@ public static class IdentityUserEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(Permissions.UserManage);
+        }).RequireAuthorization(Permissions.UserView);
 
         group.MapPost("/", async (
             CreateUserCommand command,
@@ -64,7 +64,7 @@ public static class IdentityUserEndpoints
             {
                 return ApiResult.Conflict(ctx, "USERNAME_TAKEN", ex.Message);
             }
-        }).RequireAuthorization(Permissions.UserManage);
+        }).RequireAuthorization(Permissions.UserCreate);
 
         group.MapPut("/{id:int}", async (
             int id,
@@ -77,7 +77,7 @@ public static class IdentityUserEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "USER_NOT_FOUND", $"User {id} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(Permissions.UserManage);
+        }).RequireAuthorization(Permissions.UserUpdate);
 
         group.MapPost("{userid:int}/roles", async (
             int userId,
@@ -95,7 +95,7 @@ public static class IdentityUserEndpoints
             {
                 return ApiResult.Conflict(ctx, "USER_PROTECTED", ex.Message);
             }
-        }).RequireAuthorization(Permissions.UserManage);
+        }).RequireAuthorization(Permissions.UserUpdate);
 
         group.MapDelete("/{userId:int}/roles/{roleName}", async (
             int userId,
@@ -113,7 +113,7 @@ public static class IdentityUserEndpoints
             {
                 return ApiResult.Conflict(ctx, "USER_PROTECTED", ex.Message);
             }
-        }).RequireAuthorization(Permissions.UserManage);
+        }).RequireAuthorization(Permissions.UserUpdate);
 
         group.MapDelete("/{id:int}", async (
             int id,
@@ -128,7 +128,7 @@ public static class IdentityUserEndpoints
                 DeleteUserResult.Protected => ApiResult.Conflict(ctx, "USER_PROTECTED", "The default admin user cannot be deleted."),
                 _ => ApiResult.NoContent(ctx),
             };
-        }).RequireAuthorization(Permissions.UserManage);
+        }).RequireAuthorization(Permissions.UserDelete);
 
         group.MapGet("/{id:int}/audit", async (
             int id,
@@ -136,7 +136,7 @@ public static class IdentityUserEndpoints
             HttpContext ctx,
             CancellationToken ct) =>
             ApiResult.Ok(ctx, await handler.HandleAsync(new AuditQuery<User>(id.ToString()), ct)))
-            .RequireAuthorization(Permissions.UserManage);
+            .RequireAuthorization(Permissions.UserView);
 
         return app;
     }

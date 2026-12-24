@@ -55,7 +55,7 @@ public static class RuleEndpoints
             var result = await handler.HandleAsync(new CreateRuleCommand(request), ct);
             return ApiResult.Created(ctx, result, $"/api/rules/{result.Id}");
         })
-            .RequireAuthorization(FlightPermissions.RuleManage);
+            .RequireAuthorization(FlightPermissions.RuleCreate);
 
         group.MapPut("/{id:int}", async (
             int id,
@@ -74,7 +74,7 @@ public static class RuleEndpoints
                 ? ApiResult.NotFound(ctx, "RULE_NOT_FOUND", $"Rule {id} not found.")
                 : ApiResult.Ok(ctx, result);
         })
-            .RequireAuthorization(FlightPermissions.RuleManage);
+            .RequireAuthorization(FlightPermissions.RuleUpdate);
 
         group.MapDelete("/{id:int}", async (
             int id,
@@ -87,7 +87,7 @@ public static class RuleEndpoints
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "RULE_NOT_FOUND", $"Rule {id} not found.");
         })
-            .RequireAuthorization(FlightPermissions.RuleManage);
+            .RequireAuthorization(FlightPermissions.RuleDelete);
 
         group.MapPut("/{id:int}/enabled", async (
             int id,
@@ -101,7 +101,7 @@ public static class RuleEndpoints
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "RULE_NOT_FOUND", $"Rule {id} not found.");
         })
-            .RequireAuthorization(FlightPermissions.RuleManage);
+            .RequireAuthorization(FlightPermissions.RuleUpdate);
 
         return app;
     }

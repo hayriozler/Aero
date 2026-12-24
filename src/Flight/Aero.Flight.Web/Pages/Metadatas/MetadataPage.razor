@@ -1,14 +1,25 @@
 @page "/Metadata/{Key}"
 @attribute [Authorize]
 @using System.Text.Json
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
 @using Aero.Flight.Web.Services.Metadatas
 @inject IMetadataClient Client
+@inject PermissionsState Perms
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>@(_entity?.Title ?? "Metadata Data") — AeroFlight</PageTitle>
 
-@if (_entity is null)
+@if (!_accessChecked)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (!_canView)
+{
+    <MudText Class="mt-2">You do not have access.</MudText>
+}
+else if (_entity is null)
 {
     <MudAlert Severity="Severity.Warning">Unknown Metadata data set '@Key'.</MudAlert>
 }
@@ -28,7 +39,7 @@ else
             <MudTooltip Text="Refresh">
                 <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadRowsAsync" />
             </MudTooltip>
-            @if (!_entity.ReadOnly)
+            @if (!_entity.ReadOnly && _canCreate)
             {
                 <MudTooltip Text="Add New">
                     <MudIconButton Icon="@Icons.Material.Filled.Add" Color="Color.Primary" OnClick="OpenCreateAsync" />
@@ -61,8 +72,14 @@ else
             {
                 <TemplateColumn T="IReadOnlyDictionary<string, JsonElement>" Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
                     <CellTemplate>
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                        @if (_canUpdate)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
+                        }
+                        @if (_canDelete)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                        }
                         <MudIconButton Icon="@Icons.Material.Filled.History" Size="Size.Small" OnClick="@(() => OpenAuditAsync(context.Item))" />
                     </CellTemplate>
                 </TemplateColumn>
@@ -87,6 +104,21 @@ else
     private IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> _rows = [];
     private bool _loading;
     private string _search = "";
+    private bool _accessChecked;
+    private bool _canView;
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canView = permissions.Contains(FlightPermissions.MetadataView);
+        _canCreate = permissions.Contains(FlightPermissions.MetadataCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.MetadataUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.MetadataDelete);
+        _accessChecked = true;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -101,7 +133,7 @@ else
 
     private async Task LoadRowsAsync()
     {
-        if (_entity is null)
+        if (_entity is null || !_canView)
             return;
 
         _loading = true;

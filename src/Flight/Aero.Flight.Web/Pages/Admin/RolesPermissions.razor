@@ -1,12 +1,25 @@
 @page "/admin/roles"
 @attribute [Authorize]
 @using Aero.Flight.Web.Services.Identity
+@using Aero.Shared.Domain.Identity
 @inject IApiClient Api
+@inject PermissionsState Perms
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>Roles — AeroFlight</PageTitle>
 
+@if (!_accessChecked)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (!_canView)
+{
+    <MudText Typo="Typo.h5">Roles</MudText>
+    <MudText Class="mt-2">You do not have access.</MudText>
+}
+else
+{
 <div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
     <div>
         <MudText Typo="Typo.h5">Roles</MudText>
@@ -16,9 +29,12 @@
         <MudTooltip Text="Refresh">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadRolesAsync" />
         </MudTooltip>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateAsync">
-            New Role
-        </MudButton>
+        @if (_canCreate)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateAsync">
+                New Role
+            </MudButton>
+        }
     </div>
 </div>
 
@@ -37,8 +53,14 @@
                 }
                 else
                 {
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditPermissionsAsync(context.Item))" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                    @if (_canUpdate)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditPermissionsAsync(context.Item))" />
+                    }
+                    @if (_canDelete)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
+                    }
                     <MudIconButton Icon="@Icons.Material.Filled.History" Size="Size.Small" OnClick="@(() => OpenAuditAsync(context.Item))" />
                 }
             </CellTemplate>
@@ -51,6 +73,7 @@
         <MudDataGridPager T="RoleDto" PageSizeOptions="new[] { 10, 25, 50, 100 }" />
     </PagerContent>
 </MudDataGrid>
+}
 
 @code {
     private static readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
@@ -58,7 +81,23 @@
     private List<RoleDto> _roles = [];
     private bool _loading;
 
-    protected override async Task OnInitializedAsync() => await LoadRolesAsync();
+    private bool _canView;
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+    private bool _accessChecked;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canView = permissions.Contains(Permissions.RoleView);
+        _canCreate = permissions.Contains(Permissions.RoleCreate);
+        _canUpdate = permissions.Contains(Permissions.RoleUpdate);
+        _canDelete = permissions.Contains(Permissions.RoleDelete);
+        _accessChecked = true;
+        if (_canView)
+            await LoadRolesAsync();
+    }
 
     private async Task LoadRolesAsync()
     {

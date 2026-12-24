@@ -137,7 +137,7 @@ public class UserEndpointTests
     {
         public Task<IReadOnlySet<string>> GetPermissionsAsync(IReadOnlyCollection<string> roleNames, CancellationToken ct)
         {
-            string[] codes = roleNames.Contains("Admin") ? [Permissions.UserManage, Permissions.RoleManage] : [];
+            string[] codes = roleNames.Contains("Admin") ? [.. Permissions.All.Select(p => p.Code)] : [];
             return Task.FromResult<IReadOnlySet<string>>(codes.ToHashSet());
         }
     }

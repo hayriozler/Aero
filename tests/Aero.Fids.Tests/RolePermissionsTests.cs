@@ -19,32 +19,32 @@ public class RolePermissionsTests
         await using var db = await CreateDbAsync();
 
         var result = await new SetRolePermissionsCommandHandler(db).HandleAsync(
-            new SetRolePermissionsCommand("Operator", ["user.manage", "role.manage"]), TestContext.Current.CancellationToken);
+            new SetRolePermissionsCommand("Operator", ["user.update", "role.update"]), TestContext.Current.CancellationToken);
 
         Assert.Equal(SetRolePermissionsStatus.Updated, result.Status);
-        Assert.Equal(["role.manage", "user.manage"], await CodesAsync(db, "Operator"));
+        Assert.Equal(["role.update", "user.update"], await CodesAsync(db, "Operator"));
     }
 
     [Fact]
     public async Task Setting_permissions_replaces_the_old_set_and_keeps_the_ones_that_stay()
     {
         await using var db = await CreateDbAsync();
-        db.RolePermissionSet.Add(RolePermission.Create("Operator", "user.manage"));
+        db.RolePermissionSet.Add(RolePermission.Create("Operator", "user.update"));
         db.RolePermissionSet.Add(RolePermission.Create("Operator", "flight.view"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var handler = new SetRolePermissionsCommandHandler(db);
 
-        var result = await handler.HandleAsync(new SetRolePermissionsCommand("Operator", ["flight.view", "role.manage"]), TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(new SetRolePermissionsCommand("Operator", ["flight.view", "role.update"]), TestContext.Current.CancellationToken);
 
         Assert.Equal(SetRolePermissionsStatus.Updated, result.Status);
-        Assert.Equal(["flight.view", "role.manage"], await CodesAsync(db, "Operator"));
+        Assert.Equal(["flight.view", "role.update"], await CodesAsync(db, "Operator"));
     }
 
     [Fact]
     public async Task An_empty_list_clears_the_role()
     {
         await using var db = await CreateDbAsync();
-        db.RolePermissionSet.Add(RolePermission.Create("Operator", "user.manage"));
+        db.RolePermissionSet.Add(RolePermission.Create("Operator", "user.update"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var result = await new SetRolePermissionsCommandHandler(db).HandleAsync(new SetRolePermissionsCommand("Operator", []), TestContext.Current.CancellationToken);
@@ -59,24 +59,24 @@ public class RolePermissionsTests
         await using var db = await CreateDbAsync();
 
         await new SetRolePermissionsCommandHandler(db).HandleAsync(
-            new SetRolePermissionsCommand("Operator", ["USER.MANAGE", "user.manage"]), TestContext.Current.CancellationToken);
+            new SetRolePermissionsCommand("Operator", ["USER.UPDATE", "user.update"]), TestContext.Current.CancellationToken);
 
-        Assert.Equal(["user.manage"], await CodesAsync(db, "Operator"));
+        Assert.Equal(["user.update"], await CodesAsync(db, "Operator"));
     }
 
     [Fact]
     public async Task An_unknown_code_changes_nothing_and_is_reported()
     {
         await using var db = await CreateDbAsync();
-        db.RolePermissionSet.Add(RolePermission.Create("Operator", "user.manage"));
+        db.RolePermissionSet.Add(RolePermission.Create("Operator", "user.update"));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var result = await new SetRolePermissionsCommandHandler(db).HandleAsync(
-            new SetRolePermissionsCommand("Operator", ["role.manage", "no.such.permission"]), TestContext.Current.CancellationToken);
+            new SetRolePermissionsCommand("Operator", ["role.update", "no.such.permission"]), TestContext.Current.CancellationToken);
 
         Assert.Equal(SetRolePermissionsStatus.UnknownPermissions, result.Status);
         Assert.Equal(["no.such.permission"], result.UnknownCodes);
-        Assert.Equal(["user.manage"], await CodesAsync(db, "Operator"));
+        Assert.Equal(["user.update"], await CodesAsync(db, "Operator"));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class RolePermissionsTests
         await using var db = await CreateDbAsync();
 
         var result = await new SetRolePermissionsCommandHandler(db).HandleAsync(
-            new SetRolePermissionsCommand("Admin", ["user.manage"]), TestContext.Current.CancellationToken);
+            new SetRolePermissionsCommand("Admin", ["user.update"]), TestContext.Current.CancellationToken);
 
         Assert.Equal(SetRolePermissionsStatus.Protected, result.Status);
         Assert.Empty(await CodesAsync(db, "Admin"));
@@ -97,7 +97,7 @@ public class RolePermissionsTests
         await using var db = await CreateDbAsync();
 
         var result = await new SetRolePermissionsCommandHandler(db).HandleAsync(
-            new SetRolePermissionsCommand("Nobody", ["user.manage"]), TestContext.Current.CancellationToken);
+            new SetRolePermissionsCommand("Nobody", ["user.update"]), TestContext.Current.CancellationToken);
 
         Assert.Equal(SetRolePermissionsStatus.RoleNotFound, result.Status);
     }
@@ -111,8 +111,8 @@ public class RolePermissionsTests
 
         db.RoleSet.Add(Role.Create("Admin"));
         db.RoleSet.Add(Role.Create("Operator"));
-        db.PermissionSet.Add(Permission.Create("user.manage"));
-        db.PermissionSet.Add(Permission.Create("role.manage"));
+        db.PermissionSet.Add(Permission.Create("user.update"));
+        db.PermissionSet.Add(Permission.Create("role.update"));
         db.PermissionSet.Add(Permission.Create("flight.view"));
         await db.SaveChangesAsync();
         return db;

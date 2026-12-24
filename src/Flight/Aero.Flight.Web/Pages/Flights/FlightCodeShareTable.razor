@@ -5,11 +5,14 @@
 @inject IFlightsClient Flights
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
+@inject PermissionsState Perms
 
 <div class="d-flex justify-space-between align-center mb-2">
     <MudText Typo="Typo.subtitle2">Codeshare designators</MudText>
     <MudTooltip Text="Add Codeshare">
-        <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddAsync" Disabled="@ReadOnly" />
+        <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddAsync" Disabled="@(ReadOnly || !_canCreate)" />
     </MudTooltip>
 </div>
 
@@ -29,8 +32,8 @@
         <MudTd DataLabel="Flight Number">@context.FlightNumber</MudTd>
         <MudTd>
             <div class="d-flex justify-end" style="gap:4px">
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" Disabled="@ReadOnly" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" Disabled="@ReadOnly" />
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" Disabled="@(ReadOnly || !_canUpdate)" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" Disabled="@(ReadOnly || !_canDelete)" />
             </div>
         </MudTd>
     </RowTemplate>
@@ -45,6 +48,18 @@
 
     [Parameter]
     public bool ReadOnly { get; set; }
+
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.FlightCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.FlightUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.FlightDelete);
+    }
 
     private List<CodeShareResponse> _items = [];
     private bool _loading;

@@ -1,4 +1,6 @@
 using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Domain.Identity;
+using Aero.Flight.Web.Services.Identity;
 using Aero.Flight.Web.Services.Flights;
 using Aero.Flight.Web.Services.Metadatas;
 using Aero.Shared.Application.Managers;
@@ -12,6 +14,19 @@ namespace Aero.Flight.Web.Pages.Flights;
 
 public partial class FlightEditPanel : IAsyncDisposable
 {
+    [Inject]
+    private PermissionsState Perms { get; set; } = null!;
+
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canUpdate = permissions.Contains(FlightPermissions.FlightUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.FlightDelete);
+    }
+
     [Inject]
     private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -97,7 +112,7 @@ public partial class FlightEditPanel : IAsyncDisposable
     // The stored status, so picking INV in the list does not lock the panel before the save.
     private bool IsBilled => BilledFlight.Is(_storedStatus);
 
-    private bool IsLocked => IsBilled || _flightStatuses.Any(s =>
+    private bool IsLocked => IsBilled || !_canUpdate || _flightStatuses.Any(s =>
         string.Equals(s.Code, _model.StatusCode, StringComparison.OrdinalIgnoreCase) && !s.IsUpdatable);
 
     private string GateResourceRoute => $"/api/flights/{(_isArrival ? "arrivals" : "departures")}/{Id}/gates";

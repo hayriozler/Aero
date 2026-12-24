@@ -9,5 +9,5 @@ public static class RoleEndpoints
     // Ramp supervisors read the roles; only airport operators change them.
     public static IEndpointRouteBuilder MapRoleEndpoints(this IEndpointRouteBuilder app) =>
         app.MapIdentityRoleEndpoints(new(
-            Permissions.All, ScannerPolicies.AirportOrRamp, ScannerPolicies.AirportOperator, ServeHistory: false));
+            Permissions.All, ScannerPolicies.AirportOrRamp, ScannerPolicies.AirportOperator, ScannerPolicies.AirportOperator, ScannerPolicies.AirportOperator, ServeHistory: false));
 }

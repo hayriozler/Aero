@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\Shared\Aero.Shared.Ui\Aero.Shared.Ui.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
     <ProjectReference Include="..\Aero.Flight.Contracts\Aero.Flight.Contracts.csproj" />
+    <ProjectReference Include="..\Aero.Flight.Domain\Aero.Flight.Domain.csproj" />
   </ItemGroup>
 
 </Project>

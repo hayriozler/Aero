@@ -1,11 +1,14 @@
 @page "/flights"
 @attribute [Authorize]
+@using Aero.Flight.Domain.Identity
 
 <PageTitle>Flights — AeroFlight</PageTitle>
 
+<RequirePermission Code="@FlightPermissions.FlightView">
 <div class="mb-3">
     <MudText Typo="Typo.h5">Flights</MudText>
     <MudText Typo="Typo.body2" Color="Color.Secondary">Operational arrivals and departures.</MudText>
 </div>
 
 <MovementsTable />
+</RequirePermission>

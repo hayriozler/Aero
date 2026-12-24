@@ -1,9 +1,11 @@
 @page "/flights/ops"
 @page "/"
 @attribute [Authorize]
+@using Aero.Flight.Domain.Identity
 
 <PageTitle>Ops Desk — AeroFlight</PageTitle>
 
+<RequirePermission Code="@FlightPermissions.FlightView">
 @* The Gantt needs the room: its tab has a smaller heading and less padding around the page. *@
 <div class="@(_activeTab == _ganttTab ? "ops-desk ops-desk--wide" : "ops-desk")">
 <div class="ops-desk__header">
@@ -24,6 +26,7 @@
     </MudTabPanel>
 </MudTabs>
 </div>
+</RequirePermission>
 
 @code {
     private const int _ganttTab = 2;

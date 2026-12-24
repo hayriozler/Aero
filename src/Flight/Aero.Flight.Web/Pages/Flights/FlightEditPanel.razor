@@ -53,11 +53,11 @@ else
                 </MudTooltip>
                 <MudTooltip Text="Delete">
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
-                                   OnClick="DeleteAsync" Disabled="@(IsBilled || _saving || _deleting)" />
+                                   OnClick="DeleteAsync" Disabled="@(IsBilled || !_canDelete || _saving || _deleting)" />
                 </MudTooltip>
                 <MudTooltip Text="Save">
                     <MudIconButton Icon="@Icons.Material.Filled.Save" Color="Color.Primary"
-                                   OnClick="SaveAsync" Disabled="@(IsBilled || _saving || _deleting)" />
+                                   OnClick="SaveAsync" Disabled="@(IsBilled || !_canUpdate || _saving || _deleting)" />
                 </MudTooltip>
             </div>
         </div>
@@ -95,6 +95,12 @@ else
                 This flight is invoiced. It is read-only and its status cannot change.
             </MudAlert>
         }
+        else if (!_canUpdate)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-3" Dense="true">
+                You can view this flight but not change it.
+            </MudAlert>
+        }
         else if (IsLocked)
         {
             <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
@@ -119,7 +125,7 @@ else
                         </MudItem>
                         <MudItem xs="12" md="3">
                             <CodeSelect Options="@(_flightStatuses.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.StatusCode" Label="Status" Required="true"
-                                        RequiredError="Status is required" Disabled="@IsBilled" />
+                                        RequiredError="Status is required" Disabled="@(IsBilled || !_canUpdate)" />
                         </MudItem>
                         <MudItem xs="12" md="3">
                             <MudTextField Value="@_flightDate.ToString(_dateFormat)" Label="Flight Date" ReadOnly="true" />

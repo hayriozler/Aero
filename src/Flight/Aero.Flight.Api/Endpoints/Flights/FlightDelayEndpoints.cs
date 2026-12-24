@@ -45,7 +45,7 @@ public static class FlightDelayEndpoints
 
             var result = await handler.HandleAsync(new AddDelayCommand<TDelay>(flightId, request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Id}");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightCreate);
 
         app.MapPut($"{basePath}/{{delayId:long}}", async (
             long flightId,
@@ -64,7 +64,7 @@ public static class FlightDelayEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "DELAY_NOT_FOUND", $"Delay {delayId} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapDelete($"{basePath}/{{delayId:long}}", async (
             long flightId,
@@ -77,6 +77,6 @@ public static class FlightDelayEndpoints
             return deleted
                 ? ApiResult.NoContent(ctx)
                 : ApiResult.NotFound(ctx, "DELAY_NOT_FOUND", $"Delay {delayId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightDelete);
     }
 }

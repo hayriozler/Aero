@@ -1,5 +1,8 @@
 @using Aero.Flight.Contracts.Responses.Metadatas
 @using Aero.Flight.Web.Services.Metadatas
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
+@inject PermissionsState Perms
 @using Microsoft.AspNetCore.Components.Forms
 
 @if (_loading)
@@ -8,6 +11,8 @@
 }
 else
 {
+    @if (_canCreate)
+    {
     <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="UploadAsync" Accept="image/*" AppendMultipleFiles="true">
         <CustomContent Context="fileUpload">
             <MudTooltip Text="Add Logo(s)">
@@ -16,6 +21,7 @@ else
             </MudTooltip>
         </CustomContent>
     </MudFileUpload>
+    }
 
     @if (_logos.Count == 0)
     {
@@ -48,8 +54,14 @@ else
                         {
                             <MudText Typo="Typo.subtitle2" Class="mb-1">@logo.Name</MudText>
                             <div class="d-flex ga-1">
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => BeginRename(logo))" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="@_busy" OnClick="@(() => DeleteAsync(logo.Id))" />
+                                @if (_canUpdate)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => BeginRename(logo))" />
+                                }
+                                @if (_canDelete)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="@_busy" OnClick="@(() => DeleteAsync(logo.Id))" />
+                                }
                             </div>
                         }
                     </MudPaper>
@@ -81,7 +93,23 @@ else
     private int? _renamingId;
     private string _renameValue = "";
 
-    protected override async Task OnInitializedAsync() => await ReloadAsync();
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    private async Task LoadPermissionsAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.MetadataCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.MetadataUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.MetadataDelete);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPermissionsAsync();
+        await ReloadAsync();
+    }
 
     private async Task ReloadAsync()
     {

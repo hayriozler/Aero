@@ -5,6 +5,9 @@
 @inject IMetadataClient Metadata
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
+@inject PermissionsState Perms
 
 <div class="d-flex justify-space-between align-center mb-2">
     <MudText Typo="Typo.subtitle2">@Label allocations</MudText>
@@ -13,16 +16,16 @@
                     Margin="Margin.Dense" Dense="true" Style="min-width:140px" />
         <MudTooltip Text="@($"Set status for all {Label} allocations")">
             <MudIconButton Icon="@Icons.Material.Filled.PlaylistAddCheck" Size="Size.Small" OnClick="BulkUpdateStatusAsync"
-                           Disabled="@(ReadOnly || string.IsNullOrWhiteSpace(_bulkStatusCode) || _items.Count == 0)" />
+                           Disabled="@(ReadOnly || !_canUpdate || string.IsNullOrWhiteSpace(_bulkStatusCode) || _items.Count == 0)" />
         </MudTooltip>
         <CodeSelect @bind-Value="_bulkPayerCode" SearchFunc="SearchPayerCompaniesAsync" Label="Bulk payer" Clearable="true"
                     Margin="Margin.Dense" Dense="true" Style="min-width:140px" />
         <MudTooltip Text="@($"Set payer for all {Label} allocations")">
             <MudIconButton Icon="@Icons.Material.Filled.Payments" Size="Size.Small" OnClick="BulkUpdatePayerAsync"
-                           Disabled="@(ReadOnly || string.IsNullOrWhiteSpace(_bulkPayerCode) || _items.Count == 0)" />
+                           Disabled="@(ReadOnly || !_canUpdate || string.IsNullOrWhiteSpace(_bulkPayerCode) || _items.Count == 0)" />
         </MudTooltip>
         <MudTooltip Text="@($"Add {Label}")">
-            <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddAsync" Disabled="@ReadOnly" />
+            <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddAsync" Disabled="@(ReadOnly || !_canCreate)" />
         </MudTooltip>
     </div>
 </div>
@@ -51,50 +54,50 @@
     <RowTemplate>
         <MudTd DataLabel="Code">
             <CodeSelect Options="@(CodeOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.Code ?? "")" ValueChanged="@(v => UpdateCodeAsync(context, v))"
-                        Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px" />
+                        Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:110px" />
         </MudTd>
         <MudTd DataLabel="Status">
             <CodeSelect Options="@(StatusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.StatusCode ?? "")" ValueChanged="@(v => UpdateStatusAsync(context, v))"
-                        Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:110px" />
+                        Margin="Margin.Dense" Dense="true" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:110px" />
         </MudTd>
         @if (HasCheckinClass)
         {
             <MudTd DataLabel="Check-in Class">
                 <CodeSelect Options="@(CheckinClassOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.CheckinClassCode ?? "")" ValueChanged="@(v => UpdateCheckinClassAsync(context, v))"
-                            Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@ReadOnly" Style="min-width:130px" />
+                            Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:130px" />
             </MudTd>
         }
         <MudTd DataLabel="Plan Begin">
             <div class="d-flex" style="gap:4px">
                 <MudDatePicker Date="@ToLocalDate(context.BeginPlan)" DateChanged="@(d => UpdateBeginDateAsync(context, d))"
-                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:120px" />
+                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:120px" />
                 <TimeMaskTextField Time="@ToLocalTime(context.BeginPlan)" TimeChanged="@(t => UpdateBeginTimeAsync(context, t))"
-                                   Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:80px" />
+                                   Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:80px" />
             </div>
         </MudTd>
         <MudTd DataLabel="Actual Begin">
             <div class="d-flex" style="gap:4px">
                 <MudDatePicker Date="@ToLocalDate(context.BeginActual)" DateChanged="@(d => UpdateActualBeginDateAsync(context, d))"
-                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:120px" />
+                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:120px" />
                 <TimeMaskTextField Time="@ToLocalTime(context.BeginActual)" TimeChanged="@(t => UpdateActualBeginTimeAsync(context, t))"
-                                   Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:80px"
+                                   Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:80px"
                                    OnDoubleClick="@(() => StampActualBeginNowAsync(context))" />
             </div>
         </MudTd>
         <MudTd DataLabel="Plan End">
             <div class="d-flex" style="gap:4px">
                 <MudDatePicker Date="@ToLocalDate(context.EndPlan)" DateChanged="@(d => UpdateEndDateAsync(context, d))"
-                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:120px" />
+                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:120px" />
                 <TimeMaskTextField Time="@ToLocalTime(context.EndPlan)" TimeChanged="@(t => UpdateEndTimeAsync(context, t))"
-                                   Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:80px" />
+                                   Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:80px" />
             </div>
         </MudTd>
         <MudTd DataLabel="Actual End">
             <div class="d-flex" style="gap:4px">
                 <MudDatePicker Date="@ToLocalDate(context.EndActual)" DateChanged="@(d => UpdateActualEndDateAsync(context, d))"
-                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:120px" />
+                               Clearable="true" DateFormat="@_gridDateFormat" AutoClose="true" Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:120px" />
                 <TimeMaskTextField Time="@ToLocalTime(context.EndActual)" TimeChanged="@(t => UpdateActualEndTimeAsync(context, t))"
-                                   Margin="Margin.Dense" Disabled="@ReadOnly" Style="min-width:80px"
+                                   Margin="Margin.Dense" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:80px"
                                    OnDoubleClick="@(() => StampActualEndNowAsync(context))" />
             </div>
         </MudTd>
@@ -111,8 +114,8 @@
         </MudTd>
         <MudTd>
             <div class="d-flex justify-end" style="gap:4px">
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" Disabled="@ReadOnly" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" Disabled="@ReadOnly" />
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(context))" Disabled="@(ReadOnly || !_canUpdate)" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" Disabled="@(ReadOnly || !_canDelete)" />
             </div>
         </MudTd>
     </RowTemplate>
@@ -139,6 +142,18 @@
 
     [Parameter]
     public bool ReadOnly { get; set; }
+
+    private bool _canCreate;
+    private bool _canUpdate;
+    private bool _canDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.FlightCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.FlightUpdate);
+        _canDelete = permissions.Contains(FlightPermissions.FlightDelete);
+    }
 
     /// <summary>Counters: each allocation also has a check-in class, and the grid leaves out the payer.</summary>
     [Parameter]

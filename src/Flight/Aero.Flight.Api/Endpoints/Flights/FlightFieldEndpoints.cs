@@ -32,7 +32,7 @@ public static class FlightFieldEndpoints
             return updated
                 ? ApiResult.Ok(ctx, true)
                 : ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Flight {flightId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapPut($"{basePath}/terminal", async (
             long flightId,
@@ -45,7 +45,7 @@ public static class FlightFieldEndpoints
             return updated
                 ? ApiResult.Ok(ctx, true)
                 : ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Flight {flightId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
 
         app.MapPut($"{basePath}/registration", async (
             long flightId,
@@ -58,6 +58,6 @@ public static class FlightFieldEndpoints
             return updated
                 ? ApiResult.Ok(ctx, true)
                 : ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Flight {flightId} not found.");
-        }).RequireAuthorization(FlightPermissions.FlightWrite);
+        }).RequireAuthorization(FlightPermissions.FlightUpdate);
     }
 }

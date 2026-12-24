@@ -1,9 +1,12 @@
 @using System.Text.Json
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Identity
 @using Aero.Flight.Web.Services.Flights
 @using Aero.Flight.Web.Services.Metadatas
 @using Aero.Flight.Web.Shared
 @implements IAsyncDisposable
 @inject IFlightsClient Flights
+@inject PermissionsState Perms
 @inject MovementsFilterState FilterState
 @inject IMetadataClient Metadata
 @inject ISnackbar Snackbar
@@ -119,8 +122,14 @@
 
     private ResourceTypeOption CurrentOption => _resourceTypes.First(o => o.ApiType == _selectedType);
 
+    private bool _canCreate;
+    private bool _canUpdate;
+
     protected override async Task OnInitializedAsync()
     {
+        var permissions = await Perms.GetAsync();
+        _canCreate = permissions.Contains(FlightPermissions.FlightCreate);
+        _canUpdate = permissions.Contains(FlightPermissions.FlightUpdate);
         if (AuthState is not null)
         {
             var state = await AuthState;
@@ -189,9 +198,15 @@
             return;
         }
 
-        await TryInvokeAsync("ganttTimeline.enableExternalDrop", ContainerId, _dotNetRef);
-        await TryInvokeAsync("ganttTimeline.enablePoolDragSource", "gantt-flight-pool", ContainerId);
-        await TryInvokeAsync("ganttTimeline.enableItemMove", ContainerId, _dotNetRef);
+        if (_canCreate)
+        {
+            await TryInvokeAsync("ganttTimeline.enableExternalDrop", ContainerId, _dotNetRef);
+            await TryInvokeAsync("ganttTimeline.enablePoolDragSource", "gantt-flight-pool", ContainerId);
+        }
+
+        if (_canUpdate)
+            await TryInvokeAsync("ganttTimeline.enableItemMove", ContainerId, _dotNetRef);
+
         await TryInvokeAsync("ganttTimeline.enableContextMenu", ContainerId, _dotNetRef);
     }
 

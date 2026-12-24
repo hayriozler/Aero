@@ -72,11 +72,11 @@ Shared contracts. Scanner `RoleDto`/`PermissionDto` (with display names, groups,
 | `DELETE /api/roles/{name}` | | 204; 409 for `Admin` |
 | `GET /api/roles/{name}/permissions` | | `ApiResponse<string[]>` (permission codes) |
 | `PUT /api/roles/{name}/permissions` | `Aero.Shared.Contracts.Requests.SetPermissionsRequest { permissionCodes[] }` | 204 |
-| `GET /api/permissions` | | `ApiResponse<{ code, description }[]>` (read-only list: `user.manage`, `role.manage`) |
+| `GET /api/permissions` | | `ApiResponse<{ code, description }[]>` (read-only list: `user.view/create/update/delete`, `role.view/create/update/delete`) |
 
 There is no create/update/delete permission endpoint any more (permissions are code constants in Shared). Known Shared limitation: the
 Shared `SetRolePermissionsCommandHandler` currently removes the existing permissions but does not add the new ones (the add loop is commented out
-in Shared), and it rejects the `Admin` role. Seeded: Admin has all permissions, `ramp-supervisor` has `user.manage`.
+in Shared), and it rejects the `Admin` role. Seeded: Admin has all permissions, `ramp-supervisor` has `user.view`, `user.create`, `user.update` and `user.delete`.
 
 ## Audit
 

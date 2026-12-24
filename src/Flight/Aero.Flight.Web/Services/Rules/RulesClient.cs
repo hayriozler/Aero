@@ -9,14 +9,12 @@ public interface IRulesClient
     Task<bool> DeleteAsync(int id, CancellationToken ct = default);
     Task SetEnabledAsync(int id, bool isEnabled, CancellationToken ct = default);
     Task<RuleMetadataResponse> GetMetadataAsync(CancellationToken ct = default);
-    Task<bool> CanManageAsync(CancellationToken ct = default);
 }
 
 public sealed class RulesClient(HttpClient httpClient, IHttpContextAccessor httpContextAccessor)
     : ApiClientBase(httpClient, httpContextAccessor), IRulesClient
 {
     private const string _route = "/api/rules";
-    private const string _manageRulesPermission = "rule.manage";
 
     public Task<IReadOnlyList<RuleResponse>> GetAllAsync(CancellationToken ct = default)
         => GetListAsync<RuleResponse>(_route, ct);
@@ -38,7 +36,4 @@ public sealed class RulesClient(HttpClient httpClient, IHttpContextAccessor http
 
     public Task<RuleMetadataResponse> GetMetadataAsync(CancellationToken ct = default)
         => GetAsync<RuleMetadataResponse>($"{_route}/metadata", ct);
-
-    public async Task<bool> CanManageAsync(CancellationToken ct = default)
-        => (await GetListAsync<string>("/api/me/permissions", ct)).Contains(_manageRulesPermission);
 }

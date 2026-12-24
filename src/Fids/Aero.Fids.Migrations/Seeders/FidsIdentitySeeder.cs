@@ -2,6 +2,7 @@ using Aero.Fids.Domain.Identities;
 using Aero.Fids.Infrastructure.Persistence;
 using Aero.Shared.Application.Services;
 using Aero.Shared.Domain.Identity;
+using Aero.Shared.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -31,6 +32,8 @@ internal sealed partial class FidsIdentitySeeder(
         db.RolePermissionSet.AddRange(Permissions.All.Where(p => !granted.Contains(p.Code))
             .Select(p => RolePermission.Create(FidsRoles.Admin, p.Code)));
         await db.SaveChangesAsync(ct);
+
+        await PermissionCodeMigrator.ReplaceAsync(db, Permissions.Replaced, ct);
 
         var options = opts.Value;
         if (string.IsNullOrWhiteSpace(options.AdminPassword))

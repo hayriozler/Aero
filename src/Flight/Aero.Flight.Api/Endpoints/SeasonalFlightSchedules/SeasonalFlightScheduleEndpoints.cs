@@ -49,7 +49,7 @@ public static class SeasonalFlightScheduleEndpoints
 
             var result = await handler.HandleAsync(new CreateScheduleSeasonCommand(request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Code}");
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleCreate);
 
         app.MapPut($"{basePath}/{{code}}", async (
             string code,
@@ -64,7 +64,7 @@ public static class SeasonalFlightScheduleEndpoints
 
             var result = await handler.HandleAsync(new UpdateScheduleSeasonCommand(code, request), ct);
             return result is null ? ApiResult.NotFound(ctx, "SEASON_NOT_FOUND", $"Season '{code}' not found.") : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleUpdate);
 
         app.MapDelete($"{basePath}/{{code}}", async (
             string code,
@@ -73,7 +73,7 @@ public static class SeasonalFlightScheduleEndpoints
         {
             var deleted = await handler.HandleAsync(new DeleteScheduleSeasonCommand(code), ct);
             return deleted ? ApiResult.NoContent(ctx) : ApiResult.NotFound(ctx, "SEASON_NOT_FOUND", $"Season '{code}' not found.");
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleDelete);
     }
 
     private static void MapArrivalFlightEndpoints(IEndpointRouteBuilder app)
@@ -108,7 +108,7 @@ public static class SeasonalFlightScheduleEndpoints
 
             var result = await handler.HandleAsync(new CreateSeasonalFlightScheduleArrivalFlightCommand(request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Id}");
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleCreate);
 
         app.MapPut($"{basePath}/{{id:int}}", async (
             int id,
@@ -123,7 +123,7 @@ public static class SeasonalFlightScheduleEndpoints
 
             var result = await handler.HandleAsync(new UpdateSeasonalFlightScheduleArrivalFlightCommand(id, request), ct);
             return result is null ? ApiResult.NotFound(ctx, "SCHEDULE_FLIGHT_NOT_FOUND", $"Arrival schedule flight {id} not found.") : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleUpdate);
 
         app.MapDelete($"{basePath}/{{id:int}}", async (
             int id,
@@ -132,7 +132,7 @@ public static class SeasonalFlightScheduleEndpoints
         {
             var deleted = await handler.HandleAsync(new DeleteSeasonalFlightScheduleArrivalFlightCommand(id), ct);
             return deleted ? ApiResult.NoContent(ctx) : ApiResult.NotFound(ctx, "SCHEDULE_FLIGHT_NOT_FOUND", $"Arrival schedule flight {id} not found.");
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleDelete);
     }
 
     private static void MapDepartureFlightEndpoints(IEndpointRouteBuilder app)
@@ -167,7 +167,7 @@ public static class SeasonalFlightScheduleEndpoints
 
             var result = await handler.HandleAsync(new CreateSeasonalFlightScheduleDepartureFlightCommand(request), ct);
             return ApiResult.Created(ctx, result, $"{basePath}/{result.Id}");
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleCreate);
 
         app.MapPut($"{basePath}/{{id:int}}", async (
             int id,
@@ -182,7 +182,7 @@ public static class SeasonalFlightScheduleEndpoints
 
             var result = await handler.HandleAsync(new UpdateSeasonalFlightScheduleDepartureFlightCommand(id, request), ct);
             return result is null ? ApiResult.NotFound(ctx, "SCHEDULE_FLIGHT_NOT_FOUND", $"Departure schedule flight {id} not found.") : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleUpdate);
 
         app.MapDelete($"{basePath}/{{id:int}}", async (
             int id,
@@ -191,6 +191,6 @@ public static class SeasonalFlightScheduleEndpoints
         {
             var deleted = await handler.HandleAsync(new DeleteSeasonalFlightScheduleDepartureFlightCommand(id), ct);
             return deleted ? ApiResult.NoContent(ctx) : ApiResult.NotFound(ctx, "SCHEDULE_FLIGHT_NOT_FOUND", $"Departure schedule flight {id} not found.");
-        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleWrite);
+        }).RequireAuthorization(FlightPermissions.SeasonalFlightScheduleDelete);
     }
 }

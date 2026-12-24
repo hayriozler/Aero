@@ -1,6 +1,7 @@
 using Aero.Flight.Web.Endpoints.Auth;
 using Aero.Flight.Web.Services;
 using Aero.Flight.Web.Services.Flights;
+using Aero.Flight.Web.Services.Identity;
 using Aero.Flight.Web.Services.Metadatas;
 using Aero.Flight.Web.Services.Rules;
 using Aero.Flight.Web.Services.SeasonalFlightSchedules;
@@ -79,6 +80,12 @@ builder.Services.AddHttpClient<IAirportImagesClient, AirportImagesClient>(client
 });
 
 builder.Services.AddHttpClient<ICompanyExtrasClient, CompanyExtrasClient>(client =>
+{
+    client.BaseAddress = remoteApi;
+});
+
+builder.Services.AddScoped<PermissionsState>();
+builder.Services.AddHttpClient<IPermissionsClient, PermissionsClient>(client =>
 {
     client.BaseAddress = remoteApi;
 });

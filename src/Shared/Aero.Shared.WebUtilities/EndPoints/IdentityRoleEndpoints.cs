@@ -18,10 +18,11 @@ namespace Aero.Shared.WebUtilities.EndPoints;
 
 /// <summary>
 /// What differs between the hosts' role routes. <paramref name="ReadPolicy"/> guards every route, a change needs
-/// <paramref name="WritePolicy"/> as well.
+/// the policy of its action as well.
 /// </summary>
 public sealed record RoleEndpointOptions(
-    IEnumerable<(string Code, string Description)> Permissions, string ReadPolicy, string WritePolicy, bool ServeHistory);
+    IEnumerable<(string Code, string Description)> Permissions, string ReadPolicy, string CreatePolicy, string UpdatePolicy,
+    string DeletePolicy, bool ServeHistory);
 
 /// <summary><c>/api/permissions</c> and <c>/api/roles</c>.</summary>
 public static class IdentityRoleEndpoints
@@ -72,7 +73,7 @@ public static class IdentityRoleEndpoints
             {
                 return ApiResult.Conflict(ctx, "ROLE_EXISTS", ex.Message);
             }
-        }).RequireAuthorization(options.WritePolicy);
+        }).RequireAuthorization(options.CreatePolicy);
 
         group.MapPut("/{name}", async (
             string name,
@@ -90,7 +91,7 @@ public static class IdentityRoleEndpoints
             return result is null
                 ? ApiResult.NotFound(ctx, "ROLE_NOT_FOUND", $"Role {name} not found.")
                 : ApiResult.Ok(ctx, result);
-        }).RequireAuthorization(options.WritePolicy);
+        }).RequireAuthorization(options.UpdatePolicy);
 
         group.MapGet("/{roleName}/permissions", async (
             string roleName,
@@ -108,7 +109,7 @@ public static class IdentityRoleEndpoints
         {
             var result = await handler.HandleAsync(new SetRolePermissionsCommand(roleName, request.PermissionCodes), ct);
             return result.ToApiResult(ctx, roleName);
-        }).RequireAuthorization(options.WritePolicy);
+        }).RequireAuthorization(options.UpdatePolicy);
 
         group.MapDelete("/{name}", async (
             string name,
@@ -123,7 +124,7 @@ public static class IdentityRoleEndpoints
                 DeleteRoleResult.Protected => ApiResult.Conflict(ctx, "ROLE_PROTECTED", "The default Admin role cannot be deleted."),
                 _ => ApiResult.NoContent(ctx),
             };
-        }).RequireAuthorization(options.WritePolicy);
+        }).RequireAuthorization(options.DeletePolicy);
 
         if (options.ServeHistory)
         {
