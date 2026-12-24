@@ -92,6 +92,7 @@ app.UseRouting();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapLoginTenantEndpoint();
 var tenant = app.MapGroup("/{tenantId}");
 tenant.RequireTenantAccessFilter();
 tenant.MapAuthEndpoints();

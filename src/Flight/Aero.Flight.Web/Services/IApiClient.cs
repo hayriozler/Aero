@@ -1,3 +1,4 @@
+using Aero.Shared.Contracts.Tenancy;
 using Aero.Flight.Contracts.Responses.Metadatas;
 using Aero.Flight.Web.Services.Identity;
 using Aero.Flight.Web.Services.Metadatas;
@@ -7,6 +8,7 @@ namespace Aero.Flight.Web.Services;
 public interface IApiClient
 {
     Task<LoginResult?> LoginAsync(string tenantId, string username, string password, CancellationToken ct = default);
+    Task<IReadOnlyList<LoginTenant>> GetLoginTenantsAsync(CancellationToken ct = default);
 
     Task<IReadOnlyList<GateResponse>> GetGatesAsync(CancellationToken ct = default);
     Task<IReadOnlyList<AirlineResponse>> GetAirlinesAsync(CancellationToken ct = default);

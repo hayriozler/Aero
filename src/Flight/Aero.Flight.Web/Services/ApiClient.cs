@@ -1,3 +1,4 @@
+using Aero.Shared.Contracts.Tenancy;
 using Aero.Flight.Contracts.Responses.Metadatas;
 using Aero.Flight.Web.Services.Identity;
 using Aero.Flight.Web.Services.Metadatas;
@@ -17,6 +18,24 @@ public sealed class ApiClient(HttpClient httpClient, IHttpContextAccessor httpCo
 
         var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<LoginResult>>(JsonOptions, ct);
         return envelope?.Data;
+    }
+
+    // Anonymous, no tenant segment. When the list cannot be read the login screen keeps asking for the tenant.
+    public async Task<IReadOnlyList<LoginTenant>> GetLoginTenantsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var response = await Http.GetAsync("/api/auth/tenants", ct);
+            if (!response.IsSuccessStatusCode)
+                return [];
+
+            var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<List<LoginTenant>>>(JsonOptions, ct);
+            return envelope?.Data ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            return [];
+        }
     }
 
     public Task<IReadOnlyList<GateResponse>> GetGatesAsync(CancellationToken ct = default)

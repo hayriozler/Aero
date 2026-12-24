@@ -1,5 +1,7 @@
 @page "/login"
 @layout LoginLayout
+@using Aero.Shared.Contracts.Tenancy
+@inject IApiClient Api
 
 <PageTitle>Sign In — AeroFlight</PageTitle>
 
@@ -35,21 +37,28 @@
             <AntiforgeryToken />
             <input type="hidden" name="ReturnUrl" value="@ReturnUrl" />
 
-            <div class="login-field">
-                <label class="login-field__label" for="login-tenant">Tenant</label>
-                <div class="login-field__control">
-                    <MudIcon Icon="@Icons.Material.Filled.Business" Class="login-field__icon" />
-                    <input id="login-tenant" name="TenantId" class="login-field__input"
-                           autocomplete="organization" autofocus required placeholder="Enter your tenant" />
+            @if (SingleTenantId is { } tenantId)
+            {
+                <input type="hidden" name="TenantId" value="@tenantId" />
+            }
+            else
+            {
+                <div class="login-field">
+                    <label class="login-field__label" for="login-tenant">Tenant</label>
+                    <div class="login-field__control">
+                        <MudIcon Icon="@Icons.Material.Filled.Business" Class="login-field__icon" />
+                        <input id="login-tenant" name="TenantId" class="login-field__input"
+                               autocomplete="organization" autofocus required placeholder="Enter your tenant" />
+                    </div>
                 </div>
-            </div>
+            }
 
             <div class="login-field">
                 <label class="login-field__label" for="login-username">Username</label>
                 <div class="login-field__control">
                     <MudIcon Icon="@Icons.Material.Filled.PersonOutline" Class="login-field__icon" />
                     <input id="login-username" name="Username" class="login-field__input"
-                           autocomplete="username" required
+                           autocomplete="username" required autofocus="@(SingleTenantId is not null)"
                            placeholder="Enter your username" />
                 </div>
             </div>
@@ -82,4 +91,12 @@
     [Parameter]
     [SupplyParameterFromQuery]
     public string? ReturnUrl { get; set; }
+
+    [PersistentState]
+    public List<LoginTenant>? Tenants { get; set; }
+
+    private string? SingleTenantId => LoginTenantChoice.Single(Tenants);
+
+    protected override async Task OnInitializedAsync()
+        => Tenants ??= [.. await Api.GetLoginTenantsAsync()];
 }
