@@ -6,8 +6,9 @@ namespace Aero.TextMessageParser.Application.Persistence;
 public interface ITextMessageParserDbContext
 {
     DbSet<TextMessage> TextMessages { get; }
-    DbSet<TextMessageError> MessageErrors { get; }
-    DbSet<ElementError> ElementErrors { get; }
+    DbSet<ParsedMessageError> ParsedMessageErrors { get; }
+    DbSet<RejectedMessage> RejectedMessages { get; }
+    DbSet<ParsedElementError> ParsedElementErrors { get; }
     DbSet<DepartureBaggageEvent> DepartureBaggageEvents { get; }
     DbSet<DepartureFlightEvent> DepartureFlightEvents { get; }
     DbSet<ArrivalBaggageEvent> ArrivalBaggageEvents { get; }

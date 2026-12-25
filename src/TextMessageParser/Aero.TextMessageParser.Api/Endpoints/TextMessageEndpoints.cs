@@ -1,5 +1,7 @@
 using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Api.Auth;
+using Aero.Shared.Application.Tenancy;
+using Aero.TextMessageParser.Application.Persistence;
 using Aero.TextMessageParser.Application.Services;
 using Aero.TextMessageParser.Contracts.Requests;
 using Aero.TextMessageParser.Contracts.Responses;
@@ -18,37 +20,51 @@ internal sealed class TextMessageEndpoints : ITenantEndpoints
             MessageRequest request,
             ILogger<TextMessage> logger,
             ITextMessageIntake intake,
+            ITextMessageParserDbContext db,
+            ITenantContext tenantContext,
+            HttpContext httpContext,
             System.Security.Claims.ClaimsPrincipal user,
             CancellationToken cancellationToken) =>
         {
+            var clientId = user.FindFirst(ClientTokenHandler.ClientIdClaim)?.Value;
+
+            // Stores the refused text for later inspection; a failure to store must not change the answer.
+            async Task<IResult> RejectAsync(int statusCode, string title, string detail)
+            {
+                try
+                {
+                    db.RejectedMessages.Add(RejectedMessage.Create(
+                        request.Message, title, detail,
+                        httpContext.Connection.RemoteIpAddress?.ToString(), clientId,
+                        tenantContext.IsResolved ? tenantContext.TenantId : null));
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "Could not store the rejected message");
+                }
+                return Results.Problem(statusCode: statusCode, title: title, detail: detail);
+            }
+
             if (request.Message is { Length: > Consts.MaxMessageLength })
             {
                 logger.LogWarning("Message has {Length} characters, the limit is {Limit}", request.Message.Length, Consts.MaxMessageLength);
-                return Results.Problem(
-                    statusCode: StatusCodes.Status413PayloadTooLarge,
-                    title: "Message is too long",
-                    detail: $"A message can have at most {Consts.MaxMessageLength} characters");
+                return await RejectAsync(StatusCodes.Status413PayloadTooLarge, "Message is too long", $"A message can have at most {Consts.MaxMessageLength} characters");
             }
             if (!request.Message.TryGetMessageIdentifier(out var messageHeader, out var messageFooter))
             {
                 logger.LogWarning("Message header or footer could not be read");
-                return Results.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Message is not valid",
-                    detail: "Message must have a 3 character header, at least one element line and a footer line");
+                return await RejectAsync(StatusCodes.Status400BadRequest, "Message is not valid", "Message must have a 3 character header, at least one element line and a footer line");
             }
             var expectedFooter = Consts.END + messageHeader.Identifier;
             if (!string.Equals(messageFooter.EndIdentifier, expectedFooter, StringComparison.Ordinal))
             {
                 logger.LogWarning("Message {Header} does not end with {ExpectedFooter}", messageHeader.Identifier, expectedFooter);
-                return Results.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Message is not valid",
-                    detail: $"Message must end with {expectedFooter}");
+                return await RejectAsync(StatusCodes.Status400BadRequest, "Message is not valid", $"Message must end with {expectedFooter}");
             }
 
             // Duplicates are detected per sender: the client of the token, or its subject.
-            var sender = user.FindFirst(ClientTokenHandler.ClientIdClaim)?.Value ?? user.FindFirst("sub")?.Value;
+            var sender = clientId ?? user.FindFirst("sub")?.Value;
             var message = TextMessage.Create(request.Message, messageHeader, messageFooter, sender);
             var stored = await intake.StoreAsync(message, cancellationToken);
             if (stored.IsDuplicate)

@@ -17,7 +17,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214114836_Initial";
+    public override string LastMigrationId => "20261225113609_SingularErrorAndRejectedTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -299,7 +299,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DepartureFlightEvents", "ops");
             });
 
-        modelBuilder.Entity("Aero.TextMessageParser.Domain.ElementError", b =>
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedElementError", b =>
             {
                 var id = b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -328,11 +328,101 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasColumnOrder(1);
 
                 b.HasKey("Id")
-                    .HasName("PK_ElementErrorId");
+                    .HasName("PK_ParsedElementErrorId");
 
                 b.HasIndex("MessageId");
 
-                b.ToTable("ElementErrors", "ops");
+                b.ToTable("ParsedElementError", "ops");
+            });
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedMessageError", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("BIGINT")
+                    .HasColumnOrder(0);
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TIMESTAMPTZ")
+                    .HasColumnOrder(4);
+
+                b.Property<string>("ErrorCode")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("VARCHAR")
+                    .HasColumnOrder(2);
+
+                b.Property<string>("ErrorDescription")
+                    .HasMaxLength(250)
+                    .HasColumnType("VARCHAR")
+                    .HasColumnOrder(3);
+
+                b.Property<long>("MessageId")
+                    .HasColumnType("BIGINT")
+                    .HasColumnOrder(1);
+
+                b.HasKey("Id")
+                    .HasName("PK_ParsedMessageErrorId");
+
+                b.HasIndex("MessageId");
+
+                b.ToTable("ParsedMessageError", "ops");
+            });
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.RejectedMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("BIGINT")
+                    .HasColumnOrder(0);
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("ClientId")
+                    .HasMaxLength(100)
+                    .HasColumnType("VARCHAR")
+                    .HasColumnOrder(5);
+
+                b.Property<string>("ClientIp")
+                    .HasMaxLength(45)
+                    .HasColumnType("VARCHAR")
+                    .HasColumnOrder(4);
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TIMESTAMPTZ")
+                    .HasColumnOrder(7);
+
+                b.Property<string>("Detail")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("VARCHAR")
+                    .HasColumnOrder(3);
+
+                b.Property<string>("RawMessage")
+                    .HasMaxLength(10000)
+                    .HasColumnType("TEXT")
+                    .HasColumnOrder(1);
+
+                b.Property<string>("TenantId")
+                    .HasMaxLength(100)
+                    .HasColumnType("VARCHAR")
+                    .HasColumnOrder(6);
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("VARCHAR")
+                    .HasColumnOrder(2);
+
+                b.HasKey("Id")
+                    .HasName("PK_RejectedMessageId");
+
+                b.HasIndex("CreatedAtUtc")
+                    .HasDatabaseName("IX_RejectedMessage_CreatedAtUtc");
+
+                b.ToTable("RejectedMessage", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.TextMessage", b =>
@@ -430,42 +520,6 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TextMessages", "ops");
             });
 
-        modelBuilder.Entity("Aero.TextMessageParser.Domain.TextMessageError", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("BIGINT")
-                    .HasColumnOrder(0);
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<DateTime>("CreatedAtUtc")
-                    .HasColumnType("TIMESTAMPTZ")
-                    .HasColumnOrder(4);
-
-                b.Property<string>("ErrorCode")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("VARCHAR")
-                    .HasColumnOrder(2);
-
-                b.Property<string>("ErrorDescription")
-                    .HasMaxLength(250)
-                    .HasColumnType("VARCHAR")
-                    .HasColumnOrder(3);
-
-                b.Property<long>("MessageId")
-                    .HasColumnType("BIGINT")
-                    .HasColumnOrder(1);
-
-                b.HasKey("Id")
-                    .HasName("PK_MessageErrorId");
-
-                b.HasIndex("MessageId");
-
-                b.ToTable("MessageErrors", "ops");
-            });
-
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ArrivalBaggageEvent", b =>
             {
                 b.HasOne("Aero.TextMessageParser.Domain.TextMessage", null)
@@ -493,7 +547,16 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Aero.TextMessageParser.Domain.ElementError", b =>
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedElementError", b =>
+            {
+                b.HasOne("Aero.TextMessageParser.Domain.TextMessage", null)
+                    .WithMany()
+                    .HasForeignKey("MessageId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedMessageError", b =>
             {
                 b.HasOne("Aero.TextMessageParser.Domain.TextMessage", null)
                     .WithMany()
@@ -558,15 +621,6 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Header")
-                    .IsRequired();
-            });
-
-        modelBuilder.Entity("Aero.TextMessageParser.Domain.TextMessageError", b =>
-            {
-                b.HasOne("Aero.TextMessageParser.Domain.TextMessage", null)
-                    .WithMany()
-                    .HasForeignKey("MessageId")
-                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 #pragma warning restore 612, 618

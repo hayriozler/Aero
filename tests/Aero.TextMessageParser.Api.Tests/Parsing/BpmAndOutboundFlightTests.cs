@@ -16,8 +16,8 @@ public class BpmAndOutboundFlightTests
     private const string _tag = ".N/0125123456001";
 
     private static string Errors(Aero.TextMessageParser.Infrastructure.Persistence.TextMessageParserDbContext db)
-        => string.Join("; ", db.MessageErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription)
-            .Concat(db.ElementErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription)));
+        => string.Join("; ", db.ParsedMessageErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription)
+            .Concat(db.ParsedElementErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription)));
 
     private static (DepartureBagDto? dto, string errors) Bpm(params string[] body)
     {

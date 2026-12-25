@@ -72,7 +72,7 @@ public class SpecAlignmentTests
             ".E/IROP", ".E/UNAC", ".E/RRTE", ".E/STCK", ".R/VIP", ".R/DELAYED INBOUND");
         var dto = new BsmParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(text), db);
         Check.True(dto is not null, "The message follows the standard and must parse.");
-        Check.Equal(0, db.ElementErrors.Local.Count + db.MessageErrors.Local.Count, "No error rows.");
+        Check.Equal(0, db.ParsedElementErrors.Local.Count + db.ParsedMessageErrors.Local.Count, "No error rows.");
     }
 
     [Fact(DisplayName = "Spec 4.5: .A is not an element of the BSM")]
@@ -83,7 +83,7 @@ public class SpecAlignmentTests
         var dto = new BsmParser(ElementMapFactory.Create()).ProcessMessage(
             TextMessages.From(BsmText(V, F, N1, ".A/QF006201/BSM/ACK")), db);
         Check.True(dto is null, "A BSM with .A must not parse.");
-        Check.True(db.MessageErrors.Local.Any(e => e.ErrorCode == ErrorCodes.UNKNOWN_ELEMENT_FOUND), "UNKNOWN_ELEMENT_FOUND is recorded.");
+        Check.True(db.ParsedMessageErrors.Local.Any(e => e.ErrorCode == ErrorCodes.UNKNOWN_ELEMENT_FOUND), "UNKNOWN_ELEMENT_FOUND is recorded.");
     }
 
     [Fact(DisplayName = "Spec 6.5: a BUM with two bags repeats .U, .N, .Q, .P (example 6.9.2)")]
@@ -96,7 +96,7 @@ public class SpecAlignmentTests
             ".U/AVE0321US/0012/T/Y/FRA", ".N/0037336127001", ".Q/026", ".P/WILSON/SARA",
             ".U/AKV9876US//T/Y/FRA", ".N/0125886172001", ".Q/012", ".P/BROWN/LEE");
         var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(text), db);
-        Check.True(dto is not null, "The message follows the standard and must parse. " + string.Join("; ", db.MessageErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription).Concat(db.ElementErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription))));
+        Check.True(dto is not null, "The message follows the standard and must parse. " + string.Join("; ", db.ParsedMessageErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription).Concat(db.ParsedElementErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription))));
         Check.SequenceEqual(["0037336127", "0125886172"], dto!.BagTags, "Both bag tags.");
     }
 
@@ -111,7 +111,7 @@ public class SpecAlignmentTests
         var text = Build("BUM", null, NativeNewLine, V, ".F/US14/01MAY/MUC/J", N1, extra);
         var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(text), db);
         Check.True(dto is null, "A BUM with " + extra[..2] + " must not parse.");
-        Check.True(db.MessageErrors.Local.Any(e => e.ErrorCode == ErrorCodes.UNKNOWN_ELEMENT_FOUND), "UNKNOWN_ELEMENT_FOUND is recorded.");
+        Check.True(db.ParsedMessageErrors.Local.Any(e => e.ErrorCode == ErrorCodes.UNKNOWN_ELEMENT_FOUND), "UNKNOWN_ELEMENT_FOUND is recorded.");
     }
 
     [Fact(DisplayName = "Spec 6.5: a BUM without .F is rejected because .F is mandatory")]
@@ -122,7 +122,7 @@ public class SpecAlignmentTests
         var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(
             TextMessages.From(Build("BUM", null, NativeNewLine, V, N1)), db);
         Check.True(dto is null, "A BUM without .F must not parse.");
-        Check.True(db.MessageErrors.Local.Count != 0, "An error row is recorded.");
+        Check.True(db.ParsedMessageErrors.Local.Count != 0, "An error row is recorded.");
     }
 
     [Fact(DisplayName = "Spec 8.7.2: a BCM flight line without a destination is accepted (the destination is optional)")]
@@ -178,7 +178,7 @@ public class SpecAlignmentTests
         using var db = TestDbContextFactory.Create();
         var dto = new BsmParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(BsmText(V, F, N1, ".E/R1", ".L/AB", P)), db);
         Check.True(dto is not null, "Bad .E and .L lines must not reject the message.");
-        Check.True(db.ElementErrors.Local.Any(e => e.ErrorDescription!.Contains("ElementE")), "The skipped element is recorded as a warning.");
+        Check.True(db.ParsedElementErrors.Local.Any(e => e.ErrorDescription!.Contains("ElementE")), "The skipped element is recorded as a warning.");
     }
 
     [Fact(DisplayName = "BRS policy: an invalid essential element (.N) still rejects the message")]
@@ -229,6 +229,6 @@ public class SpecAlignmentTests
         var text = Build("BUM", null, NativeNewLine, ".V/1LPIT////123ABC456Z", ".F/US14/01MAY/MUC/J",
             ".U/AVE0321US/0012/T/J/MUC", ".N/0037336127001", ".Q/026", ".P/1BROWNE/L");
         var dto = new BumParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(text), db);
-        Check.True(dto is not null, "Must parse. " + string.Join("; ", db.MessageErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription).Concat(db.ElementErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription))));
+        Check.True(dto is not null, "Must parse. " + string.Join("; ", db.ParsedMessageErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription).Concat(db.ParsedElementErrors.Local.Select(e => e.ErrorCode + " " + e.ErrorDescription))));
     }
 }

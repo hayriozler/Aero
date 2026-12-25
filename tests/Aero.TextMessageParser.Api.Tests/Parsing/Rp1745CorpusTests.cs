@@ -43,8 +43,8 @@ public class Rp1745CorpusTests
             };
         }
         catch (Exception ex) { return (false, "EXCEPTION " + ex.GetType().Name + ": " + ex.Message); }
-        var errs = db.MessageErrors.Local.Select(e => $"{e.ErrorCode}: {e.ErrorDescription}")
-            .Concat(db.ElementErrors.Local.Select(e => $"{e.ErrorCode}: {e.ErrorDescription}")).ToList();
+        var errs = db.ParsedMessageErrors.Local.Select(e => $"{e.ErrorCode}: {e.ErrorDescription}")
+            .Concat(db.ParsedElementErrors.Local.Select(e => $"{e.ErrorCode}: {e.ErrorDescription}")).ToList();
         return (parsed is not null, string.Join("; ", errs));
     }
 

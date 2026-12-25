@@ -130,7 +130,7 @@ The field layout of `.S/` is: 1 Authority to Load (Y/N, the only mandatory field
 On Linux the separator is `['\n']`, so CRLF text would keep a trailing `\r` on every line; that direction cannot be exercised on this machine.
 
 ## Bug 14 - Parsed result storage (RED)
-Model_contains_parsed_result_storage: expects at least one non-owned entity from the Api assembly besides TextMessage, TextMessageError, ElementError. Actual: none. The schema decision belongs to the owner.
+Model_contains_parsed_result_storage: expects at least one non-owned entity from the Api assembly besides TextMessage, ParsedMessageError, ParsedElementError. Actual: none. The schema decision belongs to the owner.
 
 ## Bug 15 - Additional finding: production DbContext model cannot be built (fixed)
 Production_model_builds: `new TextMessageParserDbContext(options).Model` throws "The entity type 'Permission' requires a primary key". `DataStoreContext` has DbSets for User, Role, Permission and so on but applies configurations only from the Api assembly. Any real DbContext use (endpoint save, processing service) fails. Tests use `TestParserDbContext` to work around it.
@@ -145,7 +145,7 @@ Production_model_builds: `new TextMessageParserDbContext(options).Model` throws 
 | Completing_requires_a_claimed_message | Unclaimed message, and an already completed one | InvalidOperationException | Green |
 
 ## Parser without a database, shared mapping (clean architecture step)
-`MessageParser<TResult>.Parse(TextMessage)` returns a `ParseResult<TResult>` (a value or a list of `ParseError`s, each flagged as message level or element level) and no longer knows the DbContext. `MessageParserExtensions.ProcessMessage(parser, message, db)` in the Services namespace parses and writes the errors to `MessageErrors` / `ElementErrors`; `MessageProcessor` uses it. BSM, BSM CHG and BSM DEL share `BsmFields` (reads the elements once) and `BsmMapper` (builds the DTO). BCM FOM, FCM and DBM share one `Handle` in `BcmParserBase`; the sub type comes from the identifier.
+`MessageParser<TResult>.Parse(TextMessage)` returns a `ParseResult<TResult>` (a value or a list of `ParseError`s, each flagged as message level or element level) and no longer knows the DbContext. `MessageParserExtensions.ProcessMessage(parser, message, db)` in the Services namespace parses and writes the errors to `ParsedMessageErrors` / `ParsedElementErrors`; `MessageProcessor` uses it. BSM, BSM CHG and BSM DEL share `BsmFields` (reads the elements once) and `BsmMapper` (builds the DTO). BCM FOM, FCM and DBM share one `Handle` in `BcmParserBase`; the sub type comes from the identifier.
 | Test | Input | Expected | Actual |
 |---|---|---|---|
 | Valid_message_succeeds_without_a_database (Baseline) | Single tag BSM | Success, no errors, one bag tag | Green |
@@ -162,7 +162,7 @@ Production_model_builds: `new TextMessageParserDbContext(options).Model` throws 
 |---|---|---|---|
 | Validators_report_the_kind_of_problem (4 cases) | `.N/022012345`, `.N/022012345600A`, `.W/X/001/20`, `.P/DOE//JOHN` | 1001, 1003, 1002, 1004 | Green |
 | Result_carries_the_element_line | Invalid and valid `.N/` lines | `Line` equals the validated line | Green |
-| Element_error_row_contains_the_line | BSM with `.F/LH400` | ElementErrors description contains the line | Green |
+| Element_error_row_contains_the_line | BSM with `.F/LH400` | ParsedElementErrors description contains the line | Green |
 | Element_error_description_is_truncated | BSM with a 400 character `.R/` line | Description at most 250 characters | Green |
 | Codes_are_constants_unique_and_short | Reflection over `ErrorCodes` | All const, unique, at most 50 characters | Green |
 | Message_codes_are_centralised | Helper methods | Same strings as before | Green |
@@ -242,10 +242,10 @@ Not an automated test. On a temporary `postgres:17-alpine` container five migrat
 | Serial_wraps_to_zero | `.N/0220999998004` | Tags 0220999998, 0220999999, 0220000000, 0220000001 (999999 is followed by 000000) | Green |
 
 ## Renames (D16)
-Columns: `TextMessages.RecordDateTime` is `ReceivedAtUtc`, `ProcessDateTime` is `ProcessedAtUtc`, and `RecordDateTime` on `ParsedMessages`, `MessageErrors` and `ElementErrors` is `CreatedAtUtc` (migration `RenameTimestampColumns`, plain column renames, data is kept). The JSON field of `GET /api/parsedmessages` changed from `recordDateTime` to `createdAtUtc`. Element classes: V `BaggageSourceElement`, F `OutboundFlightElement`, I `InboundFlightElement`, O `OnwardFlightElement`, N `BagTagElement`, P `PassengerNameElement`, S `PassengerStatusElement`, W `BaggageWeightElement`, each with a matching `...ElementValidator`. Checked manually on PostgreSQL: one BSM posted, PROCESSED, both timestamps filled, the read endpoint returns `createdAtUtc`.
+Columns: `TextMessages.RecordDateTime` is `ReceivedAtUtc`, `ProcessDateTime` is `ProcessedAtUtc`, and `RecordDateTime` on `ParsedMessages`, `ParsedMessageErrors` and `ParsedElementErrors` is `CreatedAtUtc` (migration `RenameTimestampColumns`, plain column renames, data is kept). The JSON field of `GET /api/parsedmessages` changed from `recordDateTime` to `createdAtUtc`. Element classes: V `BaggageSourceElement`, F `OutboundFlightElement`, I `InboundFlightElement`, O `OnwardFlightElement`, N `BagTagElement`, P `PassengerNameElement`, S `PassengerStatusElement`, W `BaggageWeightElement`, each with a matching `...ElementValidator`. Checked manually on PostgreSQL: one BSM posted, PROCESSED, both timestamps filled, the read endpoint returns `createdAtUtc`.
 
 ## SpecAlignmentTests (checked against Recommended Practice 1745, pages 1130 to 1225 of the Passenger Services Conference Resolutions Manual, 30th edition)
-Policy: BRS uses the elements V, F, I, O, N, P, S and W (`Consts.EssentialElements`). For every other element a wrong value, a missing mandatory line or a repeated line does not reject the message: the bad element is skipped and recorded in ElementErrors as a warning. Unknown element lines, a wrong END line and a bad essential element still reject the message.
+Policy: BRS uses the elements V, F, I, O, N, P, S and W (`Consts.EssentialElements`). For every other element a wrong value, a missing mandatory line or a repeated line does not reject the message: the bad element is skipped and recorded in ParsedElementErrors as a warning. Unknown element lines, a wrong END line and a bad essential element still reject the message.
 
 | Test | Scenario | Expected |
 |---|---|---|

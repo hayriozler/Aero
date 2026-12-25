@@ -190,7 +190,7 @@ public class MessageProcessingService(
 
             var description = $"{exception.GetType().Name}: {exception.Message}";
             if (description.Length > 250) description = description[..250];
-            dbContext.MessageErrors.Add(TextMessageError.Create(
+            dbContext.ParsedMessageErrors.Add(ParsedMessageError.Create(
                 messageId, ErrorCodes.UNHANDLED_PROCESSING_ERROR, description));
             await dbContext.SaveChangesAsync(cancellationToken);
             return !retry;
@@ -213,7 +213,7 @@ public class MessageProcessingService(
         var processor = scopedServices.GetKeyedService<IMessageProcessor>(key);
         if (processor is null)
         {
-            textParserDataContext.MessageErrors.Add(TextMessageError.Create(
+            textParserDataContext.ParsedMessageErrors.Add(ParsedMessageError.Create(
                 message.Id,
                 ErrorCodes.NO_MSG_REGISTERED_HANDLER,
                 $"No handler registered for message type {key}"));

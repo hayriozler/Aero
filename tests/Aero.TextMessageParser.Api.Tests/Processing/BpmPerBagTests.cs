@@ -174,7 +174,7 @@ public class BpmPerBagTests
         Check.Equal(2, Assert.IsType<DepartureBagDto>(good.Value).Bags!.Count, "Grouped as in processing.");
         Check.True(!bad.IsSuccess && bad.Errors.Count == 1, "The error is returned.");
         Check.True(!db.ChangeTracker.Entries().Any(), "Nothing to save.");
-        Check.Equal(0, await db.MessageErrors.CountAsync(Ct), "No error rows.");
+        Check.Equal(0, await db.ParsedMessageErrors.CountAsync(Ct), "No error rows.");
     }
 }
 

@@ -40,7 +40,7 @@ public class MessageTests
         Check.Equal('Y', dto.PassengerClass, "Class from .F.");
         Check.SequenceEqual(["0220123456"], dto.BagTags, "One bag tag from .N/0220123456001.");
         Check.Equal("JOHN DOE", dto.PassengerName, "Name from .P/DOE/JOHN.");
-        Check.Equal(0, db.MessageErrors.Local.Count + db.ElementErrors.Local.Count, "No error rows for a valid message.");
+        Check.Equal(0, db.ParsedMessageErrors.Local.Count + db.ParsedElementErrors.Local.Count, "No error rows for a valid message.");
     }
 
     [Fact(DisplayName = "Baseline: BSM CHG and BSM DEL with one tag parse into their DTOs")]
@@ -180,7 +180,7 @@ public class MessageTests
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, fLine, N1, P)), db));
         Check.True(ex is null, $"'{fLine}' threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is null, $"'{fLine}' produced a DTO. {Why}");
-        Check.True(db.ElementErrors.Local.Count + db.MessageErrors.Local.Count > 0, $"No error recorded for '{fLine}'. {Why}");
+        Check.True(db.ParsedElementErrors.Local.Count + db.ParsedMessageErrors.Local.Count > 0, $"No error recorded for '{fLine}'. {Why}");
     }
 
     private const string _statusProfileS = ".S/Y/12A/B/001/123/Y/N/A";
@@ -271,7 +271,7 @@ public class MessageTests
         var ex = Record.Exception(() => dto = bsm.ProcessMessage(TextMessages.From(BsmText(V, F, unknownLine, N1, P)), db));
         Check.True(ex is null, $"'{unknownLine}' threw {ex?.GetType().Name}: {ex?.Message}. {Why}");
         Check.True(dto is null, "A message with an unknown element must not produce a DTO.");
-        Check.True(db.MessageErrors.Local.Any(e => e.ErrorCode == "UNKNOWN_ELEMENT_FOUND"), $"No UNKNOWN_ELEMENT_FOUND error recorded for '{unknownLine}'. {Why}");
+        Check.True(db.ParsedMessageErrors.Local.Any(e => e.ErrorCode == "UNKNOWN_ELEMENT_FOUND"), $"No UNKNOWN_ELEMENT_FOUND error recorded for '{unknownLine}'. {Why}");
     }
 
     [Theory(DisplayName = "Bug 11: BCM subtype is reported in the DTO (FOM->Fom, FCM->Fcm, DBM->Dbm)")]

@@ -19,12 +19,12 @@ public static class MessageParserExtensions
         foreach (var error in result.Errors)
         {
             if (error.IsElementError)
-                dbContext.ElementErrors.Add(ElementError.Create(message.Id, error.ErrorCode, Describe(error)));
+                dbContext.ParsedElementErrors.Add(ParsedElementError.Create(message.Id, error.ErrorCode, Describe(error)));
             else
-                dbContext.MessageErrors.Add(TextMessageError.Create(message.Id, error.ErrorCode, error.Description));
+                dbContext.ParsedMessageErrors.Add(ParsedMessageError.Create(message.Id, error.ErrorCode, error.Description));
         }
         foreach (var warning in result.Warnings)
-            dbContext.ElementErrors.Add(ElementError.Create(message.Id, warning.ErrorCode, Describe(warning)));
+            dbContext.ParsedElementErrors.Add(ParsedElementError.Create(message.Id, warning.ErrorCode, Describe(warning)));
         return result.Value;
     }
 

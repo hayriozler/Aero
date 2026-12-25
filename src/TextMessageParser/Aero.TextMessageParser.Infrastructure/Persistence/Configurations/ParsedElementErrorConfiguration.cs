@@ -4,13 +4,13 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aero.TextMessageParser.Api.Persistence.Configurations;
 
-internal sealed class ElementErrorConfiguration : IEntityTypeConfiguration<ElementError>
+internal sealed class ParsedElementErrorConfiguration : IEntityTypeConfiguration<ParsedElementError>
 {
-    public void Configure(EntityTypeBuilder<ElementError> builder)
+    public void Configure(EntityTypeBuilder<ParsedElementError> builder)
     {
-        builder.ToTable("ElementErrors", "ops");
+        builder.ToTable("ParsedElementError", "ops");
 
-        builder.HasKey(e => e.Id).HasName("PK_ElementErrorId");
+        builder.HasKey(e => e.Id).HasName("PK_ParsedElementErrorId");
 
         builder.Property(e => e.Id)
             .HasColumnType("BIGINT")

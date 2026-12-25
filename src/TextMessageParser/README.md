@@ -35,11 +35,11 @@ The processor is picked by the message routing key: `Identifier + SecondaryIdent
    - elements that are not `IsMultiple` must not repeat, else `MessageDuplicate`
 3. **Parse each element** (`MessageParser.ParseElements`). Each line goes to its `Element` class, which runs its
    validator first. A failed essential element (`Consts.EssentialElements`: V, F, I, O, N, P, S, W) fails the message.
-   A failed non-essential element only adds a warning (stored in `ElementErrors`).
+   A failed non-essential element only adds a warning (stored in `ParsedElementErrors`).
 4. **Cross-element rules** (`ValidateResults`). BSM, BSM CHG and BSM DEL require a destination on the `.F/` element
    (`FlightRules.RequireOutboundDestination`).
 5. **Map to a DTO** (`Handle`). BSM family: `BsmMapper` + `BsmFields.Read`. BCM: `BcmParserBase.Handle`.
-6. **Store.** `MessageProcessor` hands the result to `ParsedBaggageWriter` (events); errors go to `MessageErrors` / `ElementErrors`.
+6. **Store.** `MessageProcessor` hands the result to `ParsedBaggageWriter` (events); errors go to `ParsedMessageErrors` / `ParsedElementErrors`.
 
 The element tables and the DTO per message type:
 
@@ -223,7 +223,7 @@ A new baseline does not upgrade a parser database that an older version created.
 Text messages are kept for `MessageRetention:Days` days (default 90) from their first receipt, because they hold passenger names,
 PNR and seat. Once a day, starting a minute after the service starts, `TextMessagePurge` deletes the older ones in the database of
 every active tenant that has one. Errors and events go with their message (cascade). Those hold the only other copies in this
-database: the quoted line in `ElementErrors`, the error text in `MessageErrors` and the event JSON. A tenant that fails is tried
+database: the quoted line in `ParsedElementErrors`, the error text in `ParsedMessageErrors` and the event JSON. A tenant that fails is tried
 again after an hour.
 
 A message stays, however old, while:

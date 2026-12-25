@@ -12,8 +12,9 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     : DataStoreContext(options), IDataStoreContext, ITextMessageParserDbContext
 {
     public DbSet<TextMessage> TextMessages => Set<TextMessage>();
-    public DbSet<TextMessageError> MessageErrors => Set<TextMessageError>();
-    public DbSet<ElementError> ElementErrors => Set<ElementError>();
+    public DbSet<ParsedMessageError> ParsedMessageErrors => Set<ParsedMessageError>();
+    public DbSet<RejectedMessage> RejectedMessages => Set<RejectedMessage>();
+    public DbSet<ParsedElementError> ParsedElementErrors => Set<ParsedElementError>();
     public DbSet<DepartureBaggageEvent> DepartureBaggageEvents => Set<DepartureBaggageEvent>();
     public DbSet<DepartureFlightEvent> DepartureFlightEvents => Set<DepartureFlightEvent>();
     public DbSet<ArrivalBaggageEvent> ArrivalBaggageEvents => Set<ArrivalBaggageEvent>();

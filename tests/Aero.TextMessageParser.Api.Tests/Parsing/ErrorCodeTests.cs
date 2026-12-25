@@ -48,7 +48,7 @@ public class ErrorCodeTests
         using var db = TestDbContextFactory.Create();
         var dto = new BsmParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(BsmText(V, ".F/LH400", N1, P)), db);
         Check.True(dto is null, "A malformed .F/ line must not produce a DTO.");
-        var error = db.ElementErrors.Local.Single();
+        var error = db.ParsedElementErrors.Local.Single();
         Check.True(error.ErrorDescription is not null && error.ErrorDescription.Contains(".F/LH400"),
             $"The element error must name the failing line; got '{error.ErrorDescription}'.");
     }
@@ -60,7 +60,7 @@ public class ErrorCodeTests
         var longLine = ".F/" + new string('X', 400);
         var dto = new BsmParser(ElementMapFactory.Create()).ProcessMessage(TextMessages.From(BsmText(V, longLine, N1, P)), db);
         Check.True(dto is null, "An over-long .F/ line must be rejected.");
-        var error = db.ElementErrors.Local.Single();
+        var error = db.ParsedElementErrors.Local.Single();
         Check.True(error.ErrorDescription is { Length: <= 250 }, $"Description length was {error.ErrorDescription?.Length}.");
     }
 

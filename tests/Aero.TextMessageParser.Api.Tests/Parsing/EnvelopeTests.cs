@@ -44,7 +44,7 @@ public class EnvelopeTests
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
         var dto = bsm.ProcessMessage(TextMessages.From(raw), db);
-        Check.True(dto is null && db.MessageErrors.Local.Count > 0, Why);
+        Check.True(dto is null && db.ParsedMessageErrors.Local.Count > 0, Why);
     }
 
     [Fact(DisplayName = "Bug 12: a BSM with no END line at all must be rejected, not silently lose its last element")]
@@ -56,7 +56,7 @@ public class EnvelopeTests
         var bsm = new BsmParser(ElementMapFactory.Create());
         using var db = TestDbContextFactory.Create();
         var dto = bsm.ProcessMessage(TextMessages.From(raw), db);
-        Check.True(dto is null && db.MessageErrors.Local.Count > 0, Why);
+        Check.True(dto is null && db.ParsedMessageErrors.Local.Count > 0, Why);
     }
 
     [Theory(DisplayName = "Bug 12 (endpoint): POST /api/textmessages answers 400 for null, missing, whitespace-only and one-line messages")]

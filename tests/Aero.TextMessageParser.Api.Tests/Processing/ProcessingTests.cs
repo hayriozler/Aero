@@ -32,8 +32,8 @@ public partial class ProcessingTests
         var helperStart = source.IndexOf("private async Task<bool> RecordFailureAsync", StringComparison.Ordinal);
         Check.True(helperStart > 0, "RecordFailureAsync not found. " + Why);
         var helperBody = source[helperStart..];
-        Check.True(helperBody.Contains("MarkFailed") && helperBody.Contains("MessageErrors.Add") && helperBody.Contains("SaveChangesAsync"),
-            "RecordFailureAsync must call TextMessage.MarkFailed (which sets Status ERROR and Completed), add a TextMessageError and call SaveChangesAsync. " + Why);
+        Check.True(helperBody.Contains("MarkFailed") && helperBody.Contains("ParsedMessageErrors.Add") && helperBody.Contains("SaveChangesAsync"),
+            "RecordFailureAsync must call TextMessage.MarkFailed (which sets Status ERROR and Completed), add a ParsedMessageError and call SaveChangesAsync. " + Why);
     }
 
     [Fact(DisplayName = "Bug 8 (source guard): stale PROCESSING rows are recovered periodically inside the loop, not only once at startup")]
@@ -77,19 +77,19 @@ public partial class ProcessingTests
             "SqlQueryRaw<long> requires the scalar column to be named Value; the statement ends with RETURNING \"Id\" without an alias. Static source guard because Postgres is not available.");
     }
 
-    [Fact(DisplayName = "Bug 14: the DbContext model must contain an entity for parsed results beyond TextMessages, MessageErrors and ElementErrors")]
+    [Fact(DisplayName = "Bug 14: the DbContext model must contain an entity for parsed results beyond TextMessages, ParsedMessageErrors and ParsedElementErrors")]
     [Trait("Bug", "14")]
     public void Model_contains_parsed_result_storage()
     {
         using var db = TestDbContextFactory.Create();
         var apiAssembly = typeof(TextMessage).Assembly;
-        var known = new[] { typeof(TextMessage), typeof(TextMessageError), typeof(ElementError) };
+        var known = new[] { typeof(TextMessage), typeof(ParsedMessageError), typeof(ParsedElementError) };
         var extra = db.Model.GetEntityTypes()
             .Where(e => !e.IsOwned() && e.ClrType.Assembly == apiAssembly && !known.Contains(e.ClrType))
             .Select(e => e.ClrType.Name)
             .ToList();
         Check.True(extra.Count > 0,
-            "The service is meant to store parsed baggage data in its own database, but the model only has TextMessages, MessageErrors and ElementErrors; parsed DTOs are only POSTed elsewhere. The schema decision belongs to the owner; this test stays red until some parsed-result entity exists.");
+            "The service is meant to store parsed baggage data in its own database, but the model only has TextMessages, ParsedMessageErrors and ParsedElementErrors; parsed DTOs are only POSTed elsewhere. The schema decision belongs to the owner; this test stays red until some parsed-result entity exists.");
     }
 
     [Fact(DisplayName = "Baseline: the DbContext model builds on InMemory and contains the three known entities")]
@@ -98,8 +98,8 @@ public partial class ProcessingTests
     {
         using var db = TestDbContextFactory.Create();
         var names = db.Model.GetEntityTypes().Select(e => e.ClrType).ToList();
-        Check.True(names.Contains(typeof(TextMessage)) && names.Contains(typeof(TextMessageError)) && names.Contains(typeof(ElementError)),
-            "TextMessage, TextMessageError and ElementError must be mapped.");
+        Check.True(names.Contains(typeof(TextMessage)) && names.Contains(typeof(ParsedMessageError)) && names.Contains(typeof(ParsedElementError)),
+            "TextMessage, ParsedMessageError and ParsedElementError must be mapped.");
     }
 
     [GeneratedRegex("RETURNING\\s+\"Id\"\\s+AS\\s+\"Value\"", RegexOptions.IgnoreCase, "en-US")]

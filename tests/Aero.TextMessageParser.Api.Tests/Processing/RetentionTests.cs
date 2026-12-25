@@ -62,8 +62,8 @@ public class RetentionTests(PostgresFixture postgres) : IClassFixture<PostgresFi
         var oldBag = await ProcessedAsync(db, Bag(1), _now.AddDays(-91));
         var oldArrival = await ProcessedAsync(db, BsmText(".V/1XFRA", ".I/LH100/11NOV/JFK/Y", N2, P), _now.AddDays(-91));
         var young = await ProcessedAsync(db, Bag(3), _now.AddDays(-89));
-        db.MessageErrors.Add(TextMessageError.Create(oldBag.Id, "X", "text"));
-        db.ElementErrors.Add(ElementError.Create(oldBag.Id, "Y", ".P/DOE/JOHN"));
+        db.ParsedMessageErrors.Add(ParsedMessageError.Create(oldBag.Id, "X", "text"));
+        db.ParsedElementErrors.Add(ParsedElementError.Create(oldBag.Id, "Y", ".P/DOE/JOHN"));
         await db.SaveChangesAsync(Token);
         await PublishAllAsync(db);
         Check.Equal(1, await db.ArrivalBaggageEvents.CountAsync(e => e.TextMessageId == oldArrival.Id, Token), "An arrival event to delete.");
@@ -72,8 +72,8 @@ public class RetentionTests(PostgresFixture postgres) : IClassFixture<PostgresFi
 
         Check.Equal(new TextMessagePurgeResult(2, 0), result, "The two old messages.");
         Check.SequenceEqual([young.Id], await MessageIdsAsync(db), "The young one stays.");
-        Check.Equal(0, await db.MessageErrors.CountAsync(Token), "Message errors.");
-        Check.Equal(0, await db.ElementErrors.CountAsync(Token), "Element errors.");
+        Check.Equal(0, await db.ParsedMessageErrors.CountAsync(Token), "Message errors.");
+        Check.Equal(0, await db.ParsedElementErrors.CountAsync(Token), "Element errors.");
         Check.Equal(0, await db.ArrivalBaggageEvents.CountAsync(Token), "Arrival events.");
         Check.SequenceEqual([young.Id], await db.DepartureBaggageEvents.Select(e => e.TextMessageId).ToListAsync(Token), "Departure events.");
     }
