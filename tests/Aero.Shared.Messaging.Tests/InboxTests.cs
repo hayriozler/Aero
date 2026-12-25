@@ -385,10 +385,10 @@ public sealed class InboxTests(PostgresFixture postgres) : IClassFixture<Postgre
         await using var host = await HostAsync();
 
         var columns = await host.QueryAsync((db, _) => db.Database.SqlQuery<string>(
-            $"SELECT column_name || ' ' || data_type AS \"Value\" FROM information_schema.columns WHERE table_schema = 'messaging' AND table_name = 'InboxMessages'")
+            $"SELECT column_name || ' ' || data_type AS \"Value\" FROM information_schema.columns WHERE table_schema = 'messaging' AND table_name = 'InboxMessage'")
             .ToListAsync(Ct));
         var indexes = await host.QueryAsync((db, _) => db.Database.SqlQuery<string>(
-            $"SELECT indexdef AS \"Value\" FROM pg_indexes WHERE schemaname = 'messaging' AND tablename = 'InboxMessages'").ToListAsync(Ct));
+            $"SELECT indexdef AS \"Value\" FROM pg_indexes WHERE schemaname = 'messaging' AND tablename = 'InboxMessage'").ToListAsync(Ct));
 
         Assert.Equal(
         [

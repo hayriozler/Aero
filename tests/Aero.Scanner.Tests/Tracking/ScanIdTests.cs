@@ -285,7 +285,7 @@ public class ScanIdTests(ScannerPostgresFixture postgres) : IClassFixture<Scanne
                 IF nextval('ops.failure') = 1 THEN RAISE EXCEPTION 'test failure' USING ERRCODE = 'STATE'; END IF;
                 RETURN NEW;
             END $$;
-            CREATE TRIGGER fail_once BEFORE INSERT ON ops."BagTrackingEvents" FOR EACH ROW EXECUTE FUNCTION ops.fail_once();
+            CREATE TRIGGER fail_once BEFORE INSERT ON ops."BagTrackingEvent" FOR EACH ROW EXECUTE FUNCTION ops.fail_once();
             """;
         await db.Database.ExecuteSqlRawAsync(sql.Replace("STATE", sqlState), Ct);
     }

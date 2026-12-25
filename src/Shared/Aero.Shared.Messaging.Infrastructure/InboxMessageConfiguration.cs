@@ -9,7 +9,7 @@ internal sealed class InboxMessageConfiguration : IEntityTypeConfiguration<Inbox
 
     public void Configure(EntityTypeBuilder<InboxMessage> builder)
     {
-        builder.ToTable("InboxMessages", "messaging");
+        builder.ToTable("InboxMessage", "messaging");
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Source).HasMaxLength(InboxMessage.MaxSourceLength);
         builder.Property(m => m.MessageId);

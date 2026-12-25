@@ -1,4 +1,5 @@
 using Aero.TextMessageParser.Api.Auth;
+using Aero.TextMessageParser.Api.Tenancy;
 using Aero.Shared.Application.Tenancy;
 using Aero.TextMessageParser.Application.Persistence;
 using Aero.TextMessageParser.Application.Services;

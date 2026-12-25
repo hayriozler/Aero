@@ -138,7 +138,7 @@ internal sealed class ScannerUserProfileConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<ScannerUserProfile> builder)
     {
-        builder.ToTable("UserProfiles", "references");
+        builder.ToTable("UserProfile", "references");
         builder.HasKey(p => p.UserId);
         builder.Property(p => p.UserId).ValueGeneratedNever();
 

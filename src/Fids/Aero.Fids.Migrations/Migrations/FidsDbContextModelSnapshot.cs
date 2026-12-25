@@ -16,7 +16,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212124945_ScreenLanguages";
+    public override string LastMigrationId => "20261225114320_SingularTableNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -491,7 +491,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("Roles");
+                b.ToTable("Role");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.RolePermission", b =>
@@ -561,7 +561,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Username")
                     .IsUnique();
 
-                b.ToTable("Users");
+                b.ToTable("User");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.UserRole", b =>
@@ -591,7 +591,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("RoleName");
 
-                b.ToTable("UserRoles");
+                b.ToTable("UserRole");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClient", b =>

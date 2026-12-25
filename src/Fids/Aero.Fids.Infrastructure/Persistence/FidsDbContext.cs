@@ -28,7 +28,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
     {
         modelBuilder.Entity<User>(entity =>
         {
-            entity.ToTable("Users");
+            entity.ToTable("User");
             entity.HasKey(u => u.Id);
             entity.Property(u => u.Username).IsRequired().HasMaxLength(100);
             entity.HasIndex(u => u.Username).IsUnique();
@@ -37,7 +37,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<Role>(entity =>
         {
-            entity.ToTable("Roles");
+            entity.ToTable("Role");
             entity.HasKey(r => r.Id);
             entity.Property(r => r.Id).HasColumnName("Name").HasMaxLength(50);
         });
@@ -45,7 +45,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
         // Many-to-many between users and roles.
         modelBuilder.Entity<UserRole>(entity =>
         {
-            entity.ToTable("UserRoles");
+            entity.ToTable("UserRole");
             entity.HasKey(ur => new { ur.UserId, ur.RoleName });
             entity.Property(ur => ur.RoleName).HasMaxLength(50);
             entity.HasOne(ur => ur.User).WithMany(u => u.Roles).HasForeignKey(ur => ur.UserId).OnDelete(DeleteBehavior.Cascade);

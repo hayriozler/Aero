@@ -9,7 +9,7 @@ internal sealed class DepartureFlightConfiguration : IEntityTypeConfiguration<De
 {
     public void Configure(EntityTypeBuilder<DepartureFlight> builder)
     {
-        builder.ToTable("DepartureFlights", "ops");
+        builder.ToTable("DepartureFlight", "ops");
         builder.HasKey(f => f.Id);
         builder.Property(f => f.Id).UseIdentityColumn();
         builder.Property(f => f.RemoteSystemId).HasMaxLength(25).HasColumnType("citext").IsRequired();

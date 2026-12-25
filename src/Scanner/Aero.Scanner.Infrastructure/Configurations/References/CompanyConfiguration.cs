@@ -9,7 +9,7 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
 {
     public void Configure(EntityTypeBuilder<Company> builder)
     {
-        builder.ToTable("Companies", "references");
+        builder.ToTable("Company", "references");
         builder.HasKey(c => c.Code);
 
         builder.Property(c => c.Code)

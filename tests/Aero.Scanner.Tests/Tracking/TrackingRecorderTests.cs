@@ -269,7 +269,7 @@ public class TrackingRecorderTests(ScannerPostgresFixture postgres) : IClassFixt
     {
         var (cs, _) = await DatabaseAsync();
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        await db.Database.ExecuteSqlRawAsync("""UPDATE ops."DepartureFlights" SET "FlightNumber" = 'TK 10'""", Ct);
+        await db.Database.ExecuteSqlRawAsync("""UPDATE ops."DepartureFlight" SET "FlightNumber" = 'TK 10'""", Ct);
         var recorder = ScannerPostgresFixture.Recorder(db, homeAirport: "");
 
         await recorder.RecordAsync(new TrackingFact(TrackingSource.Manual, TrackingEventType.Seen, _tag, TrackingDirection.Departure)

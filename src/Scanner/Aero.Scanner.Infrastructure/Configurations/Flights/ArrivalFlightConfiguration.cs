@@ -9,7 +9,7 @@ internal sealed class ArrivalFlightConfiguration : IEntityTypeConfiguration<Arri
 {
     public void Configure(EntityTypeBuilder<ArrivalFlight> builder)
     {
-        builder.ToTable("ArrivalFlights", "ops");
+        builder.ToTable("ArrivalFlight", "ops");
 
         builder.HasKey(f => f.Id);
         builder.Property(f => f.Id).UseIdentityColumn();

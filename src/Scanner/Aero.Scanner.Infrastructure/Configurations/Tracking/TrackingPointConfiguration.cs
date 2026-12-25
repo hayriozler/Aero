@@ -10,7 +10,7 @@ internal sealed class TrackingPointConfiguration : IEntityTypeConfiguration<Trac
 {
     public void Configure(EntityTypeBuilder<TrackingPoint> builder)
     {
-        builder.ToTable("TrackingPoints", "ops");
+        builder.ToTable("TrackingPoint", "ops");
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).UseIdentityColumn();
 
@@ -34,7 +34,7 @@ internal sealed class TrackingPointAliasConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<TrackingPointAlias> builder)
     {
-        builder.ToTable("TrackingPointAliases", "ops");
+        builder.ToTable("TrackingPointAlias", "ops");
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).UseIdentityColumn();
 

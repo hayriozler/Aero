@@ -9,7 +9,7 @@ internal sealed class ArrivalDayOffsetConfiguration : IEntityTypeConfiguration<A
 {
     public void Configure(EntityTypeBuilder<ArrivalDayOffset> builder)
     {
-        builder.ToTable("ArrivalDayOffsets", "references");
+        builder.ToTable("ArrivalDayOffset", "references");
 
         builder.HasKey(p => new { p.AirlineCode, p.FlightNumber });
 

@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213143211_WidenAuditUserNames";
+    public override string LastMigrationId => "20261225114325_SingularTableNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -94,7 +94,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index0, new[] { "FlightPassengerId" });
 
-                b.ToTable("ArrivalBags", "ops");
+                b.ToTable("ArrivalBag", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.ArrivalBagEvent", b =>
@@ -136,7 +136,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "EventId", "Description", "UserName", "EventTime" });
 
-                b.ToTable("ArrivalBagEvents", "ops");
+                b.ToTable("ArrivalBagEvent", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.ArrivalFlightPassenger", b =>
@@ -189,7 +189,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("\"SequenceNumber\" IS NOT NULL");
 
-                b.ToTable("ArrivalFlightPassengers", "ops");
+                b.ToTable("ArrivalFlightPassenger", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.DepartureBag", b =>
@@ -276,7 +276,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FlightPassengerId", "TagNumber");
 
-                b.ToTable("DepartureBags", "ops");
+                b.ToTable("DepartureBag", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.DepartureBagEvent", b =>
@@ -318,7 +318,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "EventId", "Description", "UserName", "EventTime" });
 
-                b.ToTable("DepartureBagEvents", "ops");
+                b.ToTable("DepartureBagEvent", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.DepartureFlightPassenger", b =>
@@ -374,7 +374,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("\"SequenceNumber\" IS NOT NULL");
 
-                b.ToTable("DepartureFlightPassengers", "ops");
+                b.ToTable("DepartureFlightPassenger", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Companies.Company", b =>
@@ -422,7 +422,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Code");
 
-                b.ToTable("Companies", "references");
+                b.ToTable("Company", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Containers.ContainerType", b =>
@@ -458,7 +458,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Code");
 
-                b.ToTable("ContainerTypes", "references");
+                b.ToTable("ContainerType", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Containers.ContainerTypeClass", b =>
@@ -492,7 +492,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("TypeCode", "ClassCode");
 
-                b.ToTable("ContainerTypeClasses", "references");
+                b.ToTable("ContainerTypeClass", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Flights.ArrivalFlight", b =>
@@ -584,7 +584,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
-                b.ToTable("ArrivalFlights", "ops");
+                b.ToTable("ArrivalFlight", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Flights.Container", b =>
@@ -622,7 +622,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FlightId");
 
-                b.ToTable("DepartureFlightContainers", "ops");
+                b.ToTable("DepartureFlightContainer", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Flights.DepartureFlight", b =>
@@ -738,7 +738,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ScheduledDateTime", "HandlingCompanyCode", "FlightStatus");
 
-                b.ToTable("DepartureFlights", "ops");
+                b.ToTable("DepartureFlight", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.HHTs.HandheldTerminal", b =>
@@ -796,7 +796,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DeviceId")
                     .IsUnique();
 
-                b.ToTable("Hhts", "references");
+                b.ToTable("Hht", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.HandlingContracts.AirlineHandlingContract", b =>
@@ -853,7 +853,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ValidFrom", "ValidTo");
 
-                b.ToTable("AirlineHandlingContracts", "references");
+                b.ToTable("AirlineHandlingContract", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.HandlingContracts.AirlineHandlingContractFlightNumber", b =>
@@ -877,7 +877,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ContractId", "FlightNumber")
                     .IsUnique();
 
-                b.ToTable("AirlineHandlingContractFlightNumbers", "references");
+                b.ToTable("AirlineHandlingContractFlightNumber", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.AirlineClassMap", b =>
@@ -950,7 +950,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("AirlineCode", "FlightNumber");
 
-                b.ToTable("ArrivalDayOffsets", "references");
+                b.ToTable("ArrivalDayOffset", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.FlightStatusMap", b =>
@@ -970,7 +970,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Direction", "SourceStatus");
 
-                b.ToTable("FlightStatusMaps", "references");
+                b.ToTable("FlightStatusMap", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Mappings.ResourceStatusMap", b =>
@@ -990,7 +990,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("SourceResourceName", "SourceResourceStatus");
 
-                b.ToTable("ResourceMaps", "references");
+                b.ToTable("ResourceMap", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Reconciliations.ArrivalFlightReconciliation", b =>
@@ -1042,7 +1042,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FlightId")
                     .IsUnique();
 
-                b.ToTable("ArrivalFlightReconciliations", "ops");
+                b.ToTable("ArrivalFlightReconciliation", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Reconciliations.DepartureFlightReconciliation", b =>
@@ -1109,7 +1109,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FlightId")
                     .IsUnique();
 
-                b.ToTable("DepartureFlightReconciliations", "ops");
+                b.ToTable("DepartureFlightReconciliation", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Reconciliations.ReconciliationRecord", b =>
@@ -1193,7 +1193,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Key");
 
-                b.ToTable("SystemConfigurations", "references");
+                b.ToTable("SystemConfiguration", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.BagTrackingEvent", b =>
@@ -1336,7 +1336,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Source", "SourceKey")
                     .IsUnique();
 
-                b.ToTable("BagTrackingEvents", "ops");
+                b.ToTable("BagTrackingEvent", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.TrackingPoint", b =>
@@ -1411,7 +1411,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AirportCode", "Code")
                     .IsUnique();
 
-                b.ToTable("TrackingPoints", "ops");
+                b.ToTable("TrackingPoint", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Tracking.TrackingPointAlias", b =>
@@ -1453,7 +1453,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TrackingPointId");
 
-                b.ToTable("TrackingPointAliases", "ops");
+                b.ToTable("TrackingPointAlias", "ops");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Users.ScannerUserProfile", b =>
@@ -1491,7 +1491,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyCode");
 
-                b.ToTable("UserProfiles", "references");
+                b.ToTable("UserProfile", "references");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Audits.AirlineClassMapLog", b =>
@@ -2572,7 +2572,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasIndex(new[] { "OrderingKey", "Id" }, "IX_InboxMessages_Open_OrderingKey")
                     .HasFilter("\"Status\" IN ('Pending', 'Waiting')");
 
-                b.ToTable("InboxMessages", "messaging");
+                b.ToTable("InboxMessage", "messaging");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.ArrivalBag", b =>

@@ -9,7 +9,7 @@ internal sealed class ContainerTypeClassConfiguration : IEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<ContainerTypeClass> builder)
     {
-        builder.ToTable("ContainerTypeClasses", "references");
+        builder.ToTable("ContainerTypeClass", "references");
         builder.HasKey(u => new { u.TypeCode, u.ClassCode });
 
         builder.Property(u => u.TypeCode)

@@ -8,7 +8,7 @@ internal sealed class BagTrackingEventConfiguration : IEntityTypeConfiguration<B
 {
     public void Configure(EntityTypeBuilder<BagTrackingEvent> builder)
     {
-        builder.ToTable("BagTrackingEvents", "ops");
+        builder.ToTable("BagTrackingEvent", "ops");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).UseIdentityColumn();
 

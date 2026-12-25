@@ -91,9 +91,36 @@ public class TrackingHistoryCopyTests(ScannerPostgresFixture postgres) : IClassF
         return await db.BagTrackingEventSet.AsNoTracking().OrderBy(e => e.Direction).ThenBy(e => e.OccurredAtUtc).ToListAsync(Ct);
     }
 
+    // The seeding writes these tables through the current model, which names them in the singular. Before the
+    // SingularTableNames migration they are still plural, so they are renamed while the old rows are written.
+    private static readonly (string Schema, string Table)[] _seeded =
+    [
+        ("references", "Company"), ("ops", "DepartureFlight"), ("ops", "ArrivalFlight"), ("ops", "DepartureFlightPassenger"),
+        ("ops", "ArrivalFlightPassenger"), ("ops", "DepartureBag"), ("ops", "ArrivalBag"), ("ops", "DepartureBagEvent"), ("ops", "ArrivalBagEvent"),
+    ];
+
+    private static async Task RenameSeededTablesAsync(string cs, bool toSingular)
+    {
+        await using var db = ScannerPostgresFixture.CreateContext(cs);
+        foreach (var (schema, table) in _seeded)
+        {
+            var plural = table == "Company" ? "Companies" : table + "s";
+            var (from, to) = toSingular ? (plural, table) : (table, plural);
+            var sql = $"ALTER TABLE IF EXISTS \"{schema}\".\"{from}\" RENAME TO \"{to}\"";
+            await db.Database.ExecuteSqlRawAsync(sql, Ct);
+        }
+    }
+
     private static async Task MigrateAsync(string cs, string? target)
     {
         await using var db = ScannerPostgresFixture.CreateContext(cs);
+        if (target is null)
+        {
+            // Still the database before S3 (no tracking table yet): give the seeded tables their old names back.
+            var tracked = await db.Database.SqlQueryRaw<bool>(
+                "SELECT to_regclass('ops.\"BagTrackingEvents\"') IS NOT NULL OR to_regclass('ops.\"BagTrackingEvent\"') IS NOT NULL AS \"Value\"").SingleAsync(Ct);
+            if (!tracked) await RenameSeededTablesAsync(cs, toSingular: false);
+        }
         await db.GetService<IMigrator>().MigrateAsync(target, Ct);
     }
 
@@ -102,6 +129,7 @@ public class TrackingHistoryCopyTests(ScannerPostgresFixture postgres) : IClassF
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await MigrateAsync(cs, _beforeTracking);
+        await RenameSeededTablesAsync(cs, toSingular: true);
         return cs;
     }
 
@@ -277,7 +305,7 @@ public class TrackingHistoryCopyTests(ScannerPostgresFixture postgres) : IClassF
         var seed = await SeedBagsAsync(cs);
         await OldDepartureEventAsync(cs, seed.DepartureBag, 1, "LOAD");
         await using (var db = ScannerPostgresFixture.CreateContext(cs))
-            await db.Database.ExecuteSqlRawAsync("""UPDATE ops."DepartureFlights" SET "FlightNumber" = 'TK 10'""", Ct);
+            await db.Database.ExecuteSqlRawAsync("""UPDATE ops."DepartureFlight" SET "FlightNumber" = 'TK 10'""", Ct);
 
         Assert.Equal(1, await CopyAsync(cs));
 
