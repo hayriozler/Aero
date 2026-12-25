@@ -5,12 +5,16 @@ using System.Reflection;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using IApiClient = web::Aero.Flight.Web.Services.IApiClient;
 using LoginResult = web::Aero.Flight.Web.Services.Identity.LoginResult;
+using WebLoginFormModel = web::Aero.Flight.Web.Endpoints.Auth.LoginFormModel;
 using WebAuthEndpoints = web::Aero.Flight.Web.Endpoints.Auth.AuthEndpoints;
 
 namespace Aero.Flight.Tests;
@@ -215,5 +219,22 @@ public class WebLoginAntiforgeryTests
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal(0, api.Logins);
+    }
+
+    [Fact]
+    public async Task The_shared_login_form_posts_the_exact_field_names_the_handler_binds()
+    {
+        // Flight reads the form case-sensitively: the names the shared LoginForm renders must be the model's property names.
+        var services = new ServiceCollection();
+        services.AddLogging();
+        MudBlazor.Services.ServiceCollectionExtensions.AddMudServices(services);
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, NullLoggerFactory.Instance);
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<Aero.Shared.Ui.LoginForm>(ParameterView.Empty)).ToHtmlString());
+
+        var posted = System.Text.RegularExpressions.Regex.Matches(html, "name=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+        foreach (var property in typeof(WebLoginFormModel).GetProperties().Select(p => p.Name))
+            Assert.Contains(property, posted);
     }
 }

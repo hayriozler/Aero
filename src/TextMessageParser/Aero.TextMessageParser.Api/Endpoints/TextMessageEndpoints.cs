@@ -1,4 +1,3 @@
-using Aero.TextMessageParser.Api.Tenancy;
 using Aero.TextMessageParser.Api.Auth;
 using Aero.Shared.Application.Tenancy;
 using Aero.TextMessageParser.Application.Persistence;
@@ -7,6 +6,7 @@ using Aero.TextMessageParser.Contracts.Requests;
 using Aero.TextMessageParser.Contracts.Responses;
 using Aero.TextMessageParser.Domain;
 using Aero.TextMessageParser.Domain.Extensions;
+using System.Security.Claims;
 
 namespace Aero.TextMessageParser.Api.Endpoints;
 
@@ -23,7 +23,7 @@ internal sealed class TextMessageEndpoints : ITenantEndpoints
             ITextMessageParserDbContext db,
             ITenantContext tenantContext,
             HttpContext httpContext,
-            System.Security.Claims.ClaimsPrincipal user,
+            ClaimsPrincipal user,
             CancellationToken cancellationToken) =>
         {
             var clientId = user.FindFirst(ClientTokenHandler.ClientIdClaim)?.Value;

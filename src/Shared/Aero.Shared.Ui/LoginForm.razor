@@ -1,0 +1,108 @@
+@using Aero.Shared.Contracts.Tenancy
+
+@* The sign-in form both back office apps share. It is a native POST: cookie sign-in needs a real HTTP
+   request, not the interactive circuit, so these are plain inputs rather than MudTextField.
+   Each app owns the page around it (brand, layout), the /login handler, the tenant source, the error
+   code mapping and the antiforgery plumbing. *@
+
+@if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <MudAlert Severity="ErrorSeverity" Class="mb-4" Variant="Variant.Filled" Dense="true">
+        @ErrorMessage
+    </MudAlert>
+}
+
+<form method="post" action="@PostUrl" class="login-form">
+    @if (!string.IsNullOrEmpty(AntiforgeryToken))
+    {
+        <input type="hidden" name="__RequestVerificationToken" value="@AntiforgeryToken" />
+    }
+    @HiddenFields
+    <input type="hidden" name="ReturnUrl" value="@ReturnUrl" />
+
+    @if (SingleTenantId is { } tenantId)
+    {
+        <input type="hidden" name="TenantId" value="@tenantId" />
+    }
+    else
+    {
+        <div class="login-field">
+            <label class="login-field__label" for="login-tenant">Tenant</label>
+            <div class="login-field__control">
+                @if (ShowIcons)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Business" Class="login-field__icon" />
+                }
+                <input id="login-tenant" name="TenantId" class="login-field__input"
+                       autocomplete="organization" autofocus="@(!TenantKnown)" required
+                       value="@Tenant" placeholder="Enter your tenant" />
+            </div>
+        </div>
+    }
+
+    <div class="login-field">
+        <label class="login-field__label" for="login-username">Username</label>
+        <div class="login-field__control">
+            @if (ShowIcons)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.PersonOutline" Class="login-field__icon" />
+            }
+            <input id="login-username" name="Username" class="login-field__input"
+                   autocomplete="username" required autofocus="@UsernameFocused"
+                   value="@Username" placeholder="Enter your username" />
+        </div>
+    </div>
+
+    <div class="login-field">
+        <label class="login-field__label" for="login-password">Password</label>
+        <div class="login-field__control">
+            @if (ShowIcons)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.Lock" Class="login-field__icon" />
+            }
+            <input id="login-password" name="Password" type="password" class="login-field__input"
+                   autocomplete="current-password" required autofocus="@PasswordFocused"
+                   placeholder="Enter your password" />
+        </div>
+    </div>
+
+    <button type="submit" class="login-submit">
+        <span>Sign In</span>
+        @if (ShowIcons)
+        {
+            <MudIcon Icon="@Icons.Material.Filled.Login" Class="login-submit__icon" />
+        }
+    </button>
+</form>
+
+@code {
+    [Parameter] public string PostUrl { get; set; } = "/login";
+
+    [Parameter] public string? ReturnUrl { get; set; }
+
+    [Parameter] public string? ErrorMessage { get; set; }
+
+    [Parameter] public Severity ErrorSeverity { get; set; } = Severity.Error;
+
+    /// <summary>The tenants offered. Exactly one hides the tenant box and posts its id.</summary>
+    [Parameter] public IReadOnlyList<LoginTenant>? Tenants { get; set; }
+
+    /// <summary>Echoed back after a failed sign-in. The password is never carried.</summary>
+    [Parameter] public string? Tenant { get; set; }
+
+    [Parameter] public string? Username { get; set; }
+
+    /// <summary>Written as <c>__RequestVerificationToken</c> when set (for hosts where AntiforgeryToken renders empty).</summary>
+    [Parameter] public string? AntiforgeryToken { get; set; }
+
+    /// <summary>Extra hidden fields inside the form, for example the <c>AntiforgeryToken</c> component.</summary>
+    [Parameter] public RenderFragment? HiddenFields { get; set; }
+
+    /// <summary>Icons in the fields and on the button.</summary>
+    [Parameter] public bool ShowIcons { get; set; }
+
+    private string? SingleTenantId => LoginTenantChoice.Single(Tenants);
+    private bool TenantKnown => SingleTenantId is not null || !string.IsNullOrEmpty(Tenant);
+    private bool UsernameFocused => TenantKnown && string.IsNullOrEmpty(Username);
+    private bool PasswordFocused => TenantKnown && !string.IsNullOrEmpty(Username);
+}

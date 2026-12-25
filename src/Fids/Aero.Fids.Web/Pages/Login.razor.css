@@ -11,36 +11,30 @@
     max-width: 380px;
 }
 
-.login-form {
-    display: flex;
-    flex-direction: column;
-}
-
-.login-field {
-    display: flex;
-    flex-direction: column;
+/* The form itself is the shared LoginForm (a child component), so its parts need ::deep. */
+.login-backdrop ::deep .login-field {
     margin-bottom: 1rem;
 }
 
-.login-field label {
+.login-backdrop ::deep .login-field__label {
     font-size: .8rem;
     margin-bottom: .25rem;
     color: rgba(0, 0, 0, .6);
 }
 
-.login-input {
+.login-backdrop ::deep .login-field__input {
     padding: .6rem .75rem;
     border: 1px solid rgba(0, 0, 0, .23);
     border-radius: 4px;
     font-size: 1rem;
 }
 
-.login-input:focus {
+.login-backdrop ::deep .login-field__input:focus {
     outline: none;
     border-color: var(--mud-palette-primary);
 }
 
-.login-submit {
+.login-backdrop ::deep .login-submit {
     margin-top: .5rem;
     padding: .7rem;
     border: none;
@@ -51,6 +45,6 @@
     cursor: pointer;
 }
 
-.login-submit:hover {
+.login-backdrop ::deep .login-submit:hover {
     filter: brightness(0.95);
 }

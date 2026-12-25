@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <None Include="TestData\**\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Send-IataMessage.ps1" />
   </ItemGroup>
 
   <ItemGroup>
