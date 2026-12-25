@@ -3,6 +3,7 @@ using Aero.Shared.Application;
 using Aero.Shared.Application.Commands.Logins;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Contracts.Tenancy;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -35,7 +36,7 @@ public static class CookieAuthEndpoints
         if (!await antiforgery.IsRequestValidAsync(ctx))
             return Results.Redirect("/login?error=expired" + returnQuery);
 
-        var failure = Results.Redirect("/login?error=1" + returnQuery);
+        var failure = Results.Redirect(LoginRetry.Url("1", tenantId, username, returnQuery));
 
         if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
             return failure;

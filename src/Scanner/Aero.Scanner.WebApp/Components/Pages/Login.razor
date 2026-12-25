@@ -67,8 +67,9 @@
                         <input name="tenantId"
                                type="text"
                                autocomplete="organization"
-                               autofocus
+                               autofocus="@string.IsNullOrEmpty(Tenant)"
                                required
+                               value="@Tenant"
                                class="w-full bg-surface-container-highest border-none h-12 pl-12 pr-4 text-on-surface font-headline font-medium focus:ring-0 focus:bg-surface-bright transition-all placeholder:text-on-surface-variant/30 text-sm"
                                placeholder="Airport code" />
                         <div class="absolute bottom-0 left-0 h-[2px] w-0 bg-primary-container group-focus-within:w-full transition-all duration-300"></div>
@@ -87,7 +88,9 @@
                         <input name="username"
                                type="text"
                                autocomplete="username"
+                               autofocus="@(!string.IsNullOrEmpty(Tenant) && string.IsNullOrEmpty(Username))"
                                required
+                               value="@Username"
                                class="w-full bg-surface-container-highest border-none h-12 pl-12 pr-4 text-on-surface font-headline font-medium focus:ring-0 focus:bg-surface-bright transition-all placeholder:text-on-surface-variant/30 text-sm"
                                placeholder="User name" />
                         <div class="absolute bottom-0 left-0 h-[2px] w-0 bg-primary-container group-focus-within:w-full transition-all duration-300"></div>
@@ -106,6 +109,7 @@
                         <input name="password"
                                type="password"
                                autocomplete="current-password"
+                               autofocus="@(!string.IsNullOrEmpty(Tenant) && !string.IsNullOrEmpty(Username))"
                                required
                                class="w-full bg-surface-container-highest border-none h-12 pl-12 pr-4 text-on-surface font-headline font-medium focus:ring-0 focus:bg-surface-bright transition-all placeholder:text-on-surface-variant/30 text-sm"
                                placeholder="••••••••" />
@@ -146,6 +150,13 @@
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
     private string? ReturnUrl { get; set; }
+
+    // Echoed back after a failed sign-in. The password is never carried.
+    [SupplyParameterFromQuery(Name = "username")]
+    private string? Username { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tenant")]
+    private string? Tenant { get; set; }
 
     [SupplyParameterFromQuery(Name = "error")]
     private string? Error { get; set; }

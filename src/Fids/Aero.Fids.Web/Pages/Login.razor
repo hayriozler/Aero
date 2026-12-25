@@ -42,20 +42,22 @@
                 <div class="login-field">
                     <label for="login-tenant">Tenant</label>
                     <input id="login-tenant" name="TenantId" class="login-input"
-                           autocomplete="organization" autofocus required placeholder="Enter your tenant" />
+                           autocomplete="organization" autofocus="@(!TenantKnown)" required
+                           value="@Tenant" placeholder="Enter your tenant" />
                 </div>
             }
 
             <div class="login-field">
                 <label for="login-username">Username</label>
                 <input id="login-username" name="Username" class="login-input"
-                       autocomplete="username" required autofocus="@(SingleTenantId is not null)" placeholder="Enter your username" />
+                       autocomplete="username" required autofocus="@UsernameFocused"
+                       value="@Username" placeholder="Enter your username" />
             </div>
 
             <div class="login-field">
                 <label for="login-password">Password</label>
                 <input id="login-password" name="Password" type="password" class="login-input"
-                       autocomplete="current-password" required placeholder="Enter your password" />
+                       autocomplete="current-password" required autofocus="@PasswordFocused" placeholder="Enter your password" />
             </div>
 
             <button type="submit" class="login-submit">Sign In</button>
@@ -71,6 +73,19 @@
     [Parameter]
     [SupplyParameterFromQuery]
     public string? ReturnUrl { get; set; }
+
+    // Echoed back after a failed sign-in. The password is never carried.
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public string? Username { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public string? Tenant { get; set; }
+
+    private bool TenantKnown => SingleTenantId is not null || !string.IsNullOrEmpty(Tenant);
+    private bool UsernameFocused => TenantKnown && string.IsNullOrEmpty(Username);
+    private bool PasswordFocused => TenantKnown && !string.IsNullOrEmpty(Username);
 
     [PersistentState]
     public List<Aero.Shared.Contracts.Tenancy.LoginTenant>? Tenants { get; set; }

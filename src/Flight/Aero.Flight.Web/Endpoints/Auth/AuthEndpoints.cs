@@ -1,5 +1,6 @@
 using Aero.Flight.Contracts.Identity;
 using Aero.Flight.Web.Services;
+using Aero.Shared.Contracts.Tenancy;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
@@ -29,15 +30,16 @@ public static class AuthEndpoints
                 data["TenantId"].ToString().Trim(), data["Username"].ToString().Trim(), data["Password"].ToString(),
                 data["ReturnUrl"].ToString());
 
+            var retry = LoginRetry.Url("1", form.TenantId, form.Username);
             if (form.TenantId.Length == 0 || form.Username.Length == 0 || form.Password.Length == 0)
-                return Results.Redirect("/login?error=1");
+                return Results.Redirect(retry);
 
             var result = await api.LoginAsync(form.TenantId, form.Username, form.Password, ct);
             if (result is null)
             {
                 // The user name is logged, the password never.
                 loggers.CreateLogger("Aero.Flight.Web.Login").LogWarning("Failed login for user {Username} of tenant {TenantId}", Shorten(form.Username), Shorten(form.TenantId));
-                return Results.Redirect("/login?error=1");
+                return Results.Redirect(retry);
             }
 
             var claims = new List<Claim>

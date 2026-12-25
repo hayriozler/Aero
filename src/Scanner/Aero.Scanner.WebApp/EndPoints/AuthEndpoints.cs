@@ -1,6 +1,7 @@
 using Aero.Scanner.WebApp.Services;
 using Aero.Shared.Contracts.Requests;
 using Aero.Shared.Contracts.Responses;
+using Aero.Shared.Contracts.Tenancy;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
@@ -37,7 +38,7 @@ public static class AuthEndpoints
             var returnUrl = SafeLocalUrl(form["returnUrl"].ToString());
 
             if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-                return Results.LocalRedirect("/login?error=missing");
+                return Results.LocalRedirect(LoginRetry.Url("missing", tenantId, username));
 
             LoginResponse? response;
             try
@@ -46,11 +47,11 @@ public static class AuthEndpoints
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return Results.LocalRedirect("/login?error=server");
+                return Results.LocalRedirect(LoginRetry.Url("server", tenantId, username));
             }
 
             if (response is null)
-                return Results.LocalRedirect("/login?error=invalid");
+                return Results.LocalRedirect(LoginRetry.Url("invalid", tenantId, username));
 
             await SessionPrincipalFactory.SignInAsync(ctx, response, tenantId);
 

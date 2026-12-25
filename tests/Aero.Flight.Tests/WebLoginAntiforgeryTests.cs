@@ -117,7 +117,49 @@ public class WebLoginAntiforgeryTests
 
         var res = await PostAsync(client, token, af, "bad");
 
-        Assert.Equal("/login?error=1", res.Headers.Location!.OriginalString);
+        Assert.Equal("/login?error=1&tenant=t1&username=alice", res.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task A_wrong_password_sends_back_the_encoded_username_and_never_the_password()
+    {
+        var (app, client, _) = await StartAsync();
+        await using var _a = app;
+        var (token, af) = await TokenAsync(client);
+        var req = new HttpRequestMessage(HttpMethod.Post, "/login")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["TenantId"] = "ZMA",
+                ["Username"] = "a&b=c d/é#",
+                ["Password"] = "s3cret-Pw&x",
+                ["ReturnUrl"] = "//evil.example",
+                ["__RequestVerificationToken"] = token,
+            }),
+        };
+        req.Headers.Add("Cookie", af);
+
+        var res = await client.SendAsync(req, Ct);
+
+        var location = res.Headers.Location!.OriginalString;
+        Assert.StartsWith("/login?", location);
+        Assert.Equal("/login", new Uri(new Uri("http://x"), location).AbsolutePath);
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(new Uri("http://x"), location).Query);
+        Assert.Equal(["error", "tenant", "username"], query.AllKeys.Order());
+        Assert.Equal("a&b=c d/é#", query["username"]);
+        Assert.Equal("ZMA", query["tenant"]);
+        Assert.DoesNotContain("s3cret", Uri.UnescapeDataString(location));
+        Assert.DoesNotContain("evil", location);
+    }
+
+    [Fact]
+    public void The_retry_url_trims_caps_and_skips_empty_values()
+    {
+        Assert.Equal("/login?error=1", Aero.Shared.Contracts.Tenancy.LoginRetry.Url("1", " ", null));
+        var url = Aero.Shared.Contracts.Tenancy.LoginRetry.Url("1", null, new string('u', 200) + "😀");
+        Assert.Equal("/login?error=1&username=" + new string('u', 64), url);
+        var emoji = Aero.Shared.Contracts.Tenancy.LoginRetry.Url("1", null, new string('u', 63) + "😀");
+        Assert.Equal("/login?error=1&username=" + new string('u', 63), emoji);
     }
 
     [Fact]
