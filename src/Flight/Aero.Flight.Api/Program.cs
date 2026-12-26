@@ -30,6 +30,7 @@ builder.AddAeroFileLogging("flight-api");
 builder.AddGatewayTrust();
 
 // Infrastructure (DB, handlers, etc.) — the AeroFlightDbContext connection is resolved per tenant.
+builder.Services.Configure<Aero.Flight.Application.Datasets.DatasetOptions>(builder.Configuration.GetSection("Dataset"));
 builder.Services.AddFlightInfrastructure();
 builder.Services.AddFlightApplication();
 builder.Services.AddSharedAuth(builder.Configuration);

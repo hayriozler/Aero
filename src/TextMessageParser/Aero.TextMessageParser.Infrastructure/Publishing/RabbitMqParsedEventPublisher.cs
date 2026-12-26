@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Aero.Shared.Contracts.Messaging;
+using Aero.Shared.Messaging;
 using Aero.TextMessageParser.Application.Publishing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 
 namespace Aero.TextMessageParser.Infrastructure.Publishing;
@@ -35,8 +37,11 @@ internal sealed class RabbitMqParsedEventPublisher(IServiceProvider services, IS
                 MessageId = message.MessageId.ToString(),
                 Headers = new Dictionary<string, object?> { [BaggageTopology.TenantHeader] = message.TenantId },
             };
-            await channel.BasicPublishAsync(BaggageTopology.Exchange, BaggageTopology.RoutingKey(message.TenantId, message.Type),
-                mandatory: true, properties, JsonSerializer.SerializeToUtf8Bytes(message, JsonSerializerOptions.Web), timeout.Token);
+            var routingKey = BaggageTopology.RoutingKey(message.TenantId, message.Type);
+            var body = JsonSerializer.SerializeToUtf8Bytes(message, JsonSerializerOptions.Web);
+            await channel.BasicPublishAsync(BaggageTopology.Exchange, routingKey, mandatory: true, properties, body, timeout.Token);
+            if (services.GetService<ILogger<RabbitMqParsedEventPublisher>>() is { } logger)
+                BusTraffic.Sent(logger, BaggageTopology.Exchange, routingKey, properties.Type, properties.MessageId, properties.ContentEncoding, body, properties.Headers);
         }
         catch
         {

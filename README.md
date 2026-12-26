@@ -51,14 +51,16 @@ from `POST /api/textparser-auth/client-token` (body `clientId` and `clientSecret
 header `X-Tenant-Id`), then send it as `Authorization: Bearer`; the token carries the tenant. Submitting messages is all
 its API does. Its background processor works through every active tenant that has a text parser database.
 
-Calls between components go through the gateway, not service to service. `flight-web` and `fids-service`
-call the Flight API at `FlightApi:BaseAddress` (default `https+http://api-gateway`) with the path
+Calls between components go through the gateway, not service to service. `flight-web`
+calls the Flight API at `FlightApi:BaseAddress` (default `https+http://api-gateway`) with the path
 prefix `FlightApi:PathPrefix` (default `/flight`), which `Aero.ServiceDefaults` adds to every request. In a deployment
 set `FlightApi__BaseAddress` to the gateway's address, and point the gateway at the real backends with
 `ReverseProxy__Clusters__flightCluster__Destinations__flight-api__Address` (and the same for the other clusters).
 The `/flight` route has its own rate limit (`RateLimit:Internal:PermitLimit`, per minute and client address, because the
 web hosts call for all their users), a 10 MB body limit and a 2 minute activity timeout. `scanner-data-exchange` calls
 the Flight API the same way, through the gateway.
+
+`fids-service` does not call the Flight API over HTTP. At start-up and on the "Request flight data" button of Display clients it sends a dataset request over RabbitMQ (`aeroflight.dataset-requests`) and reads the gzip reply from `aerofids.dataset-replies`; see `docs/flight-dataset-messaging.md`.
 
 ### Gateway shared secret
 
@@ -122,8 +124,7 @@ not purged. The queues themselves are declared as before, so an existing broker 
 
 Flight uses three topic exchanges (`Aero.Flight.Contracts/Topology`): `aeroflight.commands` for messages sent to Flight
 (consumed from the queue `aeroflight.command-queue`), `aeroflight.events` for flight changes and
-`aeroflight.metadata-events` for metadata changes. Debug builds also bind the sinks `debug.events` and
-`debug.metadata-events`.
+`aeroflight.metadata-events` for metadata changes.
 
 They were called `aeroflight.inbound`, `aeroflight.flights` and `aeroflight.metadata`. An external system must publish to
 `aeroflight.commands` instead of `aeroflight.inbound`, and one that subscribes must bind to the new event exchanges. Routing
@@ -137,8 +138,8 @@ keys, headers and payloads are unchanged. To upgrade an existing broker:
 4. Start the Flight API, move the commands left in the old queue (below), then point the publishers to the new exchange.
 
 Nothing deletes the old objects. `aeroflight.inbound-messages` stays bound to `aeroflight.inbound`, so a publisher that was
-not changed is still confirmed by the broker while its commands pile up there unread. That queue, its `.dead` queue and
-`debug.flights` / `debug.metadata` can hold messages. The FIDS and Scanner queues keep their names and their old bindings.
+not changed is still confirmed by the broker while its commands pile up there unread. That queue and its `.dead` queue
+can hold messages. The FIDS and Scanner queues keep their names and their old bindings.
 To move commands, use a dynamic shovel to the new **exchange**; "Move messages" in the management UI replaces the routing
 key with the queue name, and the command then fails.
 

@@ -18,6 +18,7 @@
     <File Path="docs/deploy.md" />
     <File Path="docs/Flight-Event-Contract-Examples.md" />
     <File Path="docs/Flight-Inbound-Message-Examples.md" />
+    <File Path="docs/flight-dataset-messaging.md" />
     <File Path="docs/iata-rp1745-analysis.md" />
     <File Path="docs/logging.md" />
     <File Path="docs/Reference-Data-and-Ops-Architecture.md" />

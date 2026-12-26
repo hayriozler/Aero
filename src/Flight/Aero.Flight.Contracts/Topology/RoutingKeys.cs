@@ -45,6 +45,18 @@ public static class RoutingKeys
         public const string DepartureFlightUpdated = "flight.departure.updated";
     }
 
+    public static class Datasets
+    {
+        /// <summary>The routing key of every dataset request.</summary>
+        public const string Requested = "dataset.requested";
+
+        /// <summary>What binds the reply queue of a service: "fids.*" or "scanner.*".</summary>
+        public static string ReplyPatternFor(string service) => $"{service}.*";
+
+        /// <summary>The routing key of the reply to one request.</summary>
+        public static string ReplyKey(string service, string requestId) => $"{service}.{requestId}";
+    }
+
     public static class MetadataData
     {
         public const string Created = "created";

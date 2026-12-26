@@ -1,3 +1,4 @@
+using Aero.Flight.Application.Datasets;
 using Aero.Flight.Application.DependencyInjections;
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.Metadata;
@@ -65,6 +66,7 @@ public static class DependencyInjectionService
         services.AddFlightResourceHandlers();
         services.AddRules();
         services.AddFlightInboundProcessors();
+        services.AddDatasetMessaging();
 
         return services;
     }

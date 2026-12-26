@@ -119,6 +119,9 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += (_, ea) =>
         {
+            BusTraffic.Received(logger, ea.Exchange, ea.RoutingKey, ea.BasicProperties.Type, ea.BasicProperties.MessageId,
+                ea.BasicProperties.ContentEncoding, ea.Body, ea.BasicProperties.Headers);
+
             // The body is only valid until this returns.
             var delivery = Delivery.Of(ea);
             lock (_lanes)
@@ -183,7 +186,7 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
             var keep = false;
             try
             {
-                var message = new ConsumedMessage(delivery.TenantId, delivery.RoutingKey, delivery.Body, delivery.MessageId);
+                var message = new ConsumedMessage(delivery.TenantId, delivery.RoutingKey, delivery.Body, delivery.MessageId, delivery.Headers);
                 var accepted = await HandleAsync(message, ct);
                 lane.GivenUp = 0;
                 if (accepted)
@@ -312,14 +315,16 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
         public long TrialAt;
     }
 
-    private sealed record Delivery(ulong Tag, string TenantId, string RoutingKey, byte[] Body, Guid MessageId, string? ContentType)
+    private sealed record Delivery(ulong Tag, string TenantId, string RoutingKey, byte[] Body, Guid MessageId, string? ContentType,
+        IReadOnlyDictionary<string, string> Headers)
     {
         public static Delivery Of(BasicDeliverEventArgs ea)
         {
             var tenantId = Header(ea.BasicProperties, TenantHeader)?.Trim() ?? string.Empty;
             return new Delivery(ea.DeliveryTag, tenantId,
                 Header(ea.BasicProperties, OriginalRoutingKeyHeader) ?? ea.RoutingKey,
-                ea.Body.ToArray(), IdOf(ea.BasicProperties.MessageId, tenantId), ea.BasicProperties.ContentType);
+                ea.Body.ToArray(), IdOf(ea.BasicProperties.MessageId, tenantId), ea.BasicProperties.ContentType,
+                HeadersOf(ea.BasicProperties));
         }
 
         // The id the publisher gave. A publisher that gives none gets one per delivery, kept for the retries and the
@@ -335,8 +340,18 @@ public abstract class RabbitMqConsumer(QueueBinding binding, ILogger logger, Rab
         }
 
         private static string? Header(IReadOnlyBasicProperties properties, string name) =>
-            properties.Headers is { } headers && headers.TryGetValue(name, out var raw)
-                ? raw switch { byte[] bytes => Encoding.UTF8.GetString(bytes), string text => text, _ => raw?.ToString() }
-                : null;
+            properties.Headers is { } headers && headers.TryGetValue(name, out var raw) ? Text(raw) : null;
+
+        private static Dictionary<string, string> HeadersOf(IReadOnlyBasicProperties properties)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, raw) in properties.Headers ?? new Dictionary<string, object?>())
+                if (Text(raw) is { } text)
+                    result[key] = text;
+            return result;
+        }
+
+        private static string? Text(object? raw) =>
+            raw switch { byte[] bytes => Encoding.UTF8.GetString(bytes), string text => text, _ => raw?.ToString() };
     }
 }

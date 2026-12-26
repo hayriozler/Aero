@@ -7,4 +7,15 @@ namespace Aero.Flight.Contracts.Topology;
 public static class MessageHeaders
 {
     public const string Tenant = "tenant";
+
+    // Dataset messages. The request carries its id and the service to answer in headers too, so that Flight can answer
+    // (with an error) a request whose body it cannot read.
+    public const string RequestId = "x-request-id";
+    public const string ReplyService = "x-reply-service";
+
+    /// <summary>On a reply: the dataset it answers.</summary>
+    public const string Dataset = "x-dataset";
+
+    /// <summary>On a gzip reply: the size of the JSON before compression.</summary>
+    public const string UncompressedBytes = "x-uncompressed-bytes";
 }

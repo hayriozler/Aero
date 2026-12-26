@@ -8,7 +8,8 @@ public sealed record QueueBinding(string Queue, string Exchange, params IReadOnl
 }
 
 /// <summary>A message of a tenant. The id is that of the publisher, the same for every delivery of the message.</summary>
-public sealed record ConsumedMessage(string TenantId, string RoutingKey, ReadOnlyMemory<byte> Body, Guid MessageId);
+public sealed record ConsumedMessage(string TenantId, string RoutingKey, ReadOnlyMemory<byte> Body, Guid MessageId,
+    IReadOnlyDictionary<string, string>? Headers = null);
 
 public sealed class RabbitMqConsumerOptions
 {

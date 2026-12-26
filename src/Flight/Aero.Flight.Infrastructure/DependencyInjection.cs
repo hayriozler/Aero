@@ -54,9 +54,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IMessageBus, RabbitMqMessageBus>();
         services.AddHostedService<InboxConsumerService>();
-#if DEBUG
-        services.AddHostedService<DebugMessageSinkService>();
-#endif
+        services.AddHostedService<DatasetRequestConsumerService>();
         return services;
     }
 }
