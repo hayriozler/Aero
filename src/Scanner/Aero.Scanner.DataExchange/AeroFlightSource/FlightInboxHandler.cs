@@ -8,7 +8,7 @@ namespace Aero.Scanner.DataExchange.AeroFlightSource;
 /// Applies an Aero Flight update from the inbox with <see cref="IFlightSyncService"/>, which also wakes the baggage messages that
 /// wait for the flight.
 /// </summary>
-internal sealed class FlightInboxHandler(IFlightSyncService sync) : IInboxHandler
+internal sealed class FlightInboxHandler(IFlightSyncService sync, LiveFlightChanges live) : IInboxHandler
 {
     public bool CanHandle(string type, int version) =>
         version == FlightEnvelopes.Version && type is MessageTypes.FlightUpdated or MessageTypes.FlightDeleted;
@@ -16,9 +16,13 @@ internal sealed class FlightInboxHandler(IFlightSyncService sync) : IInboxHandle
     public async Task<InboxResult> HandleAsync(MessageEnvelope message, CancellationToken ct)
     {
         if (message.Type == MessageTypes.FlightDeleted)
-            return AeroFlightMessageMapper.MapDeleted(message.Data) is { } deleted && await sync.RemoveAsync(deleted.Direction, deleted.Id, ct)
-                ? InboxResult.Done
-                : InboxResult.Skipped;
+        {
+            if (AeroFlightMessageMapper.MapDeleted(message.Data) is not { } deleted)
+                return InboxResult.Skipped;
+
+            live.Record(message.TenantId, deleted.Direction, deleted.Id);
+            return await sync.RemoveAsync(deleted.Direction, deleted.Id, ct) ? InboxResult.Done : InboxResult.Skipped;
+        }
 
         if (AeroFlightMessageMapper.Map(message.Data) is not { } flight)
             return InboxResult.Skipped;
@@ -27,6 +31,8 @@ internal sealed class FlightInboxHandler(IFlightSyncService sync) : IInboxHandle
         if (Math.Abs((flight.ScheduledUtc - message.OccurredAtUtc.UtcDateTime).TotalDays) > AeroFlightSourceOptions.WindowDays + 1)
             return InboxResult.Skipped;
 
+        // Noted before the apply: the start-up load must not write over a flight that is being changed now.
+        live.Record(message.TenantId, flight.Direction, flight.RemoteId);
         await sync.ApplyAsync([flight], ct);
         return InboxResult.Done;
     }

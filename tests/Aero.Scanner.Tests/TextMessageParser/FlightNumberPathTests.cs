@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json;
 using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.OpsFlights.Commands;
@@ -203,31 +202,22 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
         var rows = await new GetFlightsQueryHandler(aodb, aeroFlight, aeroFlight, new FixedClock(_now))
             .HandleAsync(new GetFlightsQuery(_day, _day, null, null, null, null, null, null, null, 1, 1000), Ct);
 
-        var http = new FlightApi(rows);
-        var sessions = new AeroFlightApiSessions(http, new AeroFlightClientSettings("secret"), new FixedClock(_now), NullLogger<AeroFlightApiSessions>.Instance);
-        var flights = await new AeroFlightLoader(http, sessions, new FixedClock(_now), NullLogger<AeroFlightLoader>.Instance).LoadAsync("AYT", Ct);
+        var client = new FlightDataset(rows);
+        var load = await new AeroFlightLoader(client, new FixedClock(_now), NullLogger<AeroFlightLoader>.Instance).LoadAsync("AYT", Ct);
+        var flights = load.Flights;
         Assert.NotNull(flights);
 
         await using var db = ScannerPostgresFixture.CreateContext(cs);
         await new FlightSyncService(db, new UtcStation(), ScannerPostgresFixture.Inbox(db)).ApplyAsync(flights, Ct);
     }
 
-    private sealed class FlightApi(PagedResult<MergedFlightRow> rows) : HttpMessageHandler, IHttpClientFactory
+    // Answers the dataset request with the rows of Flight's own query, through the JSON of the contract, one direction at a time as the API filters them.
+    private sealed class FlightDataset(PagedResult<MergedFlightRow> rows) : IFlightDatasetClient
     {
-        public HttpClient CreateClient(string name) => new(this, disposeHandler: false) { BaseAddress = new Uri("http://flight-api") };
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public Task<FlightDatasetResult> RequestFlightsAsync(string tenantId, string direction, DateOnly start, DateOnly end, CancellationToken ct)
         {
-            var url = request.RequestUri!.ToString();
-            object body = url.EndsWith("client-token", StringComparison.Ordinal)
-                ? new { data = new { token = "t", expiresAt = _now.AddHours(1), timeZone = "UTC" } }
-                // The loader asks for each direction on its own, as the API filters them.
-                : new
-                {
-                    data = rows.Items.Where(r => url.Contains("direction=Arrival", StringComparison.Ordinal) ? r.ArrivalId != null : r.DepartureId != null),
-                    pagination = new { page = 1, pageSize = 1000, totalCount = rows.TotalCount, totalPages = 1 },
-                };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body, options: JsonSerializerOptions.Web) });
+            var json = JsonSerializer.Serialize(rows.Items.Where(r => direction == "A" ? r.ArrivalId != null : r.DepartureId != null), JsonSerializerOptions.Web);
+            return Task.FromResult(FlightDatasetResult.Completed(JsonSerializer.Deserialize<List<FlightDatasetRow>>(json, JsonSerializerOptions.Web)!, "UTC"));
         }
     }
 

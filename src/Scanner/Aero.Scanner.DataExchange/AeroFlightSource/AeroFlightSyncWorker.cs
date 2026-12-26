@@ -2,9 +2,11 @@ using Aero.Scanner.Application.Flights;
 
 namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
-// Loads the flights of the window from the Flight API for each tenant that uses Aero Flight. A tenant that does not use it is never touched.
+// Loads the flights of the window from Aero Flight (a dataset request over RabbitMQ) once for each tenant that uses it, when the
+// service starts. There is no periodic re-sync: later changes come from the live updates. A request that failed with a retryable
+// error is tried again after 30 seconds; a tenant that does not use Aero Flight is never touched.
 internal sealed class AeroFlightSyncWorker(
-    AeroFlightTenantScopes scopes, AeroFlightLoader loader, ILogger<AeroFlightSyncWorker> logger) : BackgroundService
+    AeroFlightTenantScopes scopes, AeroFlightLoader loader, LiveFlightChanges live, ILogger<AeroFlightSyncWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan _retryAfter = TimeSpan.FromSeconds(30);
 
@@ -30,7 +32,7 @@ internal sealed class AeroFlightSyncWorker(
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "Reading the tenants for the Aero Flight sync failed.");
+                logger.LogError(ex, "Reading the tenants for the Aero Flight load failed.");
             }
 
             await Task.Delay(done.Count > 0 && pending.Count == 0 ? TimeSpan.FromMinutes(5) : _retryAfter, stoppingToken);
@@ -38,17 +40,28 @@ internal sealed class AeroFlightSyncWorker(
         }
     }
 
+    // True when the tenant needs no further attempt: loaded, or refused by Flight for a reason that asking again does not change.
     private async Task<bool> SyncAsync(string tenantId, CancellationToken ct)
     {
         try
         {
-            var flights = await loader.LoadAsync(tenantId, ct);
-            if (flights is null)
-                return false;
+            var load = await loader.LoadAsync(tenantId, ct);
+            if (load.Flights is null)
+            {
+                if (!load.Retry)
+                    logger.LogError("Flight refused the dataset request of tenant {TenantId} ({Code}); it is not repeated until the service restarts.", tenantId, load.Error);
+                return !load.Retry;
+            }
+
+            // The answer is a snapshot from before now: a flight a live update touched since the request is newer there.
+            var flights = load.Flights
+                .Where(f => !live.ChangedSince(tenantId, f.Direction, f.RemoteId, load.RequestedAt))
+                .ToList();
 
             await using var scope = await scopes.CreateAsync(tenantId, ct) ?? throw new InvalidOperationException($"Tenant {tenantId} no longer uses Aero Flight.");
             await scope.ServiceProvider.GetRequiredService<IFlightSyncService>().ApplyAsync(flights, ct);
-            logger.LogInformation("Loaded {Count} flights from Aero Flight for tenant {TenantId}.", flights.Count, tenantId);
+            logger.LogInformation("Loaded {Count} flights from Aero Flight for tenant {TenantId} ({Skipped} left to the live updates).",
+                flights.Count, tenantId, load.Flights.Count - flights.Count);
             return true;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

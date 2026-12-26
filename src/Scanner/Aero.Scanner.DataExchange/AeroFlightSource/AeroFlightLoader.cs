@@ -1,56 +1,42 @@
-using System.Net.Http.Headers;
 using Aero.Scanner.Application.Flights;
 using Aero.Scanner.Domain.Aggregates.Mappings;
 
 namespace Aero.Scanner.DataExchange.AeroFlightSource;
 
-// Reads the flights of the window (today and 2 days either side) from the Flight REST API, the same list FIDS loads.
-internal sealed class AeroFlightLoader(IHttpClientFactory httpFactory, AeroFlightApiSessions sessions, TimeProvider clock, ILogger<AeroFlightLoader> logger)
+/// <summary>The flights of a start-up load, or why there are none. Retry is false for an error that asking again cannot cure.</summary>
+internal sealed record FlightLoad(IReadOnlyList<SyncedFlight>? Flights, DateTimeOffset RequestedAt, bool Retry, string? Error);
+
+// Asks Flight for the flights of the window over RabbitMQ (one request per direction), the same rows GET /api/flights returned.
+internal sealed class AeroFlightLoader(IFlightDatasetClient client, TimeProvider clock, ILogger<AeroFlightLoader> logger)
 {
-    private const int _pageSize = 1000;
     private static readonly string[] _directions = [FlightStatusMap.Arrival, FlightStatusMap.Departure];
 
-    public async Task<IReadOnlyList<SyncedFlight>?> LoadAsync(string tenantId, CancellationToken ct)
+    public async Task<FlightLoad> LoadAsync(string tenantId, CancellationToken ct)
     {
-        var session = await sessions.GetAsync(tenantId, ct);
-        if (session is null)
-            return null;
-
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), ZoneOf(session.TimeZone)).DateTime);
-        var from = today.AddDays(-AeroFlightSourceOptions.WindowDays);
-        var to = today.AddDays(AeroFlightSourceOptions.WindowDays);
-        var http = httpFactory.CreateClient(AeroFlightApiSessions.HttpClientName);
+        // Taken before the requests: a live update that arrives after this is newer than the answer may be.
+        var requestedAt = clock.GetUtcNow();
+        // The tenant's time zone is only known from the reply, so the window is cut on the UTC date.
+        var today = DateOnly.FromDateTime(requestedAt.UtcDateTime);
+        var from = today.AddDays(-AeroFlightSourceOptions.DatasetWindowDays);
+        var to = today.AddDays(AeroFlightSourceOptions.DatasetWindowDays);
         var result = new List<SyncedFlight>();
 
         foreach (var direction in _directions)
         {
-            for (var page = 1; ; page++)
+            var reply = await client.RequestFlightsAsync(tenantId, direction == FlightStatusMap.Arrival ? "A" : "D", from, to, ct);
+            if (!reply.IsCompleted)
             {
-                var url = $"/{tenantId}/api/flights?fromDate={from:yyyy-MM-dd}&toDate={to:yyyy-MM-dd}&direction={direction}&flightType=J&page={page}&pageSize={_pageSize}";
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
-                using var response = await http.SendAsync(request, ct);
-                if (!response.IsSuccessStatusCode)
-                {
-                    logger.LogError("GET {Url} returned {StatusCode}.", url, (int)response.StatusCode);
-                    if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                        sessions.Invalidate(tenantId);
-                    return null;
-                }
-
-                var envelope = await response.Content.ReadFromJsonAsync<AeroFlightEnvelope<List<Row>>>(cancellationToken: ct);
-                var rows = envelope?.Data ?? [];
-                result.AddRange(rows.Select(r => ToFlight(r, direction)).OfType<SyncedFlight>());
-
-                if (envelope?.Pagination is not { } pagination || page * pagination.PageSize >= pagination.TotalCount || rows.Count == 0)
-                    break;
+                logger.LogError("Flight did not give the {Direction} flights of tenant {TenantId}: {Code}.", direction, tenantId, reply.ErrorCode);
+                return new FlightLoad(null, requestedAt, reply.Retryable, reply.ErrorCode);
             }
+
+            result.AddRange(reply.Rows!.Select(r => ToFlight(r, direction)).OfType<SyncedFlight>());
         }
 
-        return result;
+        return new FlightLoad(result, requestedAt, Retry: false, Error: null);
     }
 
-    private static SyncedFlight? ToFlight(Row r, string direction)
+    internal static SyncedFlight? ToFlight(FlightDatasetRow r, string direction)
     {
         var arrival = direction == FlightStatusMap.Arrival;
         var id = arrival ? r.ArrivalId : r.DepartureId;
@@ -78,13 +64,4 @@ internal sealed class AeroFlightLoader(IHttpClientFactory httpFactory, AeroFligh
             arrival ? r.PreviousAirportCode : r.NextAirportCode);
     }
 
-    private static TimeZoneInfo ZoneOf(string id) => TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Utc;
-
-    private sealed record Row(
-        long? ArrivalId, long? DepartureId, string? ArrivalAirlineCode, string? ArrivalFlightNumber, string? DepartureAirlineCode,
-        string? DepartureFlightNumber, string? ArrivalStatus, string? DepartureStatus, DateTimeOffset? Sta, DateTimeOffset? Eta,
-        DateTimeOffset? Std, DateTimeOffset? Etd, string? Registration, string? OriginAirportCode, string? DestinationAirportCode,
-        string? ArrivalTerminalCode, string? DepartureTerminalCode, string? ArrivalBaggageBelts, string? DepartureBaggageBelts,
-        string? ArrivalParkPositions, string? DepartureParkPositions, string? ArrivalCountryType, string? DepartureCountryType,
-        string? ArrivalAirlineIataCode, string? DepartureAirlineIataCode, string? PreviousAirportCode, string? NextAirportCode);
 }

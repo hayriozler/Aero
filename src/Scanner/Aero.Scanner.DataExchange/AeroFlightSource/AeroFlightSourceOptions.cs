@@ -10,8 +10,12 @@ namespace Aero.Scanner.DataExchange.AeroFlightSource;
 /// </summary>
 internal static class AeroFlightSourceOptions
 {
-    // How far from today a flight is kept in the Scanner (days either side).
+    // How far from today a live update is kept in the Scanner (days either side).
     public const int WindowDays = 2;
+
+    // The start-up dataset request covers today (UTC date) minus and plus this many days: a range of 2 days, under the maximum of 3
+    // that Flight accepts. The extra day either side covers the offset between UTC and the tenant time zone.
+    public const int DatasetWindowDays = 1;
 
     // These mirror Aero.Flight.Contracts.Topology; the Scanner does not reference that project.
     public const string Exchange = "aeroflight.events";
