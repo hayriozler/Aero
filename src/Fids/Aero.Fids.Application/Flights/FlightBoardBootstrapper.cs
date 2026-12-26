@@ -1,3 +1,4 @@
+using Aero.Fids.Application.Datasets;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Boards;
@@ -6,24 +7,21 @@ using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
-using System.Net.Http.Headers;
 
 namespace Aero.Fids.Application.Flights;
 
 /// <summary>
-/// Loads the initial board of a tenant from the Flight API. Register it as a singleton: the session and
-/// bootstrap caches live in the instance, so every screen connection shares one login and one load per tenant and
-/// flight type. The load runs on the instance's own lifetime token (cancelled on dispose, not by the first caller);
-/// callers only stop waiting when their token is cancelled.
+/// Loads the boards of a tenant by asking Flight for the flights dataset: one request per direction, covering yesterday to tomorrow in the
+/// tenant's time zone. Register it as a singleton: the bootstrap caches live in the instance, so every screen connection shares one load per
+/// tenant and flight type. The load runs on the instance's own lifetime token (cancelled on dispose, not by the first caller); callers only
+/// stop waiting when their token is cancelled.
 /// </summary>
 public sealed class FlightBoardBootstrapper(
-    IFlightApiHttpClients httpFactory, IFlightApiSessions sessions, IReferenceDataStore referenceData, IFlightBoardStore store,
-    IStatusMappingRegistry statusMappings, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
+    IDatasetClient datasets, IReferenceDataStore referenceData, IFlightBoardStore store, IStatusMappingRegistry statusMappings,
+    ITenantTimeZones timeZones, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
     : IFlightBoardBootstrapper, IDisposable
 {
     private static readonly TimeSpan _retryCooldown = TimeSpan.FromSeconds(10);
-    private static readonly string[] _wantedFlightTypeCodes = ["J"];
-    private const int _pageSize = 1000;
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ConcurrentDictionary<(string TenantId, string FlightType), Lazy<Task<bool>>> _bootstraps = new();
@@ -42,7 +40,7 @@ public sealed class FlightBoardBootstrapper(
     {
         var key = (tenantId, flightType);
 
-        // A failed load is not cached. Retry on the next call, but not on every call while the API is down.
+        // A failed load is not cached. Retry on the next call, but not on every call while Flight does not answer.
         if (!_bootstraps.ContainsKey(key) && _failedAt.TryGetValue(key, out var failedAt) && clock.GetUtcNow() - failedAt < _retryCooldown)
             return;
 
@@ -67,20 +65,22 @@ public sealed class FlightBoardBootstrapper(
         using var tenantScope = logger.BeginTenantScope(tenantId);
         try
         {
-            var session = await sessions.GetAsync(tenantId);
-            if (session is null)
-                return false;
-
             var ct = _lifetime.Token;
 
-            // Names first, so loaded flights carry them. A failed reference load still lets the board load.
+            // Names first, so loaded flights carry them; the reply also tells the tenant's time zone. A failed reference load still lets the board load.
             await referenceData.EnsureLoadedAsync(tenantId, ct);
             var reference = referenceData.Get(tenantId);
-            var today = TenantLocalTime.DateOf(clock.GetUtcNow(), session.TimeZone);
+            var (result, _) = await RequestFlightsAsync(tenantId, flightType, ct);
+            if (result.Data is not { } rows)
+            {
+                logger.LogError(
+                    "Flight did not give the {FlightType} flights of tenant {TenantId}: {Code}. {Reasons} It is retried on the next request and the board is fed by RabbitMQ deltas meanwhile.",
+                    flightType, tenantId, result.Failure!.Code, string.Join("; ", result.Failure.Reasons));
+                return false;
+            }
+
             var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
-            var (count, _) = await FetchAsync(
-                tenantId, flightType, session, today, reference, statusMapper,
-                flight => store.ApplyIfAbsent(tenantId, flight), ct);
+            var (count, _) = Convert(rows, flightType, timeZones.Get(tenantId), reference, statusMapper, flight => store.ApplyIfAbsent(tenantId, flight));
 
             logger.LogInformation("Bootstrapped {Count} {FlightType} flights for tenant {TenantId}.", count, flightType, tenantId);
             return true;
@@ -96,57 +96,47 @@ public sealed class FlightBoardBootstrapper(
         }
     }
 
-    // Reads every page of one direction. Rows counts the flights of that direction, Incomplete those no board can show.
-    private async Task<(int Rows, int Incomplete)> FetchAsync(
-        string tenantId, string flightType, FlightApiSession session, DateOnly today, TenantReferenceData reference,
-        StatusMapper statusMapper, Action<FidsFlight> onFlight, CancellationToken ct)
+    // The window is the tenant's local yesterday to tomorrow. Until the time zone is known the window is made with UTC, and when the reply
+    // tells a zone with another local date, the request is made once more with that date.
+    private async Task<(DatasetResult<List<MergedFlightRow>> Result, DateOnly Today)> RequestFlightsAsync(
+        string tenantId, string flightType, CancellationToken ct)
     {
-        var http = httpFactory.Create();
+        var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantId));
+        var result = await datasets.RequestFlightsAsync(tenantId, flightType, today, ct);
+        if (result.Succeeded)
+        {
+            timeZones.Set(tenantId, result.TenantTimeZone);
+            var local = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantId));
+            if (local != today)
+            {
+                today = local;
+                result = await datasets.RequestFlightsAsync(tenantId, flightType, today, ct);
+            }
+        }
+
+        return (result, today);
+    }
+
+    // Rows counts the flights of that direction, Incomplete those no board can show.
+    private static (int Rows, int Incomplete) Convert(
+        IEnumerable<MergedFlightRow> rows, string flightType, string tenantTimeZone, TenantReferenceData reference,
+        StatusMapper statusMapper, Action<FidsFlight> onFlight)
+    {
         var count = 0;
         var incomplete = 0;
-        var page = 1;
-
-        while (true)
+        foreach (var row in rows)
         {
-            // Yesterday too: a flight dated then can be timed today, and FlightBoardStore.IsOnBoard decides. No status filter:
-            // the live path takes every status, and a restart must not lose boarding or delayed flights.
-            var url = $"/{tenantId}/api/flights?fromDate={today.AddDays(-1):yyyy-MM-dd}&toDate={today.AddDays(1):yyyy-MM-dd}" +
-                $"&direction={flightType}&{QueryString("flightType", _wantedFlightTypeCodes)}" +
-                $"&page={page}&pageSize={_pageSize}";
+            if ((flightType == FlightTypes.Arrival ? row.ArrivalId : row.DepartureId) is null)
+                continue;
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
-            using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                var body = await response.Content.ReadAsStringAsync(ct);
-                logger.LogError(
-                    "GET {Url} returned {StatusCode}. WWW-Authenticate: {WwwAuthenticate}. Body: {Body}",
-                    url, (int)response.StatusCode, response.Headers.WwwAuthenticate, body);
-                if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                    sessions.Invalidate(tenantId);
-                response.EnsureSuccessStatusCode();
-            }
-
-            var envelope = await response.Content.ReadFromJsonAsync<FlightApiEnvelope<List<MergedFlightRow>>>(cancellationToken: ct);
-            var rows = envelope?.Data ?? [];
-            foreach (var row in rows)
-            {
-                if ((flightType == FlightTypes.Arrival ? row.ArrivalId : row.DepartureId) is null)
-                    continue;
-
-                count++;
-                if (ToFidsFlight(row, flightType, session.TimeZone, statusMapper, reference) is { } flight)
-                    onFlight(reference.Enrich(flight));
-                else
-                    incomplete++;
-            }
-
-            var pagination = envelope?.Pagination;
-            if (pagination is null || page * pagination.PageSize >= pagination.TotalCount || rows.Count == 0)
-                return (count, incomplete);
-            page++;
+            count++;
+            if (ToFidsFlight(row, flightType, tenantTimeZone, statusMapper, reference) is { } flight)
+                onFlight(reference.Enrich(flight));
+            else
+                incomplete++;
         }
+
+        return (count, incomplete);
     }
 
     private async Task<BoardReloadResult> ReloadBoardsAsync(string tenantId)
@@ -165,19 +155,35 @@ public sealed class FlightBoardBootstrapper(
                     await running.Value;
             }
 
-            var session = await sessions.GetAsync(tenantId);
-            if (session is null)
-                return new(false, "Could not log in to the Flight API. See the FIDS log.");
+            // Tracking starts before the requests: what a live update touches while Flight answers is not overwritten by the answer.
+            using var changes = store.TrackLiveChanges(tenantId);
 
-            referenceRefreshed = await referenceData.ReloadAsync(tenantId, ct);
+            var metadataTask = referenceData.ReloadAsync(tenantId, ct);
+            // The days of the window are the tenant's local days. The time zone comes with the reference data when FIDS does not know it yet.
+            if (!timeZones.IsKnown(tenantId))
+                await metadataTask;
+
+            var arrivalsTask = RequestFlightsAsync(tenantId, FlightTypes.Arrival, ct);
+            var departuresTask = RequestFlightsAsync(tenantId, FlightTypes.Departure, ct);
+            var referenceResult = await metadataTask;
+            referenceRefreshed = referenceResult.Loaded;
+            var (arrivalsResult, today) = await arrivalsTask;
+            var (departuresResult, _) = await departuresTask;
+
+            var failure = arrivalsResult.Failure ?? departuresResult.Failure;
+            if (failure is not null)
+            {
+                logger.LogWarning("Reload of the boards of tenant {TenantId} failed: {Code}. The boards stay as they were.", tenantId, failure.Code);
+                return Failed(referenceRefreshed, failure);
+            }
+
+            var tenantTimeZone = timeZones.Get(tenantId);
             var reference = referenceData.Get(tenantId);
-            var today = TenantLocalTime.DateOf(clock.GetUtcNow(), session.TimeZone);
             var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
 
-            using var changes = store.TrackLiveChanges(tenantId);
             var flights = new List<FidsFlight>();
-            var arrivals = await FetchAsync(tenantId, FlightTypes.Arrival, session, today, reference, statusMapper, flights.Add, ct);
-            var departures = await FetchAsync(tenantId, FlightTypes.Departure, session, today, reference, statusMapper, flights.Add, ct);
+            var arrivals = Convert(arrivalsResult.Data!, FlightTypes.Arrival, tenantTimeZone, reference, statusMapper, flights.Add);
+            var departures = Convert(departuresResult.Data!, FlightTypes.Departure, tenantTimeZone, reference, statusMapper, flights.Add);
 
             var merge = store.Merge(changes, flights, today.AddDays(-1), today.AddDays(1));
             // Flights that stayed as a live update left them get the new reference names too.
@@ -211,6 +217,9 @@ public sealed class FlightBoardBootstrapper(
             // Here, not in the caller: a caller that stops waiting must not leave a finished reload to be handed out again.
             _reloads.TryRemove(tenantId, out _);
         }
+
+        static BoardReloadResult Failed(bool referenceRefreshed, DatasetFailure failure) =>
+            new(referenceRefreshed, failure.Message, ErrorCode: failure.Code, Reasons: failure.Reasons);
     }
 
     private static FidsFlight? ToFidsFlight(
@@ -260,7 +269,4 @@ public sealed class FlightBoardBootstrapper(
             ],
             RouteViaAirportCode: isArrival ? row.PreviousAirportCode : row.NextAirportCode);
     }
-
-    private static string QueryString(string key, IReadOnlyList<string> values) =>
-        string.Join('&', values.Select(v => $"{key}={Uri.EscapeDataString(v)}"));
 }

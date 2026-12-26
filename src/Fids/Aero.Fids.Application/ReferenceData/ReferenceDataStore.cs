@@ -1,24 +1,25 @@
-using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.Datasets;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.ReferenceData;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
-using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace Aero.Fids.Application.ReferenceData;
 
+public sealed record ReferenceLoadResult(bool Loaded, DatasetFailure? Failure);
+
 /// <summary>
-/// Airports, airlines, countries, terminals and resources per tenant, read from the Flight API and kept current
-/// by the Flight metadata change messages. Register it as a singleton.
+/// Airports, airlines, countries, terminals and resources per tenant, requested from Flight (the metadata dataset) at start-up and by the
+/// "Request flight data" button, and kept current by the Flight metadata change messages. Register it as a singleton.
 /// </summary>
 public interface IReferenceDataStore
 {
     /// <summary>Loads the tenant once. A failed load is retried on a later call, after a cooldown. Returns whether it is loaded.</summary>
     Task<bool> EnsureLoadedAsync(string tenantId, CancellationToken ct);
 
-    /// <summary>Loads the tenant again from the Flight API and replaces what is held. Returns false when the load failed.</summary>
-    Task<bool> ReloadAsync(string tenantId, CancellationToken ct);
+    /// <summary>Requests the tenant again from Flight and replaces what is held in one step. On a failure the old data stays and the result says why.</summary>
+    Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct);
 
     bool IsLoaded(string tenantId);
 
@@ -32,14 +33,13 @@ public interface IReferenceDataStore
 }
 
 public sealed class ReferenceDataStore(
-    IFlightApiHttpClients httpFactory, IFlightApiSessions sessions, TimeProvider clock, ILogger<ReferenceDataStore> logger)
-    : IReferenceDataStore, IDisposable
+    IDatasetClient datasets, ITenantTimeZones timeZones, TimeProvider clock, ILogger<ReferenceDataStore> logger)
+    : IReferenceDataStore
 {
     private static readonly TimeSpan _retryCooldown = TimeSpan.FromSeconds(30);
 
-    private readonly CancellationTokenSource _lifetime = new();
     private readonly ConcurrentDictionary<string, TenantReferenceData> _data = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, Lazy<Task<bool>>> _loads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lazy<Task<ReferenceLoadResult>>> _loads = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _failedAt = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<string> LoadedTenants => [.. _data.Keys];
@@ -56,9 +56,10 @@ public sealed class ReferenceDataStore(
         if (!_loads.ContainsKey(tenantId) && _failedAt.TryGetValue(tenantId, out var failedAt) && clock.GetUtcNow() - failedAt < _retryCooldown)
             return false;
 
-        var lazy = _loads.GetOrAdd(tenantId, static (id, self) => new Lazy<Task<bool>>(() => self.LoadAsync(id)), this);
-        var loaded = await lazy.Value.WaitAsync(ct);
-        _loads.TryRemove(new KeyValuePair<string, Lazy<Task<bool>>>(tenantId, lazy));
+        // The request outlives a caller that stops waiting: the next caller shares it.
+        var lazy = _loads.GetOrAdd(tenantId, static (id, self) => new Lazy<Task<ReferenceLoadResult>>(() => self.LoadAsync(id)), this);
+        var loaded = (await lazy.Value.WaitAsync(ct)).Loaded;
+        _loads.TryRemove(new KeyValuePair<string, Lazy<Task<ReferenceLoadResult>>>(tenantId, lazy));
         if (loaded)
             _failedAt.TryRemove(tenantId, out _);
         else
@@ -66,7 +67,13 @@ public sealed class ReferenceDataStore(
         return loaded;
     }
 
-    public Task<bool> ReloadAsync(string tenantId, CancellationToken ct) => LoadAsync(tenantId).WaitAsync(ct);
+    public async Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct)
+    {
+        var result = await LoadAsync(tenantId).WaitAsync(ct);
+        if (result.Loaded)
+            _failedAt.TryRemove(tenantId, out _);
+        return result;
+    }
 
     public bool Apply(string tenantId, string entity, string operation, string code, JsonElement? data)
     {
@@ -82,63 +89,37 @@ public sealed class ReferenceDataStore(
         return false;
     }
 
-    public void Dispose() => _lifetime.Cancel();
-
-    private async Task<bool> LoadAsync(string tenantId)
+    private async Task<ReferenceLoadResult> LoadAsync(string tenantId)
     {
-        var ct = _lifetime.Token;
-        try
+        var result = await datasets.RequestMetadataAsync(tenantId, CancellationToken.None);
+        if (result.Data is not { } reply)
         {
-            var session = await sessions.GetAsync(tenantId);
-            if (session is null)
-                return false;
-
-            var http = httpFactory.Create();
-            var airports = await GetListAsync<AirportInfo>(http, tenantId, session, "airports", ct);
-            var airlines = await GetListAsync<AirlineInfo>(http, tenantId, session, "airlines", ct);
-            var countries = await GetListAsync<CountryInfo>(http, tenantId, session, "countries", ct);
-            var terminals = await GetListAsync<TerminalInfo>(http, tenantId, session, "terminals", ct);
-            var resources = new Dictionary<string, IReadOnlyList<ResourceInfo>>(StringComparer.OrdinalIgnoreCase)
-            {
-                [DisplayClientTypes.Gate] = await GetListAsync<ResourceInfo>(http, tenantId, session, "gates", ct),
-                [DisplayClientTypes.Counter] = await GetListAsync<ResourceInfo>(http, tenantId, session, "counters", ct),
-                [DisplayClientTypes.ArrivalBelt] = await GetListAsync<ResourceInfo>(http, tenantId, session, "arrivalbelts", ct),
-                [DisplayClientTypes.DepartureBelt] = await GetListAsync<ResourceInfo>(http, tenantId, session, "departurebelts", ct),
-                [DisplayClientTypes.Spot] = await GetListAsync<ResourceInfo>(http, tenantId, session, "parkpositions", ct),
-            };
-
-            _data[tenantId] = new TenantReferenceData(airports, airlines, countries, terminals, resources);
-            logger.LogInformation(
-                "Loaded reference data for tenant {TenantId}: {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {Resources} resources.",
-                tenantId, airports.Count, airlines.Count, countries.Count, terminals.Count, resources.Values.Sum(r => r.Count));
-            return true;
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            logger.LogError(ex, "Failed to load reference data for tenant {TenantId}; screens show codes instead of names until it loads.", tenantId);
-            return false;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-    }
-
-    private async Task<IReadOnlyList<T>> GetListAsync<T>(HttpClient http, string tenantId, FlightApiSession session, string path, CancellationToken ct)
-    {
-        var url = $"/{tenantId}/api/metadata/{path}";
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
-        using var response = await http.SendAsync(request, ct);
-        if (!response.IsSuccessStatusCode)
-        {
-            logger.LogError("GET {Url} returned {StatusCode}.", url, (int)response.StatusCode);
-            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                sessions.Invalidate(tenantId);
-            response.EnsureSuccessStatusCode();
+            var failure = result.Failure!;
+            logger.LogError(
+                "Could not load reference data for tenant {TenantId}: {Code}; screens show codes instead of names until it loads. {Reasons}",
+                tenantId, failure.Code, string.Join("; ", failure.Reasons));
+            return new(false, failure);
         }
 
-        var envelope = await response.Content.ReadFromJsonAsync<FlightApiEnvelope<List<T>>>(cancellationToken: ct);
-        return envelope?.Data ?? [];
+        timeZones.Set(tenantId, result.TenantTimeZone);
+        var airports = reply.Airports ?? [];
+        var airlines = reply.Airlines ?? [];
+        var countries = reply.Countries ?? [];
+        var terminals = reply.Terminals ?? [];
+        var resources = new Dictionary<string, IReadOnlyList<ResourceInfo>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [DisplayClientTypes.Gate] = reply.Gates ?? [],
+            [DisplayClientTypes.Counter] = reply.Counters ?? [],
+            [DisplayClientTypes.ArrivalBelt] = reply.ArrivalBelts ?? [],
+            [DisplayClientTypes.DepartureBelt] = reply.DepartureBelts ?? [],
+            [DisplayClientTypes.Spot] = reply.ParkPositions ?? [],
+        };
+
+        // One swap: readers see the old snapshot or the new one.
+        _data[tenantId] = new TenantReferenceData(airports, airlines, countries, terminals, resources);
+        logger.LogInformation(
+            "Loaded reference data for tenant {TenantId}: {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {Resources} resources.",
+            tenantId, airports.Count, airlines.Count, countries.Count, terminals.Count, resources.Values.Sum(r => r.Count));
+        return new(true, null);
     }
 }

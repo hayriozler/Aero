@@ -27,9 +27,9 @@
         <MudTooltip Text="Refresh list">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" />
         </MudTooltip>
-        <MudTooltip Text="Reads flights and reference data from Aero Flight again and sends them to the screens.">
+        <MudTooltip Text="Asks Aero Flight for the flights and the reference data again and sends them to the screens. Flight has 30 seconds to answer.">
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CloudSync" OnClick="ReloadDataAsync" Disabled="_reloading">
-                @(_reloading ? "Reloading…" : "Reload flight data")
+                @(_reloading ? "Requesting…" : "Request flight data")
             </MudButton>
         </MudTooltip>
         <MudTooltip Text="Loads the page of every connected screen again. It does not restart the devices.">
@@ -43,17 +43,34 @@
     </div>
 </div>
 
-@if (_reload is { Error: { } error })
+@if (_reloading)
+{
+    <MudAlert Severity="Severity.Info" Class="mb-3">
+        Waiting for Aero Flight to send the flights and the reference data (up to 30 seconds). The screens keep their flights and live updates meanwhile.
+    </MudAlert>
+}
+else if (_reload is { Error: { } error } failed)
 {
     <MudAlert Severity="Severity.Error" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _reload = null)">
-        The flight data was not reloaded, so the screens keep what they had. @error
+        <div>
+            The flight data was not updated, so the screens keep what they had.
+            @(failed.ErrorCode == "timeout" ? "Aero Flight did not answer within 30 seconds. Live updates continue; try again." : error)
+        </div>
+        @if (failed.ErrorCode is { } errorCode)
+        {
+            <div>Code: <b>@errorCode</b></div>
+        }
+        @foreach (var reason in failed.Reasons ?? [])
+        {
+            <div>• @reason</div>
+        }
     </MudAlert>
 }
 else if (_reload is { Arrivals: { } arrivals, Departures: { } departures } reload)
 {
     <MudAlert Severity="@(reload.ReferenceRefreshed ? Severity.Success : Severity.Warning)" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _reload = null)">
         <div>
-            Reloaded scheduled passenger flights (type J) dated @reload.From.ToString("d MMM") to @reload.To.ToString("d MMM").
+            Requested scheduled passenger flights (type J) dated @reload.From.ToString("d MMM") to @reload.To.ToString("d MMM").
             @if (!reload.ReferenceRefreshed)
             {
                 <span>The reference data (names) could not be refreshed.</span>
@@ -254,11 +271,11 @@ else if (_reload is { Arrivals: { } arrivals, Departures: { } departures } reloa
         }
         catch (OperationCanceledException)
         {
-            // The page was left; the reload itself goes on.
+            // The page was left; the request itself goes on.
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Failed to reload the flight data: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Failed to request the flight data: {ex.Message}", Severity.Error);
         }
         finally
         {

@@ -23,7 +23,7 @@ public sealed record BankSlot(int Position, int Slot, int Live);
 public sealed class BoardHub(
     IConnectedClientsRegistry connectedClients, IDisplayClientRegistry displayClients,
     IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
-    IReferenceDataStore referenceData, IFlightApiSessions flightApi, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
+    IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
     IScreenDesignResolver screenDesigns, IRemarkStyleReader remarkColors, IScreenLanguageRegistry screenLanguages,
     LanguageRotator rotator, TimeProvider clock,
     ILogger<BoardHub> logger) : Hub
@@ -84,11 +84,11 @@ public sealed class BoardHub(
         Context.Items[_tenantItem] = tenantId;
 
         // The screen's clock shows the airport's time, so the tenant time zone goes out first: from FIDS's own
-        // settings, else from the Flight login.
+        // settings, else from the reply of Flight to the reference data request.
         if (!timeZones.IsKnown(tenantId))
             await timeZoneLoader.LoadAsync(tenantId, Context.ConnectionAborted);
         if (!timeZones.IsKnown(tenantId))
-            await flightApi.GetAsync(tenantId);
+            await referenceData.EnsureLoadedAsync(tenantId, Context.ConnectionAborted);
         if (!timeZones.IsKnown(tenantId))
             logger.LogWarning("Time zone of tenant {TenantId} is not known yet; screen {Name} shows UTC until it reconnects.", tenantId, name);
 

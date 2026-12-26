@@ -13,7 +13,7 @@ var fidsJwtKey = builder.AddParameter("fids-jwt-key", secret: true);
 var flightJwtKey = builder.AddParameter("flight-jwt-key", secret: true);
 var textMessageParserJwtKey = builder.AddParameter("textmessageparser-jwt-key", secret: true);
 var scannerJwtKey = builder.AddParameter("scanner-jwt-key", secret: true);
-// FIDS logs in to the Flight API as the Aero.Fids client app; the tenant migrations store the hash of this secret.
+// The Aero.Fids client app is no longer used by FIDS (it asks Flight over RabbitMQ); the tenant migrations still seed the hash of this secret until the client-token endpoint is removed.
 var fidsClientSecret = builder.AddParameter("fids-client-secret", secret: true);
 // The Scanner API logs in the same way as Aero.Scanner, to read flights.
 var scannerClientSecret = builder.AddParameter("scanner-client-secret", secret: true);
@@ -92,7 +92,7 @@ var flightApi = builder.AddDotnetProject("flight-api",
     .WithHttpHealthCheck("/health");
 
 // Components reach the Flight API through the gateway, not directly. The gateway is declared here and gets its other
-// routes (fids-service, scanner-api) below. It waits only for the Flight API and the Scanner API, not for FIDS, so FIDS referencing it is not a cycle.
+// routes (fids-service, scanner-api) below. It waits only for the Flight API and the Scanner API, not for FIDS.
 var gateway = builder.AddDotnetProject("api-gateway", "../../Gateway/Aero.Gateway/Aero.Gateway.csproj")
     .WithReference(flightApi)
     .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
@@ -113,15 +113,13 @@ var fidsMigrations = builder.AddDotnetProject(
     .WaitForCompletion(tenantMigrations)
     .WaitForCompletion(flightMigrations);
 
+// FIDS asks Flight for its flights and reference data over RabbitMQ (dataset requests), so it needs neither the gateway nor a client secret.
 var fidsService = builder.AddDotnetProject("fids-service", "../../Fids/Aero.Fids.Web/Aero.Fids.Web.csproj")
-    .WithEnvironment("FlightApi__ClientSecret", fidsClientSecret)
     .WithReference(rabbitmq)
     .WithReference(tenantDb)
-    .WithReference(gateway)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WithEnvironment("Jwt__Key", fidsJwtKey)
     .WaitFor(rabbitmq)
-    .WaitFor(gateway)
     .WaitForCompletion(fidsMigrations);
 
 var scannerMigrations = builder.AddDotnetProject(

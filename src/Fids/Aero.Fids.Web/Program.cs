@@ -1,5 +1,6 @@
 using Aero.Fids.Application;
 using Aero.Fids.Application.Clients;
+using Aero.Fids.Application.Datasets;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
@@ -15,6 +16,7 @@ using Aero.Fids.Infrastructure;
 using Aero.Fids.Web;
 using Aero.Fids.Web.BackgroundServices;
 using Aero.Fids.Web.Boards;
+using Aero.Fids.Web.Datasets;
 using Aero.Fids.Web.Endpoints.Boards;
 using Aero.Fids.Web.Endpoints.ConnectedClients;
 using Aero.Fids.Web.Endpoints.DisplayClients;
@@ -143,17 +145,14 @@ builder.Services.AddHostedService<LanguageRotationService>();
 
 builder.Services.AddSingleton(new FidsImageOptions(builder.Configuration["Fids:AirlineImagesPath"]));
 
-// https+http (not plain http) — the api project redirects http->https, and HttpClient strips the
-// Authorization header when it follows a redirect, turning every authenticated call into a 401.
-// The bootstrapper keeps its session and bootstrap caches in the instance, so it must be a singleton; it
-// gets its HttpClient from the factory by name. (A typed client is transient and would give every screen
-// connection its own empty caches.)
-builder.Services.AddHttpClient(FlightApiHttpClients.ClientName, client =>
-    client.BaseAddress = FlightApiGateway.BaseAddress(builder.Configuration))
-    .AddFlightApiGatewayPrefix(builder.Configuration);
-builder.Services.AddSingleton<IFlightApiHttpClients, FlightApiHttpClients>();
-builder.Services.AddSingleton(new FlightApiClientSettings(builder.Configuration["FlightApi:ClientSecret"]));
-builder.Services.AddSingleton<IFlightApiSessions, FlightApiSessions>();
+// Flights and reference data are requested from Flight over RabbitMQ (dataset requests), not over HTTP: no login, no client secret.
+// The client keeps the requests that wait for a reply, so it is one instance for the transport side and the reply consumer.
+builder.Services.AddSingleton<IDatasetTransport, RabbitMqDatasetTransport>();
+builder.Services.AddSingleton<DatasetClient>(sp => new DatasetClient(
+    sp.GetRequiredService<IDatasetTransport>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<DatasetClient>>()));
+builder.Services.AddSingleton<IDatasetClient>(sp => sp.GetRequiredService<DatasetClient>());
+builder.Services.AddSingleton<IDatasetReplySink>(sp => sp.GetRequiredService<DatasetClient>());
+builder.Services.AddHostedService<DatasetReplyConsumer>();
 builder.Services.AddSingleton<IReferenceDataStore, ReferenceDataStore>();
 builder.Services.AddSingleton<IFlightBoardBootstrapper, FlightBoardBootstrapper>();
 builder.Services.AddHostedService<EagerBoardBootstrapper>();

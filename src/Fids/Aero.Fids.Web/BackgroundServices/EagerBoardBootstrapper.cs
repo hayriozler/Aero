@@ -28,19 +28,22 @@ internal sealed class EagerBoardBootstrapper(
                 logger.LogError(ex, "Could not read the time zone of tenant {TenantId}.", tenant.Id);
             }
 
-            foreach (var flightType in new[] { FlightTypes.Arrival, FlightTypes.Departure })
-            {
-                try
-                {
-                    using var scope = scopeFactory.CreateScope();
-                    var bootstrapper = scope.ServiceProvider.GetRequiredService<IFlightBoardBootstrapper>();
-                    await bootstrapper.EnsureBootstrappedAsync(tenant.Id, flightType, stoppingToken);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Eager bootstrap failed for tenant {TenantId}, flight type {FlightType}.", tenant.Id, flightType);
-                }
-            }
+            // Both directions at once: the two flight requests and the one metadata request (shared by both) are answered side by side.
+            await Task.WhenAll(new[] { FlightTypes.Arrival, FlightTypes.Departure }.Select(flightType => BootstrapAsync(tenant.Id, flightType, stoppingToken)));
+        }
+    }
+
+    private async Task BootstrapAsync(string tenantId, string flightType, CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var bootstrapper = scope.ServiceProvider.GetRequiredService<IFlightBoardBootstrapper>();
+            await bootstrapper.EnsureBootstrappedAsync(tenantId, flightType, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Eager bootstrap failed for tenant {TenantId}, flight type {FlightType}.", tenantId, flightType);
         }
     }
 }

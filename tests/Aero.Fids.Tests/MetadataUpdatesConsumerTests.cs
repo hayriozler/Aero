@@ -73,7 +73,7 @@ public class MetadataUpdatesConsumerTests
         }
 
         public Task<bool> EnsureLoadedAsync(string tenantId, CancellationToken ct) => Task.FromResult(true);
-        public Task<bool> ReloadAsync(string tenantId, CancellationToken ct) => Task.FromResult(true);
+        public Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct) => Task.FromResult(new ReferenceLoadResult(true, null));
         public bool IsLoaded(string tenantId) => true;
         public IReadOnlyCollection<string> LoadedTenants => [];
         public TenantReferenceData Get(string tenantId) => TenantReferenceData.Empty;
