@@ -10,6 +10,9 @@ internal static class FlightDataset
     public const string RequestExchange = "aeroflight.dataset-requests";
     public const string ReplyExchange = "aeroflight.dataset-replies";
     public const string ReplyQueue = "aeroscanner.dataset-replies";
+    // The dead-letter queue of the reply queue, named as RabbitMqConsumer.DeadLetterQueueOf names it (FIDS gets aerofids.dataset-replies.dead
+    // from its consumer). A plain queue without arguments, so declaring it never conflicts with the reply queue a broker already has.
+    public const string ReplyDeadQueue = ReplyQueue + ".dead";
     public const string RequestRoutingKey = "dataset.requested";
     public const string ReplyBinding = "scanner.*";
     public const string Service = "scanner";

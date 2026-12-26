@@ -26,16 +26,12 @@ internal sealed partial class IdentitySeeder(
         var adminRole = await EnsureRoleAsync("Admin", "Full system access — all operations permitted", ct);
         var viewAllRole = await EnsureRoleAsync("ViewAll", "Read access to all resources", ct);
         var writeRole = await EnsureRoleAsync("WriteMetadata", "Create and update Metadata data", ct);
-        var fidsServiceRole = await EnsureRoleAsync("FidsService", "Aero.Fids' own client-credentials principal — flight and metadata read access only", ct);
-        var scannerServiceRole = await EnsureRoleAsync("ScannerService", "Aero.Scanner's own client-credentials principal — flight and metadata read access only", ct);
 
         await EnsurePermissionCatalogAsync(ct);
         await PermissionCodeMigrator.ReplaceAsync(db, _replacedCodes, ct);
         await AssignPermissionsAsync(adminRole, _allPermissions.Select(p => p.Code), ct);
         await AssignPermissionsAsync(viewAllRole, [FlightPermissions.MetadataView, FlightPermissions.FlightView, FlightPermissions.SeasonalFlightScheduleView, FlightPermissions.RuleView], ct);
         await AssignPermissionsAsync(writeRole, [FlightPermissions.MetadataView, FlightPermissions.MetadataCreate, FlightPermissions.MetadataUpdate], ct);
-        await AssignPermissionsAsync(fidsServiceRole, [FlightPermissions.FlightView, FlightPermissions.MetadataView], ct);
-        await AssignPermissionsAsync(scannerServiceRole, [FlightPermissions.FlightView, FlightPermissions.MetadataView], ct);
 
         await SeedDemoUserAsync(options.AdminUsername, options.AdminPassword, options.AdminRealName, [adminRole], ct);
         await SeedDemoUserAsync(options.NormalUsername, options.NormalPassword, options.NormalRealName, [viewAllRole, writeRole], ct);

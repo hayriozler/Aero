@@ -75,7 +75,6 @@ public static class DependencyInjectionService
     {
 
         services.AddScoped<ICommandHandler<LoginCommand, LoginResponse?>, LoginCommandHandler>();
-        services.AddScoped<ICommandHandler<ClientTokenCommand, ClientTokenResponse?>, ClientTokenCommandHandler>();
 
         services.AddScoped<IQueryHandler<GetUsersQuery, IReadOnlyList<UserResponse>>, GetUsersQueryHandler>();
         services.AddScoped<IQueryHandler<GetUserQuery, UserResponse?>, GetUserQueryHandler>();

@@ -61,7 +61,7 @@ public sealed class RoutingTests : IAsyncLifetime
     [InlineData("/api/textmessages", "textMessagesCluster", "/api/textmessages")]
     [InlineData("/api/textparser-auth/client-token", "textMessagesCluster", "/api/textparser-auth/client-token")]
     [InlineData("/flight/LTBA/api/flights", "flightCluster", "/LTBA/api/flights")]
-    [InlineData("/flight/LTBA/api/auth/client-token", "flightCluster", "/LTBA/api/auth/client-token")]
+    [InlineData("/flight/LTBA/api/auth/login", "flightCluster", "/LTBA/api/auth/login")]
     [InlineData("/fids/api/users", "fidsCluster", "/api/users")]
     public async Task A_request_goes_to_the_right_backend_with_the_right_path(string requestPath, string expectedCluster, string expectedBackendPath)
     {
@@ -90,13 +90,13 @@ public sealed class RoutingTests : IAsyncLifetime
     public async Task A_post_body_reaches_the_backend()
     {
         var response = await _client.PostAsync(
-            "/flight/LTBA/api/auth/client-token",
-            new StringContent("{\"clientId\":\"Aero.Fids\"}", System.Text.Encoding.UTF8, "application/json"),
+            "/flight/LTBA/api/auth/login",
+            new StringContent("{\"username\":\"u\"}", System.Text.Encoding.UTF8, "application/json"),
             CancellationToken.None);
 
         var seen = await ReadAsync(response);
         Assert.Equal("POST", seen.Method);
-        Assert.Equal("{\"clientId\":\"Aero.Fids\"}", seen.Body);
+        Assert.Equal("{\"username\":\"u\"}", seen.Body);
     }
 
     [Fact]

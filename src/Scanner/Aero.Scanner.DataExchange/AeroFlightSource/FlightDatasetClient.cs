@@ -56,6 +56,7 @@ internal sealed class FlightDatasetClient(IServiceProvider services, TimeProvide
             await channel.ExchangeDeclareAsync(FlightDataset.RequestExchange, ExchangeType.Topic, durable: true, cancellationToken: ct);
             await channel.ExchangeDeclareAsync(FlightDataset.ReplyExchange, ExchangeType.Topic, durable: true, cancellationToken: ct);
             await channel.QueueDeclareAsync(FlightDataset.ReplyQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: ct);
+            await channel.QueueDeclareAsync(FlightDataset.ReplyDeadQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: ct);
             await channel.QueueBindAsync(FlightDataset.ReplyQueue, FlightDataset.ReplyExchange, FlightDataset.ReplyBinding, cancellationToken: ct);
 
             var consumer = new AsyncEventingBasicConsumer(channel);
@@ -106,6 +107,8 @@ internal sealed class FlightDatasetClient(IServiceProvider services, TimeProvide
             var bodyBytes = JsonSerializer.SerializeToUtf8Bytes(request, FlightDataset.Json);
             await channel.BasicPublishAsync(FlightDataset.RequestExchange, FlightDataset.RequestRoutingKey, mandatory: false, properties,
                 bodyBytes, ct);
+            logger.LogDebug("{EventName}: sent {Direction} flights request for tenant {Tenant}, {Start} to {End}, request {RequestId}",
+                "RBMQ-Flight-Dataset", direction, tenantId, start, end, requestId);
             BusTraffic.Sent(logger, FlightDataset.RequestExchange, FlightDataset.RequestRoutingKey,
                 properties.ContentType, properties.MessageId, properties.ContentEncoding,
                 bodyBytes, properties.Headers);
@@ -138,6 +141,8 @@ internal sealed class FlightDatasetClient(IServiceProvider services, TimeProvide
     // The reply is matched by the request id, which is also the correlation id and the end of the routing key.
     private void Receive(string routingKey, IReadOnlyBasicProperties properties, byte[] body)
     {
+        logger.LogDebug("{EventName}: received reply, routingKey {RoutingKey}, type {Type}, {Bytes} bytes",
+            "RBMQ-Flight-Dataset", routingKey, properties.Type, body.Length);
         BusTraffic.Received(logger, FlightDataset.ReplyExchange, routingKey,
             properties.Type, properties.MessageId, properties.ContentEncoding,
             body, properties.Headers);

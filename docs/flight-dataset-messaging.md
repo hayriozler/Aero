@@ -46,6 +46,7 @@ Scanner DataExchange
 | Reply routing key | `{service}.{requestId}`, for example `fids.0b8d3c0e-6a71-4d34-9a43-3d2f6c7a5d11` |
 | FIDS reply queue | `aerofids.dataset-replies`, bound with `fids.*` |
 | Scanner reply queue | `aeroscanner.dataset-replies`, bound with `scanner.*` |
+| Reply dead-letter queues | `aerofids.dataset-replies.dead` and `aeroscanner.dataset-replies.dead` (`{queue}.dead`), plain queues without arguments, declared together with their reply queue |
 
 The tenant travels in the AMQP header `tenant`, as for the other Flight messages. The request does not use `aeroflight.commands`, because that exchange feeds the Flight inbox, which is polled every 2 seconds.
 
@@ -255,11 +256,11 @@ REST endpoints, who uses them:
 
 | Endpoint | FIDS | Scanner | Flight Web | Decision |
 |---|---|---|---|---|
-| `POST /api/auth/client-token` | yes | yes | no | remove (step 5) |
+| `POST /api/auth/client-token` | yes | yes | no | removed in step 5 (the Text Message Parser keeps its own `POST /api/textparser-auth/client-token`) |
 | `GET /api/flights` | yes | yes | yes | keep |
 | `GET /api/metadata/{airports, airlines, countries, terminals, gates, counters, arrivalbelts, departurebelts, parkpositions}` | yes | no | yes | keep |
 
-The tenant time zone has no endpoint of its own: it was part of the client-token response and now comes in every reply.
+The tenant time zone has no endpoint of its own: it was part of the client-token response of the Flight API (removed) and now comes in every reply.
 
 ## 9. What each agent implements
 
@@ -298,9 +299,9 @@ The owner answered 1, 2 and the Scanner part of 5. For the others the builder ch
 | 5 | Scanner: periodic re-sync and a button? | No periodic re-sync and no button in the first release (default chosen, owner may change). The Scanner keeps listening to the live flight events on `aeroflight.events`; the dataset request is only the start-up load (owner). |
 | 6 | Metadata `since`: deleted rows are not reported. Acceptable? | `since` is left out of the first release: the field exists in the request, and a request that sets it gets `validation_failed` with the detail `not_supported`. Default chosen, owner may change. |
 | 7 | One instance of FIDS and of the Scanner data exchange? | Yes, one of each. The Flight request consumer itself is safe with more instances of Flight. Default chosen, owner may change. |
-| 8 | Roles `FidsService` and `ScannerService` and the `Aero.Fids` / `Aero.Scanner` client app rows? | Leave the data and stop seeding, in step 5. Default chosen, owner may change. |
+| 8 | Roles `FidsService` and `ScannerService` and the `Aero.Fids` / `Aero.Scanner` client app rows? | Leave the data and stop seeding, in step 5. Done: no seed creates them any more; existing rows stay (the `ClientApp` table and its migrations are unchanged). |
 | 9 | Timeouts: request expires in 2 minutes, wait 30 seconds, reply TTL 5 minutes? | Yes, as proposed (`DatasetLimits.RequestTtl`, `ReplyTtl`). Default chosen, owner may change. |
-| 10 | Does anything else log in with a client token? | Assumed no; nothing in the repository does. To be checked with the owner before step 5 removes the endpoint. Default chosen, owner may change. |
+| 10 | Does anything else log in with a client token? | Yes: the Text Message Parser API issues its own client tokens at `POST /api/textparser-auth/client-token` (same `ClientApp` table, `IClientAppManager`, `ClientTokenCommand`, validator and `textmessageparser-client-secret`). That part stays. Only the Flight endpoint, its shared handler, the role map and the Fids/Scanner seeds and secrets were removed. |
 | 11 | Keep the daily reference data refresh in FIDS? | No: reference data is loaded at start-up and by the button; live metadata events keep it current. Default chosen, owner may change. |
 
 ## 11. Step 1 as built
@@ -310,3 +311,9 @@ The owner answered 1, 2 and the Scanner part of 5. For the others the builder ch
 * Flight declares the request exchange and queue and the reply exchange. The reply queues (`aerofids.dataset-replies`, `aeroscanner.dataset-replies`) are declared by their service before it sends a request; a reply with no queue bound is dropped by the broker.
 * Reply TTL 5 minutes is set per message; request TTL 2 minutes is set by the requester (`expiration`).
 * Allowed services: `Dataset:AllowedServices` in the Flight configuration, default `fids` and `scanner`. A request without a usable GUID id or without an allowed service gets no reply and is dead-lettered.
+
+## 12. Step 5 as built
+
+* Removed: `POST /api/{tenant}/auth/client-token` of the Flight API and its handler registration, `ClientTokenCommandHandler` and `ClientAppRoles` (Shared.Application), the `Aero.Fids.Client` and `Aero.Scanner.Client` seeds and ids, the AppHost parameters `fids-client-secret` and `scanner-client-secret` with their `ClientApps__Fids__Secret`, `ClientApps__Scanner__Secret` and `FlightApi__ClientSecret` settings, the seeding of the `FidsService` and `ScannerService` roles, and the tests that covered them.
+* Kept: `ClientTokenCommand`, `ClientTokenResponse`, its validator, `MapClientTokenEndpoint`, `IClientAppManager` and `ClientAppSeeder`, because the Text Message Parser API still issues client tokens (`ClientApps__TextMessageParser__Secret`, AppHost parameter `textmessageparser-client-secret`). The `ClientApp` table and all migrations are unchanged.
+* Existing databases keep the `Aero.Fids.Client` / `Aero.Scanner.Client` rows and the two roles. They are harmless and unused; delete them by hand when wanted.

@@ -97,7 +97,6 @@ app.MapLoginTenantEndpoint();
 var tenant = app.MapGroup("/{tenantId}");
 tenant.RequireTenantAccessFilter();
 tenant.MapAuthEndpoints();
-tenant.MapClientTokenEndpoint();
 tenant.MapIdentityUserEndpoints();
 tenant.MapRoleEndpoints();
 tenant.MapMyPermissionEndpoints();

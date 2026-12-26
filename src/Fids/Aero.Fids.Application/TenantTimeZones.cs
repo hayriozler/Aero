@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Aero.Fids.Application;
 
 /// <summary>
-/// The time zone of each tenant: FIDS's Display.TimeZone setting (TenantTimeZoneLoader), and as reported by the Flight API (the client-token response, or the
+/// The time zone of each tenant: FIDS's Display.TimeZone setting (TenantTimeZoneLoader), and as reported by the Flight API (the dataset reply, or the
 /// TenantTimeZone field of a live update). Used to decide what "today" is. Falls back to UTC until known.
 /// </summary>
 public interface ITenantTimeZones

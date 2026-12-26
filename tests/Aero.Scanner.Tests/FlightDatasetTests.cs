@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Aero.Scanner.DataExchange.AeroFlightSource;
+using Aero.Shared.Messaging.Infrastructure.RabbitMq;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -198,6 +199,8 @@ public class FlightDatasetTests
         Assert.Equal("aeroflight.dataset-requests", FlightDataset.RequestExchange);
         Assert.Equal("aeroflight.dataset-replies", FlightDataset.ReplyExchange);
         Assert.Equal("aeroscanner.dataset-replies", FlightDataset.ReplyQueue);
+        Assert.Equal("aeroscanner.dataset-replies.dead", FlightDataset.ReplyDeadQueue);
+        Assert.Equal(FlightDataset.ReplyDeadQueue, RabbitMqConsumer.DeadLetterQueueOf(FlightDataset.ReplyQueue));
         Assert.Equal("dataset.requested", FlightDataset.RequestRoutingKey);
         Assert.Equal("scanner.abc", FlightDataset.ReplyKey("abc"));
     }

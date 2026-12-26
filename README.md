@@ -57,10 +57,9 @@ prefix `FlightApi:PathPrefix` (default `/flight`), which `Aero.ServiceDefaults` 
 set `FlightApi__BaseAddress` to the gateway's address, and point the gateway at the real backends with
 `ReverseProxy__Clusters__flightCluster__Destinations__flight-api__Address` (and the same for the other clusters).
 The `/flight` route has its own rate limit (`RateLimit:Internal:PermitLimit`, per minute and client address, because the
-web hosts call for all their users), a 10 MB body limit and a 2 minute activity timeout. `scanner-data-exchange` calls
-the Flight API the same way, through the gateway.
+web hosts call for all their users), a 10 MB body limit and a 2 minute activity timeout.
 
-`fids-service` does not call the Flight API over HTTP. At start-up and on the "Request flight data" button of Display clients it sends a dataset request over RabbitMQ (`aeroflight.dataset-requests`) and reads the gzip reply from `aerofids.dataset-replies`; see `docs/flight-dataset-messaging.md`.
+`fids-service` does not call the Flight API over HTTP. At start-up and on the "Request flight data" button of Display clients it sends a dataset request over RabbitMQ (`aeroflight.dataset-requests`) and reads the gzip reply from `aerofids.dataset-replies`; see `docs/flight-dataset-messaging.md`. `scanner-data-exchange` does the same with `aeroscanner.dataset-replies`. Neither has a client secret: the Flight API has no client-token endpoint any more.
 
 ### Gateway shared secret
 
@@ -206,10 +205,9 @@ The load, force load and unload requests of a handheld may carry a `ScanId`. `sc
 nothing. A refused or failed request records nothing. The record is kept as long as other processed inbox rows (30 days).
 
 Client apps are rows in the tenant catalog's `ClientApps` table. `Secret` holds a PBKDF2 hash, checked like a
-password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The tenant migrations create three:
-`Aero.Fids.Client` (FIDS calling the Flight API), `Aero.Scanner.Client` (the Scanner calling the Flight API) and
-`Aero.TextMessageParser.Client`, from the AppHost parameters `fids-client-secret`, `scanner-client-secret` and
-`textmessageparser-client-secret`. To add one for another application (secret, hash, insert, token), follow
+password, and a row is valid only between `BeginDateTime` and `EndDateTime`. Only the Text Message Parser API issues client tokens. The tenant migrations create one:
+`Aero.TextMessageParser.Client`, from the AppHost parameter `textmessageparser-client-secret`. Older databases may still hold
+the unused `Aero.Fids.Client` and `Aero.Scanner.Client` rows from when FIDS and the Scanner called the Flight API. To add one for another application (secret, hash, insert, token), follow
 [Clients](src/TextMessageParser/README.md#clients-client-id-and-secret) in the parser README.
 
 `TextMessageParser.http` reads the secret of `Aero.TextMessageParser.Client` from the environment variable
@@ -218,7 +216,7 @@ password, and a row is valid only between `BeginDateTime` and `EndDateTime`. The
 The AppHost reads these parameters from its user secrets: `postgres-password`, `rabbitmq-password`,
 `seed-admin-password`, `seed-normal-password`, `seed-readonly-password`, `tenancy-encryption-key`
 (base64, 32 bytes), `fids-jwt-key`, `flight-jwt-key`, `textmessageparser-jwt-key`, `scanner-jwt-key`,
-`fids-client-secret`, `scanner-client-secret` and `textmessageparser-client-secret`. The JWT keys must be at least
+and `textmessageparser-client-secret`. The JWT keys must be at least
 32 bytes long.
 
 ## Database migrations

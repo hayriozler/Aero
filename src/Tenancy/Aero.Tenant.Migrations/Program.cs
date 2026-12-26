@@ -29,18 +29,22 @@ builder.Services.AddScoped<TimezoneSeeder>();
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
 
-var db = host.Services.GetRequiredService<TenantDbContext>();
+// TenantDbContext is scoped, so it is resolved inside a scope: the root provider refuses it when scope validation is on (Development).
+await using (var migrationScope = host.Services.CreateAsyncScope())
+{
+    var db = migrationScope.ServiceProvider.GetRequiredService<TenantDbContext>();
 
-var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
-if (pending.Count != 0)
-{
-    logger.LogInformation("Applying {count} migration(s): {pending}", pending.Count, string.Join(", ", pending));
+    var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    if (pending.Count != 0)
+    {
+        logger.LogInformation("Applying {count} migration(s): {pending}", pending.Count, string.Join(", ", pending));
+    }
+    else
+    {
+        logger.LogInformation("The database is up to date.");
+    }
+    await db.Database.MigrateAsync();
 }
-else
-{
-    logger.LogInformation("The database is up to date.");
-}
-await db.Database.MigrateAsync();
 var provisioner = host.Services.GetRequiredService<ITenantProvisioner>();
 
 // The time zones a tenant (and Flight's airports) can be in. Before the tenants: their time zone must be in the list.
@@ -48,19 +52,10 @@ await using (var timezoneScope = host.Services.CreateAsyncScope())
     await timezoneScope.ServiceProvider.GetRequiredService<TimezoneSeeder>().SeedAsync(CancellationToken.None);
 var timezones = host.Services.GetRequiredService<ITimezoneCatalog>();
 
-// FIDS calls the Flight API as the Aero.Fids client app with this secret (the AppHost passes the same value to FIDS).
+// The Text Message Parser's callers get a client token from it (POST /api/textparser-auth/client-token). The Aero.Fids and Aero.Scanner client apps
+// are no longer seeded: FIDS and the Scanner ask Flight over RabbitMQ; their existing rows stay in the table.
 // Other client apps (external systems) are inserted by hand with the hash of a secret generated for them.
-var fidsClientSecret = builder.Configuration["ClientApps:Fids:Secret"];
-if (string.IsNullOrWhiteSpace(fidsClientSecret))
-    logger.LogWarning("ClientApps:Fids:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.Fids);
-
-// The Scanner reads flights from the Flight API the same way, as the Aero.Scanner client app.
-var scannerClientSecret = builder.Configuration["ClientApps:Scanner:Secret"];
-if (string.IsNullOrWhiteSpace(scannerClientSecret))
-    logger.LogWarning("ClientApps:Scanner:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.Scanner);
-
-// The Text Message Parser reads messages from the API the same way, as the Aero.TextMessageParser client app.
-// ClientApps__TextMessageParser__Secret
+// The secret of the Aero.TextMessageParser client app: ClientApps__TextMessageParser__Secret
 var textMessageParserClientSecret = builder.Configuration["ClientApps:TextMessageParser:Secret"];
 if (string.IsNullOrWhiteSpace(textMessageParserClientSecret))
     logger.LogWarning("ClientApps:TextMessageParser:Secret is not set; the {ClientId} client app is not created or updated.", ClientAppIds.TextMessageParser);
@@ -74,12 +69,6 @@ foreach (var (tenantId, name, timeZone) in SeedTenants.All)
     await UpsertAirportAsync(tenantId, name, timeZone);
 
     // A client app references its tenant, so it is created after the upsert.
-    if (!string.IsNullOrWhiteSpace(fidsClientSecret))
-        await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.Fids, fidsClientSecret, CancellationToken.None);
-
-    if (!string.IsNullOrWhiteSpace(scannerClientSecret))
-        await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.Scanner, scannerClientSecret, CancellationToken.None);
-
     if (!string.IsNullOrWhiteSpace(textMessageParserClientSecret))
         await clientAppSeeder.EnsureAsync(tenantId, ClientAppIds.TextMessageParser, textMessageParserClientSecret, CancellationToken.None);
 }

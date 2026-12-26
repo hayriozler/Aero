@@ -13,10 +13,6 @@ var fidsJwtKey = builder.AddParameter("fids-jwt-key", secret: true);
 var flightJwtKey = builder.AddParameter("flight-jwt-key", secret: true);
 var textMessageParserJwtKey = builder.AddParameter("textmessageparser-jwt-key", secret: true);
 var scannerJwtKey = builder.AddParameter("scanner-jwt-key", secret: true);
-// The Aero.Fids client app is no longer used by FIDS (it asks Flight over RabbitMQ); the tenant migrations still seed the hash of this secret until the client-token endpoint is removed.
-var fidsClientSecret = builder.AddParameter("fids-client-secret", secret: true);
-// The Scanner API logs in the same way as Aero.Scanner, to read flights.
-var scannerClientSecret = builder.AddParameter("scanner-client-secret", secret: true);
 var textMessageParserClientSecret = builder.AddParameter("textmessageparser-client-secret", secret: true);
 // Shared secret the gateway adds to every forwarded request; the APIs reject calls without it. New random value on every start.
 var gatewaySharedSecret = builder.AddParameter("gateway-shared-secret",
@@ -38,8 +34,6 @@ var tenantMigrations = builder.AddDotnetProject(
         "tenant-migrations",
         "../../Tenancy/Aero.Tenant.Migrations/Aero.Tenant.Migrations.csproj")
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
-    .WithEnvironment("ClientApps__Fids__Secret", fidsClientSecret)
-    .WithEnvironment("ClientApps__Scanner__Secret", scannerClientSecret)
     .WithEnvironment("ClientApps__TextMessageParser__Secret", textMessageParserClientSecret)
     .WithEnvironment("Jwt__Key", textMessageParserJwtKey)
     .WaitFor(postgres)
@@ -142,16 +136,15 @@ var scannerApi = builder.AddDotnetProject(
     .WithEnvironment("Gateway__SharedSecret", gatewaySharedSecret)
     .WaitForCompletion(scannerMigrations);
 
-// The BRS data exchange: Aero Flight flights (REST load and RabbitMQ updates) and the baggage and flight events of the
+// The BRS data exchange: Aero Flight flights (a dataset request and RabbitMQ updates, both over RabbitMQ) and the baggage and flight events of the
 // Text Message Parser (RabbitMQ) go into the BRS database.
-// It has no database of its own and no endpoints. It is independent of RabbitMQ and the Flight API (it reaches the Flight API through the gateway, which it waits for) and starts without them.
+// It has no database of its own and no endpoints. It asks Flight for flights over RabbitMQ (no Flight API calls, no client secret) and starts without RabbitMQ or Flight.
 builder.AddDotnetProject(
         "scanner-data-exchange",
         "../../Scanner/Aero.Scanner.DataExchange/Aero.Scanner.DataExchange.csproj")
     .WithReference(tenantDb)
     .WithReference(rabbitmq)
     .WithReference(gateway)
-    .WithEnvironment("FlightApi__ClientSecret", scannerClientSecret)
     .WithEnvironment("Tenancy__EncryptionKey", tenancyEncryptionKey)
     .WaitFor(gateway)
     .WaitForCompletion(scannerMigrations);

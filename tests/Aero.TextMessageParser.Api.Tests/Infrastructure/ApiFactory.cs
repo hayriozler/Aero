@@ -76,7 +76,7 @@ internal sealed class ApiFactory(bool removeProcessingService, string? postgresC
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken(TenantId));
     }
 
-    // A client token signed with the test key, as /api/auth/client-token would issue it.
+    // A client token signed with the test key, as /api/textparser-auth/client-token would issue it.
     public string CreateToken(string tenantId)
     {
         var jwt = Services.GetRequiredService<IOptions<JwtOptions>>().Value;
