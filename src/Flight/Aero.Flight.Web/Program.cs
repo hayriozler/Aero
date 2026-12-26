@@ -9,6 +9,7 @@ using Aero.Flight.Web.Services.Settings;
 using Aero.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using MudBlazor.Services;
 using System.Security.Claims;
 
@@ -23,6 +24,14 @@ builder.Services.AddRazorPages();
 builder.Services.AddMudServices();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
+
+var dataProtection = builder.Services.AddDataProtection();
+if (builder.Configuration["DOTNET_RUNNING_IN_CONTAINER"] != "true") // containers keep the volume at /home/app/.aspnet and the path-based purpose
+{
+    dataProtection.SetApplicationName("Aero.Flight.Web").PersistKeysToFileSystem(new DirectoryInfo(
+        builder.Configuration["DataProtection:KeyPath"]
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aero", "DataProtection-Keys", "Aero.Flight.Web")));
+}
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

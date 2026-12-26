@@ -32,6 +32,7 @@ using Aero.Shared.WebUtilities.EndPoints;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Tokens;
 using MudBlazor.Services;
 using System.Text;
@@ -48,6 +49,14 @@ builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
 builder.Services.AddMudServices();
 builder.Services.AddHttpContextAccessor();
+
+var dataProtection = builder.Services.AddDataProtection();
+if (builder.Configuration["DOTNET_RUNNING_IN_CONTAINER"] != "true") // containers keep the volume at /home/app/.aspnet and the path-based purpose
+{
+    dataProtection.SetApplicationName("Aero.Fids.Web").PersistKeysToFileSystem(new DirectoryInfo(
+        builder.Configuration["DataProtection:KeyPath"]
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aero", "DataProtection-Keys", "Aero.Fids.Web")));
+}
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

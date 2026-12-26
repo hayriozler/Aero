@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,11 +42,14 @@ public class WebLoginAntiforgeryTests
         }
     }
 
-    private static async Task<(WebApplication App, HttpClient Client, FakeApi Api)> StartAsync()
+    private static async Task<(WebApplication App, HttpClient Client, FakeApi Api)> StartAsync(string? keyDir = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
+        if (keyDir is not null)
+            builder.Services.AddDataProtection().SetApplicationName("Aero.Flight.Web")
+                .PersistKeysToFileSystem(new DirectoryInfo(keyDir));
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(o => { o.Cookie.Name = "auth"; o.Cookie.SecurePolicy = CookieSecurePolicy.None; });
         builder.Services.AddAuthorization();
@@ -110,6 +114,31 @@ public class WebLoginAntiforgeryTests
         Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
         Assert.Equal("/", res.Headers.Location!.OriginalString);
         Assert.NotNull(Cookie(res, "auth"));
+    }
+
+    [Fact]
+    public async Task Data_protection_keys_are_persisted_to_the_configured_folder_and_a_restart_accepts_the_old_token()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "aero-dp-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string token, af;
+            var (app, client, _) = await StartAsync(dir);
+            await using (app)
+                (token, af) = await TokenAsync(client);
+            Assert.NotEmpty(Directory.GetFiles(dir, "key-*.xml"));
+
+            var (app2, client2, _) = await StartAsync(dir);
+            await using var _a = app2;
+            var res = await PostAsync(client2, token, af, "good");
+
+            Assert.Equal("/", res.Headers.Location!.OriginalString);
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, true);
+        }
     }
 
     [Fact]
