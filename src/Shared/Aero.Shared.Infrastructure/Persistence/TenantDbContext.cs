@@ -29,7 +29,7 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options) :
         });
         modelBuilder.Entity<ClientApp>(entity =>
         {
-            entity.ToTable("ClientApps");
+            entity.ToTable("ClientApp");
             entity.HasKey(t => new { t.Name, t.TenantId });
             entity.Property(t => t.Name).HasMaxLength(35);
             entity.Property(t => t.TenantId).HasMaxLength(50);

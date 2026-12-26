@@ -109,7 +109,7 @@ internal sealed class PostgresInboxStore(DbContext db, IOptions<InboxOptions> op
 
         // The table is the one InboxMessageConfiguration maps.
         var inserted = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO messaging."InboxMessages"
+            INSERT INTO messaging."InboxMessage"
                 ("Source", "MessageId", "Type", "Version", "OrderingKey", "Payload", "OccurredAtUtc", "ReceivedAtUtc",
                  "Replay", "Status", "BlocksKey", "Attempts", "ProcessedAtUtc")
             VALUES ({source}, {message.MessageId}, {message.Type}, {message.Version}, {message.OrderingKey}, {payload}::jsonb,

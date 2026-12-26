@@ -16,7 +16,7 @@ partial class TenantDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222170854_Initial";
+    public override string LastMigrationId => "20261225114315_SingularTableNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -53,7 +53,7 @@ partial class TenantDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TenantId");
 
-                b.ToTable("ClientApps");
+                b.ToTable("ClientApp");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Tenancy.Tenant", b =>

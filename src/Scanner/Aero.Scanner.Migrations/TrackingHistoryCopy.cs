@@ -46,10 +46,10 @@ public sealed class TrackingHistoryCopy(AeroScanDataContext db)
                 e."EventId", e."Description", e."MessageId", e."DeviceId", e."UserName", e."EventTime", b."TagNumber",
                 b."Id" AS "DepartureBagId", NULL::bigint AS "ArrivalBagId", f."Id" AS "DepartureFlightId", NULL::integer AS "ArrivalFlightId",
                 f."AirlineCode", f."FlightNumber", f."FlightLocalDate", f."HandlingCompanyCode"
-            FROM ops."DepartureBagEvents" e
-            JOIN ops."DepartureBags" b ON b."Id" = e."BagId"
-            LEFT JOIN ops."DepartureFlightPassengers" p ON p."Id" = b."FlightPassengerId"
-            LEFT JOIN ops."DepartureFlights" f ON f."Id" = p."FlightId"
+            FROM ops."DepartureBagEvent" e
+            JOIN ops."DepartureBag" b ON b."Id" = e."BagId"
+            LEFT JOIN ops."DepartureFlightPassenger" p ON p."Id" = b."FlightPassengerId"
+            LEFT JOIN ops."DepartureFlight" f ON f."Id" = p."FlightId"
             WHERE e."Id" > {0} AND e."Id" <= {1}
         ),
 
@@ -62,10 +62,10 @@ public sealed class TrackingHistoryCopy(AeroScanDataContext db)
                 e."EventId", e."Description", e."MessageId", e."DeviceId", e."UserName", e."EventTime", b."TagNumber",
                 NULL::bigint AS "DepartureBagId", b."Id" AS "ArrivalBagId", NULL::integer AS "DepartureFlightId", f."Id" AS "ArrivalFlightId",
                 f."AirlineCode", f."FlightNumber", f."FlightLocalDate", f."HandlingCompanyCode"
-            FROM ops."ArrivalBagEvents" e
-            JOIN ops."ArrivalBags" b ON b."Id" = e."BagId"
-            LEFT JOIN ops."ArrivalFlightPassengers" p ON p."Id" = b."FlightPassengerId"
-            LEFT JOIN ops."ArrivalFlights" f ON f."Id" = p."FlightId"
+            FROM ops."ArrivalBagEvent" e
+            JOIN ops."ArrivalBag" b ON b."Id" = e."BagId"
+            LEFT JOIN ops."ArrivalFlightPassenger" p ON p."Id" = b."FlightPassengerId"
+            LEFT JOIN ops."ArrivalFlight" f ON f."Id" = p."FlightId"
             WHERE e."Id" > {0} AND e."Id" <= {1}
         ),
 
@@ -92,7 +92,7 @@ public sealed class TrackingHistoryCopy(AeroScanDataContext db)
                     ELSE 'System'
                 END AS "Source"
             FROM old o
-            WHERE NOT EXISTS (SELECT 1 FROM ops."BagTrackingEvents" t WHERE t."EventUid" = o."EventUid")
+            WHERE NOT EXISTS (SELECT 1 FROM ops."BagTrackingEvent" t WHERE t."EventUid" = o."EventUid")
         ),
         keyed AS (
             SELECT m.*,
@@ -105,12 +105,12 @@ public sealed class TrackingHistoryCopy(AeroScanDataContext db)
         numbered AS (
             SELECT k.*,
                 row_number() OVER (PARTITION BY k."Source", k."MessageKey" ORDER BY k."EventTime", k."Id")
-                + (SELECT count(*) FROM ops."BagTrackingEvents" t
+                + (SELECT count(*) FROM ops."BagTrackingEvent" t
                    WHERE t."TagNumber" = k."TagNumber" AND t."TextMessageId" = k."MessageId" AND t."Source" = k."Source"
                        AND (t."SourceKey" = k."MessageKey" OR starts_with(t."SourceKey", k."MessageKey" || ':'))) AS "Twin"
             FROM keyed k
         )
-        INSERT INTO ops."BagTrackingEvents" (
+        INSERT INTO ops."BagTrackingEvent" (
             "EventUid", "Source", "SourceKey", "Origin", "TagNumber", "Direction", "DepartureBagId", "ArrivalBagId",
             "DepartureFlightId", "ArrivalFlightId", "AirlineCode", "FlightNumber", "FlightDate", "HandlingCompanyCode", "StationCode",
             "EventType", "ResultCode", "ReasonCode", "OccurredAtUtc", "RecordedAtUtc", "TimeQuality", "HandheldTerminalId", "UserName",
@@ -138,7 +138,7 @@ public sealed class TrackingHistoryCopy(AeroScanDataContext db)
             n."EventTime", n."EventTime", 'ReceiptOnly', n."DeviceId", n."UserName", n."MessageId"
         FROM numbered n
         WHERE n."MessageKey" IS NULL OR NOT EXISTS (
-            SELECT 1 FROM ops."BagTrackingEvents" t
+            SELECT 1 FROM ops."BagTrackingEvent" t
             WHERE t."Source" = n."Source" AND t."SourceKey" = n."MessageKey" AND t."Origin" <> 'Legacy')
         ON CONFLICT DO NOTHING
         """;

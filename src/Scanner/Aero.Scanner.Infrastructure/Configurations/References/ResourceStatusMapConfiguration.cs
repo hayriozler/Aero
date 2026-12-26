@@ -9,7 +9,7 @@ internal sealed class ResourceStatusMapConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<ResourceStatusMap> builder)
     {
-        builder.ToTable("ResourceMaps", "references");
+        builder.ToTable("ResourceMap", "references");
 
         builder.HasKey(u => new { u.SourceResourceName, u.SourceResourceStatus });
 

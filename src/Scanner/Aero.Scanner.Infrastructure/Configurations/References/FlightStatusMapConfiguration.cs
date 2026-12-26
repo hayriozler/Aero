@@ -9,7 +9,7 @@ internal sealed class FlightStatusMapConfiguration : IEntityTypeConfiguration<Fl
 {
     public void Configure(EntityTypeBuilder<FlightStatusMap> builder)
     {
-        builder.ToTable("FlightStatusMaps", "references");
+        builder.ToTable("FlightStatusMap", "references");
 
         builder.HasKey(u => new { u.Direction, u.SourceStatus });
 

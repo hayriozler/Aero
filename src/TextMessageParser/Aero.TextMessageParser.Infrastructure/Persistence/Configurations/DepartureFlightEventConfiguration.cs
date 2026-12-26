@@ -8,7 +8,7 @@ internal sealed class DepartureFlightEventConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<DepartureFlightEvent> builder)
     {
-        builder.ToTable("DepartureFlightEvents", "ops");
+        builder.ToTable("DepartureFlightEvent", "ops");
         builder.HasKey(e => e.Id).HasName("PK_DepartureFlightEventId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
         builder.Property(e => e.MessageType).HasMaxLength(10).IsRequired();

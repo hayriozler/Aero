@@ -9,7 +9,7 @@ internal sealed class ArrivalBagConfiguration : IEntityTypeConfiguration<Arrival
     public void Configure(EntityTypeBuilder<ArrivalBag> builder)
     {
 
-        builder.ToTable("ArrivalBags", "ops");
+        builder.ToTable("ArrivalBag", "ops");
 
         builder.HasKey(b => b.Id);
 

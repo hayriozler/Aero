@@ -9,7 +9,7 @@ public sealed class HandheldTerminalConfiguration : IEntityTypeConfiguration<Han
 {
     public void Configure(EntityTypeBuilder<HandheldTerminal> builder)
     {
-        builder.ToTable("Hhts", "references");
+        builder.ToTable("Hht", "references");
 
         builder.HasKey(h => h.Id);
         builder.Property(h => h.Id).UseIdentityByDefaultColumn().ValueGeneratedOnAdd();

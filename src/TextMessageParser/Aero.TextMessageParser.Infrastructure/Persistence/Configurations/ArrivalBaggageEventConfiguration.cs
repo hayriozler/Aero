@@ -8,7 +8,7 @@ internal sealed class ArrivalBaggageEventConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<ArrivalBaggageEvent> builder)
     {
-        builder.ToTable("ArrivalBaggageEvents", "ops");
+        builder.ToTable("ArrivalBaggageEvent", "ops");
         builder.HasKey(e => e.Id).HasName("PK_ArrivalBaggageEventId");
         builder.Property(e => e.Id).HasColumnType("BIGINT");
         builder.Property(e => e.TagNumber).HasMaxLength(10).IsRequired();

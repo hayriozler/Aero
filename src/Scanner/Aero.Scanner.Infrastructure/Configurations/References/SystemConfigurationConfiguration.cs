@@ -10,7 +10,7 @@ internal sealed class SystemConfigurationConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<SystemConfiguration> builder)
     {
-        builder.ToTable("SystemConfigurations", "references");
+        builder.ToTable("SystemConfiguration", "references");
         builder.HasKey(r => r.Key);
 
         builder.Property(r => r.Key)

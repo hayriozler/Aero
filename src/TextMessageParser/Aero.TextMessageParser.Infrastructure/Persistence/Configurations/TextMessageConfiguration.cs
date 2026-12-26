@@ -8,7 +8,7 @@ internal sealed class TextMessageConfiguration : IEntityTypeConfiguration<TextMe
 {
     public void Configure(EntityTypeBuilder<TextMessage> builder)
     {
-        var table = builder.ToTable("TextMessages", "ops");
+        var table = builder.ToTable("TextMessage", "ops");
 
         builder.HasKey(e => e.Id).HasName("PK_TextMessageId");
 

@@ -20,10 +20,10 @@ public class TextMessageParserDbContext(DbContextOptions<TextMessageParserDbCont
     public DbSet<ArrivalBaggageEvent> ArrivalBaggageEvents => Set<ArrivalBaggageEvent>();
 
     private const string _claimSql = @"
-        UPDATE ""ops"".""TextMessages""
+        UPDATE ""ops"".""TextMessage""
         SET ""Status"" = '" + TextMessageStatusStore.Processing + @"', ""ProcessingStartedAt"" = {0}, ""AttemptCount"" = ""AttemptCount"" + 1
         WHERE ""Id"" IN (
-            SELECT ""Id"" FROM ""ops"".""TextMessages""
+            SELECT ""Id"" FROM ""ops"".""TextMessage""
             WHERE ""Status"" = '" + TextMessageStatusStore.NotProcessed + @"'
             ORDER BY ""ReceivedAtUtc""
             LIMIT {1}

@@ -217,9 +217,9 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
         await using (var db = ScannerPostgresFixture.CreateContext(cs))
         {
             await db.Database.ExecuteSqlRawAsync("""
-                UPDATE ops."DepartureFlights" SET "FlightLocalDate" = NULL, "FlightIataDate" = '12NOV' WHERE "RemoteSystemId" = 'OLDDEP';
-                UPDATE ops."ArrivalFlights" SET "FlightLocalDate" = NULL, "FlightIataDate" = '31DEC';
-                UPDATE ops."DepartureFlights" SET "FlightLocalDate" = DATE '2026-11-01' WHERE "RemoteSystemId" = 'DATED';
+                UPDATE ops."DepartureFlight" SET "FlightLocalDate" = NULL, "FlightIataDate" = '12NOV' WHERE "RemoteSystemId" = 'OLDDEP';
+                UPDATE ops."ArrivalFlight" SET "FlightLocalDate" = NULL, "FlightIataDate" = '31DEC';
+                UPDATE ops."DepartureFlight" SET "FlightLocalDate" = DATE '2026-11-01' WHERE "RemoteSystemId" = 'DATED';
                 """, Ct);
         }
 

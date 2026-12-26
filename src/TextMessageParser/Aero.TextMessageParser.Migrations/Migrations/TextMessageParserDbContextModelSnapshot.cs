@@ -17,7 +17,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225113609_SingularErrorAndRejectedTables";
+    public override string LastMigrationId => "20261225114330_SingularTableNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -117,7 +117,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_ArrivalBaggageEvents_Message_Tag");
 
-                b.ToTable("ArrivalBaggageEvents", "ops");
+                b.ToTable("ArrivalBaggageEvent", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.DepartureBaggageEvent", b =>
@@ -208,7 +208,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_DepartureBaggageEvents_Message_Tag");
 
-                b.ToTable("DepartureBaggageEvents", "ops");
+                b.ToTable("DepartureBaggageEvent", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.DepartureFlightEvent", b =>
@@ -296,7 +296,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AirlineCode", "FlightNumber", "FlightDay", "FlightDate", "Airport", "Id")
                     .HasDatabaseName("IX_DepartureFlightEvents_Flight");
 
-                b.ToTable("DepartureFlightEvents", "ops");
+                b.ToTable("DepartureFlightEvent", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ParsedElementError", b =>
@@ -517,7 +517,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_TextMessages_Dedup");
 
-                b.ToTable("TextMessages", "ops");
+                b.ToTable("TextMessage", "ops");
             });
 
         modelBuilder.Entity("Aero.TextMessageParser.Domain.ArrivalBaggageEvent", b =>
@@ -580,7 +580,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                         b1.HasKey("TextMessageId");
 
-                        b1.ToTable("TextMessages", "ops");
+                        b1.ToTable("TextMessage", "ops");
 
                         b1.WithOwner()
                             .HasForeignKey("TextMessageId");
@@ -611,7 +611,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
 
                         b1.HasIndex("Identifier", "SecondaryIdentifier", "ChangeOfStatus");
 
-                        b1.ToTable("TextMessages", "ops");
+                        b1.ToTable("TextMessage", "ops");
 
                         b1.WithOwner()
                             .HasForeignKey("TextMessageId");
