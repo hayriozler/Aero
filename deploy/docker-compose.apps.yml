@@ -124,7 +124,6 @@ services:
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Jwt__Key: ${FIDS_JWT_KEY:?FIDS_JWT_KEY is required}
       FlightApi__BaseAddress: http://gateway:8080
-      FlightApi__ClientSecret: ${FIDS_CLIENT_SECRET:?FIDS_CLIENT_SECRET is required}
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     volumes:
       - logs:/app/logs

@@ -70,7 +70,6 @@ connection strings); `TENANCY_ENCRYPTION_KEY` is base64. The workflow checks thi
 | `TENANCY_ENCRYPTION_KEY` | `openssl rand -base64 32` | decrypts the connection strings in the tenant catalog. **Losing or changing it makes the catalog unreadable: keep a copy.** |
 | `SEED_ADMIN_PASSWORD`, `SEED_NORMAL_PASSWORD`, `SEED_READONLY_PASSWORD` | your choice | first users of Flight (all three) and FIDS (admin) |
 | `FLIGHT_JWT_KEY`, `FIDS_JWT_KEY` | `openssl rand -hex 32` | token signing, one per service (at least 32 bytes) |
-| `FIDS_CLIENT_SECRET` | `openssl rand -hex 24` | client apps; the tenant migrations store the hash |
 | `GATEWAY_SHARED_SECRET` | `openssl rand -hex 24` | `Gateway__SharedSecret`: sent by the gateway, checked by flight-api |
 
 **RabbitMQ user and password: letters, digits and `- . _ ~` only.** The apps compose file builds

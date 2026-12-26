@@ -17,7 +17,6 @@ services:
     image: ${IMAGE_REPO:?IMAGE_REPO is required}-tenantmigrations:${TENANTMIGRATIONS_TAG:?TENANTMIGRATIONS_TAG is required}
     environment:
       <<: *environment
-      ClientApps__Fids__Secret: ${FIDS_CLIENT_SECRET:?FIDS_CLIENT_SECRET is required}
 
   flight-migrations:
     <<: *migration

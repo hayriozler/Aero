@@ -69,7 +69,6 @@ services:
     environment:
       ConnectionStrings__tenant: Host=${POSTGRES_HOST:?POSTGRES_HOST is required};Port=${POSTGRES_PORT:-5432};Database=tenant;Username=${DB_MIGRATOR_USER:?DB_MIGRATOR_USER is required};Password=${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD is required}
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY:?TENANCY_ENCRYPTION_KEY is required}
-      ClientApps__Fids__Secret: ${FIDS_CLIENT_SECRET:?FIDS_CLIENT_SECRET is required}
 
   flight-migrations:
     image: ${IMAGE_REPO}/flight-migrations:${IMAGE_TAG:-latest}
@@ -159,7 +158,6 @@ services:
       Tenancy__EncryptionKey: ${TENANCY_ENCRYPTION_KEY}
       Jwt__Key: ${FIDS_JWT_KEY:?FIDS_JWT_KEY is required}
       FlightApi__BaseAddress: http://api-gateway:8080
-      FlightApi__ClientSecret: ${FIDS_CLIENT_SECRET}
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     volumes:
       - logs:/app/logs
